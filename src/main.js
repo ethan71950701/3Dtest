@@ -19,7 +19,7 @@ const VIEWS = ['最終畫面', '漫射光', '反射', '反照率', '法線'], CA
 let E, pl, tr, solids, auto = null, autoK = 0, time = 40, playing = false, camMode = 0, wx = 0, orbit = { x: 0.6, y: 0.22, d: 6.2 }, last = 0, cinT = 0, cin = null, cut = true, paused = false, game = null /* 任務、警方與升級 */, still = 0 /* 選單開著時還要重畫幾幀 */; const cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), v: 0 };
 // 自由轉頭：a/e/z 是相對追車視角的偏移（目前值），ta/te/tz 是手指要的目標；放開後慢慢歸零，永遠不會瞬間跳
 const look = { a: 0, e: 0, z: 1, ta: 0, te: 0, tz: 1, w: 0, t: 9, held: false, reset() { Object.assign(this, { a: 0, e: 0, z: 1, ta: 0, te: 0, tz: 1, w: 0, t: 9 }); } };
-const saved = (k, d) => { const v = store.get(k); return v === null || v === '' || isNaN(+v) ? d : +v; }; let crash = null, dmgOn = !!saved('nh-dmg', 1), nav = saved('nh-nav', 2), assist = !!saved('nh-assist', 1), autoGas = !!saved('nh-gas', 0); // 路面導航 0 關 1 彎前 2 全程
+const saved = (k, d) => { const v = store.get(k); return v === null || v === '' || isNaN(+v) ? d : +v; }; let blur = saved('nh-blur', 1), crash = null, dmgOn = !!saved('nh-dmg', 1), nav = saved('nh-nav', 2), assist = !!saved('nh-assist', 1), autoGas = !!saved('nh-gas', 0); // 路面導航 0 關 1 彎前 2 全程
 const audio = new Audio(), keys = {}, touch = { steer: 0, g: 0, r: 0, h: 0, b: 0 };
 const toast = (s, ms) => ui.toast(s, ms);
 
@@ -70,6 +70,7 @@ const OPTS = [
   { k: 'q', name: '光追品質', list: () => PK.map((k) => PRESETS[k].name), get: () => PK.indexOf(E.preset), set: (i) => quality(PK[i]) },
   { k: 'i', name: '幀數上限', list: () => caps().map((f, i, l) => (i === l.length - 1 ? `${f}（螢幕上限）` : `${f}`)), get: () => caps().indexOf(cap()), set: (i) => { fps = caps()[i]; store.set('nh-fps', fps); retune(); } },
   { k: 't', name: '光線追蹤', list: ONOFF, get: () => +E.rt, set: (i) => { E.rt = !!i; E.reset = 1; } },
+  { k: 'y', name: '動態模糊', list: () => ['關', '標準', '強'], get: () => blur, set: (i) => { blur = i; store.set('nh-blur', i); } },
   { k: 'v', name: '光追分層', list: () => VIEWS, get: () => E.view, set: (i) => { E.view = i; } },
   { k: 'c', name: '視角', list: () => CAMS, get: () => camMode, set: (i) => { camMode = i; cut = true; cam.init = false; look.reset(); } },
   { k: 'l', name: '路面導航', list: () => ['關', '彎前', '全程'], get: () => nav, set: (i) => { nav = i; store.set('nh-nav', i); if (E?.fx) E.fx.navMode = i; } },
@@ -172,7 +173,9 @@ function adapt(ms, tq = E.tq) {
   if (idle) { slow = 0; if (++fast >= (g ? need : need * 2) && E.dyn < 1) { set(E.dyn + 0.1); since = 0; } } else if (!busy) slow = fast = 0;
 }
 api.adapt = adapt;
-function draw(dt) { E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); E.U.uSpeed.value = playing && camMode < 2 && !ui.photo ? pl.boosting : 0; E.U.uHit.value = pl.hit; E.render({ time, dt, cut: c0 || cut }); cut = false; }
+/** 動態模糊強度：約 50 km/h 開始出現、130 km/h 全開，氮氣再加強；選單、拍照與停車時完全不做 */
+function blurK() { if (!playing || ui.frozen || freeCam || !blur) return 0; const k = clamp((Math.abs(pl.speed) - 14) / 22, 0, 1); return k * k * (3 - 2 * k) * (blur === 1 ? 0.8 : 1.5) * (1 + 0.45 * pl.boosting); }
+function draw(dt) { E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); E.U.uHit.value = pl.hit; E.render({ time, dt, cut: c0 || cut, blur: blurK() }); cut = false; }
 function loop(t) { requestAnimationFrame(loop); if (paused || api.manual) return;
   const gap = t - lastRaf; lastRaf = t; if (gap > 2 && gap < 700 / hz) { if (++fastRaf > 30) { hz = snapHz(gap); fastRaf = 0; } } else fastRaf = 0; // 開機時量到的更新率偏低就修正
   const n = Math.round(hz / cap()); if (n > 1 && last && t - last < (n - 0.5) * 1000 / hz) return;

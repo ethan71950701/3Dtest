@@ -44,7 +44,7 @@ export function districtOf(x, z) {
   return z < 0 && x >= -60 ? 'harbor' : 'neontown';
 }
 export const DISTRICT_NAME = { corp: ['天際中樞', 'SPIRE CORE'], neontown: ['霓虹町', 'NEONTOWN'], harbor: ['鏽港', 'RUSTHARBOR'], lotus: ['紅蓮區', 'RED LOTUS'], coast: ['擱淺灣', 'STRANDLINE'] };
-export const PLAZAS = [{ x: 60, z: 60, r0: 24, r1: 41, n: 70 }, { x: 418, z: 418, r0: 20, r1: 36, n: 60 }]; // 錦鯉廣場、蓮塔廣場（行人環繞用）
+export const PLAZAS = [{ x: 60, z: 60, r0: 24, r1: 41, n: 70 }, { x: 418, z: 418, r0: 20, r1: 36, n: 60 }]; // 錦鯉廣場、蓮塔廣場
 
 export function buildCity(atlas, seed = 2088) {
   const R = rng(seed);

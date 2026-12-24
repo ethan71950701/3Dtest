@@ -40,20 +40,11 @@ void main(){ int k=int(iId+.5); vec4 a[8]; for(int i=0;i<8;i++) a[i]=texelFetch(
 export const CAR_FRAG = COMMON + GB_OUT + /* glsl */ `flat in float vMat; in vec3 vN,vPl,vWp; in float vDm; flat in vec4 vCol; flat in vec4 vEx; uniform vec3 uCam;
 void main(){ vec3 n=normalize(vN); if(dot(n,uCam-vWp)<0.) n=-n; if(vDm>.02){ vec3 f=normalize(cross(dFdx(vWp),dFdy(vWp))); if(dot(f,n)<0.) f=-f; n=normalize(mix(n,f,min(vDm*1.5,.85))); } int m=int(vMat+.5); Surf s=surfCar(m,vCol.rgb,n,vPl,vEx.x,vEx.y); if(vEx.y>1.5||vDm>0.) wear(s,m,vPl,vEx,vDm); if(m==20||m==21){ vec2 g=vPl.xz*46.+vec2(0.,vPl.y*31.); vec2 q=fract(g)-.5; float d=uRain*step(.86,h21(floor(g)))*smoothstep(.42,.1,length(q)); s.n=normalize(n+vec3(q.x,0.,q.y)*d*.5*smoothstep(9.,3.,length(vWp-uCam))); } put(s,s.n,1.+float(int(vEx.y+.5)&1)); }`;
 
-// ---------- 一般網格：電纜、行人 ----------
+// ---------- 一般網格：電纜 ----------
 export const MESH_VERT = /* glsl */ `
 precision highp float; in vec3 position; in vec3 normal; in vec4 color; uniform mat4 uVPj,uVP,uPVP; out vec4 vC; out vec3 vN; out vec3 vWp; out vec4 vCur,vPrev;
 void main(){ vC=color; vN=normal; vWp=position; vCur=uVP*vec4(position,1.); vPrev=uPVP*vec4(position,1.); gl_Position=uVPj*vec4(position,1.); }`;
 export const MESH_FRAG = COMMON + GB_OUT + /* glsl */ `in vec4 vC; in vec3 vN,vWp; void main(){ Surf s; s.alb=vC.rgb*.6+.004; s.metal=0.; s.rough=.55; s.emi=vC.rgb*vC.a; s.n=normalize(vN); put(s,s.n,0.); }`;
-export const PED_VERT = /* glsl */ `
-precision highp float; in vec3 position; in vec3 normal; in vec4 color; in vec4 iP; in vec4 iQ; uniform mat4 uVPj,uVP,uPVP; uniform float uTime,uDt; out vec4 vC; out vec3 vN; out vec3 vWp; out vec4 vCur,vPrev;
-vec3 pose(float t,out vec3 n){ // iP: 起點 xz, 方向 xz ; iQ: 長度, 速度, 相位, 色
-  float s=mod(t*iQ.y+iQ.z*iQ.x*2.,iQ.x*2.); float d=s<iQ.x?1.:-1.; float x=s<iQ.x?s:iQ.x*2.-s; vec2 f=iP.zw*d; float ph=t*iQ.y*4.4+iQ.z*40.; vec3 p=position; float part=color.a; 
-  if(part>2.5&&part<4.5){ float a=sin(ph+(part>3.5?3.1416:0.))*.55; float y=p.y-.86; p.z+=y*sin(a); p.y=.86+y*cos(a); } p.y+=abs(sin(ph))*.03; p.xz*=mix(.92,1.1,fract(iQ.w*7.)); p.y*=mix(.93,1.07,fract(iQ.w*13.)); vec2 r=vec2(f.y,-f.x); n=vec3(normal.x*r.x+normal.z*f.x,normal.y,normal.x*r.y+normal.z*f.y); return vec3(iP.x+iP.z*x+p.x*r.x+p.z*f.x,p.y+.15,iP.y+iP.w*x+p.x*r.y+p.z*f.y); }
-vec3 pal(float h){ return h<.3?vec3(.03,.03,.035):h<.5?vec3(.12,.02,.03):h<.65?vec3(.02,.08,.1):h<.8?vec3(.16,.13,.02):vec3(.11,.11,.12); }
-void main(){ vec3 n,m; vec3 w=pose(uTime,n), q=pose(uTime-uDt,m); vN=n; float part=color.a; vec3 c=color.rgb; if(part<1.5||part>5.5) c=pal(fract(iQ.w*(part<1.5?5.3:3.1))); float e=0.; if(part>4.5&&part<5.5){ float h=fract(iQ.w*9.7); c=h<.4?vec3(.02,.8,.95):h<.7?vec3(1.,.05,.3):vec3(1.,.7,.05); e=7.; }
-  if(part>5.5&&fract(iQ.w*3.7)>.62){ w.y=-9.; q=w; } vC=vec4(c,e); vWp=w; vCur=uVP*vec4(w,1.); vPrev=uPVP*vec4(q,1.); gl_Position=uVPj*vec4(w,1.); }`;
-
 // ---------- 光線追蹤主 pass ----------
 export const RT_FRAG = COMMON + TRACE + /* glsl */ `
 layout(location=0) out vec4 oD; layout(location=1) out vec4 oS;
@@ -180,17 +171,37 @@ void main(){ ivec2 mxp=ivec2(uGSize)-1; vec2 ic=vUv*uGSize-uJit; ivec2 q=clamp(i
   vec3 h=Y(T(cat(tH,hu,uOut).rgb)); float mv=length(v*uGSize); float gs=mix(2.6,1.35,smoothstep(.02,.6,mv)); // 畫面上幾乎不動的東西（含跟拍的車）放寬裁切範圍，細燈條才不會隨抖動閃爍
   vec3 d=h-m,e=abs(d/max(s*gs,1e-4)); float k=max(e.x,max(e.y,e.z)); if(k>1.) h=m+d/k; float al=mix(.075,.15,clamp(mv*.05,0.,1.))*mix(.35,1.,conf); vec3 r=mix(h,c,al); o=vec4(max(I(clamp(R(r),0.,.9995)),0.),1.); }`;
 
+// ---------- 動態模糊 ----------
+// 先求每格磚與鄰磚的最大速度，再沿該方向收集樣本（McGuire 2012 重建濾鏡）。uMb：每幀位移換算成曝光時間內位移的倍率；uMbR：半徑上限（佔畫面高度）
+const VEL = /* glsl */ `precision highp float; precision highp int; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tC,tMb,tMv,g1,g3,gDepth; uniform vec2 uGSize,uOut,uMbT; uniform float uMb,uMbR,uNear,uFar; uniform mat4 uInvVPn,uPVP; uniform int uFrame;
+// 回傳曝光時間內的半位移（單位：畫面高度）；自己的車固定清晰
+vec2 vel(ivec2 q){ q=clamp(q,ivec2(0),ivec2(uGSize)-1); vec2 v; if(texelFetch(gDepth,q,0).r>=1.){ vec2 uv=(vec2(q)+.5)/uGSize; vec4 w=uInvVPn*vec4(uv*2.-1.,.9999,1.),p=uPVP*vec4(w.xyz/w.w,1.); v=uv-(p.xy/p.w*.5+.5); } else { if(texelFetch(g1,q,0).w>1.5) return vec2(0.); v=texelFetch(g3,q,0).xy; }
+  v*=uMb*.5*vec2(uOut.x/uOut.y,1.); float l=length(v); return l<1e-6?vec2(0.):v*(uMbR*(1.-exp(-l/uMbR))/l); }`;
+// 速度、線性深度、是否自己的車，先合併成一張圖，收集時每個樣本只需讀兩次
+export const MBV_FRAG = VEL + /* glsl */ ` void main(){ ivec2 q=ivec2(gl_FragCoord.xy); float z=texelFetch(gDepth,q,0).r; o=vec4(vel(q),2.*uNear*uFar/(uFar+uNear-(z*2.-1.)*(uFar-uNear)),z<1.&&texelFetch(g1,q,0).w>1.5?1.:0.); }`;
+export const MBT_FRAG = VEL + /* glsl */ ` void main(){ vec2 m=vec2(0.); float b=0.; for(int j=0;j<6;j++) for(int i=0;i<6;i++){ vec2 uv=(floor(gl_FragCoord.xy)+(vec2(i,j)+.5)/6.)/uMbT; vec2 v=texelFetch(tMv,ivec2(uv*uGSize),0).xy; float l=dot(v,v); if(l>b){ b=l; m=v; } } o=vec4(m,0.,1.); }`;
+export const MBN_FRAG = VEL + /* glsl */ ` void main(){ vec2 m=vec2(0.); float b=0.; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 v=texelFetch(tMb,clamp(ivec2(gl_FragCoord.xy)+ivec2(i,j),ivec2(0),ivec2(uMbT)-1),0).xy; float l=dot(v,v); if(l>b){ b=l; m=v; } } o=vec4(m,0.,1.); }`;
+export const MB_FRAG = VEL + /* glsl */ `
+void main(){ vec3 c=textureLod(tC,vUv,0.).rgb; o=vec4(c,1.); float n=fract(52.9829189*fract(dot(gl_FragCoord.xy+float(uFrame&63)*5.588238,vec2(.06711056,.00583715)))), n2=fract(n*7.13+.37);
+  vec2 vm=texelFetch(tMb,clamp(ivec2(vUv*uMbT+(vec2(n,n2)-.5)*.5),ivec2(0),ivec2(uMbT)-1),0).xy; float lm=length(vm); if(lm*uOut.y<.6) return; // 磚塊邊界用抖動打散
+  vec4 X=texelFetch(tMv,ivec2(vUv*uGSize),0); if(X.w>.5) return;
+  vec2 asp=vec2(uOut.y/uOut.x,1.), vx=X.xy; float lx=max(length(vx),.35/uOut.y), zx=X.z, W=.6/(lx*uOut.y+1.)+.04; vec3 S=c*W; int N=lm*uOut.y<5.?5:9;
+  for(int i=0;i<N;i++){ float t=(float(i)+n)/float(N)*2.-1.; vec2 dv=((i&1)==0||dot(vx,vx)<1e-8)?vm:mix(vm,vx,.5+.5*step(.25*lm,lx)); vec2 uv=vUv+dv*t*asp; if(any(lessThan(uv,vec2(0.)))||any(greaterThanEqual(uv,vec2(1.)))) continue; vec4 G=texelFetch(tMv,ivec2(uv*uGSize),0);
+    if(G.w>.5) continue; // 不把自己的車抹到背景上
+    float ly=max(length(G.xy),.35/uOut.y), zy=G.z, d=length(dv*t), f=clamp(1.+(zx-zy)/(.04*min(zx,zy)+.05),0.,1.), b=clamp(1.+(zy-zx)/(.04*min(zx,zy)+.05),0.,1.);
+    float w=f*clamp(1.-d/ly,0.,1.)+b*clamp(1.-d/lx,0.,1.)+2.*(1.-smoothstep(.95*ly,1.05*ly,d))*(1.-smoothstep(.95*lx,1.05*lx,d)); w/=lm*uOut.y; vec3 a=textureLod(tC,uv,0.).rgb; S+=a*w; W+=w; }
+  o=vec4(S/W,1.); }`;
+
 export const DOWN_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tC; uniform vec2 uPx; uniform float uFirst; vec3 S(vec2 d){ vec3 c=textureLod(tC,vUv+d*uPx,0.).rgb; return uFirst>.5?c/(1.+max(c.r,max(c.g,c.b))*.06):c; }
 void main(){ vec3 a=S(vec2(-2,2)),b=S(vec2(0,2)),c=S(vec2(2,2)),d=S(vec2(-2,0)),e=S(vec2(0)),f=S(vec2(2,0)),g=S(vec2(-2,-2)),h=S(vec2(0,-2)),i=S(vec2(2,-2)),j=S(vec2(-1,1)),k=S(vec2(1,1)),l=S(vec2(-1,-1)),m=S(vec2(1,-1)); o=vec4(e*.125+(a+c+g+i)*.03125+(b+d+f+h)*.0625+(j+k+l+m)*.125,1.); }`;
 export const UP_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tC,tB; uniform vec2 uPx; uniform float uMix; vec3 S(vec2 d){ return textureLod(tC,vUv+d*uPx,0.).rgb; } void main(){ vec3 c=S(vec2(0))*4.+(S(vec2(-1,0))+S(vec2(1,0))+S(vec2(0,1))+S(vec2(0,-1)))*2.+S(vec2(-1,-1))+S(vec2(1,-1))+S(vec2(-1,1))+S(vec2(1,1)); o=vec4(mix(textureLod(tB,vUv,0.).rgb,c/16.,uMix),1.); }`;
 
-export const FINAL_FRAG = /* glsl */ `precision highp float; precision highp int; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tC,tB; uniform vec2 uOut,uGSize; uniform float uTime,uExp,uSpeed,uHit,uSplit; uniform int uView;
+export const FINAL_FRAG = /* glsl */ `precision highp float; precision highp int; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tC,tB; uniform vec2 uOut,uGSize; uniform float uTime,uExp,uHit,uSplit; uniform int uView;
 float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec3 aces(vec3 c){ c=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*c; c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081); return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c,0.,1.); }
 void main(){ vec2 d=vUv-.5; float r2=dot(d,d); vec2 ca=d*r2*(.0012+.05*uHit); vec3 c=vec3(texture(tC,vUv-ca).r,texture(tC,vUv).g,texture(tC,vUv+ca).b);
   if(uView==0){ vec2 e=1./uOut; vec3 N1=texture(tC,vUv+vec2(e.x,0.)).rgb,N2=texture(tC,vUv-vec2(e.x,0.)).rgb,N3=texture(tC,vUv+vec2(0.,e.y)).rgb,N4=texture(tC,vUv-vec2(0.,e.y)).rgb; // 對比自適應銳化，結果夾在鄰域範圍內避免白邊
     vec3 lo=min(c,min(min(N1,N2),min(N3,N4))),hi=max(c,max(max(N1,N2),max(N3,N4))); c=clamp(c+(c-(N1+N2+N3+N4)*.25)*.85,lo*.8,hi*1.12);
-    if(uSpeed>.02){ vec3 a=c; for(int i=1;i<5;i++) a+=texture(tC,vUv-d*float(i)*.006*uSpeed*smoothstep(.08,.3,r2)).rgb; c=a/5.; }
     vec3 b=texture(tB,vUv).rgb; c=mix(c,b,.06)+b*.05; c*=uExp*(1.-r2*.62); c=aces(c); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.12); c=mix(c,c*vec3(.95,1.,1.07),(1.-l)*.45); }
   else if(uView==4||uView==3) c=c; else c=aces(c*uExp);
   c=pow(max(c,0.),vec3(1./2.2)); c+=(h(gl_FragCoord.xy+fract(uTime)*311.)-.5)*.022; o=vec4(c,1.); }`;
