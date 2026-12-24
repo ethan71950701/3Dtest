@@ -1,4 +1,5 @@
 // 車輛網格：以縱向截面放樣，產生原創造型。同一函式輸出高模（光柵化）與低模（光追 BVH）。
+import { ext } from './guns.js';
 import { buildBVH } from './bvh.js';
 import { garageBuilders, GARAGE_TYPES } from './carmodels.js';
 export const M = { PAINT: 20, GLASS: 21, BLACK: 22, RUBBER: 23, HEAD: 24, TAIL: 25, RIM: 26, GLOW: 27, CABIN: 28, JET: 29, BARR: 30, BARB: 31, WHITE: 32, PLATE: 33, AMBER: 34, SCREEN: 35 };
@@ -146,22 +147,20 @@ const builders = {
   },
 };
 Object.assign(builders, garageBuilders({ body, canopy, inner, M }), {
-  // 12：車頂砲塔，原點在車頂
+  // 12：車頂砲塔，原點在車頂；雙管、散熱套、彈箱與瞄具
   turret(S, hi) {
-    S.cylY(0, 0.03, 0, 0.2, 0.06, hi ? 20 : 8, M.BLACK, M.RIM); S.box(0, 0.17, -0.04, 0.12, 0.09, 0.2, M.BLACK, { taper: 0.8 }); S.box(0.16, 0.17, -0.02, 0.035, 0.06, 0.15, M.RIM, { mirror: true });
-    S.box(0.055, 0.17, 0.42, 0.018, 0.018, 0.27, M.RIM, { mirror: true }); S.box(0.055, 0.17, 0.66, 0.028, 0.028, 0.05, M.BLACK, { mirror: true }); S.box(0, 0.245, 0.09, 0.045, 0.014, 0.03, M.GLOW);
-  },
-  // 13：手槍，槍口朝 +z
-  pistol(S, hi) {
-    S.box(0, 0.03, 0.04, 0.017, 0.02, 0.13, M.RIM); S.box(0, 0.003, 0.03, 0.014, 0.012, 0.11, M.BLACK); S.box(0, -0.055, -0.06, 0.015, 0.055, 0.024, M.BLACK, { rx: 0.22 }); S.box(0.0175, 0.03, 0.02, 0.001, 0.004, 0.09, M.GLOW, { mirror: true });
-    if (hi) { S.box(0, 0.054, -0.07, 0.008, 0.005, 0.008, M.BLACK); S.box(0, 0.054, 0.15, 0.003, 0.005, 0.006, M.GLOW); S.box(0, -0.032, -0.008, 0.004, 0.003, 0.028, M.BLACK); S.box(0, -0.02, 0.018, 0.004, 0.013, 0.003, M.BLACK); S.cylZ(0, 0.03, 0.172, 0.008, 0.004, 10, M.BLACK, M.BLACK); }
+    if (!hi) { S.cylY(0, 0.03, 0, 0.2, 0.06, 8, M.BLACK, M.RIM); S.box(0, 0.22, -0.04, 0.13, 0.11, 0.24, M.BLACK); S.box(0.07, 0.24, 0.52, 0.03, 0.03, 0.38, M.RIM, { mirror: true }); return; }
+    S.cylY(0, 0.02, 0, 0.23, 0.03, 28, M.BLACK, M.RIM); S.cylY(0, 0.07, 0, 0.17, 0.03, 28, M.RIM, M.BLACK); S.cylY(0, 0.12, 0, 0.1, 0.05, 20, M.BLACK); const e = (P, hw, b, m, x = 0) => ext(S, P, hw, b, m, x);
+    e([[-0.34, 0.15], [-0.36, 0.3], [-0.24, 0.36], [0.14, 0.34], [0.24, 0.28], [0.24, 0.17], [0.1, 0.13]], 0.115, 0.03, M.BLACK); for (const s of [1, -1]) { e([[-0.2, 0.12], [-0.22, 0.3], [0.06, 0.3], [0.1, 0.12]], 0.05, 0.015, M.RIM, s * 0.165); e([[-0.16, 0.16], [-0.17, 0.27], [0.03, 0.27], [0.05, 0.16]], 0.006, 0.002, M.BLACK, s * 0.218); }
+    for (const s of [1, -1]) { const x = s * 0.07; S.cylZ(x, 0.24, 0.5, 0.021, 0.42, 16, M.RIM, M.BLACK); S.cylZ(x, 0.24, 0.42, 0.036, 0.2, 16, M.BLACK); for (let i = 0; i < 6; i++) S.cylZ(x, 0.24, 0.26 + i * 0.062, 0.042, 0.011, 16, M.RIM); S.cylZ(x, 0.24, 0.9, 0.034, 0.05, 16, M.BLACK); S.box(x, 0.24, 0.9, 0.037, 0.008, 0.02, M.RIM); }
+    S.box(0, 0.385, -0.02, 0.05, 0.035, 0.09, M.BLACK); S.cylZ(0, 0.39, 0.075, 0.026, 0.01, 16, M.RIM, M.GLOW); S.box(0.117, 0.31, -0.05, 0.002, 0.008, 0.13, M.GLOW, { mirror: true }); S.box(0, 0.24, -0.355, 0.06, 0.03, 0.01, M.TAIL);
   },
 });
 export const TYPES = [
   { name: 'hero', wf: 1.42, wr: -1.38, tx: 0.86, r: 0.37, tw: 0.15, jet: [0.27, 0.5, -2.42], eye: [1.06, 0.62] }, { name: 'sedan', wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12, jet: [0.5, 0.32, -2.3], eye: [1.2, 0.6] }, { name: 'van', wf: 1.75, wr: -2.1, tx: 0.86, r: 0.42, tw: 0.15, jet: [0.6, 0.35, -3], eye: [1.75, 1.5] }, { name: 'av' }, { name: 'train' },
   { name: 'police', wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12 }, { name: 'truck', wf: 2.65, wr: -2.05, ax: [-3.1], tx: 1.0, r: 0.5, tw: 0.17 },
   ...GARAGE_TYPES, // 7–11：車庫車款
-  { name: 'turret' }, { name: 'pistol' }, // 12、13：武器，跟車一樣用實例畫，倒影裡也看得到
+  { name: 'turret' }, // 12：車頂砲塔，跟車一樣用實例畫，倒影裡也看得到
 ];
 
 function smoothNormals(p, crease = 0.82) {

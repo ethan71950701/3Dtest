@@ -126,7 +126,7 @@ export class Foot {
     for (const c of [...L]) if (!c.own && (hyp(c.x - p.x, c.z - p.z) > 260 || (c.wreck && time - c.wreck > 30 && hyp(c.x - p.x, c.z - p.z) > 90) || (L.length > 16 && hyp(c.x - p.x, c.z - p.z) > 90))) { this.crash.hurt.delete(c); this.drop(c); }
     const J = this.job; if (J) { if (!this.on || J.c.wreck || hyp(J.c.x - p.x, J.c.z - p.z) > REACH + 8) this.job = null; else if ((J.t += dt) >= UNLOCK) { this.job = null; J.c.open = true; this.target = null; this.audio.sfx('accept'); this.toast('車門已解鎖'); } }
   }
-  look(dx, dy, k = 0.0026) { this.pl.yaw = wrap(this.pl.yaw - dx * k); this.e = clamp(this.e - dy * k, -1.35, 1.35); }
+  look(dx, dy, k = 0.0026) { k *= this.zoom ?? 1; /* 開瞄具時轉得慢 */ this.pl.yaw = wrap(this.pl.yaw - dx * k); this.e = clamp(this.e - dy * k, -1.35, 1.35); }
   step(dt, i) { // i：{ f 前後, s 左正右負, run, jump }
     const p = this.pl, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n, m = hyp(i.f, i.s), top = i.run && i.f > 0.2 ? 7.4 : 3.4, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), g = m > 0.05 ? Math.min(1, m) * top / m : 0, wx = (sy * i.f + cy * i.s) * g, wz = (cy * i.f - sy * i.s) * g; this.safe -= dt; p.hit = Math.max(0, p.hit - dt * 2.4); if (this.safe < -4) this.hp = Math.min(1, this.hp + dt * 0.12);
     for (let a = 0; a < n; a++) {

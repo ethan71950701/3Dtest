@@ -50,7 +50,19 @@ Surf cabin(int m,vec3 n){ Surf s; s.n=n; s.metal=0.; s.rough=.72; s.alb=vec3(.03
     float x=(p.x+2.9)/5.8; if(x>0.&&x<1.&&abs(p.y+.76)<.09){ float on=step(x,r); e+=(x>.82?vec3(1.,.08,.12):c)*step(.25,fract(x*32.))*mix(.09,1.,on); } if(abs(p.y-.84)<.03) e+=c*.35; if(p.x>1.5&&p.x<2.6&&abs(p.y)<.4) e+=c*.6*step(.4,fract(p.y*4.))*step((p.y+.4)/.8,vEx.w*.01); }
   else { p.x-=.36; p.y+=.36; p/=.052; float b=floor(p.x*4.+.5),h=.15+.75*abs(sin(uTime*(2.+mod(b*1.7,3.))+b*2.1)*sin(uTime*1.3+b)); if(abs(p.x)<2.&&abs(p.y)<.8) e+=mix(c,vec3(1.,.1,.35),clamp(p.y+.5,0.,1.))*step(abs(p.y),h*.75)*step(.3,fract(p.x*4.+.5))*.6; }
   s.emi=e*1.1; return s; }
-void main(){ vec3 n=normalize(vN); if(dot(n,uCam-vWp)<0.) n=-n; if(vMat>35.5){ Surf s=cabin(int(vMat+.5),n); put(s,s.n,1.); return; } if(vDm>.02){ vec3 f=normalize(cross(dFdx(vWp),dFdy(vWp))); if(dot(f,n)<0.) f=-f; n=normalize(mix(n,f,min(vDm*1.5,.85))); } int m=int(vMat+.5); Surf s=surfCar(m,vCol.rgb,n,vPl,vEx.x,vEx.y,length(fwidth(vPl))); if(vEx.y>1.5||vDm>0.) wear(s,m,vPl,vEx,vDm); if(m==20||m==21){ vec2 g=vPl.xz*46.+vec2(0.,vPl.y*31.); vec2 q=fract(g)-.5; float d=uRain*step(.86,h21(floor(g)))*smoothstep(.42,.1,length(q)); s.n=normalize(n+vec3(q.x,0.,q.y)*d*.5*smoothstep(9.,3.,length(vWp-uCam))); } put(s,s.n,1.+float(int(vEx.y+.5)&1)); }`;
+// 第一人稱武器：40 金屬、41 強化塑膠、42 燈、43 手套、44 鍍鉻關節、45 彈數螢幕、46 槍膛、47 塗裝。vEx.x = 彈數 + 剩餘比例；vPl 為公尺
+Surf gunS(int m,vec3 n){ Surf s; s.n=n; s.emi=vec3(0.); s.metal=0.; vec3 c=vCol.rgb/max(max(vCol.r,max(vCol.g,vCol.b)),.05),q=vPl*100.; float g=vn(q.zy*vec2(.35,3.)+q.x)*.6+vn(q.zy*1.7)*.4;
+  if(m==40){ s.metal=1.; s.alb=vec3(.20,.205,.22)*(.72+.5*g); s.rough=.24+.2*g; } else if(m==41){ s.alb=vec3(.026,.026,.029)*(.8+.4*g); s.rough=.52+.1*g; if(q.y<.9&&q.z<1.4&&q.y>-8.2){ vec2 h=fract(vec2(q.z+q.y*.5,q.y-q.z*.5)*2.6)-.5; s.n=normalize(n+vec3(0.,h.y,h.x)*.55*smoothstep(.5,.2,length(h))); s.alb*=.8; } }
+  else if(m==42){ s.alb=vec3(.01); s.rough=.4; s.emi=c*2.2; } else if(m==43){ vec2 h=fract(vec2(q.z+q.x,q.y-q.x)*5.)-.5; s.alb=vec3(.034,.032,.036)*(.7+.5*g)*(.82+.3*step(0.,h.x*h.y)); s.rough=.74; } else if(m==44){ s.metal=1.; s.alb=vec3(.5,.48,.46); s.rough=.2+.12*g; } else if(m==46){ s.alb=vec3(.004); s.rough=.7; }
+  else if(m==47){ s.alb=vCol.rgb*.5*(.75+.35*g); s.rough=.34; float w=step(.63,vn(q.zy*vec2(2.3,3.1)+7.)); s.alb=mix(s.alb,vec3(.09),w*.7); }
+  else { s.alb=vec3(.004); s.rough=.3; int v=int(vEx.x); vec2 p=vec2(-q.x+.52,q.y); float y0=vPl.z>-.05?4.4:vPl.z>-.1?5.2:4.6; p.y=(p.y-y0+.38)/.76; vec3 e=c*.05; vec3 k=fract(vEx.x)<.24?vec3(1.,.1,.12):c; if(v>9) e+=k*seg(vec2(p.x/.46,p.y),v/10)*1.6; e+=k*seg(vec2((p.x-.58)/.46,p.y),v%10)*1.6; s.emi=e; }
+  // 手上的槍永遠在鏡頭前，補一組街燈般的主光與霓虹邊光，暗處也看得出輪廓
+  vec3 V=normalize(uCam-vWp),R=normalize(cross(vec3(0.,1.,0.),V)),U=cross(V,R),N=s.n; float fr=pow(1.-max(dot(N,V),0.),2.5),gl=mix(60.,7.,s.rough),mt=mix(.16,1.,s.metal); vec3 al=max(s.alb,vec3(.03)); vec3 f=mix(vec3(.05),al,s.metal);
+  vec3 L1=normalize(U*1.1+V*.5-R*.35),L2=normalize(R*1.2+U*.2-V*.15),L3=normalize(-R*1.2+U*.35-V*.1); vec3 c1=vec3(1.,.93,.86)*.5,c2=vec3(1.,.2,.5)*.55,c3=vec3(.12,.65,1.)*.55; vec3 k=vec3(0.);
+  k+=c1*(al*(1.-.6*s.metal)*(.35+max(dot(N,L1),0.))+f*pow(max(dot(N,normalize(L1+V)),0.),gl)*gl*.09); k+=c2*(al*.5*max(dot(N,L2),0.)+f*pow(max(dot(N,normalize(L2+V)),0.),gl*.5)*gl*.07+mt*fr*.05); k+=c3*(al*.5*max(dot(N,L3),0.)+f*pow(max(dot(N,normalize(L3+V)),0.),gl*.5)*gl*.07+mt*fr*.05);
+  if(m!=42&&m!=45&&m!=46) s.emi+=k*.75;
+  return s; }
+void main(){ vec3 n=normalize(vN); if(dot(n,uCam-vWp)<0.) n=-n; if(vMat>39.5){ Surf s=gunS(int(vMat+.5),n); put(s,s.n,1.); return; } if(vMat>35.5){ Surf s=cabin(int(vMat+.5),n); put(s,s.n,1.); return; } if(vDm>.02){ vec3 f=normalize(cross(dFdx(vWp),dFdy(vWp))); if(dot(f,n)<0.) f=-f; n=normalize(mix(n,f,min(vDm*1.5,.85))); } int m=int(vMat+.5); Surf s=surfCar(m,vCol.rgb,n,vPl,vEx.x,vEx.y,length(fwidth(vPl))); if(vEx.y>1.5||vDm>0.) wear(s,m,vPl,vEx,vDm); if(m==20||m==21){ vec2 g=vPl.xz*46.+vec2(0.,vPl.y*31.); vec2 q=fract(g)-.5; float d=uRain*step(.86,h21(floor(g)))*smoothstep(.42,.1,length(q)); s.n=normalize(n+vec3(q.x,0.,q.y)*d*.5*smoothstep(9.,3.,length(vWp-uCam))); } put(s,s.n,1.+float(int(vEx.y+.5)&1)); }`;
 
 // ---------- 一般網格：電纜 ----------
 export const MESH_VERT = /* glsl */ `
@@ -208,12 +220,12 @@ export const SKY_FRAG = COMMON + /* glsl */ `out vec4 o; in vec2 vUv; void main(
 export const COPY_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; out vec4 o; uniform sampler2D tC; void main(){ o=texelFetch(tC,ivec2(gl_FragCoord.xy),0); }`;
 
 export const COMPOSITE_FRAG = COMMON + FOG + /* glsl */ `
-out vec4 o; in vec2 vUv; uniform sampler2D g0,g1,g2,gDepth,tD,tS,tG,tF; uniform mat4 uInvVP; uniform vec2 uGSize,uRSize,uRJ,uFS; uniform float uRatio,uFR,uNear,uFar; uniform int uView;
+out vec4 o; in vec2 vUv; uniform sampler2D g0,g1,g2,gDepth,tD,tS,tG,tF; uniform mat4 uInvVP; uniform vec2 uGSize,uRSize,uRJ,uFS; uniform float uRatio,uFR,uNear,uFar; uniform int uView; uniform vec4 uFl[2]; uniform vec3 uFlC[2];
 vec3 envF(vec3 f0,float r,float nv){ vec4 q=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float a=min(q.x*q.x,exp2(-9.28*nv))*q.x+q.y; vec2 b=vec2(-1.04,1.04)*a+q.zw; return f0*b.x+b.y; }
 void main(){ ivec2 px=ivec2(gl_FragCoord.xy); float z=texelFetch(gDepth,px,0).r; vec4 w=uInvVP*vec4(vUv*2.-1.,min(z,.999999)*2.-1.,1.); vec3 p=w.xyz/w.w,rd=normalize(p-uCam); float dist=z>=1.?900.:length(p-uCam); vec3 c; vec3 Dd=vec3(0.),Ss=vec3(0.),alb=vec3(0.),nn=vec3(0.);
   if(z>=1.) c=sky(rd); else { vec4 G0=texelFetch(g0,px,0),G1=texelFetch(g1,px,0); alb=G0.rgb*G0.rgb; vec3 n=octD(G1.xy); nn=n; float lin=2.*uNear*uFar/(uFar+uNear-(z*2.-1.)*(uFar-uNear)); vec3 D=vec3(0.),S=vec3(0.);
     if(uRatio<1.01){ D=texelFetch(tD,px,0).rgb; S=texelFetch(tS,px,0).rgb; } else { vec2 q=gl_FragCoord.xy/uRatio-.5, f=fract(q); ivec2 b=ivec2(floor(q)); float W=0.; for(int k=0;k<4;k++){ ivec2 e=ivec2(k&1,k>>1),t=clamp(b+e,ivec2(0),ivec2(uRSize)-1); vec4 g=texelFetch(tG,t,0); float k2=(e.x==1?f.x:1.-f.x)*(e.y==1?f.y:1.-f.y)+.01; k2*=exp(-abs(g.z-lin)/(lin*.02+.03))*pow(max(dot(octD(g.xy),n),0.),8.)+1e-4; D+=texelFetch(tD,t,0).rgb*k2; S+=texelFetch(tS,t,0).rgb*k2; W+=k2; } D/=W; S/=W; }
-    float nv=clamp(-dot(n,rd),0.,1.); vec3 f0=mix(vec3(.045),alb,G0.a); vec3 F=envF(f0,G1.z,nv); Dd=D; Ss=S; c=alb*(1.-G0.a)*D*(1.-F)+S*F+texelFetch(g2,px,0).rgb; }
+    float nv=clamp(-dot(n,rd),0.,1.); vec3 f0=mix(vec3(.045),alb,G0.a); vec3 F=envF(f0,G1.z,nv); Dd=D; Ss=S; c=alb*(1.-G0.a)*D*(1.-F)+S*F+texelFetch(g2,px,0).rgb; if(uView==0) for(int i=0;i<2;i++) if(uFl[i].w>0.){ vec3 L=uFl[i].xyz-p; float q=dot(L,L); L/=sqrt(q)+1e-4; vec3 H=normalize(L-rd); float sp=pow(max(dot(n,H),0.),mix(90.,6.,G1.z))*(1.2-G1.z); c+=(alb*(1.-G0.a)*max(dot(n,L),0.)+f0*sp*max(dot(n,L),0.))*uFlC[i]*uFl[i].w/(q+.3); } } // 槍口與爆炸的瞬間閃光：不經降噪，才不會拖影
   if(uView==1){ o=vec4(Dd*.5,1.); return; } if(uView==2){ o=vec4(Ss,1.); return; } if(uView==3){ o=vec4(alb*2.,1.); return; } if(uView==4){ o=vec4(z>=1.?vec3(0.):nn*.5+.5,1.); return; }
   // 體積霧：以較低解析度算好後依深度上採樣；找不到同深度鄰居（細桿、邊緣）的像素才就地重算
   vec4 fg=vec4(0.); float fw=0.; if(uView==0){ vec2 q=gl_FragCoord.xy/uFR-.5, f=fract(q); ivec2 b=ivec2(floor(q)); float l0=z>=1.?900.:min(2.*uNear*uFar/(uFar+uNear-(z*2.-1.)*(uFar-uNear)),900.); for(int k=0;k<4;k++){ ivec2 e=ivec2(k&1,k>>1),t=clamp(b+e,ivec2(0),ivec2(uFS)-1); float g=min(texelFetch(tG,ivec2(min((vec2(t)+uRJ)*uFR/uRatio,uRSize-1.)),0).z,900.); float k2=((e.x==1?f.x:1.-f.x)*(e.y==1?f.y:1.-f.y)+.01)*max(0.,1.-abs(g-l0)/(l0*.08+.6)); fg+=texelFetch(tF,t,0)*k2; fw+=k2; } }
@@ -274,14 +286,17 @@ export const DOWN_FRAG = /* glsl */ `precision highp float; precision highp samp
 void main(){ vec3 a=S(vec2(-2,2)),b=S(vec2(0,2)),c=S(vec2(2,2)),d=S(vec2(-2,0)),e=S(vec2(0)),f=S(vec2(2,0)),g=S(vec2(-2,-2)),h=S(vec2(0,-2)),i=S(vec2(2,-2)),j=S(vec2(-1,1)),k=S(vec2(1,1)),l=S(vec2(-1,-1)),m=S(vec2(1,-1)); o=vec4(e*.125+(a+c+g+i)*.03125+(b+d+f+h)*.0625+(j+k+l+m)*.125,1.); }`;
 export const UP_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tC,tB; uniform vec2 uPx; uniform float uMix; vec3 S(vec2 d){ return textureLod(tC,vUv+d*uPx,0.).rgb; } void main(){ vec3 c=S(vec2(0))*4.+(S(vec2(-1,0))+S(vec2(1,0))+S(vec2(0,1))+S(vec2(0,-1)))*2.+S(vec2(-1,-1))+S(vec2(1,-1))+S(vec2(-1,1))+S(vec2(1,1)); o=vec4(mix(textureLod(tB,vUv,0.).rgb,c/16.,uMix),1.); }`;
 
-export const FINAL_FRAG = /* glsl */ `precision highp float; precision highp int; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tC,tB; uniform vec2 uOut,uGSize; uniform float uTime,uExp,uHit,uSplit; uniform int uView;
+export const FINAL_FRAG = /* glsl */ `precision highp float; precision highp int; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tC,tB; uniform vec2 uOut,uGSize; uniform float uTime,uExp,uHit,uSplit; uniform vec2 uHurt; uniform int uView;
 float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec3 aces(vec3 c){ c=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*c; c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081); return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c,0.,1.); }
-void main(){ vec2 d=vUv-.5; float r2=dot(d,d); vec2 ca=d*r2*(.0012+.05*uHit); vec3 c=vec3(texture(tC,vUv-ca).r,texture(tC,vUv).g,texture(tC,vUv+ca).b);
+void main(){ vec2 d=vUv-.5; float r2=dot(d,d); vec2 ca=d*r2*(.0012+.05*uHit),uv=vUv; float gl=uHurt.x; // 中彈：畫面水平撕裂加色散
+  if(gl>.01){ float t=floor(uTime*22.),b=floor(uv.y*26.+h(vec2(t,2.))*3.); uv.x+=(h(vec2(b,t))-.5)*.085*gl*step(.74,h(vec2(b*1.7,t+3.))); ca+=vec2(.0075*gl,0.)+d*.012*gl; }
+  vec3 c=vec3(texture(tC,uv-ca).r,texture(tC,uv).g,texture(tC,uv+ca).b);
   if(uView==0){ vec2 e=1./uOut; vec3 N1=texture(tC,vUv+vec2(e.x,0.)).rgb,N2=texture(tC,vUv-vec2(e.x,0.)).rgb,N3=texture(tC,vUv+vec2(0.,e.y)).rgb,N4=texture(tC,vUv-vec2(0.,e.y)).rgb; // 對比自適應銳化，結果夾在鄰域範圍內避免白邊
     vec3 lo=min(c,min(min(N1,N2),min(N3,N4))),hi=max(c,max(max(N1,N2),max(N3,N4))); c=clamp(c+(c-(N1+N2+N3+N4)*.25)*.85,lo*.8,hi*1.12);
     vec3 b=texture(tB,vUv).rgb; c=mix(c,b,.06)+b*.05; c*=uExp*(1.-r2*.62); c=aces(c); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.12); c=mix(c,c*vec3(.95,1.,1.07),(1.-l)*.45); }
   else if(uView==4||uView==3) c=c; else c=aces(c*uExp);
+  { float ed=smoothstep(.08,.52,r2),k=ed*clamp(gl*.8+uHurt.y*(.5+.12*sin(uTime*5.5)),0.,.9); c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.5,.12,.17)+vec3(.09,0.,.008),k); c*=1.-.22*gl*step(.5,fract(gl_FragCoord.y*.25)); }
   c=pow(max(c,0.),vec3(1./2.2)); c+=(h(gl_FragCoord.xy+fract(uTime)*311.)-.5)*.022; o=vec4(c,1.); }`;
 
 /** 手機用半精度版本：只用在輸入本來就是半精度貼圖、沒有世界座標的濾鏡；貼圖座標仍為全精度 */

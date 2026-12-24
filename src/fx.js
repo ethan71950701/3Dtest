@@ -15,14 +15,19 @@ const PART_VERT = /* glsl */ `precision highp float; precision highp sampler3D;
 in vec3 position; in vec4 iA,iB,iC; uniform mat4 uVPj; uniform vec3 uCam,uVolO; uniform float uTime; uniform sampler3D tVol; uniform vec4 uTail; out vec2 vU; out vec4 vC; out vec3 vL; flat out int vK;
 ${VOL}
 void main(){ float t=uTime-iA.w; vU=position.xy; vK=int(iC.x+.5); gl_Position=vec4(2.,2.,2.,1.); vC=vec4(0.); vL=vec3(0.); if(t<0.||t>=iB.w) return; float a=t/iB.w;
-  const float KD[8]=float[8](1.7,2.6,.9,2.,1.3,.7,.02,.02), KG[8]=float[8](.55,-4.2,-9.8,2.4,1.1,-9.8,0.,0.); bool puff=vK==0||vK==4, shot=vK>5, thin=vK==2||vK==5||shot; float k=KD[vK], g=KG[vK]; float e=(1.-exp(-k*t))/k; vec3 p=iA.xyz+iB.xyz*e+vec3(0.,.5*g*t*t,0.); p.y=max(p.y,thin?.02:.06); vec3 vel=iB.xyz*exp(-k*t)+vec3(0.,g*t,0.);
+  const float KD[11]=float[11](1.7,2.6,.9,2.,1.3,.7,.02,.02,.02,.5,.02), KG[11]=float[11](.55,-4.2,-9.8,2.4,1.1,-9.8,0.,0.,0.,-9.8,0.); bool puff=vK==0||vK==4, shot=vK==6||vK==7, thin=vK==2||vK==5||shot; float k=KD[vK], g=KG[vK]; float e=(1.-exp(-k*t))/k; vec3 p=iA.xyz+iB.xyz*e+vec3(0.,.5*g*t*t,0.); p.y=max(p.y,thin?.02:.06); vec3 vel=iB.xyz*exp(-k*t)+vec3(0.,g*t,0.);
+  if(vK==10){ vec3 q=iA.xyz+iB.xyz*(position.y*.5+.5),ax=normalize(iB.xyz),r=normalize(cross(ax,normalize(uCam-q))); float d=length(uCam-q); gl_Position=uVPj*vec4(q+r*position.x*(iC.y*(1.+a*1.5)*clamp(d*.09,.05,1.)+d*.0013),1.); vU=vec2(position.x,0.); vC=vec4(mix(vec3(.75,.7,1.),vec3(.22,.12,1.),a)*14.*(1.-a)*(1.-a)*iC.w,0.); return; } // 電磁光束：速度欄位是長度向量
   vec3 f=normalize(uCam-p); float d=length(uCam-p);
+  if(vK==8){ vec3 r=normalize(cross(vec3(0.,1.,0.),f)),u=cross(f,r); gl_Position=uVPj*vec4(p+f*.03+(r*position.x+u*position.y)*iC.y*(.8+.5*a),1.); vC=vec4(iC.z,1.-a*.6,iC.w,0.); return; } // 槍口火光
+  if(vK==9){ float w=t*27.+iC.z*40.; vec3 ax=normalize(vec3(sin(w),cos(w),sin(w*.37+iC.z*9.))),r=normalize(cross(ax,f)); p.y=max(p.y,.02); gl_Position=uVPj*vec4(p+ax*position.y*.0095*iC.y+r*position.x*(.0045*iC.y+d*.0003),1.); vC=vec4((vol(p)*3.+.05)*vec3(1.,.66,.24),0.); vC.a=9.; return; } // 彈殼
   if(thin){ vec3 ax=normalize(vel+vec3(1e-4)); vec3 r=normalize(cross(ax,f)); float len=shot?4.:.03+length(vel)*.016; p+=ax*position.y*len+r*position.x*(shot?.03+d*.0034:.006+d*.0007); vC=shot?vec4((vK==6?vec3(.25,.95,1.):vec3(1.,.42,.08))*85.*smoothstep(1.,7.,d),0.):vec4((vK==5?vec3(.45,.62,.7)*1.5:mix(vec3(1.,.62,.22),vec3(1.,.16,.02),a)*18.)*(1.-a)*iC.w,0.); }
   else { vec3 r=normalize(cross(vec3(0.,1.,0.),f)),u=cross(f,r); float sz=iC.y*(puff?.35+sqrt(a)*1.9:(vK==3?(.45+sqrt(a)*1.1)*(1.-.45*a):.45+a*2.)); p+=(r*position.x+u*position.y*(puff?.85:(vK==3?1.25:.7)))*sz; float fade=smoothstep(0.,puff?.12:.06,a)*(1.-a)*(1.-a)*smoothstep(1.2,4.2,d)*smoothstep(150.,90.,d); vC=vec4(vec3(iC.z),fade*iC.w);
     vec3 q=p-uTail.xyz; vL=vol(p)*2.3+.016+vec3(1.,.03,.05)*uTail.w*(vK==0?.8:.22)/(1.+dot(q,q)*2.2); vL=mix(vL,vec3(dot(vL,vec3(.3,.55,.15))),puff?.35:.7)*(puff?vec3(1.):vec3(.86,1.,1.2)); if(vK==4) vL=vL*.16+vec3(.05,.014,.003)*(1.-a)*(1.-a); if(vK==3) vL=mix(vec3(1.,.55,.14)*7.,vec3(1.,.13,.01)*2.6,smoothstep(0.,.7,a)); if(fade<.003) return; }
   gl_Position=uVPj*vec4(p,1.); }`;
 const PART_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vU; in vec4 vC; in vec3 vL; flat in int vK; out vec4 o; uniform sampler2D gDepth; uniform float uNear,uFar,uTime; ${LIN} ${NOISE}
 void main(){ float dz=LZ(texelFetch(gDepth,ivec2(gl_FragCoord.xy),0).r)-LZ(gl_FragCoord.z); if(dz<=0.) discard;
+  if(vK==8){ float l=length(vU),an=atan(vU.y,vU.x),q=vC.x*40.; float st=pow(abs(cos(an*2.5+q)),7.)*.75+pow(abs(cos(an*1.5-q)),14.)*.5; float a=smoothstep(.42,.0,l)*1.5+st*smoothstep(1.,.05,l)*smoothstep(0.,.1,l); a*=.7+.6*vn(vU*6.+q); o=vec4((vC.z>1.5?mix(vec3(.2,.1,1.),vec3(.8,.75,1.),clamp(a*1.1-.2,0.,1.)):mix(vec3(1.,.34,.06),vec3(1.,.86,.6),clamp(a*1.1-.2,0.,1.)))*a*vC.y*11.,0.); return; }
+  if(vK==9){ float e=1.-vU.x*vU.x; o=vec4(vC.rgb*(.25+1.6*e*e*e),1.); return; }
   if(vK==2||vK==5||vK>5){ float a=(1.-vU.x*vU.x)*(1.-vU.y*vU.y); o=vec4(vC.rgb*a,0.); return; }
   if(vK==3){ float q=vC.x*40.,b=vn(vec2(vU.x*2.2+q,vU.y*1.7-uTime*2.6+q))*.65+vn(vec2(vU.x*5.-q,vU.y*3.6-uTime*4.4))*.35, r=length(vU*vec2(1.+.35*max(vU.y,0.),1.)); float a=smoothstep(.95,.1,r+.9*(b-.42))*min(vC.a*1.6,1.)*smoothstep(0.,.35,dz); o=vec4(vL*a*(.35+b),a*.22); return; }
   bool pf=vK==0||vK==4;
@@ -72,7 +77,7 @@ export class FX {
     const p = [], q = [], S = 48; for (let i = 0; i < S; i++) { const a = i / S * 6.28319, b = (i + 1) / S * 6.28319, A = [Math.cos(a), Math.sin(a)], B = [Math.cos(b), Math.sin(b)]; for (const [c, y] of [[A, 0], [B, 0], [B, 1], [A, 0], [B, 1], [A, 1]]) { p.push(c[0], y, c[1]); q.push(0); } } for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { p.push(x, 0, z); q.push(1); }
     const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); mg.setAttribute('part', new THREE.Float32BufferAttribute(q, 1)); this.mk = mesh(NM, { iM: 4, iMC: 4 }, MARK_VERT, MARK_FRAG, [], 3, mg);
     this.nav = new NavLine(E, mat, LIN);
-    this.debt = {}; this.hit = 0; this.v = [0, 0]; this.last = null;
+    this.debt = {}; this.dt = 0.016; this.hit = 0; this.v = [0, 0]; this.last = null;
   }
   set navMode(v) { this.nav.mode = v; } // 0 關、1 只在彎前、2 全程
   // 地圖尺寸改變時呼叫：輻照體積涵蓋的邊長（公尺）與中心
@@ -80,6 +85,8 @@ export class FX {
   push(b, rows, end) { const i = b.head; let k = 0; for (const a of Object.values(b.at)) a.array.set(rows[k++], i * a.itemSize); b.head = (i + 1) % b.n; b.cnt++; b.end = Math.max(b.end, end); }
   flush(b, time) { b.m.visible = time < b.end; if (!b.cnt) return; const n = Math.min(b.cnt, b.n), s = (b.head - n + b.n) % b.n; for (const a of Object.values(b.at)) { if (a.updateRanges.length > 40) { a.clearUpdateRanges(); a.addUpdateRange(0, a.array.length); } /* 上傳後 three 會自己清空；還沒畫就累積，才不會漏傳 */ if (s + n <= b.n) a.addUpdateRange(s * a.itemSize, n * a.itemSize); else { a.addUpdateRange(s * a.itemSize, (b.n - s) * a.itemSize); a.addUpdateRange(0, (s + n - b.n) * a.itemSize); } a.needsUpdate = true; } b.cnt = 0; }
   part(k, t, x, y, z, vx, vy, vz, life, size, den) { this.push(this.pt, [[x, y, z, t], [vx, vy, vz, life], [k, size, Math.random(), den]], t + life); }
+  /** 閃光：火光貼片（size）加上照亮周圍的瞬間光源（power） */
+  flash(x, y, z, t, size, power, col) { this.part(8, t, x, y, z, 0, 0, 0, Math.max(0.05, this.dt * 1.2), size, col[2] > col[0] ? 2 : 1); if (!power) return; const U = this.E.U, i = size > 2 ? 1 : 0; U.uFl.value[i].set(x, y, z, power * 9); U.uFlC.value[i].set(...col); }
   // ---------- 車損 ----------
   /** 碎玻璃 */
   shards(x, y, z, n, vx, vz, t) { const R = (a, b) => a + Math.random() * (b - a); for (let i = 0; i < n; i++) this.part(GLASS, t, x + R(-0.6, 0.6), y + R(-0.15, 0.25), z + R(-0.6, 0.6), vx * 0.6 + R(-3, 3), R(0.5, 4), vz * 0.6 + R(-3, 3), R(0.5, 1.2), 1, R(0.4, 1)); }
@@ -93,6 +100,7 @@ export class FX {
     if (lv > 2) for (let i = this.rate(key + 'f', 26, dt); i-- > 0;) this.part(FIRE, t - Math.random() * dt, x + j() * 1.5, y - 0.12, z + j() * 1.5, vx * 0.55 + R(-0.25, 0.25), R(0.7, 1.6), vz * 0.55 + R(-0.25, 0.25), R(0.45, 0.95), R(0.5, 0.9), R(0.7, 1));
   }
   blast(x, y, z, t, k = 1) {
+    this.flash(x, y + 0.5, z, t, 3.4 * k, 26 * k, [1, 0.5, 0.18]);
     const R = (a, b) => a + Math.random() * (b - a), dir = (v) => { const a = R(0, 6.283), e = R(0.05, 1.3); return [Math.cos(a) * Math.cos(e) * v, Math.sin(e) * v, Math.sin(a) * Math.cos(e) * v]; };
     for (let i = 0; i < 44 * k; i++) this.part(FIRE, t + R(0, 0.09), x + R(-0.7, 0.7), y + R(-0.2, 0.5), z + R(-0.7, 0.7), ...dir(R(2, 9.5) * k), R(0.45, 1.05), R(1.1, 2.3) * k, R(0.8, 1));
     for (let i = 0; i < 30 * k; i++) this.part(DARK, t + R(0.06, 0.5), x + R(-1, 1), y + R(0, 1), z + R(-1, 1), ...dir(R(1.5, 5.5) * k), R(2, 4.2), R(1.5, 2.7) * k, 0.8);
@@ -101,6 +109,7 @@ export class FX {
   rate(key, perSec, dt) { const d = (this.debt[key] || 0) + perSec * dt, n = Math.floor(d); this.debt[key] = d - n; return Math.min(n, 12); }
 
   update(dt, time, { pl, tr, game } = {}) {
+    this.dt = dt; { const L = this.E.U.uFl.value; for (const [i, k] of [[0, 34], [1, 5]]) { L[i].w *= Math.exp(-dt * k); if (L[i].w < 0.02) L[i].w = 0; } }
     if (!pl) return; const R = (a, b) => a + Math.random() * (b - a), s = Math.sin(pl.yaw), c = Math.cos(pl.yaw), at = (x, z) => [pl.x + c * x + s * z, pl.z - s * x + c * z], sp = Math.abs(pl.speed), wet = this.E.U.uWet.value, U = this.u;
     // 尾燈照亮後方的煙與水霧
     { const [x, z] = at(0, -2.45); U.uTail.value.set(x, pl.y + 0.72, z, 0.35 + 1.1 * Math.max(0, pl.brake)); }

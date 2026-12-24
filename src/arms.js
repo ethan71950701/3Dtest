@@ -1,41 +1,89 @@
-// 武器與警方火力：車頂自動砲塔（機槍）、追蹤飛彈、步行手槍，以及警察開槍。
+// 武器與警方火力：步行四把槍（第一人稱）、車頂砲塔、追蹤飛彈、警察開槍，以及命中與中彈回饋。
 import * as THREE from 'three';
 import { groundY } from './vehicles.js';
-const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a, b) => a + Math.random() * (b - a);
-const SPARK = 2, FIRE = 3, DARK = 4, MINE = 6, COPS = 7; // 粒子種類（fx.js）
-const RANGE = 75, RELOAD = 5, GUNS = [0, 0, 1, 2, 3, 3]; // 鎖定距離、飛彈裝填、各星級同時開火的警車數
-export const TURRET = 12, PISTOL = 13;
+import { HS } from './damage.js';
+import { FOOT, CAR, icon } from './guns.js';
+const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a, b) => a + Math.random() * (b - a), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+const SMOKE = 0, SPARK = 2, FIRE = 3, DARK = 4, MINE = 6, COPS = 7, CASE = 9, BEAM = 10; // 粒子種類（fx.js）
+const RANGE = 75, RELOAD = 5, GUNS = [0, 0, 1, 2, 3, 3], TALL = { 2: 2.3, 6: 3 }; // 鎖定距離、飛彈裝填、各星級同時開火的警車數、較高的車
+export const TURRET = 12;
+/** 彈簧：受力後彈回原位 */
+class Spring { constructor(k, d) { this.k = k; this.d = d; this.x = this.v = 0; } step(dt) { const n = Math.ceil(dt / 0.008), h = dt / n; for (let i = 0; i < n; i++) { this.v += (-this.k * this.x - this.d * this.v) * h; this.x += this.v * h; } } }
 
 export class Arms {
-  constructor(o) { Object.assign(this, o); /* E pl tr solids game crash audio foot toast touch */ this.target = null; this.heat = 0; this.jam = false; this.cd = 0; this.rk = 0; this.up = 0; this.yaw = 0; this.kick = 0; this.shown = 0; this.lt = 0; this.shots = []; this.time = 0; this.auto = false; this.roof = []; this.v = new THREE.Vector3(); this.f = new THREE.Vector3(); }
+  constructor(o) {
+    Object.assign(this, o); /* E pl tr solids game crash audio foot toast touch */ this.target = null; this.heat = 0; this.jam = false; this.cd = 0; this.rk = 0; this.up = 0; this.yaw = 0; this.pit = 0; this.shown = 0; this.lt = 0; this.shots = []; this.time = 0; this.auto = false; this.roof = []; this.v = new THREE.Vector3(); this.f = new THREE.Vector3();
+    this.fi = 0; this.ci = 0; this.ammo = FOOT.map((w) => w.mag); this.rl = 0; this.out = 0; this.next = -1; this.bloom = 0; this.ads = 0; this.punch = 0; this.hurt = 0; this.beat = 0; this.held = false; this.side2 = 1; this.last = 9; this.assist = false; this.marks = []; this.nums = []; this.hm = 0; this.sp = { z: new Spring(260, 24), p: new Spring(190, 19), r: new Spring(170, 15), cp: new Spring(150, 21), cy: new Spring(150, 21), sx: new Spring(120, 17), sy: new Spring(120, 17) };
+    this.M = new THREE.Matrix4(); this.L = new THREE.Matrix4(); this.P = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.eu = new THREE.Euler(0, 0, 0, 'YXZ'); this.pv = {}; this.one = new THREE.Vector3(1, 1, 1);
+    const n = $('dn'); for (let i = 0; i < 14; i++) { const e = document.createElement('b'); n.append(e); this.nums.push({ e, t: 9 }); } const d = $('hd2'); for (let i = 0; i < 4; i++) { const e = document.createElement('i'); d.append(e); this.marks.push({ e, t: 9, c: null }); }
+    $('gs').innerHTML = FOOT.map((w) => `<span>${icon(w.id)}</span>`).join(''); this.gs = [...$('gs').children];
+  }
   get hot() { return this.game.heatP >= 1; }
+  get w() { return this.pl.foot ? FOOT[this.fi] : CAR[this.ci]; }
   enemies() { return this.game.cops.filter((c) => !c.wreck && (c.chasing || c.block > 0.01)); }
   y(c) { return c.y ?? groundY(c.x, c.z); }
+  get fx() { return this.E.fx; }
+  // ---------- 切換、換彈 ----------
+  cycle(d = 1) { const n = this.pl.foot ? FOOT.length : CAR.length, c = this.pl.foot ? (this.next >= 0 ? this.next : this.fi) : this.ci; this.pick((c + d + n) % n); }
+  pick(i) { if (this.foot.busy) return; this.shown = Math.max(this.shown, 6); if (!this.pl.foot) { if (!CAR[i] || i === this.ci) return; this.ci = i; this.cd = 0.3; this.audio.sfx('swap'); return this.toast(`車載武器：${CAR[i].name}`, 1400); } if (!FOOT[i] || (i === this.fi && this.next < 0)) return; this.next = i; this.rl = 0; this.audio.sfx('swap'); }
+  reload() { const w = FOOT[this.fi]; if (!this.pl.foot || this.rl > 0 || this.next >= 0 || this.ammo[this.fi] >= w.mag) return false; this.rl = w.reload; this.shown = Math.max(this.shown, 6); this.audio.gun(w.id === 'shotgun' ? 'pump' : w.id === 'pistol' ? 'rel1' : 'rel2', { g: 0.7 }); return true; }
+  // ---------- 位置 ----------
   /** 車頂高度：直接從模型量，每種車只量一次 */
   mount(t) { return this.roof[t] ??= (() => { const p = this.E.cars.raster[t].pos, z = (this.E.types[t].eye?.[1] ?? 0.4) - 0.75; let h = 0.9; for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i]) < 0.4 && Math.abs(p[i + 2] - z) < 0.45 && p[i + 1] < 2.6) h = Math.max(h, p[i + 1]); return [h, z]; })(); }
-  gun() { const p = this.pl, s = Math.sin(p.yaw), c = Math.cos(p.yaw); if (p.foot) { const C = this.E.cam; this.v.set(0.17, -0.12, -0.75).applyQuaternion(C.quaternion).add(C.position); return [this.v.x, this.v.y, this.v.z]; } const [h, z] = this.mount(p.kind); return [p.x + s * z, p.y + h + 0.2, p.z + c * z]; }
-  /** 鎖定：開車時 360 度，優先挑鏡頭看著的方向；步行時只認準星附近 */
+  /** 槍口的世界座標 */
+  gun() {
+    const p = this.pl; if (p.foot) { const g = this.E.gun(FOOT[this.fi].id).info, v = this.v.set(...g.muzzle).applyMatrix4(this.M); if (!this.seen) v.set(0.12, -0.1, -0.8).applyQuaternion(this.E.cam.quaternion).add(this.E.cam.position); return [v.x, v.y, v.z]; }
+    const [h, z] = this.mount(p.kind), s = Math.sin(p.yaw), c = Math.cos(p.yaw), a = Math.sin(this.yaw), b = Math.cos(this.yaw), o = this.side2 * 0.07; return [p.x + s * z + a * 0.95 + b * o, p.y + h + 0.24 + Math.sin(this.pit) * 0.95, p.z + c * z + b * 0.95 - a * o];
+  }
+  /** 鎖定：開車時 360 度，優先挑鏡頭看著的方向；步行時只認準星附近（手把與觸控的輔助瞄準） */
   lock() {
     const p = this.pl, G = this.game, C = this.E.cam, f = this.f.set(0, 0, -1).applyQuaternion(C.quaternion); let best = null, bs = 1e9; if (!this.hot) return this.target = null;
     for (const c of this.enemies()) { const dx = c.x - p.x, dz = c.z - p.z, d = hyp(dx, dz); if (d > RANGE || Math.abs(this.y(c) - p.y) > 3.2) continue; const dy = this.y(c) + 0.8 - C.position.y, ex = c.x - C.position.x, ez = c.z - C.position.z, a = Math.acos(clamp((ex * f.x + dy * f.y + ez * f.z) / Math.max(hyp(ex, dy, ez), 0.1), -1, 1)); if (p.foot && a > 0.09 + 1.6 / Math.max(d, 4)) continue; const q = d + a * 16 - (c === this.target ? 9 : 0); if (q < bs && G.sight(c, RANGE)) { bs = q; best = c; } }
     this.target = best;
   }
-  /** 沒鎖定時的射線：回傳準星或砲口前方第一台車 */
-  ray(o, d, max) { let best = null, bt = max; for (const c of this.foot.all()) { if (c.wreck) continue; const dx = c.x + (c.ox || 0) - o[0], dz = c.z + (c.oz || 0) - o[2], t = dx * d[0] + dz * d[2]; if (t < 0.5 || t > bt) continue; const y = o[1] + d[1] * t - this.y(c); if (hyp(dx - d[0] * t, dz - d[2] * t) < 1.3 && y > -0.2 && y < 1.9) { bt = t; best = c; } } for (let t = 2; t < bt; t += 2) if (o[1] + d[1] * t < 14 && this.solids.inside(o[0] + d[0] * t, o[2] + d[2] * t, 0)) return { t, c: null }; return { t: bt, c: best }; }
-  tracer(k, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = hyp(dx, dy, dz) || 1, V = 170, s = Math.min(4, l * 0.3); this.fx.part(k, this.time, a[0] + dx / l * s, a[1] + dy / l * s, a[2] + dz / l * s, dx / l * V, dy / l * V, dz / l * V, Math.max(0.03, (l - s) / V), 1, 1); }
-  sparks(x, y, z, n = 3) { for (let i = 0; i < n; i++) this.fx.part(SPARK, this.time, x, y, z, rnd(-4, 4), rnd(0.5, 4), rnd(-4, 4), rnd(0.12, 0.3), 1, rnd(0.4, 0.9)); }
-  get fx() { return this.E.fx; }
+  /** 射線：車子用貼合車身的方盒判定。回傳打到的車（近到遠）與終點距離；pierce 可穿牆穿車 */
+  ray(o, d, max, pierce) {
+    let wall = max, solid = false; if (d[1] < -1e-3) { const g = this.pl.on ? this.pl.y : groundY(o[0], o[2]), t = (g - o[1]) / d[1]; if (t > 0 && t < wall) { wall = t; solid = true; } } if (!pierce) for (let t = 0.6; t < wall; t += 0.6) if (o[1] + d[1] * t < 14 && this.solids.inside(o[0] + d[0] * t, o[2] + d[2] * t, 0)) { wall = t; solid = true; break; }
+    const hits = []; for (const c of this.foot.all()) {
+      if (c.wreck) continue; const x = o[0] - c.x - (c.ox || 0), y = o[1] - this.y(c) - 0.12, z = o[2] - c.z - (c.oz || 0); if (hyp(x, z) > wall + 5) continue; const a = c.yaw + (c.oy || 0), s = Math.sin(a), k = Math.cos(a), O = [k * x - s * z, y, s * x + k * z], D = [k * d[0] - s * d[2], d[1], s * d[0] + k * d[2]], H = HS[c.kind], lo = [-H[0], 0, -H[1]], hi = [H[0], TALL[c.kind] || 1.32, H[1]]; let t0 = 0.05, t1 = wall;
+      for (let i = 0; i < 3 && t0 <= t1; i++) { if (Math.abs(D[i]) < 1e-6) { if (O[i] < lo[i] || O[i] > hi[i]) t1 = -1; continue; } const p = (lo[i] - O[i]) / D[i], q = (hi[i] - O[i]) / D[i]; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); } if (t0 <= t1) hits.push({ c, t: t0, crit: O[2] + D[2] * t0 < -H[1] * 0.72 && O[1] + D[1] * t0 < 0.85 }); /* 車尾下半是油箱 */ }
+    hits.sort((a, b) => a.t - b.t); if (!pierce && hits.length) { hits.length = 1; wall = hits[0].t; } return { t: wall, hits, solid: solid && !(hits.length && !pierce) };
+  }
+  tracer(k, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = hyp(dx, dy, dz) || 1, V = 230, s = Math.min(6, l * 0.45); if (l < 5) return; /* 光條往後拖好幾公尺，起點要往前挪，才不會穿過鏡頭 */ this.fx.part(k, this.time, a[0] + dx / l * s, a[1] + dy / l * s, a[2] + dz / l * s, dx / l * V, dy / l * V, dz / l * V, Math.max(0.03, (l - s) / V), 1, 1); }
+  sparks(x, y, z, n = 3, d = null) { for (let i = 0; i < n; i++) { const v = rnd(2, 7); this.fx.part(SPARK, this.time, x, y, z, rnd(-3, 3) - (d ? d[0] * v : 0), rnd(0.5, 4), rnd(-3, 3) - (d ? d[2] * v : 0), rnd(0.12, 0.42), 1, rnd(0.5, 1)); } }
+  /** 彈著點：車身噴火花與玻璃，牆面噴碎屑與灰 */
+  impact(e, d, car, big) {
+    this.sparks(...e, big ? 14 : car ? 7 : 4, d); this.fx.flash(...e, this.time, big ? 0.7 : 0.22, big ? 0.9 : 0, [1, 0.7, 0.4]); if (car) { if (Math.random() < (big ? 1 : 0.22)) this.fx.shards(e[0], e[1], e[2], big ? 12 : 4, 0, 0, this.time); return; }
+    for (let i = 0; i < (big ? 6 : 2); i++) this.fx.part(SMOKE, this.time, e[0] - d[0] * 0.12, e[1], e[2] - d[2] * 0.12, -d[0] * rnd(0.6, 2) + rnd(-0.5, 0.5), rnd(0.2, 1.2), -d[2] * rnd(0.6, 2) + rnd(-0.5, 0.5), rnd(0.35, 0.8), big ? 0.5 : 0.24, 0.5);
+  }
+  // ---------- 射擊 ----------
   shoot() {
-    const p = this.pl, on = !!p.foot, o = this.gun(), t = this.target; this.cd = on ? 0.16 : 0.1; this.kick = 1; this.shown = 3; this.audio.sfx('shot'); if (!on) { this.heat += 0.03; if (this.heat >= 1) { this.heat = 1; this.jam = true; this.audio.sfx('jam'); } }
-    let e, hit = null; if (t) { const d = hyp(t.x - p.x, t.z - p.z); hit = Math.random() < 0.94 - d * 0.005 ? t : null; const m = hit ? 0.5 : 1.7; e = [t.x + rnd(-m, m), this.y(t) + rnd(0.45, 1.1) + (hit ? 0 : rnd(-0.3, 0.6)), t.z + rnd(-m, m)]; }
-    else { const a = this.yaw, d = on ? this.f.set(0, 0, -1).applyQuaternion(this.E.cam.quaternion).toArray() : [Math.sin(a), -0.012, Math.cos(a)], s = on ? this.E.cam.position.toArray() : o, r = this.ray(s, d, 90); hit = r.c; e = [s[0] + d[0] * r.t, s[1] + d[1] * r.t, s[2] + d[2] * r.t]; }
-    this.tracer(MINE, o, e); if (hit) { this.sparks(...e); this.damage(hit, on ? 0.075 : 0.06, e[0], e[2]); } else if (e[1] < 12) this.sparks(...e, 1);
+    const p = this.pl, on = !!p.foot, w = this.w, C = this.E.cam, t = this.target; this.cd = w.cd; this.last = 0; this.shown = 6; this.side2 *= -1; if (on) this.ammo[this.fi]--; else { this.heat += w.heat; if (this.heat >= 1) { this.heat = 1; this.jam = true; this.audio.sfx('jam'); } }
+    const o = this.gun(), from = on ? C.position.toArray() : o, base = this.f; if (on && !(t && this.assist)) base.set(0, 0, -1).applyQuaternion(C.quaternion); else if (t) base.set(t.x + (t.ox || 0) - from[0], this.y(t) + 0.72 - from[1], t.z + (t.oz || 0) - from[2]).normalize(); else base.set(Math.sin(this.yaw) * Math.cos(this.pit), Math.sin(this.pit), Math.cos(this.yaw) * Math.cos(this.pit));
+    const b = base.toArray(), rx = [b[2], 0, -b[0]], l = hyp(rx[0], rx[2]) || 1, R = [rx[0] / l, 0, rx[2] / l], Up = [b[1] * R[2], b[2] * R[0] - b[0] * R[2], -b[1] * R[0]], sp = (w.spread + this.bloom) * (1 - 0.72 * this.ads * (w.n > 1 ? 0.45 : 1)), sum = new Map(); this.bloom = Math.min(this.bloom + (w.bloom || 0), 0.045);
+    for (let i = 0; i < w.n; i++) {
+      const g = Math.random() * 6.283, m = Math.sqrt(Math.random()) * sp, x = Math.cos(g) * m, y = Math.sin(g) * m, d = [0, 1, 2].map((k) => b[k] + R[k] * x + Up[k] * y), r = this.ray(from, d, w.beam ? 150 : 110, w.beam), e = [0, 1, 2].map((k) => from[k] + d[k] * r.t);
+      if (w.beam) this.beam(o, e); else if (w.n < 2 || i % 2 === 0) this.tracer(on ? COPS : MINE, o, e); for (const h of r.hits) { const q = [0, 1, 2].map((k) => from[k] + d[k] * h.t), S = sum.get(h.c) || { k: 0, p: q, crit: false }; S.k += w.dmg * (h.crit ? 1.7 : 1); S.crit ||= h.crit; sum.set(h.c, S); this.impact(q, d, true, w.beam); } if (r.solid) this.impact(e, d, false, w.beam);
+    }
+    for (const [c, S] of sum) this.damage(c, S.k, S.p[0], S.p[2], S.crit, S.p);
+    // 槍口火光、煙、彈殼、後座力
+    this.fx.flash(...o, this.time, w.beam ? 0.26 : w.n > 1 ? 0.3 : on ? 0.14 : 0.42, w.n > 1 ? 1 : 0.55, w.beam ? [0.45, 0.4, 1] : [1, 0.62, 0.28]); this.audio.gun(w.snd, { g: on ? 1 : 0.8 }); if (w.beam) this.audio.sfx('rail'); this.fx.part(SMOKE, this.time, ...o, b[0] * 1.5, 0.5, b[2] * 1.5, rnd(0.4, 0.8), w.n > 1 ? 0.4 : 0.2, 0.35); this.punch = Math.max(this.punch, w.shake);
+    if (on) { const S = this.sp, k = 1 - 0.35 * this.ads; S.z.v -= w.back * 34; S.p.v += w.kick * 42 * k; S.r.v += rnd(-1, 1) * w.kick * 22; S.cp.v += w.kick * 15 * k; S.cy.v += rnd(-1, 1) * w.kick * 6 * k; this.foot.e = clamp(this.foot.e + w.kick * 0.22 * k, -1.35, 1.35); if (!w.beam && w.id !== 'shotgun') this.shell(); }
+    else if (!w.beam) this.shell();
   }
-  damage(c, k, x, z) { // 打到無辜的車也算犯罪
-    const cop = this.game.cops.includes(c); if (cop && !c.chasing && !c.block) this.game.setHeat(Math.max(2.1, this.game.heatP)); else if (!cop && !this.game.rivals.includes(c)) { if (c === this.foot.own) k *= 0.3; else this.game.crime(k * 1.2); } this.crash.shoot(c, k, x, z);
+  shell() { const C = this.E.cam, on = !!this.pl.foot; let o, r; if (on) { const v = this.v.set(...this.E.gun(FOOT[this.fi].id).info.port).applyMatrix4(this.M); o = [v.x, v.y, v.z]; r = this.f.set(1, 0, 0).applyQuaternion(C.quaternion); } else { o = this.gun(); o[0] -= Math.sin(this.yaw) * 0.8; o[2] -= Math.cos(this.yaw) * 0.8; r = this.f.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw)); } const k = rnd(1.4, 2.4); this.fx.part(CASE, this.time, ...o, r.x * k + this.pl.vx, rnd(1.2, 2.2), r.z * k + this.pl.vz, 0.9, on ? 1 : 1.8, 1); }
+  /** 電磁光束：主光束加幾段錯開的電弧 */
+  beam(a, b) { const d = b.map((v, i) => v - a[i]), l = hyp(...d) || 1; this.fx.part(BEAM, this.time, ...a, ...d, 0.42, 0.045, 1); for (let i = 0, n = Math.min(14, l / 2.2); i < n; i++) { const q = (i + Math.random()) / n, j = () => rnd(-0.16, 0.16); this.fx.part(BEAM, this.time, a[0] + d[0] * q + j(), a[1] + d[1] * q + j(), a[2] + d[2] * q + j(), d[0] / l * 1.2 + j(), d[1] / l * 1.2 + j(), d[2] / l * 1.2 + j(), rnd(0.15, 0.4), 0.012, 0.7); } }
+  damage(c, k, x, z, crit = false, at = null) { // 打到無辜的車也算犯罪
+    const cop = this.game.cops.includes(c); if (cop && !c.chasing && !c.block) this.game.setHeat(Math.max(2.1, this.game.heatP)); else if (!cop && !this.game.rivals.includes(c)) { if (c === this.foot.own) k *= 0.3; else this.game.crime(k * 1.2); }
+    this.crash.shoot(c, k, x, z); const dead = !!c.wreck; this.hm = dead ? 0.55 : 0.22; this.hk = dead; this.hc = crit; this.audio.sfx(dead ? 'kill' : crit ? 'crit' : 'tick'); const n = this.nums.reduce((a, b) => (b.t > a.t ? b : a)); Object.assign(n, { t: 0, p: at || [x, this.y(c) + 1, z], j: rnd(-26, 26) }); n.e.textContent = dead ? '擊毀' : Math.round(k * 1000 * rnd(0.93, 1.07)); n.e.className = dead ? 'dead' : crit ? 'crit' : '';
   }
+  /** 自己中彈：方向指示、畫面故障、震動 */
+  struck(c) { const m = this.marks.find((q) => q.c === c && q.t < 1.2) || this.marks.reduce((a, b) => (b.t > a.t ? b : a)); m.c = c; m.t = 0; if (this.time - (this.ht ?? -9) > 1.3) { this.ht = this.time; this.hurt = 0.85; } else this.hurt = Math.max(this.hurt, 0.16); /* 連續中彈只有第一發強烈故障，避免一直閃 */ this.punch = Math.max(this.punch, 0.45); this.audio.sfx('hurt'); }
+  /** 聲音左右位置 */
+  side(c, o) { const e = this.E.cam.matrixWorld.elements, p = this.E.cam.position, dx = c.x - p.x, dz = c.z - p.z; return { ...o, pan: clamp((dx * e[0] + dz * e[2]) / Math.max(hyp(dx, dz), 5), -1, 1) * 0.8 }; }
   launch() {
-    if (this.pl.foot || this.rk > 0 || this.pl.hold) return; const t = this.target; if (!t) return this.toast('沒有鎖定目標'); const o = this.gun(), a = this.yaw; this.rk = RELOAD; this.shown = 3; this.audio.sfx('missile'); this.shots.push({ p: o, v: [Math.sin(a) * 12 + this.pl.vx, 9, Math.cos(a) * 12 + this.pl.vz], t: 0, c: t });
+    if (this.pl.foot || this.rk > 0 || this.pl.hold) return; const t = this.target; if (!t) return this.toast('沒有鎖定目標'); const o = this.gun(), a = this.yaw; this.fx.flash(...o, this.time, 1.1, 1.2, [1, 0.6, 0.25]); this.punch = 0.6; this.rk = RELOAD; this.shown = 3; this.audio.sfx('missile'); this.shots.push({ p: o, v: [Math.sin(a) * 12 + this.pl.vx, 9, Math.cos(a) * 12 + this.pl.vz], t: 0, c: t });
   }
   missiles(dt) {
     for (const m of this.shots) { const P = m.p, V = m.v, c = m.c; m.t += dt; const tx = c.x, tz = c.z, ty = this.y(c) + 0.6, dx = tx - P[0], dz = tz - P[2], d = hyp(dx, ty - P[1], dz) || 1, sp = 30 + Math.min(1, m.t * 1.6) * 45, k = 1 - Math.exp(-dt * (2 + m.t * 9)), up = d > 18 ? Math.min(3, d * 0.06) : 0;
@@ -48,25 +96,54 @@ export class Arms {
   police(dt) {
     const G = this.game, p = this.pl, h = Math.floor(G.heatP); if (h < 2 || G.dead > 0 || p.hold) return; let n = 0; const sp = hyp(p.vx, p.vz);
     for (const c of this.enemies()) { const d = hyp(c.x - p.x, c.z - p.z); c.gun ??= rnd(1.5, 3); if (!c.see || d > 48 || Math.abs(this.y(c) - p.y) > 3) { c.gun = Math.max(c.gun, 0.6); continue; } if (n >= GUNS[h]) continue; n++; c.gun -= dt; if (c.gun > 0) continue; if (c.gun < -0.75) { c.gun = rnd(1.8, 3.2); continue; } if ((c.sh = (c.sh || 0) - dt) > 0) continue; c.sh = 0.13;
-      const hit = Math.random() < (0.55 - d * 0.007) * (1 - Math.min(sp / 75, 0.45)), s = Math.sin(c.yaw), q = Math.cos(c.yaw), a = [c.x + q * 0.95 + s * 0.4, this.y(c) + 1.15, c.z - s * 0.95 + q * 0.4], m = hit ? 0.5 : 2, e = [p.x + rnd(-m, m), p.y + rnd(0.4, 1.2), p.z + rnd(-m, m)]; this.tracer(COPS, a, e); this.audio.sfx(d < 25 ? 'shotc' : 'shotf'); if (!hit) { if (Math.random() < 0.5) this.sparks(e[0], p.y + 0.05, e[2], 1); continue; }
-      const k = c.elite ? 1.4 : 1; if (p.foot) this.foot.shot(0.035 * k); else { G.health = clamp(G.health - 0.014 * k * p.mul.armor * (G.cur?.m.type === 'chase' ? 0.6 : 1), 0, 1); G.heal = 0; this.sparks(...e, 2); this.crash.graze(e[0], e[2]); this.audio.sfx('ping'); } }
+      const hit = Math.random() < (0.55 - d * 0.007) * (1 - Math.min(sp / 75, 0.45)), s = Math.sin(c.yaw), q = Math.cos(c.yaw), a = [c.x + q * 0.95 + s * 0.4, this.y(c) + 1.15, c.z - s * 0.95 + q * 0.4], m = hit ? 0.5 : 2, e = [p.x + rnd(-m, m), p.y + rnd(0.4, 1.2), p.z + rnd(-m, m)]; this.tracer(COPS, a, e); this.fx.flash(...a, this.time, 0.5, 0.4, [1, 0.6, 0.25]); this.audio.gun('pistol', this.side(c, { far: clamp(d / 55, 0.15, 1), g: 0.55 })); if (!hit) { if (Math.random() < 0.5) this.sparks(e[0], p.y + 0.05, e[2], 2); if (Math.random() < 0.35) this.audio.sfx('whiz'); continue; }
+      const k = c.elite ? 1.4 : 1; this.struck(c); if (p.foot) this.foot.shot(0.035 * k); else { G.health = clamp(G.health - 0.014 * k * p.mul.armor * (G.cur?.m.type === 'chase' ? 0.6 : 1), 0, 1); G.heal = 0; this.sparks(...e, 2); this.crash.graze(e[0], e[2]); this.audio.sfx('ping'); } }
   }
-  /** 每幀；i：{ fire 扳機, rocket 飛彈 } */
+  /** 每幀；i：{ fire 扳機, aim 瞄準 } */
   step(dt, time, i) {
-    this.time = time; const p = this.pl; this.cd -= dt; this.rk = Math.max(0, this.rk - dt); this.kick = Math.max(0, this.kick - dt * 9); this.shown = Math.max(0, this.shown - dt); this.heat = Math.max(0, this.heat - dt * (this.jam ? 0.42 : i.fire ? 0.06 : 0.35)); if (this.jam && this.heat < 0.05) this.jam = false;
-    if ((this.lt -= dt) <= 0 || this.target?.wreck) { this.lt = 0.12; this.lock(); } const t = this.target, on = !!p.foot, show = !on && (this.hot || this.shown > 0); this.up = clamp(this.up + (show ? dt : -dt) * 4, 0, 1);
-    const want = t ? Math.atan2(t.x - p.x, t.z - p.z) : p.yaw; this.yaw = on ? p.yaw : wrap(this.yaw + clamp(wrap(want - this.yaw), -dt * 11, dt * 11)); const ok = on || !t || Math.abs(wrap(want - this.yaw)) < 0.22;
-    if ((i.fire || (this.auto && t)) && ok && !p.hold && !this.jam && this.cd <= 0 && !(this.game.dead > 0) && !(on && this.foot.job) && !this.foot.busy) this.shoot(); if (i.rocket) this.launch(); this.missiles(dt); this.police(dt);
+    this.time = time; this.dt = dt; const p = this.pl, on = !!p.foot, w = this.w, S = this.sp; this.cd -= dt; this.last += dt; this.rk = Math.max(0, this.rk - dt); this.shown = Math.max(0, this.shown - dt); this.heat = Math.max(0, this.heat - dt * (this.jam ? 0.42 : i.fire ? 0.06 : 0.35)); if (this.jam && this.heat < 0.05) this.jam = false; this.bloom *= Math.exp(-dt * 6); this.punch *= Math.exp(-dt * 11); this.hurt = Math.max(0, this.hurt - dt * 2.6); this.hm = Math.max(0, this.hm - dt); for (const k in S) S[k].step(dt);
+    if ((this.lt -= dt) <= 0 || this.target?.wreck) { this.lt = 0.12; this.lock(); } const t = this.target, show = !on && (this.hot || this.shown > 0); this.up = clamp(this.up + (show ? dt : -dt) * 4, 0, 1);
+    // 步行：拿出、收起、換槍、換彈
+    const free = on && !this.foot.film && !this.foot.job && !p.hold; if (free && i.aim) this.shown = Math.max(this.shown, 2); const hold = free && this.next < 0 && (this.hot || this.shown > 0); this.out = clamp(this.out + (hold ? dt / 0.22 : -dt / 0.16), 0, 1); if (this.next >= 0 && (this.out <= 0 || !on)) { this.fi = this.next; this.next = -1; this.cd = 0.1; this.bloom = 0; this.last = 9; } if (this.rl > 0) { if (!on) this.rl = 0; else if ((this.rl -= dt) <= 0) { this.rl = 0; this.ammo[this.fi] = FOOT[this.fi].mag; } }
+    this.ads += ((free && i.aim && this.rl <= 0 && this.out > 0.9 ? 1 : 0) - this.ads) * (1 - Math.exp(-dt * 16)); this.foot.zoom = 1 - this.ads * (1 - FOOT[this.fi].aim / 82); if (on && !this.ammo[this.fi] && this.rl <= 0 && this.last > 0.35 && this.next < 0) this.reload();
+    // 砲塔：有鎖定就追著打，沒有就朝鏡頭看的方向
+    const f = this.f.set(0, 0, -1).applyQuaternion(this.E.cam.quaternion), want = t ? Math.atan2(t.x - p.x, t.z - p.z) : Math.atan2(f.x, f.z), wp = t ? Math.atan2(this.y(t) - p.y - 0.8, hyp(t.x - p.x, t.z - p.z)) : clamp(f.y + 0.1, -0.05, 0.3); this.yaw = on ? p.yaw : wrap(this.yaw + clamp(wrap(want - this.yaw), -dt * 11, dt * 11)); this.pit += (wp - this.pit) * Math.min(1, dt * 12);
+    const aimed = on || Math.abs(wrap(want - this.yaw)) < 0.22, fire = i.fire || (this.auto && t), able = aimed && !p.hold && this.cd <= 0 && !(this.game.dead > 0) && !this.foot.busy && (on ? free : !this.jam);
+    if (fire && on) this.shown = Math.max(this.shown, 6); if (fire && able) { if (!on) this.shoot(); else if (this.next < 0 && this.out >= 1) { if (this.ammo[this.fi] <= 0) { if (!this.held) this.audio.sfx('dry'); this.reload(); } else if (this.rl <= 0 && (!w.hold || !this.held || this.last > w.hold)) this.shoot(); } } this.held = !!fire;
+    this.missiles(dt); this.police(dt); for (const m of this.marks) m.t += dt; for (const n of this.nums) n.t += dt;
+    const hp = on ? this.foot.hp : this.game.health; this.low = clamp((0.36 - hp) / 0.3, 0, 1); if (this.low > 0 && !(this.game.dead > 0) && (this.beat -= dt) <= 0) { this.beat = 1.05 - 0.35 * this.low; this.audio.sfx('heart'); } this.E.U.uHurt.value.set(this.hurt, this.game.dead > 0 ? 0.6 : this.low);
   }
-  /** 給實例表：砲塔與手槍 */
+  /** 鏡頭後座力與震動：在攝影機擺好之後疊上去 */
+  camera(C, dt) {
+    const S = this.sp, on = !!this.pl.foot, a = this.punch; if (on) { C.rotateX(S.cp.x); C.rotateY(S.cy.x); C.fov += (FOOT[this.fi].aim - C.fov) * ease(this.ads); const y = this.pl.yaw, e = this.foot.e; if (this.oy !== undefined) { S.sx.v += clamp(wrap(y - this.oy), -0.3, 0.3) * 7; S.sy.v += clamp(e - this.oe, -0.3, 0.3) * 7; } this.oy = y; this.oe = e; } else this.oy = undefined;
+    if (a > 0.01) { C.rotateZ(Math.sin(this.time * 83) * a * 0.012); C.position.y += Math.sin(this.time * 97) * a * (on ? 0.006 : 0.03); C.position.x += Math.sin(this.time * 71) * a * (on ? 0.004 : 0.025); }
+  }
+  /** 第一人稱的槍與雙手；put(矩陣, 上一幀矩陣, 顏色, 種類, 數值, 旗標) 回傳實例列 */
+  view(put, cut) {
+    for (const k in this.E.guns) for (const n of ['body', 'slide', 'mag', 'hand']) this.E.guns[k][n].m.visible = false; this.seen = false; if (!this.pl.foot || this.foot.film || this.out <= 0.01) { this.pv = {}; return; }
+    const w = FOOT[this.fi], g = this.E.gun(w.id), I = g.info, S = this.sp, C = this.E.cam, a = ease(this.ads), dn = 1 - ease(this.out), b = this.foot.bob * (1 - 0.85 * a), ph = this.foot.phase * Math.PI, br = Math.sin(this.time * 1.7) * 0.0022 * (1 - a * 0.8), r = this.rl > 0 ? 1 - this.rl / w.reload : 0, tilt = this.rl > 0 ? ease(r / 0.18) * ease((1 - r) / 0.18) : 0, run = clamp((this.pl.speed - 4.6) / 2.4, 0, 1) * (1 - a) * (this.last > 0.6 && !this.rl ? 1 : 0); this.run = (this.run || 0) + (run - (this.run || 0)) * Math.min(1, (this.dt || 0.016) * 9);
+    const R = this.run, pos = this.v.set(w.at[0] * (1 - a) + Math.sin(ph) * 0.011 * b + S.sx.x * 0.12 * (1 - a) + 0.03 * tilt + 0.05 * R, w.at[1] * (1 - a) - w.sight / 100 * a - Math.abs(Math.cos(ph)) * 0.012 * b + br - 0.3 * dn - S.sy.x * 0.1 * (1 - a) + 0.015 * tilt - 0.03 * R, w.at[2] - 0.03 * a + S.z.x * (1 - 0.35 * a) - 0.05 * dn);
+    this.eu.set(-(S.p.x * (1 - 0.7 * a) + 0.28 * tilt - 0.9 * dn - 0.32 * R - S.sy.x * 0.5 * (1 - a)), S.sx.x * 0.5 * (1 - a) + 0.02 * (1 - a) + 0.22 * tilt + 0.5 * R, S.r.x + 0.42 * tilt * (w.id === 'shotgun' ? -1 : 1) + S.sx.x * 0.5 * (1 - a) - 0.12 * R, 'YXZ'); this.L.compose(pos, this.q.setFromEuler(this.eu), this.one); const e = C.matrixWorld.elements; this.M.set(-e[0], e[4], -e[8], e[12], -e[1], e[5], -e[9], e[13], -e[2], e[6], -e[10], e[14], 0, 0, 0, 1).multiply(this.L); this.seen = true;
+    // 零件：滑套後退、泵動、彈匣抽換、左手跟著動
+    const empty = !this.ammo[this.fi] && !I.pump, T = this.last / Math.min(w.cd, 0.16), pump = I.pump ? ease((this.last - 0.24) / 0.14) * ease((0.66 - this.last) / 0.2) : 0, rack = r > 0.8 ? ease((r - 0.8) / 0.07) * ease((0.98 - r) / 0.08) : 0, sl = I.pump ? Math.max(pump, this.rl > 0 ? ease(Math.sin(r * 15.7) * 1.2) * tilt : 0) : empty && r < 0.88 ? 1 : Math.max(T < 1 ? Math.sin(T * Math.PI) : 0, rack), mg = this.rl > 0 && !I.pump ? ease((r - 0.1) / 0.18) * (1 - ease((r - 0.48) / 0.2)) : 0, gone = r > 0.26 && r < 0.5;
+    const off = { body: [0, 0, 0], slide: [0, 0, -I.slide * sl], mag: gone ? [0, -9, 0] : [0.02 * mg, -0.3 * mg, -0.06 * mg], hand: I.pump ? [0, 0, -I.slide * sl] : w.id === 'pistol' ? [0.09 * mg, -0.26 * mg, -0.05 * mg] : [0.06 * mg, -0.2 * mg, -0.12 * mg] }, col = w.col;
+    for (const n in off) { const m = this.P.copy(this.M).multiply(this.L.makeTranslation(...off[n])).elements, B = new Float32Array([m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14]]), o = this.pv[n]; const q = g[n]; q.id.array[0] = put(B, !cut && o && this.pv.w === w.id ? o : B, col, 40, this.ammo[this.fi] + (this.ammo[this.fi] / w.mag) * 0.9, 0); q.id.needsUpdate = true; q.m.visible = true; this.pv[n] = B; } this.pv.w = w.id;
+  }
+  /** 給實例表：車頂砲塔 */
   items() {
-    const p = this.pl, out = []; if (p.foot) { if (!this.foot.film && (this.hot || this.shown > 0)) { const C = this.E.cam, e = C.matrixWorld.elements, k = this.kick; this.v.set(0.17, -0.17, -0.42 + 0.05 * k).applyQuaternion(C.quaternion).add(C.position); out.push({ k: 'gun', t: PISTOL, x: this.v.x, y: this.v.y, z: this.v.z, R: [-e[0], e[4], -e[8], -e[1], e[5], -e[9], -e[2], e[6], -e[10]], yaw: 0, col: [0.02, 0.7, 0.85], brake: 0, d: -0.5 }); } }
-    else if (this.up > 0.02) { const [h, z] = this.mount(p.kind), s = Math.sin(p.yaw), c = Math.cos(p.yaw), l = h - 0.3 * (1 - this.up); out.push({ k: 'tur', t: TURRET, x: p.x + s * z * Math.cos(p.pitch) + s * h * p.pitch, y: p.y + l - z * Math.sin(p.pitch), z: p.z + c * z * Math.cos(p.pitch) + c * h * p.pitch, yaw: this.yaw, pitch: 0, roll: 0, col: [0.9, 0.02, 0.05], brake: 0, d: -0.5 }); }
+    const p = this.pl, out = []; if (!p.foot && this.up > 0.02) { const [h, z] = this.mount(p.kind), s = Math.sin(p.yaw), c = Math.cos(p.yaw), l = h - 0.36 * (1 - this.up), k = this.last < 0.07 ? -0.03 : 0; out.push({ k: 'tur', t: TURRET, x: p.x + s * z * Math.cos(p.pitch) + s * h * p.pitch + Math.sin(this.yaw) * k, y: p.y + l - z * Math.sin(p.pitch), z: p.z + c * z * Math.cos(p.pitch) + c * h * p.pitch + Math.cos(this.yaw) * k, yaw: this.yaw, pitch: -this.pit, roll: 0, col: this.w.col, brake: 0, d: -0.5 }); }
     return out;
   }
   hud(cam) {
-    const p = this.pl, on = !!p.foot, live = !on && (this.hot || this.shown > 0), t = this.target, k = $('lk'), w = $('wpn'); if (w.hidden === live) w.hidden = !live; if (live) { $('wg').style.width = this.heat * 100 + '%'; w.classList.toggle('jam', this.jam); $('wr').style.width = (1 - this.rk / RELOAD) * 100 + '%'; if (this.touch) { $('ta').style.setProperty('--f', this.heat * 100 + '%'); $('tm').style.setProperty('--f', (1 - this.rk / RELOAD) * 100 + '%'); } }
-    if (this.live !== (this.hot || this.shown > 0)) document.body.classList.toggle('armed', this.live = this.hot || this.shown > 0); let vis = false;
-    if (t && !t.wreck) { const v = this.v.set(t.x, this.y(t) + 0.8, t.z).applyMatrix4(cam.matrixWorldInverse), z = -v.z; if (z > 1) { v.applyMatrix4(cam.projectionMatrix); if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1) { vis = true; const s = clamp(2.7 * innerHeight / (2 * Math.tan(cam.fov * Math.PI / 360) * z), 26, innerHeight * 0.4); k.style.transform = `translate(${Math.round((v.x + 1) / 2 * innerWidth - s / 2)}px,${Math.round((1 - v.y) / 2 * innerHeight - s / 2)}px)`; k.style.width = k.style.height = Math.round(s) + 'px'; $('lh').style.width = this.crash.life(t) * 100 + '%'; } } } if (k.hidden === vis) k.hidden = !vis;
+    const p = this.pl, on = !!p.foot, live = this.hot || this.shown > 0, t = this.target, k = $('lk'), w = $('wpn'), W = innerWidth, H = innerHeight, set = (e, h) => { if (e.hidden !== h) e.hidden = h; }, proj = (x, y, z) => { const v = this.v.set(x, y, z).applyMatrix4(cam.matrixWorldInverse), d = -v.z; if (d < 0.3) return null; v.applyMatrix4(cam.projectionMatrix); return Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H, d] : null; };
+    set(w, on || !live); if (!on && live) { if (this.wn !== this.ci) $('wn').textContent = CAR[this.wn = this.ci].name; $('wg').style.width = this.heat * 100 + '%'; w.classList.toggle('jam', this.jam); $('wr').style.width = (1 - this.rk / RELOAD) * 100 + '%'; if (this.touch) { $('ta').style.setProperty('--f', this.heat * 100 + '%'); $('tm').style.setProperty('--f', (1 - this.rk / RELOAD) * 100 + '%'); } }
+    if (this.live !== live) document.body.classList.toggle('armed', this.live = live); const box = on && live && !this.foot.film; set($('gun'), !box); $('foot').classList.toggle('gunup', box);
+    if (box) { const g = FOOT[this.fi], key = `${this.fi} ${this.ammo[this.fi]} ${this.rl > 0}`; if (this.gk !== key) { this.gk = key; $('gn').textContent = g.name; $('gt').textContent = this.rl > 0 ? '換彈中' : g.type; $('ga').textContent = this.ammo[this.fi]; $('gm').textContent = g.mag; $('gun').classList.toggle('dry', this.ammo[this.fi] <= g.mag * 0.25); this.gs.forEach((e, i) => e.classList.toggle('on', i === this.fi)); } if (this.touch) $('ta').style.setProperty('--f', (1 - this.ammo[this.fi] / g.mag) * 100 + '%'); }
+    // 準星隨散布張開；開瞄具時淡出
+    if (box) { const g = FOOT[this.fi], q = (g.spread + this.bloom + clamp(p.speed / 7.4, 0, 1) * 0.006) / Math.tan(cam.fov * Math.PI / 360) * H / 2, x = $('xr'); x.style.setProperty('--g', Math.round(5 + q) + 'px'); x.style.opacity = clamp(1 - this.ads * 1.4 - (this.run || 0) - (this.rl > 0 ? 0.7 : 0), 0, 1); x.classList.toggle('ring', g.n > 1); }
+    let at = null; if (t && !t.wreck) { at = proj(t.x, this.y(t) + 0.8, t.z); if (at) { const s = clamp(2.7 * H / (2 * Math.tan(cam.fov * Math.PI / 360) * at[2]), 26, H * 0.4); k.style.transform = `translate(${Math.round(at[0] - s / 2)}px,${Math.round(at[1] - s / 2)}px)`; k.style.width = k.style.height = Math.round(s) + 'px'; $('lh').style.width = this.crash.life(t) * 100 + '%'; } } set(k, !at);
+    const h = $('hm'); set(h, this.hm <= 0); if (this.hm > 0) { const q = on ? [W / 2, H / 2] : at || this.ha || [W / 2, H / 2]; if (at) this.ha = at; h.style.transform = `translate(${Math.round(q[0])}px,${Math.round(q[1])}px) scale(${(this.hk ? 1.5 : 1) * (1 + this.hm * 1.4)})`; h.className = this.hk ? 'dead' : this.hc ? 'crit' : ''; }
+    for (const n of this.nums) { const q = n.t < 0.85 ? proj(...n.p) : null; if (!q) { if (n.on) { n.on = false; n.e.style.opacity = 0; } continue; } n.on = true; const u = n.t / 0.85; n.e.style.opacity = u < 0.6 ? 1 : (1 - u) / 0.4; n.e.style.transform = `translate(${Math.round(q[0] + n.j + 22)}px,${Math.round(q[1] - 18 - 46 * (1 - (1 - u) ** 3))}px) scale(${1 + Math.max(0, 0.12 - n.t) * 5})`; }
+    const f = this.f.set(0, 0, -1).applyQuaternion(cam.quaternion), y = Math.atan2(f.x, f.z); for (const m of this.marks) { const o = m.c && m.t < 1.6 ? Math.min(1, (1.6 - m.t) / 0.6) : 0; if (o || m.on) { m.e.style.opacity = o; m.on = o > 0; if (o) m.e.style.transform = `rotate(${(-wrap(Math.atan2(m.c.x - p.x, m.c.z - p.z) - y) * 57.296).toFixed(1)}deg)`; } }
   }
 }

@@ -89,6 +89,7 @@ const SFX = {
   explode: [[0, 31, 1.5, { type: 'sine', g: 0.95, to: 0.42, atk: 0.004 }], [0.02, 38, 0.8, { type: 'sawtooth', g: 0.3, cut: 420, to: 0.5 }]], boom: [[0, 29, 1.2, { type: 'sine', g: 0.4, to: 0.5 }]],
   ring: [0, 1.15].flatMap((d) => [[d, 81, 0.13, { type: 'square', g: 0.07, cut: 3200 }], [d + 0.16, 88, 0.13, { type: 'square', g: 0.07, cut: 3200 }], [d + 0.32, 81, 0.13, { type: 'square', g: 0.07, cut: 3200 }], [d + 0.48, 88, 0.26, { type: 'square', g: 0.07, cut: 3200, rev: 0.3 }]]),
   talk: [[0, 67, 0.04, { type: 'triangle', g: 0.09 }]], sms: [[0, 79, 0.08, { type: 'triangle', g: 0.2 }], [0.1, 86, 0.2, { type: 'triangle', g: 0.2, rev: 0.3 }]],
+  swap: [[0, 74, 0.04, { type: 'square', g: 0.05, cut: 2600, to: 0.8 }], [0.09, 67, 0.05, { type: 'square', g: 0.06, cut: 2200, to: 0.7 }]], dry: [[0, 86, 0.03, { type: 'square', g: 0.06, cut: 3200, to: 0.6 }]], whiz: [], hurt: [[0, 36, 0.16, { type: 'sine', g: 0.4, to: 0.5 }]], heart: [[0, 33, 0.13, { type: 'sine', g: 0.42, to: 0.6 }], [0.19, 31, 0.15, { type: 'sine', g: 0.3, to: 0.6 }]], tick: [[0, 100, 0.035, { type: 'triangle', g: 0.07, to: 0.7 }]], crit: [[0, 96, 0.05, { type: 'square', g: 0.05, cut: 5000, to: 1.3 }], [0.03, 103, 0.08, { type: 'triangle', g: 0.08, to: 0.8 }]], kill: [[0, 84, 0.07, { type: 'square', g: 0.06, cut: 3600 }], [0.07, 91, 0.16, { type: 'triangle', g: 0.13, to: 0.9 }]], rail: [[0, 88, 0.42, { type: 'sawtooth', g: 0.12, cut: 7000, to: 0.12, rev: 0.4 }], [0, 30, 0.35, { type: 'sine', g: 0.5, to: 0.5 }]],
   shot: [[0, 40, 0.05, { type: 'square', g: 0.07, cut: 900, to: 0.5 }]], shotc: [[0, 45, 0.04, { type: 'square', g: 0.05, cut: 1100, to: 0.6 }]], shotf: [], jam: [[0, 81, 0.09, { type: 'square', g: 0.07, cut: 3000, to: 0.6 }]], ping: [[0, 98, 0.05, { type: 'triangle', g: 0.06, to: 0.8 }]], missile: [[0, 38, 0.5, { type: 'sawtooth', g: 0.12, cut: 900, to: 2.4 }]],
   step: [[0, 33, 0.05, { type: 'sine', g: 0.16, to: 0.7 }]], door: [[0, 40, 0.12, { type: 'triangle', g: 0.4, to: 0.6 }], [0.05, 52, 0.06, { type: 'square', g: 0.07, cut: 1200 }]],
   hack: [[0, 86, 0.05, { type: 'square', g: 0.06, cut: 5000 }], [0.07, 91, 0.05, { type: 'square', g: 0.06, cut: 5000 }], [0.14, 98, 0.1, { type: 'square', g: 0.06, cut: 6000 }]],
@@ -97,6 +98,7 @@ const SFX = {
 };
 const SFX_HIT = {
   part: { type: 'bandpass', f: 1700, f2: 600, q: 0.8, g: 0.34, len: 0.26 }, scrap: { type: 'bandpass', f: 2400, q: 1.2, g: 0.16, len: 0.1 }, explode: { type: 'lowpass', f: 2600, f2: 90, g: 1, len: 1.7, rev: 0.5 }, boom: { type: 'lowpass', f: 420, f2: 80, g: 0.45, len: 1.4, rev: 0.5 },
+  whiz: { type: 'bandpass', f: 5200, f2: 1300, q: 3, g: 0.16, len: 0.17, atk: 0.03 }, hurt: { type: 'lowpass', f: 1500, f2: 200, g: 0.3, len: 0.12 }, rail: { type: 'highpass', f: 3500, q: 0.8, g: 0.22, len: 0.3, rev: 0.4 }, swap: { type: 'bandpass', f: 2400, q: 1.5, g: 0.09, len: 0.05 },
   shot: { type: 'bandpass', f: 1500, f2: 420, q: 0.7, g: 0.26, len: 0.09 }, shotc: { type: 'bandpass', f: 1100, f2: 350, q: 0.7, g: 0.3, len: 0.12 }, shotf: { type: 'lowpass', f: 900, f2: 250, g: 0.16, len: 0.14, rev: 0.3 }, missile: { type: 'bandpass', f: 500, f2: 3200, q: 0.8, g: 0.4, len: 0.6 },
   start: { type: 'bandpass', f: 400, f2: 5000, q: 1, g: 0.14, len: 0.4, rise: true }, busted: { type: 'lowpass', f: 420, g: 0.7, len: 0.5 }, heat: { type: 'bandpass', f: 1200, q: 1, g: 0.08, len: 0.1 },
   nearmiss: { type: 'bandpass', f: 2600, f2: 420, q: 1.6, g: 0.42, len: 0.34, atk: 0.06 }, complete: { f: 6000, g: 0.09, len: 0.7, rev: 0.4 }, fail: { type: 'lowpass', f: 300, g: 0.3, len: 0.35 },
@@ -105,6 +107,7 @@ const SFX_HIT = {
 /** 用 <audio> 試讀，回傳秒數；0 = 無法播放。 */
 const probe = (f) => new Promise((ok) => { const u = URL.createObjectURL(f), e = document.createElement('audio'); let done = false; const end = (v) => { if (done) return; done = true; clearTimeout(to); e.removeAttribute('src'); URL.revokeObjectURL(u); ok(v); }, to = setTimeout(() => end(0), 12000); e.preload = 'metadata'; e.onloadedmetadata = () => end(Number.isFinite(e.duration) && e.duration > 0 ? e.duration : 1e-3); e.onerror = () => end(0); e.src = u; });
 
+const SHOT = { pistol: 0.8, smg: 0.62, shotgun: 1, rifle: 0.9, mg: 0.7 }, GUNS = [...Object.keys(SHOT), 'rel1', 'rel2', 'pump']; // 槍聲音量、要載入的檔案
 const LOOP = { rain: 14, siren: 12.17154195011338 }; // 循環長度（秒）
 
 export class Audio {
@@ -138,7 +141,7 @@ export class Audio {
     this.bed = { rain: loop(nb, [['highpass', 500, 0.3], ['lowpass', 2600, 0.3], ['lowpass', 5200, 0.3]], 0, this.rainBus), roof: loop(pb, [['lowpass', 1500, 0.4]], 0, this.rainBus), hum: loop(nb, [['lowpass', 120, 0.7]], 0.12), wind: loop(nb, [['bandpass', 480, 0.5]], 0), spray: loop(nb, [['bandpass', 2600, 0.6]], 0, this.rainBus), skid: loop(nb, [['bandpass', 900, 5]], 0), skid2: loop(nb, [['bandpass', 1650, 7]], 0), nitro: loop(nb, [['bandpass', 700, 0.8]], 0), intake: loop(nb, [['bandpass', 320, 1.2]], 0) };
     // 實錄素材（CC0，見 snd/README.md）：載到就換掉合成的雨聲與警笛，載不到照用合成的。檔案頭尾各有 0.15 秒循環餘量，編碼延遲不影響接點
     this.real = {}; const get = (n) => fetch(new URL(`../snd/${n}.mp3`, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => c.decodeAudioData(b)).then((b) => { this.real[n] = b; }).catch(() => {});
-    this.ready = Promise.all([get('rain').then(() => { if (this.real.rain) { this.bed.rec = loop(this.real.rain, [['lowpass', 5000, 0.3]], 0, this.rainBus, LOOP.rain); this.bed.rain.a.setTargetAtTime(0, c.currentTime, 0.3); this.bed.roof.a.setTargetAtTime(0, c.currentTime, 0.3); } }), get('siren')]);
+    this.ready = Promise.all([get('rain').then(() => { if (this.real.rain) { this.bed.rec = loop(this.real.rain, [['lowpass', 5000, 0.3]], 0, this.rainBus, LOOP.rain); this.bed.rain.a.setTargetAtTime(0, c.currentTime, 0.3); this.bed.roof.a.setTargetAtTime(0, c.currentTime, 0.3); } }), get('siren'), ...GUNS.map(get)]);
     this.engine(G); this.t0 = this.ut = -1; this.spool = 0; this.gear = 1; this.thr = 0; this.crashT = -1; this.puddle = 0; this.splashT = 0; this.groups = []; this.tune(this.station, c.currentTime + 0.4);
   }
 
@@ -226,6 +229,11 @@ export class Audio {
   sfx(name) { if (!this.on || this.paused || !SFX[name]) return; const t = this.c.currentTime + 0.01, pan = name === 'nearmiss' ? (Math.random() < 0.5 ? -0.6 : 0.6) : 0; for (const [d, m, l, o] of SFX[name]) this.tone(this.fx, t + d, hz(m), l, pan ? { ...o, pan } : o); if (SFX_HIT[name]) this.hit(this.fx, t, pan ? { ...SFX_HIT[name], pan } : SFX_HIT[name]); }
   mute(b) { // 淡出後連同整個音訊引擎一起休眠；恢復時音樂從原處接續
     b = !!b; if (this.paused === b) return; this.paused = b; if (!this.on) return; this.sync(); const c = this.c, g = this.gate.gain; g.cancelScheduledValues(c.currentTime); if (b) { g.setTargetAtTime(0, c.currentTime, 0.04); clearTimeout(this.sl); this.sl = setTimeout(() => { if (this.paused && c.state === 'running') c.suspend?.().catch?.(() => {}); }, 280); } else { clearTimeout(this.sl); if (c.state !== 'running') c.resume?.().catch?.(() => {}); g.setTargetAtTime(1, c.currentTime, 0.06); } }
+
+  /** 槍聲與換彈（實錄，CC0）。o：g 音量、pan 左右、far 0..1 遠近；沒載到就用合成的 */
+  gun(name, { g = 1, pan = 0, far = 0 } = {}) {
+    if (!this.on || this.paused) return; const B = this.real[name]; if (!B) return name in SHOT ? this.sfx(far > 0.45 ? 'shotf' : 'shotc') : this.sfx('swap'); if (this.live > 380) return; const c = this.c, t = c.currentTime + 0.003, s = c.createBufferSource(), b = c.createBiquadFilter(), a = c.createGain(), nodes = [b, a]; s.buffer = B; s.playbackRate.value = name in SHOT ? 0.95 + Math.random() * 0.1 : 1; b.type = 'lowpass'; b.frequency.value = 18000 * Math.pow(0.05, far); a.gain.value = g * (1 - 0.72 * far) * (SHOT[name] ?? 0.8); s.connect(b); b.connect(a); this.route(this.fx, a, { pan, rev: name in SHOT ? 0.16 + 0.3 * far : 0 }, nodes); s.start(t); this.own(this.fx, s, nodes, t + B.duration / s.playbackRate.value + 0.05);
+  }
 
   /** 警笛：level 0..1（距離）、pan -1..1，可每幀呼叫。單一音高滑動：遠處是長鳴（慢升慢降），貼近時換成急促的短鳴。第一次用到才建立，安靜兩秒後釋放。 */
   siren(level, pan = 0) {
