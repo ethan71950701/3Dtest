@@ -63,7 +63,7 @@ export function buildCity(atlas, seed = 2088) {
   let grp = 0; // 同一件街道家具共用一個編號：碰到高架或引道時整件拿掉；0 表示逐塊判斷，-1 表示不檢查
   const add = (x, y, z, hx, hy, hz, mat, o = {}) => {
     const c = o.col || [0.1, 0.1, 0.11];
-    const p = { x, y, z, hx, hy, hz, mat, seed: o.seed ?? R(), yaw: o.yaw || 0, type: o.cyl ? 1 : o.slope ? 4 + o.slope : 0, grp, prm: o.prm || 0, r: c[0], g: c[1], b: c[2], em: o.em || 0, rt: o.rt !== false };
+    const p = { x, y, z, hx, hy, hz, mat, seed: o.seed ?? R(), yaw: o.yaw || 0, type: o.cyl ? 1 : o.slope ? 4 + o.slope : 0, grp, prm: o.prm || 0, r: c[0], g: c[1], b: c[2], em: o.em || 0, rt: o.rt !== false && (y < 45 || !!o.em || Math.max(hx, hy, hz) > 1.7) }; // 45 公尺以上的小零件不進光追，從街上看不出差別
     prims.push(p);
     return p;
   };
