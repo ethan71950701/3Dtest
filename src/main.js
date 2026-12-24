@@ -103,7 +103,7 @@ function instances() {
   M.forEach((m, i) => { m.g.instanceCount = cnt[i]; m.m.visible = cnt[i] > 0; m.id.needsUpdate = true; }); E.instTex.needsUpdate = true; U.uRtN.value = rtN;
   // 車頭燈：玩家 + 最近的車流
   let n = 0; const spot = (x, y, z, yaw, off, pw, pitch = 0) => { const s = Math.sin(yaw), c = Math.cos(yaw); U.uSpP.value[n].set(x + s * off, y + 0.62, z + c * off, pw); const dy = -0.055 - pitch; U.uSpD.value[n].set(s, dy, c, 0.86).normalize(); const q = Math.hypot(s, dy, c); U.uSpD.value[n].set(s / q, dy / q, c / q, 0.87); n++; }; spot(pl.x, pl.y, pl.z, pl.yaw, 2.5, 230, pl.pitch); for (const it of items) { if (n >= 5 || it.d > 90) break; if (HL[it.t] && it.brake >= 0) spot(it.x, it.y, it.z, it.yaw, HL[it.t], 70); } U.uSpN.value = n; U.uUnder.value.set(pl.x, 0.2, pl.z, 1); U.uUnderC.value.set(...L[2], 0.9);
-  { const near = cops.filter((c) => c.siren).map((c) => [Math.hypot(c.x - cx, c.z - cz), c]).sort((a, b) => a[0] - b[0]); for (let i = 0; i < 2; i++) { const c = near[i]?.[1], w = 0.5 + 0.5 * Math.sin(time * 9.4248), r = w * w, b = (1 - w) ** 2; if (c) U.uSir.value[i].set(c.x, (c.y ?? 0) + 1.9, c.z, 1); U.uSirC.value[i].set(0.05 + r, 0.03 + b * 0.16, 0.05 + b, c && near[i][0] < 120 ? 34 : 0); } }
+  { const near = cops.filter((c) => c.siren).map((c) => [Math.hypot(c.x - cx, c.z - cz), c]).sort((a, b) => a[0] - b[0]); const s0 = near[0], cr = E.cam.matrixWorld.elements; audio.siren(playing && s0 ? clamp(1 - s0[0] / 150, 0, 1) : 0, s0 ? ((s0[1].x - cx) * cr[0] + (s0[1].z - cz) * cr[2]) / Math.max(s0[0], 6) : 0); for (let i = 0; i < 2; i++) { const c = near[i]?.[1], w = 0.5 + 0.5 * Math.sin(time * 9.4248), r = w * w, b = (1 - w) ** 2; if (c) U.uSir.value[i].set(c.x, (c.y ?? 0) + 1.9, c.z, 1); U.uSirC.value[i].set(0.05 + r, 0.03 + b * 0.16, 0.05 + b, c && near[i][0] < 120 ? 34 : 0); } }
 }
 
 // ---------- 攝影機 ----------
@@ -134,7 +134,7 @@ function adapt(ms, tq = E.tq) {
 api.adapt = adapt;
 function draw(dt) { E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); E.U.uSpeed.value = playing && camMode < 2 && !ui.photo ? pl.boosting : 0; E.U.uHit.value = pl.hit; E.render({ time, dt, cut: c0 || cut }); cut = false; }
 function loop(t) { requestAnimationFrame(loop); if (paused || api.manual) return; const raw = last ? t - last : 16; last = t; const dt = clamp(raw / 1000, 0.001, 0.05); ui.poll();
-  if (ui.frozen) { if (ui.photo || still-- > 0) draw(dt); audio.update(Object.assign(Object.create(pl), { speed: 0, slip: 0, throttle: 0, rpm: 0, boosting: 0 }), E.U.uRain.value, false); return; } // 選單與拍照時世界暫停；選單只重畫幾十幀讓畫面收斂
-  sim(dt); draw(dt); if (playing) { ui.frame(raw / 1000); audio.update(pl, E.U.uRain.value, !auto); } adapt(raw); }
+  if (ui.frozen) { audio.siren(0); if (ui.photo || still-- > 0) draw(dt); audio.update(Object.assign(Object.create(pl), { speed: 0, slip: 0, throttle: 0, rpm: 0, boosting: 0 }), E.U.uRain.value, false); return; } // 選單與拍照時世界暫停；選單只重畫幾十幀讓畫面收斂
+  sim(dt); draw(dt); if (playing) { ui.frame(raw / 1000); audio.update(pl, E.U.uRain.value, !auto, E.U.uWet.value); } adapt(raw); }
 $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); paused = true; toast('顯示卡中斷了連線，請重新整理頁面並改用較低品質', 1e9); });
 boot();
