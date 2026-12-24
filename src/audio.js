@@ -105,9 +105,11 @@ const SFX_HIT = {
 /** 用 <audio> 試讀，回傳秒數；0 = 無法播放。 */
 const probe = (f) => new Promise((ok) => { const u = URL.createObjectURL(f), e = document.createElement('audio'); let done = false; const end = (v) => { if (done) return; done = true; clearTimeout(to); e.removeAttribute('src'); URL.revokeObjectURL(u); ok(v); }, to = setTimeout(() => end(0), 12000); e.preload = 'metadata'; e.onloadedmetadata = () => end(Number.isFinite(e.duration) && e.duration > 0 ? e.duration : 1e-3); e.onerror = () => end(0); e.src = u; });
 
+const LOOP = { rain: 14, siren: 12.17154195011338 }; // 循環長度（秒）
+
 export class Audio {
   constructor() {
-    this.on = false; this.paused = false; this.station = 0; this.lastStation = 0; this.live = 0; this.vol = { master: 0.8, music: 0.8, sfx: 0.8 };
+    this.on = false; this.paused = false; this.station = 0; this.lastStation = 0; this.live = 0; this.vol = { master: 0.8, music: 0.8, sfx: 0.8, rain: 0.5 };
     this.stations = [{ name: '夜行者 88.8', desc: '暗黑合成波・高速公路專用' }, { name: '雨窗頻率 74.0', desc: '低傳真電鋼琴與雨聲' }, { name: '鏽蝕工廠 131', desc: '工業鐵克諾・重低音' }, { name: '紅燈籠 108', desc: '五聲音階合成器流行' }, { name: '我的音樂', desc: '播放這台裝置上的音訊檔', local: true }, { name: '關閉', desc: '只聽引擎與雨聲' }];
     this.tracks = []; this.track = 0; this.shuffle = false; this.onTracks = () => {}; this.el = null; this.cur = null; this.restore();
   }
@@ -124,7 +126,7 @@ export class Audio {
     // 軟限幅：0.75 以下完全線性，之後平滑趨近 0.97，任何輸入都不會超過 1
     const sh = c.createWaveShaper(), cv = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 3, a = Math.abs(x); cv[i] = Math.sign(x) * (a < 0.75 ? a : 0.75 + 0.22 * Math.tanh((a - 0.75) / 0.22)); } sh.curve = cv; sh.connect(c.destination);
     const pre = G(1 / 3, sh), lim = c.createDynamicsCompressor(); lim.threshold.value = -16; lim.knee.value = 10; lim.ratio.value = 6; lim.attack.value = 0.004; lim.release.value = 0.18; lim.connect(pre);
-    this.gate = G(0, lim); this.master = G(this.vol.master, this.gate); this.musicBus = G(this.vol.music * 0.62, this.master); this.sfxBus = G(this.vol.sfx, this.master); if (!this.paused) this.gate.gain.setTargetAtTime(1, c.currentTime, 0.12);
+    this.gate = G(0, lim); this.master = G(this.vol.master, this.gate); this.musicBus = G(this.vol.music * 0.62, this.master); this.sfxBus = G(this.vol.sfx, this.master); this.rainBus = G(this.vol.rain * 2, this.sfxBus); /* 預設 50 = 原始混音 */ if (!this.paused) this.gate.gain.setTargetAtTime(1, c.currentTime, 0.12);
     // 共用素材：白噪音、雨打車頂、殘響
     const sr = c.sampleRate, nb = this.nb = c.createBuffer(1, sr * 3, sr), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const ir = c.createBuffer(2, Math.floor(sr * 1.7), sr); for (let ch = 0; ch < 2; ch++) { const q = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < q.length; i++) { const x = i / q.length; lp += (Math.random() * 2 - 1 - lp) * (0.75 - 0.6 * x); q[i] = lp * (1 - x) ** 2.6 * Math.min(1, i / 200); } }
@@ -132,8 +134,11 @@ export class Audio {
     const v2 = this.verbS = c.createConvolver(); v2.buffer = ir; v2.connect(G(0.4, this.sfxBus));
     this.fx = { out: this.sfxBus, rev: v2, live: new Set() };
     const pb = c.createBuffer(2, sr * 4, sr); for (let i = 0; i < 520; i++) { const ch = pb.getChannelData(i & 1), at = Math.floor(Math.random() * ch.length), f = 380 + Math.random() ** 2 * 2600, g = 0.1 + Math.random() ** 3 * 0.8, L = Math.floor(sr * (0.006 + Math.random() * 0.018)); for (let j = 0; j < L; j++) ch[(at + j) % ch.length] += Math.sin(j / sr * f * 6.283) * g * (1 - j / L) ** 3 * Math.min(1, j / 12); }
-    const loop = (buf, chain, g) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; const a = G(g, this.sfxBus); let q = s; const fl = chain.map(([type, f, Q]) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = Q; q.connect(b); q = b; return b; }); q.connect(a); s.start(0, Math.random() * 2); return { fl, a: a.gain }; };
-    this.bed = { rain: loop(nb, [['highpass', 2400, 0.3], ['lowpass', 9000, 0.3]], 0), roof: loop(pb, [['lowpass', 3200, 0.4]], 0), hum: loop(nb, [['lowpass', 120, 0.7]], 0.12), wind: loop(nb, [['bandpass', 480, 0.5]], 0), spray: loop(nb, [['bandpass', 4200, 0.6]], 0), skid: loop(nb, [['bandpass', 900, 5]], 0), skid2: loop(nb, [['bandpass', 1650, 7]], 0), nitro: loop(nb, [['bandpass', 700, 0.8]], 0), intake: loop(nb, [['bandpass', 320, 1.2]], 0) };
+    const loop = (buf, chain, g, to = this.sfxBus, len = 0) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; if (len) { s.loopStart = 0.12; s.loopEnd = 0.12 + len; } const a = G(g, to); let q = s; const fl = chain.map(([type, f, Q]) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = Q; q.connect(b); q = b; return b; }); q.connect(a); s.start(0, 0.15 + Math.random() * 2); return { fl, a: a.gain }; };
+    this.bed = { rain: loop(nb, [['highpass', 500, 0.3], ['lowpass', 2600, 0.3], ['lowpass', 5200, 0.3]], 0, this.rainBus), roof: loop(pb, [['lowpass', 1500, 0.4]], 0, this.rainBus), hum: loop(nb, [['lowpass', 120, 0.7]], 0.12), wind: loop(nb, [['bandpass', 480, 0.5]], 0), spray: loop(nb, [['bandpass', 2600, 0.6]], 0, this.rainBus), skid: loop(nb, [['bandpass', 900, 5]], 0), skid2: loop(nb, [['bandpass', 1650, 7]], 0), nitro: loop(nb, [['bandpass', 700, 0.8]], 0), intake: loop(nb, [['bandpass', 320, 1.2]], 0) };
+    // 實錄素材（CC0，見 snd/README.md）：載到就換掉合成的雨聲與警笛，載不到照用合成的。檔案頭尾各有 0.15 秒循環餘量，編碼延遲不影響接點
+    this.real = {}; const get = (n) => fetch(new URL(`../snd/${n}.mp3`, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => c.decodeAudioData(b)).then((b) => { this.real[n] = b; }).catch(() => {});
+    this.ready = Promise.all([get('rain').then(() => { if (this.real.rain) { this.bed.rec = loop(this.real.rain, [['lowpass', 5000, 0.3]], 0, this.rainBus, LOOP.rain); this.bed.rain.a.setTargetAtTime(0, c.currentTime, 0.3); this.bed.roof.a.setTargetAtTime(0, c.currentTime, 0.3); } }), get('siren')]);
     this.engine(G); this.t0 = this.ut = -1; this.spool = 0; this.gear = 1; this.thr = 0; this.crashT = -1; this.puddle = 0; this.splashT = 0; this.groups = []; this.tune(this.station, c.currentTime + 0.4);
   }
 
@@ -217,16 +222,25 @@ export class Audio {
   }
 
   // ---------- 控制 ----------
-  setVolume(kind, v) { v = clamp(+v || 0, 0, 1); if (!(kind in this.vol)) return; this.vol[kind] = v; if (this.on) ({ master: this.master, music: this.musicBus, sfx: this.sfxBus })[kind].gain.setTargetAtTime(kind === 'music' ? v * 0.62 * (this.talking ? 0.4 : 1) : v, this.c.currentTime, 0.04); this.level(); }
+  setVolume(kind, v) { v = clamp(+v || 0, 0, 1); if (!(kind in this.vol)) return; this.vol[kind] = v; if (this.on) ({ master: this.master, music: this.musicBus, sfx: this.sfxBus, rain: this.rainBus })[kind].gain.setTargetAtTime(kind === 'rain' ? v * 2 : kind === 'music' ? v * 0.62 * (this.talking ? 0.4 : 1) : v, this.c.currentTime, 0.04); this.level(); }
   sfx(name) { if (!this.on || this.paused || !SFX[name]) return; const t = this.c.currentTime + 0.01, pan = name === 'nearmiss' ? (Math.random() < 0.5 ? -0.6 : 0.6) : 0; for (const [d, m, l, o] of SFX[name]) this.tone(this.fx, t + d, hz(m), l, pan ? { ...o, pan } : o); if (SFX_HIT[name]) this.hit(this.fx, t, pan ? { ...SFX_HIT[name], pan } : SFX_HIT[name]); }
   mute(b) { // 淡出後連同整個音訊引擎一起休眠；恢復時音樂從原處接續
     b = !!b; if (this.paused === b) return; this.paused = b; if (!this.on) return; this.sync(); const c = this.c, g = this.gate.gain; g.cancelScheduledValues(c.currentTime); if (b) { g.setTargetAtTime(0, c.currentTime, 0.04); clearTimeout(this.sl); this.sl = setTimeout(() => { if (this.paused && c.state === 'running') c.suspend?.().catch?.(() => {}); }, 280); } else { clearTimeout(this.sl); if (c.state !== 'running') c.resume?.().catch?.(() => {}); g.setTargetAtTime(1, c.currentTime, 0.06); } }
 
-  /** 警笛：level 0..1（距離）、pan -1..1，可每幀呼叫。第一次用到才建立，安靜兩秒後釋放。 */
+  /** 警笛：level 0..1（距離）、pan -1..1，可每幀呼叫。單一音高滑動：遠處是長鳴（慢升慢降），貼近時換成急促的短鳴。第一次用到才建立，安靜兩秒後釋放。 */
   siren(level, pan = 0) {
     if (!this.on) return; const c = this.c, t = c.currentTime; level = clamp(+level || 0, 0, 1); let s = this.sir;
-    if (!s) { if (level < 0.005) return; const o = c.createOscillator(), o2 = c.createOscillator(), l = c.createOscillator(), lg = c.createGain(), y = c.createOscillator(), yg = c.createGain(), b = c.createBiquadFilter(), a = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(), rv = c.createGain(); o.type = 'sawtooth'; o2.type = 'square'; o.frequency.value = 880; o2.frequency.value = 1108; l.type = 'triangle'; l.frequency.value = 0.42; lg.gain.value = 330; y.type = 'sine'; y.frequency.value = 5.2; yg.gain.value = 26; const o2g = c.createGain(); o2g.gain.value = 0.22; b.type = 'lowpass'; b.Q.value = 0.7; b.frequency.value = 700; a.gain.value = 0; rv.gain.value = 0.5; for (const x of [o, o2]) { lg.connect(x.frequency); yg.connect(x.frequency); } l.connect(lg); y.connect(yg); o.connect(b); o2.connect(o2g); o2g.connect(b); b.connect(a); a.connect(p); p.connect(this.sfxBus); p.connect(rv); rv.connect(this.verbS); for (const x of [o, o2, l, y]) x.start(t); s = this.sir = { src: [o, o2, l, y], all: [o, o2, o2g, l, lg, y, yg, b, a, p, rv], a: a.gain, cut: b.frequency, pan: p.pan, quiet: 0 }; this.live += 11; }
-    s.a.setTargetAtTime(level * level * 0.17, t, 0.18); s.cut.setTargetAtTime(500 + 3200 * level, t, 0.2); s.pan?.setTargetAtTime(clamp(pan, -1, 1) * 0.85, t, 0.15); if (level > 0.005) s.quiet = 0; else if (!s.quiet) s.quiet = t;
+    if (!s && this.real.siren) { // 實錄長鳴
+      if (level < 0.005) return; const o = c.createBufferSource(), b = c.createBiquadFilter(), a = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(), rv = c.createGain(); o.buffer = this.real.siren; o.loop = true; o.loopStart = 0.12; o.loopEnd = 0.12 + LOOP.siren; b.type = 'lowpass'; b.Q.value = 0.5; b.frequency.value = 900; a.gain.value = 0; rv.gain.value = 0.14; o.connect(b); b.connect(a); a.connect(p); p.connect(this.sfxBus); p.connect(rv); rv.connect(this.verbS); o.start(t, 0.15 + Math.random() * 8);
+      s = this.sir = { src: [o], all: [o, b, a, p, rv], a: a.gain, cut: b.frequency, pan: p.pan, near: false, quiet: 0, n: 5, g: 0.36 }; this.live += 5; }
+    if (!s) {
+      if (level < 0.005) return; const sweep = (len, up, lo, hi) => { const n = Math.floor(len * 8000), b = c.createBuffer(1, n, 8000), d = b.getChannelData(0); for (let i = 0; i < n; i++) { const x = i / n, k = x < up ? Math.sin(x / up * Math.PI / 2) : 0.5 + 0.5 * Math.cos((x - up) / (1 - up) * Math.PI); d[i] = lo + (hi - lo) * k; } const q = c.createBufferSource(), g = c.createGain(); q.buffer = b; q.loop = true; q.connect(g); return [q, g]; };
+      const im = new Float32Array(12); im[1] = 1; im[2] = 0.12; im[3] = 0.3; im[5] = 0.13; im[7] = 0.05; const o = c.createOscillator(); o.setPeriodicWave(c.createPeriodicWave(new Float32Array(12), im)); o.frequency.value = 640;
+      const [w, wg] = sweep(4.4, 0.42, 0, 1250), [y, yg] = sweep(0.38, 0.5, 200, 1250), hp = c.createBiquadFilter(), b = c.createBiquadFilter(), a = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(), rv = c.createGain(); yg.gain.value = 0; wg.connect(o.detune); yg.connect(o.detune);
+      hp.type = 'highpass'; hp.frequency.value = 450; hp.Q.value = 0.5; b.type = 'lowpass'; b.Q.value = 0.5; b.frequency.value = 900; a.gain.value = 0; rv.gain.value = 0.14; o.connect(hp); hp.connect(b); b.connect(a); a.connect(p); p.connect(this.sfxBus); p.connect(rv); rv.connect(this.verbS); for (const x of [o, w, y]) x.start(t);
+      s = this.sir = { src: [o, w, y], all: [o, w, wg, y, yg, hp, b, a, p, rv], a: a.gain, cut: b.frequency, pan: p.pan, wail: wg.gain, yelp: yg.gain, near: false, quiet: 0, n: 10, g: 0.1 }; this.live += 10; }
+    const near = level > (s.near ? 0.7 : 0.82); if (s.wail && near !== s.near) { s.near = near; s.wail.setTargetAtTime(near ? 0 : 1, t, 0.03); s.yelp.setTargetAtTime(near ? 1 : 0, t, 0.03); }
+    s.a.setTargetAtTime(level * level * s.g, t, 0.18); s.cut.setTargetAtTime(700 + 2300 * level, t, 0.2); s.pan?.setTargetAtTime(clamp(pan, -1, 1) * 0.7, t, 0.15); if (level > 0.005) s.quiet = 0; else if (!s.quiet) s.quiet = t;
   }
 
   /** 碰撞：k 0..1。悶響 + 板金 + 金屬泛音，重擊再加碎玻璃；每次隨機變化。 */
@@ -252,9 +266,9 @@ export class Audio {
     E.out.cancelScheduledValues(t); set(E.out, (0.14 + 0.14 * load + 0.04 * p.rpm) * amp * cutK, cutK < 1 ? 0.012 : 0.07); if (cutK < 1) this.ut = t + 0.05; // 斷油持續約 80 毫秒
     set(B.intake.a, 0.09 * load * p.rpm * amp); set(B.intake.fl[0].frequency, 240 + p.rpm * 420); set(B.nitro.a, 0.2 * bo * amp, 0.09); set(B.nitro.fl[0].frequency, 500 + 900 * bo + 300 * p.rpm);
     const sl = clamp((p.slip - 2.2) / 8, 0, 1) * clamp(sp / 6, 0, 1); set(B.skid.a, sl * (0.34 - 0.14 * wet)); set(B.skid2.a, sl * (0.26 - 0.16 * wet)); set(B.skid.fl[0].frequency, 760 + sp * 7 + sl * 180); set(B.skid2.fl[0].frequency, 1450 + sp * 9 + sl * 300);
-    set(B.wind.a, Math.min(0.17, sp * sp * 6e-5 + sp * 0.0008), 0.12); set(B.wind.fl[0].frequency, 380 + sp * 9); set(B.spray.a, Math.min(0.09, sp * 0.0021) * wet + sl * 0.06 * wet, 0.1); set(B.rain.a, rain * (0.05 + Math.min(0.03, sp * 0.0008)), 0.3); set(B.roof.a, p.foot ? 0 : rain * 0.17, 0.3);
+    set(B.wind.a, Math.min(0.17, sp * sp * 6e-5 + sp * 0.0008), 0.12); set(B.wind.fl[0].frequency, 380 + sp * 9); set(B.spray.a, Math.min(0.045, sp * 0.0011) * wet + sl * 0.04 * wet, 0.1); set(B.rain.a, B.rec ? 0 : rain * 0.022, 0.3); set(B.roof.a, B.rec || p.foot ? 0 : rain * 0.05, 0.3); if (B.rec) { set(B.rec.a, rain * 0.09, 0.3); set(B.rec.fl[0].frequency, p.foot ? 6500 : 2800, 0.3); }
     if (wet > 0.3) { const w = this.puddleAt(p.x, p.z) > 0.52 ? 1 : 0; if (w && !this.puddle && sp > 7 && t > this.splashT) { this.splash(clamp((sp - 7) / 32, 0, 1)); this.splashT = t + 0.4; } this.puddle = w; }
     // 回收：換掉的電台、已安靜的警笛
-    while (this.groups.length && this.groups[0].dead < t) for (const n of this.groups.shift().all) n.disconnect(); const s = this.sir; if (s && s.quiet && t - s.quiet > 2) { for (const o of s.src) o.stop(); for (const n of s.all) n.disconnect(); this.sir = null; this.live -= 11; }
+    while (this.groups.length && this.groups[0].dead < t) for (const n of this.groups.shift().all) n.disconnect(); const s = this.sir; if (s && s.quiet && t - s.quiet > 2) { for (const o of s.src) o.stop(); for (const n of s.all) n.disconnect(); this.sir = null; this.live -= s.n; }
   }
 }
