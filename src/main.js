@@ -65,10 +65,13 @@ function realCost(n = 3, warmup = 2) { for (let i = 0; i < warmup; i++) draw(1 /
 /** 瀏覽器不提供顯卡計時（多數手機）時：直接量三種解析度的耗時，一次設到這台裝置撐得住的最高檔，不必慢慢試 */
 let calib = 0 /* 幾幀後要量 */, autoCap = false;
 function calibrate(cost = realCost) {
-  calib = 0; if (autoCap) { fps = 0; autoCap = false; } if (E.gpu.soft || E.tq?.n) return; const D = [1, 0.7, 0.45], C = []; for (const d of D) { E.dyn = d; C.push(cost(C[0] > 60 ? 1 : 3, C.length ? 1 : 3)); }
+  calib = 0; if (autoCap) { fps = 0; autoCap = false; } if (E.gpu.soft || E.tq?.n) return; const D = [1, 0.7, 0.45], C = [1e9, 1e9, 1e9], dyn = E.dyn; E.dyn = 1;
+  for (let i = 0, sum = 0; i < 12 && sum < 350; i++) sum += cost(2, i ? 0 : 1) * 2; // 閒置後顯卡時脈偏低，先持續出力再量，否則先量的會偏慢
+  for (const i of [0, 1, 2, 2, 1, 0]) { E.dyn = D[i]; C[i] = Math.min(C[i], cost(C[i] > 60 && C[i] < 1e9 ? 1 : 3, 2)); } // 來回各一次取較快者
+  E.dyn = dyn; C[1] = Math.min(C[1], C[0]); C[2] = Math.min(C[2], C[1]);
   const fit = (f) => { const b = 850 / f; if (C[0] <= b || C[2] > C[0] * 0.9) return 1; /* 降了也不會變快 */ if (C[2] >= b) return 0.45; const k = C[1] <= b ? 0 : 1; return clamp(D[k + 1] + (D[k] - D[k + 1]) * (b - C[k + 1]) / Math.max(C[k] - C[k + 1], 1e-3), 0.45, 1); };
   if (isTouch && !fps && cap() > 31 && fit(cap()) < 0.6) { fps = 30; autoCap = true; toast('已改成 30 幀，換取更清楚的畫面。可在「設定」改回', 5000); }
-  E.dyn = Math.floor(fit(goal()) * 20 + 1e-6) / 20; E.costs = C; E.reset = 1; retune(); bad = E.dyn < 1 ? E.dyn + 0.05 : 9; need = 20; last = 0;
+  E.dyn = Math.floor(fit(goal()) * 20 + 1e-6) / 20; E.costs = C; E.reset = 1; retune(); bad = 9; need = 20; last = 0;
 }
 /** 效能檢測：比較兩種光追寫法，改用較快的那種，並列出每一步的占比 */
 let testing = false; const STEP = { gbuf: '場景幾何', rt: '光追（單段）', rt1: '直接光', rt2g: '漫射走訪', rt3g: '漫射著色', rt2s: '反射走訪', rt3: '反射著色', temporal: '降噪', atrous: '降噪', comp: '合成', fog: '合成', taa: '重建' };
@@ -78,9 +81,10 @@ async function bench(say) {
     E.dyn = 1; say('編譯中…'); await raf(); await raf(); await E.useSplit(!was); const T = [0, 0], O = [0, 1, 1, 0]; // 交錯順序，先後的時脈與溫度差異會互相抵消
     for (let i = 0; i < 4; i++) { say(`檢測中 ${i + 1}/5…`); await raf(); await raf(); await E.useSplit(!!O[i]); T[O[i]] += realCost(6, 4) / 2; }
     say('檢測中 5/5…'); await raf(); const best = Math.abs(T[0] - T[1]) > 0.04 * Math.max(...T) ? T[1] < T[0] : was; await E.useSplit(best); store.set('nh-split', best ? 1 : 0);
-    const N = 6, o = {}; let sum = 0; E.tax = 0; draw(1 / 60); E.tare(); E.tax = E.tare(); for (let i = 0; i < N; i++) { await raf(); E.prof = {}; E.sync(); draw(1 / 60); const l = E.prof; E.prof = null; for (const k in l) { const n = STEP[k] || '後製'; o[n] = (o[n] || 0) + l[k]; sum += l[k]; } } E.tax = 0;
     const all = T[+best], head = `${PRESETS[E.preset].name}　輸出 ${E.ow}×${E.oh}　渲染 ${E.w}×${E.h}　光追 ${E.rw}×${E.rh}`, cpu = `程式 ${f(cpuMs)} ms`; calibrate();
-    say([`${E.gpu.name}　${E.gpu.api}`, head, `整幀 單段 ${f(T[0])} ms／分段 ${f(T[1])} ms → 使用${best ? '分段' : '單段'}`, `最高畫質約 ${Math.round(1000 / all)} FPS　${cpu}　目標 ${goal()} 幀 → 解析度倍率 ${Math.round(E.dyn * 100)}%`, '占比　' + Object.entries(o).map(([k, v]) => `${k} ${Math.round(v / sum * 100)}%`).join('　')].join('\n'));
+    const keep = E.dyn; E.dyn = 1;
+    const N = 6, o = {}; let sum = 0; E.tax = 0; draw(1 / 60); E.tare(); E.tax = E.tare(); for (let i = 0; i < N; i++) { await raf(); E.prof = {}; E.sync(); draw(1 / 60); const l = E.prof; E.prof = null; for (const k in l) { const n = STEP[k] || '後製'; o[n] = (o[n] || 0) + l[k]; sum += l[k]; } } E.tax = 0; E.dyn = keep; E.reset = 1; last = 0;
+    const cs = E.costs ? '　（' + E.costs.map(f).join('／') + ' ms）' : ''; say([`${E.gpu.name}　${E.gpu.api}`, head, `整幀 單段 ${f(T[0])} ms／分段 ${f(T[1])} ms → 使用${best ? '分段' : '單段'}`, `最高畫質約 ${Math.round(1000 / all)} FPS　${cpu}　目標 ${goal()} 幀 → 解析度倍率 ${Math.round(E.dyn * 100)}%${cs}`, '占比　' + Object.entries(o).map(([k, v]) => `${k} ${Math.round(v / sum * 100)}%`).join('　')].join('\n'));
   } catch (e) { console.error(e); E.prof = null; E.tax = 0; E.dyn = d0; await E.useSplit(was).catch(() => {}); say('檢測失敗：' + e.message); } testing = false;
 }
 function quality(k) { E.setQuality(k); store.set('nh-q', k); retune(); calib = 2; }
