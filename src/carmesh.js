@@ -1,5 +1,6 @@
 // 車輛網格：以縱向截面放樣，產生原創造型。同一函式輸出高模（光柵化）與低模（光追 BVH）。
 import { buildBVH } from './bvh.js';
+import { garageBuilders, GARAGE_TYPES } from './carmodels.js';
 export const M = { PAINT: 20, GLASS: 21, BLACK: 22, RUBBER: 23, HEAD: 24, TAIL: 25, RIM: 26, GLOW: 27, CABIN: 28, JET: 29, BARR: 30, BARB: 31, WHITE: 32, PLATE: 33, AMBER: 34 };
 
 class Soup {
@@ -38,19 +39,19 @@ function body(S, o, hi) {
   for (const z of zs) {
     const ww = W(z), yc = H(z), ys = Math.max(Sh(z), 0); let yb = sill; for (const c of [wf, wr]) if (c != null && Math.abs(z - c) < ar) yb = Math.max(yb, r + Math.sqrt(ar * ar - (z - c) ** 2));
     const y3 = Math.max(ys - 0.13, yb + 0.05), y4 = Math.max(sill + 0.17, yb + 0.025), top = Math.max(ys, y3 + 0.03);
-    rows.push({ z, pts: [[0, yc], [ww * 0.5, yc - 0.004], [ww * 0.62, yc - 0.03], [ww * 0.88, top], [ww, y3], [ww * 0.955, (y3 * 0.45 + y4 * 0.55)], [ww * 0.985, y4], [ww * 0.94, yb], [ww * 0.6, yb], [ww * 0.58, 0.17], [0, 0.17]] });
+    rows.push({ z, pts: [[0, yc], [ww * 0.5, yc - 0.004], [ww * 0.62, yc - 0.03], [ww * 0.88, top], [ww, y3], [ww * 0.955, (y3 * 0.45 + y4 * 0.55)], [ww * 0.985, y4], [ww * 0.94, yb], [ww * 0.6, yb], [ww * 0.58, o.bot ?? 0.17], [0, o.bot ?? 0.17]] });
   }
   S.loft(rows, (k, z) => k >= 6 || cut(k, z) ? M.BLACK : (o.trim ? o.trim(k, z) : M.PAINT), o.capF ?? M.BLACK, o.capB ?? M.BLACK, o.part, o.part ? 1 : 0, o.part ? 2 : 0);
 }
 // 零件拆掉後才看得到的內部：防撞梁、水箱、動力單元、車室
-function inner(S, f, b, hood, door, w) {
+function inner(S, f, b, hood, door, w, dy = 0) {
   S.pt = 0; const [h0, h1, hy] = hood, hc = (h0 + h1) / 2, hl = (h1 - h0) / 2;
-  S.box(0, 0.42, f - 0.03, w * 0.74, 0.2, 0.012, M.BLACK); S.box(0, 0.46, f + 0.02, w * 0.72, 0.05, 0.03, M.RIM); S.box(0.5, 0.4, f + 0.01, 0.03, 0.14, 0.04, M.RIM, { mirror: true });
-  S.box(0, 0.5, b + 0.03, w * 0.76, 0.24, 0.012, M.BLACK); S.box(0, 0.48, b - 0.02, w * 0.72, 0.05, 0.03, M.RIM);
+  S.box(0, 0.42 + dy, f - 0.03, w * 0.74, 0.2, 0.012, M.BLACK); S.box(0, 0.46 + dy, f + 0.02, w * 0.72, 0.05, 0.03, M.RIM); S.box(0.5, 0.4 + dy, f + 0.01, 0.03, 0.14, 0.04, M.RIM, { mirror: true });
+  S.box(0, 0.5 + dy, b + 0.03, w * 0.76, 0.24, 0.012, M.BLACK); S.box(0, 0.48 + dy, b - 0.02, w * 0.72, 0.05, 0.03, M.RIM);
   S.box(0, hy - 0.2, hc, 0.46, 0.06, hl * 0.86, M.BLACK); S.box(0.17, hy - 0.115, hc - hl * 0.15, 0.1, 0.035, hl * 0.6, M.RIM, { mirror: true }); S.box(0, hy - 0.1, hc - hl * 0.15, 0.025, 0.012, hl * 0.6, M.GLOW); S.box(0, hy - 0.11, h1 - 0.16, 0.38, 0.025, 0.05, M.RIM);
-  S.box(0, 0.45, (door[0] + door[1]) / 2, w * 0.7, 0.22, (door[1] - door[0]) / 2 + 0.05, M.BLACK); S.box(0.36, 0.7, door[0] + 0.16, 0.2, 0.2, 0.07, M.BLACK, { mirror: true, rx: 0.2 });
+  S.box(0, 0.45 + dy, (door[0] + door[1]) / 2, w * 0.7, 0.22, (door[1] - door[0]) / 2 + 0.05, M.BLACK); S.box(0.36, 0.7 + dy, door[0] + 0.16, 0.2, 0.2, 0.07, M.BLACK, { mirror: true, rx: 0.2 });
 }
-function canopy(S, o, hi) { const n = hi ? 34 : 12, rows = [], Y = key(o.y), Wt = key(o.wt), Wb = key(o.wb), B = key(o.base); for (let i = 0; i <= n; i++) { const z = o.z0 + (o.z1 - o.z0) * i / n, y = Y(z), b = B(z); const t = Math.max(y, b + 0.005); rows.push({ z, pts: [[0, t], [Wt(z) * 0.6, t - 0.012], [Wt(z), t - 0.06 * Math.min(1, (t - b) * 4)], [Wb(z), b]] }); } S.loft(rows, o.mat, null, null); }
+function canopy(S, o, hi) { const n = hi ? 34 : 12, rows = [], Y = key(o.y), Wt = key(o.wt), Wb = key(o.wb), B = key(o.base); for (let i = 0; i <= n; i++) { const z = o.z0 + (o.z1 - o.z0) * i / n, y = Y(z), b = B(z); const t = Math.max(y, b + 0.005); rows.push({ z, pts: [[0, t], [Wt(z) * 0.6, t - 0.012], [Wt(z), t - 0.06 * Math.min(1, (t - b) * 4)], [Wb(z), b]] }); } S.loft(rows, o.mat, null, o.capB ?? null); }
 
 const builders = {
   // 0：玩家座駕「VANTA R」— 低趴楔形
@@ -144,9 +145,11 @@ const builders = {
     S.box(0, 1.75, 0, 1.45, 1.55, 9.6, M.RIM); S.box(0, 3.4, 0, 1.2, 0.12, 9.3, M.BLACK); S.box(1.455, 2.15, 0, 0.01, 0.55, 9.0, M.CABIN, { mirror: true }); S.box(1.455, 1.15, 0, 0.01, 0.05, 9.4, M.GLOW, { mirror: true }); for (let z = -8; z <= 8; z += 4) S.box(1.465, 2.15, z, 0.012, 0.6, 0.12, M.BLACK, { mirror: true }); S.box(0, 0.12, 0, 1.1, 0.12, 9.2, M.BLACK); S.box(0, 1.3, 9.61, 1.1, 0.06, 0.03, M.HEAD); S.box(0, 2.4, 9.61, 1.2, 0.5, 0.02, M.GLASS); S.box(0, 1.3, -9.61, 1.1, 0.06, 0.03, M.TAIL);
   },
 };
+Object.assign(builders, garageBuilders({ body, canopy, inner, M }));
 export const TYPES = [
-  { name: 'hero', wf: 1.42, wr: -1.38, tx: 0.86, r: 0.37, tw: 0.15 }, { name: 'sedan', wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12 }, { name: 'van', wf: 1.75, wr: -2.1, tx: 0.86, r: 0.42, tw: 0.15 }, { name: 'av' }, { name: 'train' },
+  { name: 'hero', wf: 1.42, wr: -1.38, tx: 0.86, r: 0.37, tw: 0.15, jet: [0.27, 0.5, -2.42], eye: [1.06, 0.62] }, { name: 'sedan', wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12 }, { name: 'van', wf: 1.75, wr: -2.1, tx: 0.86, r: 0.42, tw: 0.15 }, { name: 'av' }, { name: 'train' },
   { name: 'police', wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12 }, { name: 'truck', wf: 2.65, wr: -2.05, ax: [-3.1], tx: 1.0, r: 0.5, tw: 0.17 },
+  ...GARAGE_TYPES, // 7–11：車庫車款
 ];
 
 function smoothNormals(p, crease = 0.82) {

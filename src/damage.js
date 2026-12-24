@@ -1,9 +1,10 @@
 // 車損：依撞擊方位累積凹陷、零件先鬆脫再掉落、玻璃碎裂、冒煙起火、爆炸。
 // 只改實例資料與產生殘骸剛體；變形本身在著色器（shaders/scene.js 的 dent / wear）。
 import { groundY } from './vehicles.js';
+import { GARAGE_TYPES } from './carmodels.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a);
 // 半寬、半長（與著色器 CHS 相同）
-const HS = [[0.97, 2.35], [0.92, 2.22], [1.05, 2.9], [1.5, 3.4], [1.45, 9.6], [0.92, 2.22], [1.2, 3.57]];
+const HS = [[0.97, 2.35], [0.92, 2.22], [1.05, 2.9], [1.5, 3.4], [1.45, 9.6], [0.92, 2.22], [1.2, 3.57], ...GARAGE_TYPES.map((t) => t.hs)];
 const ZC = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]]; // 方位 0 = 正前，順著 +x（左側）繞一圈
 export const PART = { FB: 1, RB: 2, HOOD: 3, WING: 4, DL: 5, DR: 6, ML: 7, MR: 8, SL: 9, SR: 10, BAR: 11, WHEEL: 0 };
 const NAME = { 1: '前保險桿', 2: '後保險桿', 3: '引擎蓋', 4: '尾翼', 5: '左車門', 6: '右車門' };
@@ -41,7 +42,7 @@ export class Crash {
   /** 玩家撞擊：imp 0..1，(x,z) 自己車上的位置；car 是對方（可無），(cx,cz) 對方車上的位置 */
   bump(imp, car, x, z, cx, cz) {
     if (!this.on || !this.E.cars) return; const p = this.pl, now = this.time; if (now - (this.lt ?? -9) < 0.1 && imp < (this.lk || 0) * 1.1) return; this.lt = now; this.lk = imp;
-    if (!p.hold && !(this.game?.dead > 0)) { const out = this.crush(p, 0, x, z, imp * (car ? 0.8 : 1) * (p.mul?.armor ?? 1)), n = out.map((i) => NAME[i]).filter(Boolean); if (n.length) this.game?.emit('part', { text: `${n.join('、')}掉了` }); }
+    if (!p.hold && !(this.game?.dead > 0)) { const out = this.crush(p, p.kind, x, z, imp * (car ? 0.8 : 1) * (p.mul?.armor ?? 1)), n = out.map((i) => NAME[i]).filter(Boolean); if (n.length) this.game?.emit('part', { text: `${n.join('、')}掉了` }); }
     if (car && !car.wreck) this.hurtCar(car, imp, cx, cz);
   }
   hurtCar(c, imp, x, z) {
@@ -59,11 +60,11 @@ export class Crash {
     const own = c === this.pl, sd = own ? (Math.abs(o[0]) > 0.3 ? Math.sign(o[0]) : Math.random() < 0.5 ? 1 : -1) * rnd(1.5, 3.2) : 0; // 自己的零件往路邊飛，不擋視線
     const w = [q.x + q.c * o[0] + q.s * o[2], q.y + o[1], q.z - q.s * o[0] + q.c * o[2]], dx = q.c * ax + q.s * az, dz = -q.s * ax + q.c * az, v = pow * rnd(0.7, 1.3);
     const Z = { t: d.t, z: Float32Array.from(d.z) }; if (id === 1) for (const i of [0, 1, 7]) Z.z[i] = Math.max(Z.z[i], 0.45); if (id === 2) for (const i of [3, 4, 5]) Z.z[i] = Math.max(Z.z[i], 0.45); const pk = (k) => d.pack.call(Z, k); // 掉下來的保險桿：車燈一定是熄的
-    this.debris.push({ t: d.t, id, col: c === this.pl ? null : c.col, src: c, ex: Math.round(d.burn * 15) * 32768, z1: id ? pk(0) : 0, z2: id ? pk(4) : 0, c: o, h: g.h, thin, p: w, v: [q.vx * 0.7 + dx * v + q.c * sd + rnd(-1, 1), rnd(0.9, 1.7) * (1 + pow * 0.45), q.vz * 0.7 + dz * v - q.s * sd + rnd(-1, 1)], w: [rnd(-5, 5), rnd(-4, 4), rnd(-5, 5)].map((a) => a * (0.4 + pow * 0.14)), R: [q.c, 0, q.s, 0, 1, 0, -q.s, 0, q.c], born: this.time, rest: 0, key: 'd' + (this.dk = (this.dk || 0) + 1), fresh: true });
+    this.debris.push({ t: d.t, id, col: c === this.pl ? null : c.col, src: c, ex: (c === this.pl ? 1 : 0) + Math.round(d.burn * 15) * 32768, z1: id ? pk(0) : 0, z2: id ? pk(4) : 0, c: o, h: g.h, thin, p: w, v: [q.vx * 0.7 + dx * v + q.c * sd + rnd(-1, 1), rnd(0.9, 1.7) * (1 + pow * 0.45), q.vz * 0.7 + dz * v - q.s * sd + rnd(-1, 1)], w: [rnd(-5, 5), rnd(-4, 4), rnd(-5, 5)].map((a) => a * (0.4 + pow * 0.14)), R: [q.c, 0, q.s, 0, 1, 0, -q.s, 0, q.c], born: this.time, rest: 0, key: 'd' + (this.dk = (this.dk || 0) + 1), fresh: true });
     if (this.debris.length > MAXD) this.debris.shift();
   }
   explode(c) {
-    const me = c === this.pl, t = me ? 0 : c.kind, d = this.dmg(c, t), q = this.pose(c), T = this.E.types[t]; if (!me && c.wreck) return; for (let i = 0; i < 8; i++) d.z[i] = Math.max(d.z[i], rnd(0.3, 0.7)); d.sum = 5; d.burn = 1; d.glass = 3; d.loose = 0;
+    const me = c === this.pl, t = c.kind, d = this.dmg(c, t), q = this.pose(c), T = this.E.types[t]; if (!me && c.wreck) return; for (let i = 0; i < 8; i++) d.z[i] = Math.max(d.z[i], rnd(0.3, 0.7)); d.sum = 5; d.burn = 1; d.glass = 3; d.loose = 0;
     for (const id of Object.keys(d.parts).map(Number)) if (!d.gone(id)) { d.off |= 1 << id; if (id < 7 || Math.random() < 0.5) this.drop(c, d, id, rnd(4, 8)); }
     if (T.r) for (const i of [Math.floor(rnd(0, 2)), Math.floor(rnd(2, 4))]) { if (d.wheels & (1 << i)) continue; d.wheels |= 1 << i; this.drop(c, d, 0, rnd(4, 7), [(i & 1 ? 1 : -1) * T.tx, T.r, i < 2 ? T.wf : T.wr]); }
     this.fx.blast(q.x, q.y + 0.6, q.z, this.time, t === 6 ? 1.6 : 1); this.flash = { x: q.x, y: q.y + 2.4, z: q.z, t: 0 }; const pd = Math.hypot(q.x - this.pl.x, q.z - this.pl.z); this.audio?.sfx?.(pd < 60 ? 'explode' : 'boom');
@@ -80,7 +81,7 @@ export class Crash {
     for (const c of this.hurt) {
       if (!c.dmg) { this.hurt.delete(c); continue; } const me = c === p; if (c.hv !== undefined) { c.hv -= 13 * dt; c.hy += c.hv * dt; if (c.hy <= 0) { c.hy = 0; c.hv = c.hv < -2 ? -c.hv * 0.25 : undefined; } }
       const dx = c.x - p.x, dz = c.z - p.z; if (!me && dx * dx + dz * dz > 14000) continue; const age = c.wreck ? time - c.wreck : 0, h = me ? (G?.dead > 0 ? 0 : G?.health ?? 1) : c.wreck ? 0 : (c.hp ?? 1) / (HP[c.kind] || 1);
-      const lv = c.wreck && age > 26 ? 0 : c.wreck && age > 15 ? 2 : h <= 0.14 ? 3 : h < 0.34 ? 2 : h < 0.58 ? 1 : 0; if (lv) { const f = E_FRONT[c.kind ?? 0] ?? 1.3, [x, y, z] = this.world(c, 0, 0.78 + (c.hy || 0), f), q = this.pose(c); fx.burn(c.fid ||= 'b' + (this.dk = (this.dk || 0) + 1), x, y, z, lv, dt, time, q.vx, q.vz, me && !(G?.dead > 0) ? 0.42 : 1); /* 自己的煙淡一點，才看得到路 */ if (lv === 3 && (!this.fire || !me)) this.fire = { x, y: y + 0.9, z, at: time }; }
+      const lv = c.wreck && age > 26 ? 0 : c.wreck && age > 15 ? 2 : h <= 0.14 ? 3 : h < 0.34 ? 2 : h < 0.58 ? 1 : 0; if (lv) { const f = E_FRONT[c.kind] ?? 1.4, [x, y, z] = this.world(c, 0, 0.78 + (c.hy || 0), f), q = this.pose(c); fx.burn(c.fid ||= 'b' + (this.dk = (this.dk || 0) + 1), x, y, z, lv, dt, time, q.vx, q.vz, me && !(G?.dead > 0) ? 0.42 : 1); /* 自己的煙淡一點，才看得到路 */ if (lv === 3 && (!this.fire || !me)) this.fire = { x, y: y + 0.9, z, at: time }; }
       if (me && Math.abs(p.speed) > 7 && (c.dmg.loose & (4096 | 16384))) { const fr = c.dmg.loose & 4096, w = this.world(p, fr ? -0.75 : 0.75, 0.05, fr ? 2.2 : -2.2); fx.drag(...w, p.vx, p.vz, dt, time); } // 鬆脫的保險桿刮地
     }
     if (this.fire && time - this.fire.at > 0.3) this.fire = null; if (this.flash && (this.flash.t += dt) > 0.9) this.flash = null;
