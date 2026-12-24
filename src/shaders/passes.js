@@ -306,6 +306,15 @@ void main(){ ivec2 mxp=ivec2(uGSize)-1; vec2 ic=vUv*uGSize-uJit; ivec2 q=clamp(i
   vec3 h=Y(T(cat(tH,hu,uOut).rgb)); float mv=length(v*uGSize); float gs=mix(2.6,1.35,smoothstep(.02,.6,mv)); // 畫面上幾乎不動的東西（含跟拍的車）放寬裁切範圍，細燈條才不會隨抖動閃爍
   vec3 d=h-m,e=abs(d/max(s*gs,1e-4)); float k=max(e.x,max(e.y,e.z)); if(k>1.) h=m+d/k; float al=mix(.075,.15,clamp(mv*.05,0.,1.))*mix(.35,1.,conf); vec3 r=mix(h,c,al); o=vec4(max(I(clamp(R(r),0.,.9995)),0.),1.); }`;
 
+// ---------- 拍照：樣本平均 ----------
+// uDof：x 鏡頭半徑換算的像素、y 對焦距離、z 樣本數。失焦處把每個鏡頭取樣點攤開成一小片，光斑才不會變成一堆小點
+export const ACC_FRAG = /* glsl */ `precision highp float; precision highp int; precision highp sampler2D; out vec4 o; uniform sampler2D tC,tH,gDepth; uniform vec3 uDof; uniform float uMix,uNear,uFar; uniform vec2 uOut; uniform int uFrame;
+uint sd; float rnd(){ sd=sd*747796405u+2891336453u; uint w=((sd>>((sd>>28u)+4u))^sd)*277803737u; w=(w>>22u)^w; return float(w>>8u)/16777216.; }
+float coc(ivec2 q){ float z=2.*uNear*uFar/(uFar+uNear-(texelFetch(gDepth,q,0).r*2.-1.)*(uFar-uNear)); return uDof.x*abs(1./z-1./uDof.y); }
+void main(){ ivec2 q=ivec2(gl_FragCoord.xy),e=q; float r=coc(q); if(r>1.){ sd=uint(q.x)*1973u+uint(q.y)*9277u+uint(uFrame&4095)*26699u; rnd(); float a=6.2831853*rnd(); vec2 d=vec2(cos(a),sin(a))*sqrt(rnd())*r*1.7/sqrt(uDof.z); e=clamp(q+ivec2(floor(d+.5)),ivec2(0),ivec2(uOut)-1); if(coc(e)<r*.6) e=q; }
+  vec3 c=texelFetch(tC,e,0).rgb; c*=min(1.,60./max(max(c.r,max(c.g,c.b)),1e-3)); o=vec4(mix(texelFetch(tH,q,0).rgb,c,uMix),1.); }`;
+export const PICK_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; out vec4 o; uniform sampler2D gDepth; uniform vec2 uGSize,uPx; void main(){ float z=1.; for(int i=0;i<25;i++) z=min(z,texelFetch(gDepth,clamp(ivec2(uPx*uGSize)+ivec2(i%5-2,i/5-2),ivec2(0),ivec2(uGSize)-1),0).r); float s=floor(z*16777215.); o=vec4(mod(s,256.),mod(floor(s/256.),256.),floor(s/65536.),255.)/255.; }`;
+
 // ---------- 動態模糊 ----------
 // 先求每格磚與鄰磚的最大速度，再沿該方向收集樣本（McGuire 2012 重建濾鏡）。uMb：每幀位移換算成曝光時間內位移的倍率；uMbR：半徑上限（佔畫面高度）
 const VEL = /* glsl */ `precision highp float; precision highp int; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tC,tMb,tMv,g1,g3,gDepth; uniform vec2 uGSize,uOut,uMbT; uniform float uMb,uMbR,uNear,uFar; uniform mat4 uInvVPn,uPVP; uniform int uFrame;
