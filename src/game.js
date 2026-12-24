@@ -98,7 +98,7 @@ export class Game {
     this.shop = [['engine', '引擎調校', '加速與極速提升', 800], ['grip', '軟質胎', '過彎抓地力提升', 700], ['nitro', '氮氣瓶組', '氮氣更耐用、恢復更快', 600], ['armor', '複合裝甲', '碰撞損傷降低', 650]].map(([id, name, desc, base]) => ({ id, name, desc, base, price: 0, level: 0, max: 5 })); this.applyUpgrades();
     this.used = []; this.missions = DEF.map((d) => this.place(d));
     this.state = { money: 0, rep: 0, level: 1, mode: null, title: '', objective: '', timeLeft: null, elapsed: null, score: null, combo: 1, progress: null, heat: 0, near: null, target: null, distance: null, health: 1, place: null, racers: null, countdown: 0, type: null, repNext: 0, wanted: null };
-    this.markers = []; this.nav = null; this.route = []; this.cops = []; this.rivals = []; this.way = null; this.cur = null; this.heatP = 0; this.lost = 0; this.bust = 0; this.health = 1; this.heal = 0; this.rb = 6; this.known = { x: 0, z: 0 }; this.knownK = 0; this.met = 0; this.rt = 0; this.mt = 0; this.time = 0; this.dr = { cur: 0, t: 0, idle: 0, combo: 1 }; this.nm = new Map(); this.chain = 0; this.chainT = 0; this.traffic = [];
+    this.markers = []; this.nav = null; this.route = []; this.cops = []; this.rivals = []; this.way = null; this.cur = null; this.heatP = 0; this.lost = 0; this.bust = 0; this.health = 1; this.heal = 0; this.dead = 0; this.rb = 6; this.known = { x: 0, z: 0 }; this.knownK = 0; this.met = 0; this.rt = 0; this.mt = 0; this.time = 0; this.dr = { cur: 0, t: 0, idle: 0, combo: 1 }; this.nm = new Map(); this.chain = 0; this.chainT = 0; this.traffic = [];
     for (let i = 0; i < 3; i++) this.cops.push(new Cop(rng(900 + i * 17), POLICE())); tr.extra = []; pl.onBump = (imp, car) => this.bump(imp, car); this.publish();
   }
 
@@ -120,6 +120,9 @@ export class Game {
   static level(rep) { return 1 + Math.floor(Math.sqrt(rep / 60)); }
   addRep(n) { const a = Game.level(this.data.rep); this.data.rep += Math.round(n); const b = Game.level(this.data.rep); if (b > a) { this.pay(b * 150, '升級獎金'); this.emit('toast', { text: `街頭聲望提升至 ${b} 級` }); } this.persist(); }
   applyUpgrades() { const u = this.data.up; for (const s of this.shop) { s.level = u[s.id]; s.price = s.level >= s.max ? 0 : Math.round(s.base * Math.pow(1.7, s.level) / 50) * 50; } this.pl.mul = { engine: 1 + u.engine * 0.07, top: 1 + u.engine * 0.03, grip: 1 + u.grip * 0.07, nitro: 1 + u.nitro * 0.18, armor: 1 - u.armor * 0.13 }; }
+  /** 修車：依車損收費，錢不夠就有多少收多少；被通緝時不能修 */
+  repair(sum = 0) { if (this.heatP >= 1) { this.emit('toast', { text: '被通緝時不能修車' }); return false; } if (this.dead > 0) return false; const fee = Math.min(this.data.money, this.fee(sum)); this.health = 1; this.emit('repaired', { text: fee ? `修好了，費用 $${fee}` : '修好了' }); if (fee) this.pay(-fee, '修車'); return true; }
+  fee(sum) { return Math.round((60 * (1 - this.health) + 45 * Math.min(sum, 6)) / 10) * 10; }
   buy(id) { const s = this.shop.find((q) => q.id === id); if (!s || s.level >= s.max) return false; if (this.data.money < s.price) { this.emit('toast', { text: `餘額不足，還差 $${(s.price - this.data.money).toLocaleString()}` }); return false; } const p = s.price; this.data.up[id]++; this.applyUpgrades(); this.pay(-p, s.name); this.emit('toast', { text: `${s.name} 升至 ${s.level} 級` }); this.publish(); return true; }
 
   // ---------- 任務流程 ----------
@@ -154,7 +157,7 @@ export class Game {
     this.heatP = clamp(v, 0, 5.99); const b = Math.floor(this.heatP); if (b !== a) this.emit('heat', { heat: b, up: b > a, text: b > a ? `通緝等級 ${b}` : b ? `通緝降至 ${b}` : '' }); if (b > a) { if (!a) { this.lost = this.bust = 0; this.rb = 6; this.met = 0; } this.callCops(); } }
   crime(n) { if (this.pl.hold) return; if (this.cur) n *= this.cur.m.type === 'drift' ? 0.25 : 0.5; this.setHeat(this.heatP + n); }
   callCops() { // 依通緝等級補足追緝車輛；五星加派特勤隊
-    const p = this.pl, h = Math.floor(this.heatP), want = SQUAD[h], dist = (c) => hyp(c.x - p.x, c.z - p.z), pool = () => this.cops.filter((c) => !c.block); while (pool().length < want) { const c = new Cop(rng((this.R() * 1e6) | 0), POLICE()); c.place(p.x, p.z, 120, 240); this.cops.push(c); }
+    const p = this.pl, h = Math.floor(this.heatP), want = SQUAD[h], dist = (c) => hyp(c.x - p.x, c.z - p.z), pool = () => this.cops.filter((c) => !c.block && !c.wreck); while (pool().length < want) { const c = new Cop(rng((this.R() * 1e6) | 0), POLICE()); c.place(p.x, p.z, 120, 240); this.cops.push(c); }
     pool().sort((a, b) => dist(a) - dist(b)).forEach((c, i) => { if (i >= want || c.chasing) return; if (dist(c) > 240) c.place(p.x, p.z, 110, 220); if (h === 5 && !c.elite && dist(c) > 60) c.promote(); c.chasing = c.siren = true; c.leave = 0; c.turn = null; c.rt = 0; c.path = null; });
   }
   roadblock(dt) { // 三星以上：在玩家前方約 150 公尺橫停警車，兩側留空隙
@@ -166,6 +169,7 @@ export class Game {
   police(dt, time) {
     const p = this.pl, h = Math.floor(this.heatP), sp = hyp(p.vx, p.vz), eye = 70 + h * 10; let seen = false, close = 0, idx = 0; this.roadblock(dt);
     for (const c of this.cops) {
+      if (c.wreck) { c.settle(dt); c.walls(dt, this.solids); const d = hyp(c.x - p.x, c.z - p.z); if (d > 280 || (d > 90 && time - c.wreck > 20)) c.dead = true; continue; }
       const d = hyp(c.x - p.x, c.z - p.z); c.rt -= dt; const i = idx++;
       if (c.block) { c.settle(dt); c.walls(dt, this.solids); c.block = Math.max(1e-3, c.block - dt); if (c.rt <= 0) { c.rt = 0.4; c.see = this.sight(c, 80); } if (h && c.see) seen = true; if (d < 10.5) close++; if ((c.block <= 1e-3 && (d > 90 || !c.see)) || d > 280) c.dead = true; }
       else if (c.chasing) {
@@ -194,7 +198,7 @@ export class Game {
     } else if (this.heatP > 0) this.heatP = Math.max(0, this.heatP - dt * 0.05);
   }
   bump(imp, car) {
-    if (!(imp > 0.05) || (this.time - (this.lastBump ?? -9) < 0.15 && imp < 0.35)) return; this.lastBump = this.time;
+    if (!(imp > 0.05) || this.dead > 0 || (this.time - (this.lastBump ?? -9) < 0.15 && imp < 0.35)) return; this.lastBump = this.time;
     this.health = clamp(this.health - Math.max(0, imp - 0.1) * (this.rivals.includes(car) ? 0.03 : this.cops.includes(car) ? 0.045 : 0.075) * this.pl.mul.armor, 0, 1); this.heal = 0; if (this.cur) this.cur.dmg += imp;
     if (imp > 0.15 && this.dr.cur > 0) { this.dr.cur *= imp > 0.5 ? 0.25 : 0.5; const d = this.dr, s = Math.round(d.cur); this.dr = { cur: 0, t: 0, idle: 0, combo: 1 }; if (this.cur?.m.type === 'drift') this.cur.score += s; this.emit('drift', { score: s, lost: true, combo: 1, text: '撞擊，連段中斷' }); }
     if (!car) return; const t = this.nm.get(car); if (t) t.hit = true;
@@ -205,7 +209,8 @@ export class Game {
   update(dt, time) {
     if (!(dt > 0)) return; this.time = time; const p = this.pl, sp = hyp(p.vx, p.vz), c = this.cur; this.traffic = [...this.tr.cars, ...this.cops, ...this.rivals];
     const n = dt > 0.022 ? 2 : 1; for (let i = 0; i < n; i++) { this.police(dt / n, time); this.race(dt / n); } this.tr.extra = [...this.cops, ...this.rivals];
-    this.heal += dt; if (this.heal > 6 && this.heatP < 1) this.health = Math.min(1, this.health + dt * 0.035); if (this.health <= 0) { const fee = Math.min(300, Math.round(this.data.money * 0.08)); this.health = 1; p.vx *= 0.1; p.vz *= 0.1; this.emit('toast', { text: `車輛嚴重受損，緊急維修 $${fee}` }); this.fail('車輛損毀'); this.pay(-fee, '緊急維修'); }
+    this.heal += dt; if (this.heal > 6 && this.heatP < 1) this.health = Math.min(1, this.health + dt * 0.035); if (this.dead > 0) { p.hold = true; this.heal = 0; if ((this.dead -= dt) <= 0) { const fee = Math.min(300, Math.round(this.data.money * 0.08)); this.dead = 0; p.hold = false; this.health = 1; this.emit('repaired', { text: `拖吊完成，維修費 $${fee}` }); this.pay(-fee, '緊急維修'); } }
+    else if (this.health <= 0) { this.fail('車輛損毀'); this.dead = 3; p.hold = true; p.vx *= 0.3; p.vz *= 0.3; this.emit('wrecked', { text: '車輛爆炸' }); } // 先爆炸，三秒後修好
     this.drifting(dt, sp); this.misses(dt, sp); if (this.cur && this.cur === c) this.mission(dt);
     if (this.way && !this.cur && hyp(this.way.x - p.x, this.way.z - p.z) < 14) { this.way = null; this.emit('toast', { text: '已抵達標記地點' }); }
     this.publish(dt);

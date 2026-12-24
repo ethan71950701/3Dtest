@@ -11,6 +11,16 @@ export const DEFS = `
 #define WATER_Z ${f1(WATER_Z)}
 #define WATER_Y ${f1(WATER_Y)}
 `;
+export const DENT = /* glsl */ `// ---------- 車損 ----------
+// 實例的第 8 格：x 煞車、y 旗標（0 玩家、1–11 已脫落零件、12–14 鬆脫的前保桿／引擎蓋／後保桿、15–18 燒焦、19–20 玻璃）、zw 八個方位的凹陷量（各 5 位元）
+const float P32[4]=float[4](1.,32.,1024.,32768.); const vec2 ZC[8]=vec2[8](vec2(0,1),vec2(1,1),vec2(1,0),vec2(1,-1),vec2(0,-1),vec2(-1,-1),vec2(-1,0),vec2(-1,1));
+const vec2 CHS[7]=vec2[7](vec2(.97,2.35),vec2(.92,2.22),vec2(1.05,2.9),vec2(1.5,3.4),vec2(1.45,9.6),vec2(.92,2.22),vec2(1.2,3.57));
+float zone(vec4 e,int i){ return mod(floor((i<4?e.z:e.w)/P32[i&3]),32.)/31.; }
+/** 回傳位移 xyz 與該點的受損程度 w；越靠近撞擊面推得越多，再加上皺褶 */
+vec4 dent(vec3 p,int ty,vec4 e){ if(e.z+e.w<.5) return vec4(0.); vec2 hs=CHS[ty],u=p.xz/hs; vec3 D=vec3(0.); float W=0.;
+  for(int i=0;i<8;i++){ float q=zone(e,i); if(q<=0.) continue; vec2 c=ZC[i]; bool co=c.x*c.y!=0.; vec2 K=c.x==0.?vec2(.85,3.):(c.y==0.?vec2(1.5,1.25):vec2(1.2,2.5)); float w=q*smoothstep(1.,0.,length((u-c)*K)); D.xz-=c*vec2(.22,.42)*w*(co?.75:1.); W=max(W,w); }
+  D+=W*vec3(.04,.055,.05)*vec3(sin(p.y*13.+p.z*9.),sin(p.x*7.+p.z*11.+1.),sin(p.x*10.+p.y*8.)); D.y=max(D.y,.06-p.y); return vec4(D,W); }`;
+
 export const COMMON = DEFS + /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
 #define PI 3.14159265
@@ -178,6 +188,15 @@ Surf surfGround(vec2 q, float fw, bool det){
   return s;
 }
 
+${DENT}
+/** 刮傷露底材、皺褶、玻璃裂痕、壞掉的車燈、燒焦 */
+void wear(inout Surf s,int m,vec3 p,vec4 e,float W){ int b=int(e.y+.5); float burn=float((b>>15)&15)/15.; int gl=(b>>19)&3;
+  if(m==24||m==25){ float q=zone(e,p.z>0.?(p.x>0.?1:7):(p.x>0.?3:5)); q=max(q,zone(e,p.z>0.?0:4)-.3); float off=smoothstep(.26,.36,q); s.emi*=1.-off; s.alb=mix(s.alb,vec3(.10,.10,.11),off); }
+  else if(m==21){ if(gl>0){ vec2 q=vec2(p.x*4.5+p.y*3.,p.z*4.-p.y*4.),f=floor(q); float d1=9.,d2=9.; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g=f+vec2(i,j); float d=length(g+h22(g)-q); if(d<d1){ d2=d1; d1=d; } else d2=min(d2,d); }
+      float ln=smoothstep(.07,.01,d2-d1)*(gl==1?smoothstep(.5,.62,vn(q*.35+3.)):1.); if(gl==3&&vn(q*.55+9.)>.36){ s.alb=vec3(.004); s.rough=.95; s.metal=0.; } else { s.alb=mix(s.alb,vec3(.26,.28,.3),ln*.7); s.rough=mix(s.rough,.5,ln); } } }
+  else if(W>.015&&m!=23&&m!=27){ vec2 q=vec2(p.x*5.+p.z*4.,p.y*9.+p.x*2.); float n=vn(q*1.9),n2=vn(q*6.+5.); vec2 g=vec2(vn(q*1.9+vec2(.3,0.))-n,vn(q*1.9+vec2(0.,.3))-n)/.3; s.n=normalize(s.n+vec3(g.x*.7,g.y,-g.x*.7)*min(W*1.3,.8));
+    if(m==20||m==32){ float st=vn(vec2(p.y*42.,p.z*2.6+p.x*3.)), k=smoothstep(.60,.70,n*.42+st*.38+W*.5)*smoothstep(.015,.08,W); s.alb=mix(s.alb,vec3(.115,.11,.105)*(.55+.9*n2),k); s.rough=mix(max(s.rough,.05+.22*W),.4,k); s.metal=mix(s.metal,.7,k); } }
+  if(burn>0.){ float k=clamp(burn*1.7-.7*vn(p.xz*5.+p.y*4.),0.,1.); s.alb=mix(s.alb,vec3(.013,.012,.011),k); s.rough=mix(s.rough,.8,k); s.metal*=1.-k; s.emi*=1.-min(1.,burn*1.4); } }
 Surf surfCar(int mat, vec3 col, vec3 n, vec3 pl, float brake){
   float siren=step(5.,brake); brake-=siren*10.; // 警笛開啟時實例的煞車值 +10
   if(mat>=30){ Surf q; q.n=n; q.metal=0.; q.emi=vec3(0.); q.rough=.3; q.alb=vec3(.02);
@@ -229,11 +248,11 @@ bool traceCity(vec3 ro, vec3 rd, inout Hit h, bool any, int maxS){
 bool traceCars(vec3 ro, vec3 rd, inout Hit h, bool any, int skip){
   bool got=false;
   for(int k=0;k<uRtN;k++){ if(k==skip) continue; vec4 sp=uCarS[k]; vec3 ce=ro-sp.xyz; float b=dot(ce,rd), c=dot(ce,ce)-sp.w*sp.w; if(b*b<c||(b>0.&&c>0.)||(-b-sp.w>h.t)) continue; // 包圍球放在 uniform：沒碰到的車不必讀貼圖
-    vec4 m0=texelFetch(tInst,ivec2(0,k),0),m1=texelFetch(tInst,ivec2(1,k),0),m2=texelFetch(tInst,ivec2(2,k),0); vec4 q=texelFetch(tInst,ivec2(6,k),0); vec4 ty=uType[int(q.w+.5)];
+    vec4 m0=texelFetch(tInst,ivec2(0,k),0),m1=texelFetch(tInst,ivec2(1,k),0),m2=texelFetch(tInst,ivec2(2,k),0); vec4 q=texelFetch(tInst,ivec2(6,k),0); vec4 ty=uType[int(q.w+.5)]; vec4 ex=texelFetch(tInst,ivec2(7,k),0); int off=int(ex.y+.5); float t0m=c<0.&&ex.z+ex.w>.5?.45:1e-3;
     vec3 w=ro-vec3(m0.w,m1.w,m2.w);
     vec3 o=w.x*m0.xyz+w.y*m1.xyz+w.z*m2.xyz, d=rd.x*m0.xyz+rd.y*m1.xyz+rd.z*m2.xyz; vec3 inv=1./(d+vec3(equal(d,vec3(0.)))*1e-7); int base=int(ty.x), cnt=int(ty.y), i=0; int tq=int(q.w+.5)*2; vec3 qb=uTyQ[tq+1].xyz, qo=(o-uTyQ[tq].xyz)*qb, qi=inv/qb;
     for(int s=0;s<400;s++){ if(i>=cnt) break; uvec4 u=fu(tMNodes,base+i); bool leaf=u.w>=0x80000000u; vec3 t0=(vec3(u.xyz&65535u)-qo)*qi,t1=(vec3(u.xyz>>16u)-qo)*qi,mn=min(t0,t1),mx=max(t0,t1); float tn=max(max(mn.x,mn.y),max(mn.z,0.)),tf=min(min(mx.x,mx.y),min(mx.z,h.t)); if(tn>tf){ i=leaf?i+1:int(u.w); continue; }
-      if(leaf){ int id=int(u.w&0x7fffffffu); vec4 v0=fx(tMTris,id*3); vec3 e1=fx(tMTris,id*3+1).xyz,e2=fx(tMTris,id*3+2).xyz; vec3 p=cross(d,e2); float det=dot(e1,p); if(abs(det)>1e-9){ float f=1./det; vec3 tv=o-v0.xyz; float uu=dot(tv,p)*f; vec3 qv=cross(tv,e1); float vv=dot(d,qv)*f, t=dot(e2,qv)*f; if(uu>=0.&&vv>=0.&&uu+vv<=1.&&t>1e-3&&t<h.t){ if(any) return true; h.t=t; h.inst=k; h.tri=id; h.prim=-1; vec3 n=normalize(cross(e1,e2)); if(dot(n,d)>0.) n=-n; h.pl=o+d*t; h.n=vec3(dot(m0.xyz,n),dot(m1.xyz,n),dot(m2.xyz,n)); got=true; } } } i++; } }
+      if(leaf){ int id=int(u.w&0x7fffffffu); vec4 v0=fx(tMTris,id*3); vec3 e1=fx(tMTris,id*3+1).xyz,e2=fx(tMTris,id*3+2).xyz; vec3 p=cross(d,e2); float det=dot(e1,p); if(abs(det)>1e-9){ float f=1./det; vec3 tv=o-v0.xyz; float uu=dot(tv,p)*f; vec3 qv=cross(tv,e1); float vv=dot(d,qv)*f, t=dot(e2,qv)*f; if(uu>=0.&&vv>=0.&&uu+vv<=1.&&t>t0m&&t<h.t&&(off<2||v0.w<99.5||((off>>(int(v0.w+.5)/100))&1)==0)){ if(any) return true; h.t=t; h.inst=k; h.tri=id; h.prim=-1; vec3 n=normalize(cross(e1,e2)); if(dot(n,d)>0.) n=-n; h.pl=o+d*t; h.n=vec3(dot(m0.xyz,n),dot(m1.xyz,n),dot(m2.xyz,n)); got=true; } } } i++; } }
   return got; }
 
 vec3 koiGlow(vec3 ro, vec3 rd, float tm){ vec3 c=vec3(0.); for(int i=0;i<12;i++){ vec3 o=ro-uKoi[i].xyz; float r=uKoi[i].w, b=dot(o,rd), q=r*r-(dot(o,o)-b*b); if(q>0.&&-b>0.&&-b<tm) c+=(i<6?vec3(.05,.75,1.):vec3(1.,.12,.4))*q/(r*r); } return c*1.6; }
@@ -244,7 +263,7 @@ vec3 shade(vec3 ro, vec3 rd, Hit h, bool a, bool b, bool ground, bool allEmi, bo
   if(!a&&!b&&!ground){ dist=400.; return (allEmi?sky(rd):skyE(rd))+kg; }
   dist=h.t; vec3 p=ro+rd*h.t, n=h.n; float fw=h.t*cone+.002; Surf s;
   if(ground) s=surfGround(p.xz,fw,det);
-  else if(b){ vec4 q=texelFetch(tInst,ivec2(6,h.inst),0), q2=texelFetch(tInst,ivec2(7,h.inst),0); s=surfCar(int(fx(tMTris,h.tri*3).w+.5),q.rgb,h.n,h.pl,q2.x); if(!allEmi) s.emi*=.3; }
+  else if(b){ vec4 q=texelFetch(tInst,ivec2(6,h.inst),0), q2=texelFetch(tInst,ivec2(7,h.inst),0); int mt=int(fx(tMTris,h.tri*3).w+.5)%100; s=surfCar(mt,q.rgb,h.n,h.pl,q2.x); if(q2.y>1.5||q2.z+q2.w>.5) wear(s,mt,h.pl,q2,dent(h.pl,int(q.w+.5),q2).w); if(!allEmi) s.emi*=.3; }
   else { vec4 c=fx(tPrims,h.prim*4),e=fx(tPrims,h.prim*4+1),r=fx(tPrims,h.prim*4+2),k=fx(tPrims,h.prim*4+3); vec3 vl=rd; vl.xz=vec2(r.x*rd.x-r.y*rd.z,r.y*rd.x+r.x*rd.z); int m=int(c.w+.5); s=surfPrim(m,h.pl,h.n,e.xyz,e.w,r.w,k.rgb,k.w,p,vl,fw,det,r.z>.5); vec3 q=s.n; n=vec3(r.x*q.x+r.y*q.z,q.y,-r.y*q.x+r.x*q.z); if(!allEmi&&(m==6||m==7||m==10)) s.emi=vec3(0.); }
   vec3 E=volAt(p+n*2.5); vec3 L=s.emi+s.alb*(1.-s.metal)*E*1.15; 
   vec3 r=reflect(rd,n); float fr=pow(1.-clamp(-dot(rd,n),0.,1.),5.); L+=(mix(vec3(.04),s.alb,s.metal)+fr*(1.-s.rough)*.6)*mix(volAt(p+r*14.),skyE(vec3(r.x,abs(r.y),r.z)),.35)*.8;

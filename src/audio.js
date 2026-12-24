@@ -84,10 +84,14 @@ const SFX = {
   escaped: [[0, 57, 0.16, { type: 'triangle', g: 0.24 }], [0.09, 64, 0.16, { type: 'triangle', g: 0.24 }], [0.18, 69, 0.16, { type: 'triangle', g: 0.24 }], [0.27, 76, 0.9, { type: 'triangle', g: 0.28, rev: 0.5 }], [0.27, 81, 0.9, { type: 'sine', g: 0.14, rev: 0.5 }]],
   drift: [[0, 64, 0.16, { type: 'sawtooth', g: 0.1, cut: 2600, to: 1.5 }], [0.1, 76, 0.24, { type: 'triangle', g: 0.2, rev: 0.2 }]],
   nearmiss: [[0.05, 81, 0.2, { type: 'sine', g: 0.13, to: 0.8 }]],
+  part: [[0, 50, 0.3, { type: 'square', g: 0.1, cut: 900, to: 0.7 }], [0.09, 74, 0.2, { type: 'triangle', g: 0.09 }], [0.2, 69, 0.26, { type: 'triangle', g: 0.08 }], [0.36, 72, 0.18, { type: 'triangle', g: 0.05 }]],
+  scrap: [[0, 66, 0.12, { type: 'triangle', g: 0.09 }], [0.05, 73, 0.14, { type: 'triangle', g: 0.06 }]],
+  explode: [[0, 31, 1.5, { type: 'sine', g: 0.95, to: 0.42, atk: 0.004 }], [0.02, 38, 0.8, { type: 'sawtooth', g: 0.3, cut: 420, to: 0.5 }]], boom: [[0, 29, 1.2, { type: 'sine', g: 0.4, to: 0.5 }]],
   ui: [[0, 84, 0.045, { type: 'triangle', g: 0.16 }]],
   accept: [[0, 72, 0.09, { type: 'triangle', g: 0.24 }], [0.07, 79, 0.22, { type: 'triangle', g: 0.26, rev: 0.2 }]],
 };
 const SFX_HIT = {
+  part: { type: 'bandpass', f: 1700, f2: 600, q: 0.8, g: 0.34, len: 0.26 }, scrap: { type: 'bandpass', f: 2400, q: 1.2, g: 0.16, len: 0.1 }, explode: { type: 'lowpass', f: 2600, f2: 90, g: 1, len: 1.7, rev: 0.5 }, boom: { type: 'lowpass', f: 420, f2: 80, g: 0.45, len: 1.4, rev: 0.5 },
   start: { type: 'bandpass', f: 400, f2: 5000, q: 1, g: 0.14, len: 0.4, rise: true }, busted: { type: 'lowpass', f: 420, g: 0.7, len: 0.5 }, heat: { type: 'bandpass', f: 1200, q: 1, g: 0.08, len: 0.1 },
   nearmiss: { type: 'bandpass', f: 2600, f2: 420, q: 1.6, g: 0.42, len: 0.34, atk: 0.06 }, complete: { f: 6000, g: 0.09, len: 0.7, rev: 0.4 }, fail: { type: 'lowpass', f: 300, g: 0.3, len: 0.35 },
 };

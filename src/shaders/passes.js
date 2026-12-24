@@ -1,4 +1,4 @@
-import { COMMON, TRACE, DEFS } from './scene.js';
+import { COMMON, TRACE, DEFS, DENT } from './scene.js';
 
 export const FS_VERT = /* glsl */ `in vec3 position; out vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
 
@@ -31,11 +31,14 @@ export const GROUND_FRAG = COMMON + GB_OUT + /* glsl */ `in vec3 vWp; uniform fl
 export const CAR_VERT = /* glsl */ `
 precision highp float; precision highp sampler2D;
 in vec3 position; in vec3 normal; in float mat; in float iId; uniform sampler2D tInst; uniform mat4 uVPj,uVP,uPVP;
-flat out float vMat; out vec3 vN; out vec3 vPl; out vec3 vWp; flat out vec4 vCol; flat out vec4 vEx; out vec4 vCur,vPrev;
-void main(){ int k=int(iId+.5); vec4 a[8]; for(int i=0;i<8;i++) a[i]=texelFetch(tInst,ivec2(i,k),0); vec4 p=vec4(position,1.); vec3 w=vec3(dot(a[0],p),dot(a[1],p),dot(a[2],p)), q=vec3(dot(a[3],p),dot(a[4],p),dot(a[5],p));
-  vN=vec3(dot(a[0].xyz,normal),dot(a[1].xyz,normal),dot(a[2].xyz,normal)); vMat=mat; vPl=position; vWp=w; vCol=a[6]; vEx=a[7]; vCur=uVP*vec4(w,1.); vPrev=uPVP*vec4(q,1.); gl_Position=uVPj*vec4(w,1.); }`;
-export const CAR_FRAG = COMMON + GB_OUT + /* glsl */ `flat in float vMat; in vec3 vN,vPl,vWp; flat in vec4 vCol; flat in vec4 vEx; uniform vec3 uCam;
-void main(){ vec3 n=normalize(vN); if(dot(n,uCam-vWp)<0.) n=-n; int m=int(vMat+.5); Surf s=surfCar(m,vCol.rgb,n,vPl,vEx.x); if(m==20||m==21){ vec2 g=vPl.xz*46.+vec2(0.,vPl.y*31.); vec2 q=fract(g)-.5; float d=uRain*step(.86,h21(floor(g)))*smoothstep(.42,.1,length(q)); s.n=normalize(n+vec3(q.x,0.,q.y)*d*.5*smoothstep(9.,3.,length(vWp-uCam))); } put(s,s.n,1.+vEx.y); }`;
+flat out float vMat; out vec3 vN; out vec3 vPl; out vec3 vWp; out float vDm; flat out vec4 vCol; flat out vec4 vEx; out vec4 vCur,vPrev; ${DENT}
+void main(){ int k=int(iId+.5); vec4 a[8]; for(int i=0;i<8;i++) a[i]=texelFetch(tInst,ivec2(i,k),0); int fl=int(a[7].y+.5), pt=int(mat+.5)/100, ty=int(a[6].w+.5); vec3 lp=position; vDm=0.;
+  if(pt>0&&((fl>>pt)&1)==1){ vN=vPl=vWp=vec3(0.); vMat=0.; vCol=vEx=vCur=vPrev=vec4(0.); gl_Position=vec4(2.,2.,2.,1.); return; }
+  vec3 l0=lp; if(a[7].z+a[7].w>.5){ vec4 d=dent(lp,ty,a[7]); lp+=d.xyz; vDm=d.w; if(pt==1&&(fl&4096)!=0) lp+=vec3(0.,-(.8-l0.x)*.09,.03); else if(pt==3&&(fl&8192)!=0) lp.y+=max(0.,l0.z-(ty==0?.66:1.02))*.24; else if(pt==2&&(fl&16384)!=0) lp+=vec3(0.,-(l0.x+.8)*.09,-.03); lp.y=max(lp.y,.05); }
+  vec4 p=vec4(lp,1.); vec3 w=vec3(dot(a[0],p),dot(a[1],p),dot(a[2],p)), q=vec3(dot(a[3],p),dot(a[4],p),dot(a[5],p));
+  vN=vec3(dot(a[0].xyz,normal),dot(a[1].xyz,normal),dot(a[2].xyz,normal)); vMat=float(int(mat+.5)%100); vPl=l0; vWp=w; vCol=a[6]; vEx=a[7]; vCur=uVP*vec4(w,1.); vPrev=uPVP*vec4(q,1.); gl_Position=uVPj*vec4(w,1.); }`;
+export const CAR_FRAG = COMMON + GB_OUT + /* glsl */ `flat in float vMat; in vec3 vN,vPl,vWp; in float vDm; flat in vec4 vCol; flat in vec4 vEx; uniform vec3 uCam;
+void main(){ vec3 n=normalize(vN); if(dot(n,uCam-vWp)<0.) n=-n; if(vDm>.02){ vec3 f=normalize(cross(dFdx(vWp),dFdy(vWp))); if(dot(f,n)<0.) f=-f; n=normalize(mix(n,f,min(vDm*1.5,.85))); } int m=int(vMat+.5); Surf s=surfCar(m,vCol.rgb,n,vPl,vEx.x); if(vEx.y>1.5||vDm>0.) wear(s,m,vPl,vEx,vDm); if(m==20||m==21){ vec2 g=vPl.xz*46.+vec2(0.,vPl.y*31.); vec2 q=fract(g)-.5; float d=uRain*step(.86,h21(floor(g)))*smoothstep(.42,.1,length(q)); s.n=normalize(n+vec3(q.x,0.,q.y)*d*.5*smoothstep(9.,3.,length(vWp-uCam))); } put(s,s.n,1.+float(int(vEx.y+.5)&1)); }`;
 
 // ---------- 一般網格：電纜、行人 ----------
 export const MESH_VERT = /* glsl */ `
