@@ -256,7 +256,7 @@ export class Game {
     for (const r of this.rivals) { if (r.done) { r.follow(dt, 0, this.solids, this.traffic); continue; } const q = c.pts[r.cp], d = hyp(q.x - r.x, q.z - r.z); r.prog = r.cp * 1e5 - d; const gap = r.cp === c.i ? r.prog - mine : (r.cp - c.i) * 250; // 橡皮筋：領先太多放慢、落後就加速
       r.follow(dt, r.skill * clamp(1 - gap / 1400, 0.8, 1.22), this.solids, this.traffic, 14.5); if (d < 16 && ++r.cp >= n) r.done = c.t || 0.01; } this.pos = 1 + this.rivals.filter((r) => r.done || r.prog > mine).length;
   }
-  drifting(dt, sp) { const p = this.pl, d = this.dr; if (p.slip > 3.2 && sp > 9 && p.speed > 3) { d.t += dt; d.idle = 0; d.combo = Math.max(d.combo, Math.min(8, 1 + Math.floor(d.t / 1.1))); d.cur += Math.min(p.slip, 16) * sp * 0.9 * dt * d.combo; } else if (d.cur > 0 && (d.idle += dt) > 1.3) this.bank(); }
+  drifting(dt, sp) { const p = this.pl, d = this.dr; if (p.slip > 3.2 && sp > 9 && p.speed > 3) { d.t += dt; d.idle = 0; d.combo = Math.max(d.combo, Math.min(8, 1 + Math.floor(d.t / 1.1))); d.cur += Math.min(p.slip, 16) * sp * 0.8 * dt * d.combo; } else if (d.cur > 0 && (d.idle += dt) > 1.3) this.bank(); }
   bank() { const d = this.dr, s = Math.round(d.cur), k = d.combo; this.dr = { cur: 0, t: 0, idle: 0, combo: 1 }; if (s < 120) return; const m = this.cur?.m.type === 'drift'; if (m) this.cur.score += s; this.emit('drift', { score: s, combo: k, text: `甩尾 ${s.toLocaleString()}${k > 1 ? ` ×${k}` : ''}` }); if (s >= 400) { if (!m) this.pay(Math.min(250, s / 25), '甩尾'); this.addRep(Math.min(12, s / 400)); } }
   misses(dt, sp) { // 高速貼近車流而沒撞上
     const p = this.pl; if (this.chainT > 0 && (this.chainT -= dt) <= 0) this.chain = 0;
