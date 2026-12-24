@@ -14,6 +14,7 @@ import { Audio } from './audio.js';
 import { Game } from './game.js';
 import { UI } from './ui.js';
 import { Master, awake } from './photo.js';
+import { People } from './people.js';
 import { pad, B } from './pad.js';
 import { seat, mul, wheelM } from './cabin.js';
 import { HS } from './damage.js';
@@ -49,7 +50,7 @@ async function boot() {
   foot = ui.foot = new Foot({ E, pl, tr, solids, game, crash, audio, gar, toast, touch: ui.touch, kbd: (k) => ui.kbd(k), auto: () => auto, view: () => camMode, cut: (soft) => { if (!soft) cut = true; cam.init = false; look.reset(); prev.delete('pl'); } });
   foot.breach = (o) => ui.breach(o); foot.play = !!saved('nh-hg', 1);
   arms = new Arms({ E, pl, tr, solids, game, crash, audio, foot, toast, touch: ui.touch });
-  { const f = game.onEvent; game.onEvent = (t, d) => { if (t === 'repaired') { crash.repair(); foot.home(); } f(t, d); if (t === 'wrecked' && dmgOn) crash.explode(pl); }; } master = new Master({ E, touch: isTouch, draw: () => draw(1 / 60), cam: () => [freeCam, wx, gar.car, gar.c, gar.a, gar.p, gar.f, gar.preset], say: (s, k) => ui.photoSay(s, k) }); requestAnimationFrame(loop); window.__nh = { E, pl, tr, api, ui, game, crash, foot, arms, master };
+  { const f = game.onEvent; game.onEvent = (t, d) => { if (t === 'repaired') { crash.repair(); foot.home(); } f(t, d); if (t === 'wrecked' && dmgOn) crash.explode(pl); }; } master = new Master({ E, touch: isTouch, draw: () => draw(1 / 60), cam: () => [freeCam, wx, gar.car, gar.c, gar.a, gar.p, gar.f, gar.preset], say: (s, k) => ui.photoSay(s, k) }); requestAnimationFrame(loop); people = new People({ E, tr, pl, touch: isTouch, game }); setTimeout(() => people.set(crowd), 1500); /* 進遊戲後才在背景下載 */ window.__nh = { E, pl, tr, api, people, ui, game, crash, foot, arms, master };
 }
 /** 換上目前選的車；換車時車況維持不變，但外觀損傷與零件跟著舊車留下 */
 function useCar() { const c = gar.spec, was = pl.kind; if (foot?.own) { const o = foot.own; if (o.kind !== c.kind) { crash.hurt.delete(o); o.dmg = null; o.kind = c.kind; } return; } /* 自己的車停在別處 */ pl.kind = c.kind; pl.base = c.mul; game?.applyUpgrades(); if (was !== c.kind) { crash?.repair(); prev.delete('pl'); } }
@@ -151,7 +152,7 @@ async function fullscreen(on = !fsEl()) { // 必須由點擊或按鍵觸發；iP
 // ---------- 控制 ----------
 const PK = Object.keys(PRESETS), ONOFF = () => ['關', '開'];
 // 可調選項：快捷鍵循環、設定頁直接選
-let cars = store.get('nh-cars') !== '0';
+let cars = store.get('nh-cars') !== '0', people = null, crowd = clamp(saved('nh-ppl', isTouch ? 1 : 2), 0, 2);
 let storm = null;
 const OPTS = [
   { k: 'q', name: '光追品質', list: () => PK.map((k) => PRESETS[k].name), get: () => PK.indexOf(E.preset), set: (i) => quality(PK[i]) },
@@ -172,6 +173,7 @@ const OPTS = [
   { k: 'hg', name: '駭入小遊戲', list: ONOFF, get: () => saved('nh-hg', 1), set: (i) => { store.set('nh-hg', i); if (foot) foot.play = !!i; } },
   { k: 'gl', name: '介面故障', list: ONOFF, get: () => saved('nh-gl', 1), set: (i) => { store.set('nh-gl', i); ui.glOn = !!i; } },
   { k: 'fly', name: '開場運鏡', list: ONOFF, get: () => +!!flyOn, set: (i) => { flyOn = i; store.set('nh-fly', i); } },
+  { k: 'ppl', name: '行人', list: () => ['關', '少', '多'], get: () => crowd, set: (i) => { crowd = i; store.set('nh-ppl', i); people?.set(i); } },
   { k: 'cars', name: '路上車輛', list: () => ['正常', '無（純兜風）'], get: () => +!cars, set: (i) => { cars = !i; store.set('nh-cars', cars ? 1 : 0); tr?.setTraffic(cars, pl); } },
   { k: 'z', name: '自動駕駛', list: ONOFF, get: () => +!!auto, set: (i) => { if (pl.foot) return; if (!!auto !== !!i) setAuto(!!i); } },
   { k: 'p', name: '塗裝', list: () => PAINTS.map((l) => l[0]), get: () => gar.preset, set: (i) => { gar.preset = i; gar.save(); } },
@@ -270,7 +272,7 @@ function sim(dt) {
   if (pl.foot) foot.step(dt, foot.busy ? { f: 0, s: 0 } : walk(dt));
   else if (auto) { auto.step(dt, time, tr.cars, null, !playing); autoK = Math.min(1, autoK + dt * 0.8); const k = autoK * autoK * (3 - 2 * autoK), ox = pl.x, oz = pl.z, oy = pl.yaw; pl.x = lerp(pl.x, auto.x, k); pl.z = lerp(pl.z, auto.z, k); pl.yaw = angLerp(pl.yaw, auto.yaw, Math.min(1, k * dt * 14)); if (cut && autoK === 1) pl.yaw = auto.yaw; pl.vx = (pl.x - ox) / dt; pl.vz = (pl.z - oz) / dt; pl.speed = auto.v; pl.steer = clamp(Math.atan2(Math.sin(pl.yaw - oy), Math.cos(pl.yaw - oy)) / dt * 2.8 / Math.max(auto.v, 3), -0.5, 0.5); pl.y = lerp(pl.y, auto.y ?? groundY(pl.x, pl.z), auto.on || pl.on ? k : 1); pl.on = auto.on ? { ...auto.on } : null; pl.vy = 0; pl.pitch = lerp(pl.pitch, auto.pitch || 0, 0.08); pl.roll *= 0.95; pl.slip = 0; pl.brake = auto.brake; pl.throttle = 0.4; pl.rpm = 0.3 + (pl.speed / 17) * 0.25; pl.gear = 2; pl.boosting = 0; pl.hit = 0; pl.spin += pl.speed / 0.37 * dt; }
   else { const n = Math.max(1, Math.ceil(dt / 0.009)), inp = input(dt); if (foot?.busy) { inp.steer = inp.throttle = 0; inp.hand = inp.boost = false; } else if (foot?.stopping(dt)) { inp.throttle = 0; inp.hand = inp.boost = false; } if (!pl.foot) for (let i = 0; i < n; i++) pl.step(dt / n, inp); if (!pl.foot) tr.collide(pl); }
-  if (playing) foot?.world(dt, time); tr.step(dt, time, pl);
+  if (playing) foot?.world(dt, time); guard('行人', () => people?.step(dt, time)); tr.step(dt, time, pl);
   if (fly && (pl.foot || auto)) land(true); if (fly && (Object.values(keys).some(Boolean) || Object.values(touch).some(Boolean) || pad.now.some(Boolean) || pad.stick(0)[2] > 0.3)) land();
   if (playing && !fly) { game?.update(dt, time); arms?.step(dt, time, trigger()); crash?.update(dt, time); }
   E.fx?.update(dt, time, { pl, tr, game: playing ? game : null });
@@ -305,6 +307,7 @@ function instances() {
     let pv = prev.get('door'); if (!pv) prev.set('door', pv = Float32Array.from(tmp)); q.id.array[q.n++] = put(tmp, pv, it.col, it.t, -0.3, (it.own ? 1 : 0) + (D ? Math.round(D.burn * 15) * 32768 : 0), D ? D.pack(0) : 0, D ? D.pack(4) : 0); pv.set(tmp); } else if (!hinge) prev.delete('door');
   if (crash) for (const b of crash.debris) { crash.matrix(b, tmp); let pv = prev.get(b.key); if (!pv || b.fresh) { pv = Float32Array.from(tmp); prev.set(b.key, pv); b.fresh = false; } cullS.center.set(b.p[0], b.p[1], b.p[2]); cullS.radius = 1.8; if (row < 639 && F.intersectsSphere(cullS) && (freeCam || Math.hypot(b.p[0] - cx, b.p[1] - E.cam.position.y, b.p[2] - cz) > 3.2)) { if (b.id) { const q = E.partMesh[b.t][b.id]; if (q.n < 12) q.id.array[q.n++] = put(tmp, pv, b.col || L.col, b.t, -0.3, b.ex, b.z1, b.z2); } else if (cnt[WH] < 480) { const s = TYPES[b.t].r / 0.37; w.set(tmp); for (let i = 0; i < 12; i++) if (i % 4 < 3) w[i] *= s; M[WH].id.array[cnt[WH]++] = put(w, w, [0.1, 0.1, 0.1], 0, 0, b.ex); } } pv.set(tmp); }
   for (const q of E.partMesh) for (const k in q) { const m = q[k]; m.g.instanceCount = m.n; m.m.visible = m.n > 0; if (m.n) m.id.needsUpdate = true; }
+  people?.draw(E.cam, time);
   M.forEach((m, i) => { m.g.instanceCount = cnt[i]; m.m.visible = cnt[i] > 0; m.id.needsUpdate = true; }); E.instTex.needsUpdate = true; U.uRtN.value = rtN;
   // 車頭燈：玩家 + 最近的車流
   let n = 0; const spot = (x, y, z, yaw, off, pw, pitch = 0) => { const s = Math.sin(yaw), c = Math.cos(yaw); U.uSpP.value[n].set(x + s * off, y + 0.62, z + c * off, pw); const dy = -0.055 - pitch; U.uSpD.value[n].set(s, dy, c, 0.86).normalize(); const q = Math.hypot(s, dy, c); U.uSpD.value[n].set(s / q, dy / q, c / q, 0.87); n++; }; if (!pl.foot) spot(pl.x, pl.y, pl.z, pl.yaw, 2.5, 230 * (1 - 0.8 * (pl.dmg?.lamps || 0)), pl.pitch); for (const it of items) { if (n >= 5 || it.d > 90) break; if (it.t < TURRET && HL[it.t] && it.brake >= 0 && !(it.dmg?.lamps > 0.9)) spot(it.x, it.y, it.z, it.yaw, HL[it.t], 70, it.pitch); } U.uSpN.value = n; { const near = playing && !pl.foot && camMode === 5; U.uFogL.value = near ? 0.09 : 0.35; if (near) { U.uSpD.value[0].w = 0.7; U.uSpP.value[0].x -= Math.sin(pl.yaw) * 2.4; U.uSpP.value[0].z -= Math.cos(pl.yaw) * 2.4; U.uSpP.value[0].y += 0.7; U.uSpP.value[0].w *= 0.8; } } /* 車頭視角：鏡頭就在燈旁邊，把光源後移、放寬，近處地面才不會死白 */ { const o = (!show && foot?.own) || pl; U.uUnder.value.set(o.x, (o.y ?? groundY(o.x, o.z)) + 0.2, o.z, 1); } U.uUnderC.value.set(Math.max(A[0], 0.02), Math.max(A[1], 0.02), Math.max(A[2], 0.02), 0.9);

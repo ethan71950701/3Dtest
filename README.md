@@ -58,6 +58,8 @@ npm start        # 或 python3 -m http.server 8088
 
 路口上空的全息舞者與錦鯉在 `src/holo.js`（距離場塑形、surface nets 網格），濕地面的倒影由光追以光球近似。暴雨時地面有水花（`SPLASH_VERT`），落點由深度緩衝讀回。閃電、鏡頭與擋風玻璃雨滴、雨刷和故障撕裂的時機在 `src/storm.js`，畫面在 `passes.js`（`boltSky`、`lens`）。上線前要改 `src/version.js` 的版本號。
 
+行人在 `src/people.js`（行為與光追近似人形）、`src/cast.js`（骨架與動作混合）與 `src/shaders/people.js`，資料在 `assets/people/`（改自 Microsoft Rocketbox，MIT），進遊戲後才在背景下載，失敗也不影響遊玩；製作方式見 `tools/people/`。設定裡的「行人」可選關／少／多。
+
 路線定義在 `src/ways.js`（中心線、投影、開口），幾何在 `src/waygeo.js`。車流、警車、對手與導航都會使用；地圖上黃實線是高架、青虛線是地下。
 
 另有六條貼地的斜街／彎街（融街、風箏大道、鏽鏈路、潮線彎道、夜蛾斜街、月牙街），兩旁的房子會跟著路轉向；以及四座螺旋坡道停車場：尖塔、紅蓮（往上，可開到屋頂）與霓虹井、鏽井（往下）。停車場在 `GARAGES` 加一行就能新增。
