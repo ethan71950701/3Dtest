@@ -1,8 +1,19 @@
 // 共用 GLSL：雜訊、材質（光柵化與光追命中點共用同一份）、天空、光線走訪。
-export const COMMON = /* glsl */ `
+import { P, N, EXT, WATER_Z, WATER_Y } from '../city.js';
+import { CELL } from '../lighting.js';
+const f1 = (v) => v.toFixed(1);
+export const DEFS = `
+#define PITCH ${f1(P)}
+#define ROADS ${f1(N)}
+#define EXT ${f1(EXT)}
+#define VSIZE ${f1(EXT * 2)}
+#define CELLS ${CELL}
+#define WATER_Z ${f1(WATER_Z)}
+#define WATER_Y ${f1(WATER_Y)}
+`;
+export const COMMON = DEFS + /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
 #define PI 3.14159265
-#define PITCH 120.0
 uniform float uTime, uWet, uRain;
 uniform vec3 uFogCol;
 uniform sampler2D tAtlas; uniform sampler3D tVol;
@@ -20,7 +31,7 @@ vec2 octE(vec3 n){ n/=abs(n.x)+abs(n.y)+abs(n.z); return n.z>=0.?n.xy:(1.-abs(n.
 vec3 octD(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.); return normalize(n); }
 
 // 城市輻照體積（預先由所有霓虹燈計算）：霧、二次反彈、反射中的物體都吃它
-vec3 volAt(vec3 p){ vec3 u=vec3(p.x/1240.+.5, sqrt(clamp(p.y,0.,239.)/240.), p.z/1240.+.5); return textureLod(tVol,u,0.).rgb; }
+vec3 volAt(vec3 p){ vec3 u=vec3(p.x/VSIZE+.5, sqrt(clamp(p.y,0.,239.)/240.), p.z/VSIZE+.5); return textureLod(tVol,u,0.).rgb; }
 
 struct Surf{ vec3 alb; float rough; float metal; vec3 emi; vec3 n; };
 
@@ -44,6 +55,10 @@ vec3 room(vec2 f, vec2 cs, vec3 d, float h, vec3 tn, float dep){
 vec3 shop(vec2 f, vec2 cs, vec3 d, float h, vec3 tn){
   float dep=3.+h*2.5; d.z=max(d.z,.05); d.xy+=vec2(1e-4); vec3 b=vec3(d.x>0.?cs.x:0.,d.y>0.?cs.y:0.,dep),tm=(b-vec3(f,0.))/d; float t=min(tm.x,min(tm.y,tm.z)); vec3 q=vec3(f,0.)+d*t; vec3 c;
   if(t==tm.y){ if(d.y>0.){ float l=abs(fract(q.x/1.7)-.5); c=l<.06?tn*4.5+.6:tn*.10; } else { vec2 g=fract(q.xz*1.2); c=tn*(.10+.05*step(.5,fract(floor(q.x*1.2)*.5+floor(q.z*1.2)*.5)))*(g.x>.03?1.:.5); } }
+  else if(h>.40){ vec2 w=t==tm.z?q.xy:vec2(q.z+7.,q.y); // 依種子換成電玩店／酒吧／拉麵吧檯
+    if(h>.80){ float g=w.x/.95,id=floor(g),e=g-id,r=h21(vec2(id,h*31.)); float bd=step(.08,e)*step(e,.92)*step(w.y,2.), sc=step(.2,e)*step(e,.8)*step(1.02,w.y)*step(w.y,1.58), mq=step(.14,e)*step(e,.86)*step(1.7,w.y)*step(w.y,1.92); vec3 a=tint(fract(r*13.7)+.0); float px=h21(floor(vec2(e*9.,w.y*13.))+id*7.); c=mix(vec3(.05,.02,.08),vec3(.012),bd)+a*(sc*(.35+.9*px)+mq*1.1)+vec3(1.,.1,.5)*.9*step(abs(w.y-2.75),.03); }
+    else if(h>.60){ vec2 g=vec2(w.x*8.5,(w.y-1.12)/.46), id=floor(g), e=g-id; float r=h21(id+h*43.), hi=.45+.4*r, bt=step(.18,e.x)*step(e.x,.82)*step(e.y,hi)+step(.4,e.x)*step(e.x,.6)*step(hi,e.y)*step(e.y,hi+.16); float on=step(1.12,w.y)*step(w.y,2.96); vec3 bk=mix(vec3(1.,.5,.18),tn,.35)*(.75-.5*e.y); c=mix(tn*.05,mix(bk,tint(fract(r*17.3))*.28,min(bt,1.)*step(.12,r)),on); c+=vec3(1.,.6,.25)*.9*step(abs(w.y-1.08),.035); }
+    else { float g=w.x/.34,id=floor(g),e=g-id,r=h21(vec2(id,h*71.)); vec3 wd=vec3(.34,.15,.055)*(.55+.25*step(.5,fract(w.x*2.2))); float pp=step(.14,e)*step(e,.86)*step(1.75-.25*r,w.y)*step(w.y,2.6)*step(.25,r), ink=step(.35,e)*step(e,.66)*step(.45,h21(vec2(id*3.+floor(e*8.),floor(w.y*15.)))); c=mix(wd*step(1.,w.y)+wd*.35,vec3(.95,.8,.55)*(1.-.8*ink),pp); vec2 l=vec2((fract(w.x/1.6)-.5)*1.6,w.y-2.95); c+=vec3(1.,.13,.04)*1.6*step(length(l*vec2(1.,.75)),.2); } }
   else { vec2 w=t==tm.z?q.xy:vec2(q.z+7.,q.y); vec2 g=w*vec2(4.6,2.1); vec2 id=floor(g), e=g-id; float r=h21(id+h*57.); float it=step(.16,r)*step(.1,e.x)*step(e.x,.9)*step(.1,e.y)*step(e.y,.45+.45*r)*step(w.y,2.6)*step(.25,w.y); vec3 pc=mix(tint(fract(r*13.7)),vec3(.8),.25)*(.18+.4*fract(r*7.3)); c=mix(tn*.07,pc,it); c+=tn*.5*step(e.y,.07)*step(w.y,2.7); if(w.y>2.75) c=tn*(h>.5?.32:.12)*(.5+.5*step(.4,h21(vec2(floor(w.x*3.),h*9.)))); }
   float cn=step(abs(q.z-1.5),.35)*step(q.y,1.05); return c*(.45+.6*q.y/cs.y)*(1.-.35*q.z/dep)*(1.-.7*cn); }
 
@@ -104,7 +119,7 @@ Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col
     if(hh<.07){ float r=band(fx,.5,pw-.5,fw)*band(fy,1.1,1.28,fw); s.emi=vec3(1.,.42,.06)*r*7.; } else if(hh<.12){ vec2 q=vec2(fx-.4,fy-2.2); s.emi=vec3(1.,.04,.08)*(1.-aa(.09,length(q),fw))*12.*(.25+.75*smoothstep(.2,.8,.5+.5*sin(uTime*1.6+hh*400.))); }
     s.alb*=1.-.8*e; nt+=vec2(band(fx,0.,.1,fw)-band(fx,pw-.1,pw,fw),band(fy,0.,.1,fw)-band(fy,2.5,2.6,fw))*.5; float rust=smoothstep(.55,.75,gr); s.alb=mix(s.alb,vec3(.14,.05,.02),rust*.6); s.metal*=1.-rust*.8;
   }
-  else if(mat==4){ // 新軍事主義：黑色拋光板 + 細光縫
+  else if(mat==4){ // 黑色拋光板 + 細光縫
     vec2 cs=vec2(4.4,3.6), g=vec2(u,v)/cs, id=floor(g), f=(g-id)*cs; float e=max(1.-band(f.x,.03,cs.x-.03,fw),1.-band(f.y,.03,cs.y-.03,fw)); float hh=h21(id+faceSd);
     s.alb=vec3(.018)*(1.+hh); s.rough=mix(.1+.12*hh,.5,e); s.metal=.35; float ln=mod(id.x,3.)<.5?1.:0.; float seg=step(.3,h21(vec2(id.x,floor(id.y/5.))+seed*5.)); s.emi=col*band(f.x,2.14,2.26,fw)*ln*seg*9.; nt+=(h22(id+faceSd)-.5)*.014; }
   else if(mat==5){ // 店面
@@ -115,6 +130,11 @@ Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col
     else { vec3 tn=tint(h2); float fr=ow*(1.-band(fx,.45,cs.x-.45,fw)*band(v,.42,3.6,fw)); float mu=ow*band(abs(fx-cs.x*.5),-.1,.035,fw); vec3 in_=(det&&fw<.25)?shop(vec2(fx,v),vec2(cs.x,3.9),vt,h2,mix(tn,vec3(1.,.8,.6),.3))*1.5:tn*.3;
       s.alb=mix(s.alb,vec3(.01),ow); s.emi=in_*(ow-max(fr,mu)*ow)*1.5; s.rough=mix(s.rough,.05,ow); s.emi+=tn*fr*3.5*step(.7,h2); }
     float bl=step(.45,h11(hh*19.)); s.emi+=bandY*bl*mix(tint(h2),vec3(1.),.15)*(1.2+1.2*band(fract(u*1.2-uTime*.4*step(.8,h2)),.1,.55,fw*1.2)); }
+  else if(mat==15){ // 貨櫃：波浪鋼板、角柱、門鎖桿、噴漆編號
+    bool end=L<4.; float e=max(1.-band(u,.12,L-.12,fw),1.-band(v,.14,H-.12,fw)), r=end?0.:abs(fract(u/.3)-.5)*2.; s.alb=col*(.55+.75*gr)*(1.-.5*e); s.rough=.46; s.metal=.25;
+    if(!end){ s.alb*=mix(.82,1.-.35*smoothstep(.55,.2,r),smoothstep(.14,.03,fw)*(1.-e)); nt.x+=(step(.5,fract(u/.3))-.5)*smoothstep(.55,.3,abs(r-.5))*smoothstep(.07,.02,fw)*(1.-e)*.8; vec2 q=vec2(u-L*.62,v-H*.62); if(fw<.25&&seed>.3){ vec2 g=q/vec2(.34,.62); vec2 id=floor(g), f=g-id; float on=step(0.,g.x)*step(g.x,9.)*step(0.,g.y)*step(g.y,1.)*step(.16,f.x)*step(.22,h21(vec2(id.x*3.+floor(f.x*2.6),floor(f.y*4.)+seed*70.))); s.alb=mix(s.alb,vec3(.42),on*.55); } }
+    else { float b=max(max(band(abs(u-L*.5),.42,.48,fw),band(abs(u-L*.5),.86,.92,fw)),band(abs(u-L*.5),-.1,.02,fw)); s.alb=mix(s.alb,vec3(.16),b*.6); }
+    float rust=smoothstep(.56,.74,gr); s.alb=mix(s.alb,vec3(.09,.032,.014),rust*.75); s.metal*=1.-rust; s.rough=mix(s.rough,.8,rust); }
   else if(mat==9){ // 人行道
     if(!top){ s.alb=vec3(.12); s.rough=.5; return s; }
     vec2 q=wp.xz; vec2 g=abs(fract(q/.8)-.5)*.8; float e=max(aa(.385,g.x,fw),aa(.385,g.y,fw))*smoothstep(.7,.15,fw); vec2 ed=h.xz-abs(pl.xz); float d=min(ed.x,ed.y); float nz=det?fbm(q*.28):.5; float hh=h21(floor(q/.8));
@@ -128,9 +148,17 @@ Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col
 
 float roadHW(float k){ return mod(abs(k),2.)<.5?12.:8.; }
 // 地面：y=0 平面，標線、井蓋、裂縫、積水全由世界座標推得
+// 海面：近處是解析波紋，遠處波紋小於像素時改用粗糙度表現，倒影才會拉長而不閃爍
+Surf surfWater(vec2 q, float fw, bool det){
+  Surf s; s.metal=0.; s.emi=vec3(0.); s.alb=vec3(.004,.007,.009); float t=uTime*.35, k=smoothstep(.9,.05,fw), k2=det?smoothstep(.16,.02,fw):0.;
+  vec2 g=(vec2(vn(q*vec2(.21,.34)+t),vn(q*vec2(.21,.34)+vec2(9.3-t,4.1)))-.5)*.075*k+(vec2(vn(q*1.1+vec2(t*1.7,3.)),vn(q*1.1+vec2(7.,-t*1.9)))-.5)*.06*k2;
+  s.n=normalize(vec3(g.x,1.,g.y)); s.rough=mix(.17,.035,max(k*.75,k2)); return s; }
+// 光線與地面的距離：陸地在 y=0，岸線以北是較低的海面
+float groundT(vec3 o, vec3 d){ float t=-o.y/d.y; if(t<=1e-3||o.z+d.z*t<WATER_Z) t=(WATER_Y-o.y)/d.y; return t; }
 Surf surfGround(vec2 q, float fw, bool det){
+  if(q.y<WATER_Z) return surfWater(q,fw,det);
   Surf s; s.metal=0.; s.emi=vec3(0.); s.n=vec3(0.,1.,0.);
-  vec2 k=clamp(floor(q/PITCH+.5),-4.,4.), a=q-k*PITCH; vec2 hw=vec2(roadHW(k.x),roadHW(k.y)); bool inX=abs(a.x)<hw.x, inZ=abs(a.y)<hw.y; // inX: 在沿 z 的道路上
+  vec2 k=clamp(floor(q/PITCH+.5),-ROADS,ROADS), a=q-k*PITCH; vec2 hw=vec2(roadHW(k.x),roadHW(k.y)); bool inX=abs(a.x)<hw.x, inZ=abs(a.y)<hw.y; // inX: 在沿 z 的道路上
   float n1=det?fbm(q*.45):.5, n2=det?fbm(q*.075+3.):.5; vec3 alb=vec3(.034,.035,.039)*(.65+.7*n1); 
   float patchy=det?step(.8,h21(floor(q/vec2(5.3,7.1))))*.35:0.; alb*=1.-patchy;
   if(inX!=inZ){ float l=inX?a.x:a.y, w=inX?hw.x:hw.y, s_=inX?a.y:a.x, wo=inX?hw.y:hw.x; float e=abs(s_)-wo; float al=abs(l); float run=inX?q.y:q.x; float wear=.55+.45*n1; float mk=0.; vec3 mc=vec3(.55);

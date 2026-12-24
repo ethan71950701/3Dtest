@@ -32,6 +32,7 @@ function buildTree(bounds, count, leafSize) {
     }
   };
 
+  const BB = new Float64Array(BINS * 6), BC = new Int32Array(BINS), RA = new Float64Array(BINS), RC = new Int32Array(BINS);
   function rec(s, e) {
     const b = empty();
     for (let i = s; i < e; i++) grow(b, idx[i]);
@@ -43,25 +44,24 @@ function buildTree(bounds, count, leafSize) {
       if (c < cmin[a]) cmin[a] = c;
       if (c > cmax[a]) cmax[a] = c;
     }
-    let best = Infinity, bestAxis = -1, bestBin = 0;
+    const nb = n <= 6 ? 8 : n <= 24 ? 16 : BINS; let best = Infinity, bestAxis = -1, bestBin = 0;
     for (let a = 0; a < 3; a++) {
       const ext = cmax[a] - cmin[a];
       if (ext < 1e-5) continue;
-      const bb = [], bc = new Array(BINS).fill(0);
-      for (let k = 0; k < BINS; k++) bb.push(empty());
+      BC.fill(0); for (let k = 0; k < nb; k++) for (let q = 0; q < 3; q++) { BB[k * 6 + q] = 1e30; BB[k * 6 + 3 + q] = -1e30; } // 預先配置的分箱，啟動時少很多垃圾回收
       for (let i = s; i < e; i++) {
-        const k = Math.min(BINS - 1, Math.floor(((cen[idx[i] * 3 + a] - cmin[a]) / ext) * BINS));
-        bc[k]++;
-        grow(bb[k], idx[i]);
+        const id = idx[i], k = Math.min(nb - 1, Math.floor(((cen[id * 3 + a] - cmin[a]) / ext) * nb)), o = k * 6, w = id * 6;
+        BC[k]++;
+        for (let q = 0; q < 3; q++) { if (bounds[w + q] < BB[o + q]) BB[o + q] = bounds[w + q]; if (bounds[w + 3 + q] > BB[o + 3 + q]) BB[o + 3 + q] = bounds[w + 3 + q]; }
       }
-      const ra = new Array(BINS), rc = new Array(BINS);
-      let acc = empty(), c = 0;
-      for (let k = BINS - 1; k > 0; k--) { merge(acc, bb[k]); c += bc[k]; ra[k] = area(acc); rc[k] = c; }
-      acc = empty(); c = 0;
-      for (let k = 0; k < BINS - 1; k++) {
-        merge(acc, bb[k]); c += bc[k];
-        if (!c || !rc[k + 1]) continue;
-        const cost = area(acc) * c + ra[k + 1] * rc[k + 1];
+      let x0 = 1e30, y0 = 1e30, z0 = 1e30, x1 = -1e30, y1 = -1e30, z1 = -1e30, c = 0;
+      const mg = (k) => { const o = k * 6; if (BB[o] < x0) x0 = BB[o]; if (BB[o + 1] < y0) y0 = BB[o + 1]; if (BB[o + 2] < z0) z0 = BB[o + 2]; if (BB[o + 3] > x1) x1 = BB[o + 3]; if (BB[o + 4] > y1) y1 = BB[o + 4]; if (BB[o + 5] > z1) z1 = BB[o + 5]; c += BC[k]; const X = x1 - x0, Y = y1 - y0, Z = z1 - z0; return X < 0 ? 0 : X * Y + Y * Z + Z * X; };
+      for (let k = nb - 1; k > 0; k--) { RA[k] = mg(k); RC[k] = c; }
+      x0 = y0 = z0 = 1e30; x1 = y1 = z1 = -1e30; c = 0;
+      for (let k = 0; k < nb - 1; k++) {
+        const A = mg(k);
+        if (!c || !RC[k + 1]) continue;
+        const cost = A * c + RA[k + 1] * RC[k + 1];
         if (cost < best) { best = cost; bestAxis = a; bestBin = k; }
       }
     }
@@ -71,7 +71,7 @@ function buildTree(bounds, count, leafSize) {
       const ext = cmax[bestAxis] - cmin[bestAxis];
       let i = s, j = e - 1;
       while (i <= j) {
-        const k = Math.min(BINS - 1, Math.floor(((cen[idx[i] * 3 + bestAxis] - cmin[bestAxis]) / ext) * BINS));
+        const k = Math.min(nb - 1, Math.floor(((cen[idx[i] * 3 + bestAxis] - cmin[bestAxis]) / ext) * nb));
         if (k <= bestBin) i++;
         else { const t = idx[i]; idx[i] = idx[j]; idx[j] = t; j--; }
       }
@@ -133,10 +133,10 @@ export function buildBVH(bounds, count, orders = 8, ids = null, idBase = 0, quan
  * 光線以 2D DDA 逐格前進，省掉單一大樹頂層（約佔一半步數）的測試。跨格的圖元在各格各有一份裁切後的參考。
  * data：所有格子的節點（8 個方向各一份，佈局相同）；cells：每格 [起點, 終點, 最高點(float), 0]
  */
-export function buildGrid(bounds, count, aligned, cell = 60) {
+export function buildGrid(bounds, count, aligned, cell = 60, cover = [-661, -661, 661, 661]) {
   let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
   for (let i = 0; i < count; i++) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], bounds[i * 6 + a]); hi[a] = Math.max(hi[a], bounds[i * 6 + 3 + a]); }
-  for (const a of [0, 2]) { lo[a] = Math.min(lo[a], -661); hi[a] = Math.max(hi[a], 661); } // 至少蓋住整片地面，光線起點一定在格子內
+  for (const a of [0, 2]) { lo[a] = Math.min(lo[a], cover[a >> 1]); hi[a] = Math.max(hi[a], cover[2 + (a >> 1)]); } // 至少蓋住整片地面，光線起點一定在格子內
   const x0 = Math.floor(lo[0] / cell), z0 = Math.floor(lo[2] / cell), nx = Math.ceil(hi[0] / cell) - x0, nz = Math.ceil(hi[2] / cell) - z0, list = Array.from({ length: nx * nz }, () => []);
   for (let i = 0; i < count; i++) {
     const b = bounds.subarray(i * 6, i * 6 + 6), i0 = Math.max(0, Math.floor(b[0] / cell) - x0), i1 = Math.min(nx - 1, Math.floor(b[3] / cell) - x0), j0 = Math.max(0, Math.floor(b[2] / cell) - z0), j1 = Math.min(nz - 1, Math.floor(b[5] / cell) - z0);
