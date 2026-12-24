@@ -29,7 +29,7 @@ const toast = (s, ms) => ui.toast(s, ms);
 // ---------- 啟動 ----------
 async function boot() {
   try {
-    hz = await probeHz(); E = new Engine($('gl')); const saved = store.get('nh-q'); E.setQuality(PRESETS[saved] ? saved : isTouch ? 'low' : 'medium'); E.res = res;
+    hz = await probeHz(); E = new Engine($('gl')); const saved = store.get('nh-q'); E.setQuality(PRESETS[saved] ? saved : isTouch ? 'low' : 'medium'); E.res = res; { const s = store.get('nh-split'); if (s) E.split = s === '1'; }
     if (document.fonts) await Promise.race([Promise.all(['700 80px "Chakra Petch"', '900 80px "Noto Sans TC"'].map((f) => document.fonts.load(f, '霓虹 NEON'))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
     await E.build((p, s) => ui.loading(p, s));
   } catch (e) { console.error(e); ui.failed('無法啟動：' + e.message + '。請用較新的 Chrome、Edge、Firefox 或 Safari，並開啟硬體加速。'); return; }
@@ -60,6 +60,14 @@ const resList = () => { const m = screenP(), l = [720, 1080, 1440, 2160].filter(
 const resIdx = () => { const l = resList(), i = l.indexOf(res); return i >= 0 ? i : l.length - 1; }; // 換到較小的螢幕時用最高檔
 const resName = (r) => (r === 0 ? '自動' : r === Infinity ? `原生 ${screenP()}P` : r === 2160 ? '4K' : `${r}P`);
 function setRes(r) { res = E.res = r; store.set('nh-res', r === Infinity ? 'max' : r); E.dyn = 1; E.reset = 1; retune(); }
+/** 效能檢測：實測每一步的顯卡耗時，比較兩種光追寫法，改用較快的那種 */
+let testing = false; const STEP = { gbuf: '場景幾何', rt: '光追（單段）', rt1: '光追：直接光', rt2: '光追：走訪', rt3: '光追：著色', temporal: '降噪', atrous: '降噪', comp: '合成', fog: '合成', taa: '重建' };
+async function bench(say) {
+  if (testing) return; testing = true; const was = E.split, raf = () => new Promise((r) => requestAnimationFrame(r)), run = async (on) => { say(`檢測中 ${on ? '2' : '1'}/2…`); await raf(); await raf(); await E.useSplit(on); const N = 6, L = []; for (let i = 0; i < N + 2; i++) { await raf(); E.prof = {}; E.profT = performance.now(); draw(1 / 60); if (i > 1) L.push(E.prof); E.prof = null; } const o = {}; for (const l of L) for (const k in l) { const n = STEP[k] || '後製'; o[n] = (o[n] || 0) + l[k] / N; } return o; };
+  try { const a = await run(false), b = await run(true), rt = (o) => Object.keys(o).filter((k) => k.startsWith('光追')).reduce((s, k) => s + o[k], 0), A = rt(a), B = rt(b), sum = (o) => Object.values(o).reduce((s, v) => s + v, 0); if (Math.abs(A - B) > 0.05 * Math.max(A, B)) { await E.useSplit(B < A); store.set('nh-split', B < A ? 1 : 0); } else await E.useSplit(was); E.reset = 1; retune();
+    const f = (v) => v.toFixed(1), u = E.split ? b : a; say([`${E.gpu.name}　${E.gpu.api}`, `${PRESETS[E.preset].name}　輸出 ${E.ow}×${E.oh}　渲染 ${E.w}×${E.h}　光追 ${E.rw}×${E.rh}`, `光追 單段 ${f(A)} ms／分段 ${f(B)} ms → 使用${E.split ? '分段' : '單段'}`, `整幀約 ${f(sum(u))} ms`, Object.entries(u).map(([k, v]) => `${k} ${f(v)}`).join('　')].join('\n'));
+  } catch (e) { console.error(e); E.prof = null; await E.useSplit(was).catch(() => {}); say('檢測失敗：' + e.message); } testing = false;
+}
 function quality(k) { E.setQuality(k); store.set('nh-q', k); slow = 0; fast = 0; }
 function setAuto(on, first) {
   if (!on) { if (auto) { pl.vx = Math.sin(pl.yaw) * auto.v; pl.vz = Math.cos(pl.yaw) * auto.v; } auto = null; return; }
@@ -105,7 +113,7 @@ const ACT = {
 };
 for (const o of OPTS) ACT[o.k] = () => { const l = o.list(); o.set((o.get() + 1) % l.length); toast(`${o.name}：${l[o.get()]}`); };
 const release = () => { mouse = false; foot?.unlock(); dragEnd(); for (const k in keys) keys[k] = false; for (const k in touch) touch[k] = 0; };
-const ui = new UI({ gar, useCar, touch: isTouch, store, audio, opts: OPTS, act: (k) => ACT[k]?.(), start, fullscreen, release, wake: () => { still = 40; }, time: () => time, free: (c) => { freeCam = c; if (!c) { cut = true; cam.init = false; } }, capture: (cb) => { draw(1 / 60); $('gl').toBlob(cb, 'image/png'); } }); // 繪圖緩衝不保留，畫完要馬上擷取
+const ui = new UI({ gar, useCar, touch: isTouch, store, audio, bench, opts: OPTS, act: (k) => ACT[k]?.(), start, fullscreen, release, wake: () => { still = 40; }, time: () => time, free: (c) => { freeCam = c; if (!c) { cut = true; cam.init = false; } }, capture: (cb) => { draw(1 / 60); $('gl').toBlob(cb, 'image/png'); } }); // 繪圖緩衝不保留，畫完要馬上擷取
 addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (!playing) { if (k === 'enter' && !$('menu').hidden && !document.activeElement?.closest('button')) start(); return; } if (ui.key(e, k)) return; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); if (auto && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { setAuto(false); toast('手動接管'); } keys[k] = true; if (!e.repeat && ACT[k]) ACT[k](); });
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur', release);
 document.addEventListener('visibilitychange', () => { paused = document.hidden; audio.mute(paused); last = 0; });

@@ -83,6 +83,58 @@ void main(){
   if(any(isnan(D))||any(isinf(D))) D=vec3(0.); if(any(isnan(S))||any(isinf(S))) S=vec3(0.);
   D*=min(1.,24./max(lum(D),1e-3)); oD=vec4(D,1.); oS=vec4(S,min(hT,400.)); }`;
 
+// ---------- 分段版光追：直接光 → 走訪 → 著色 ----------
+// 手機顯卡（尤其 Adreno）很怕巨大的單一著色器：暫存器用量高，能同時跑的像素就少，像素走不同材質時又要互相等。
+// 拆開後走訪那段完全沒有材質程式碼，著色那段沒有走訪迴圈。算式與單段版相同，只有亂數序列不同。
+const RT_DECL = /* glsl */ `uniform sampler2D g0,g1,gDepth,tLights,tCells; uniform mat4 uInvVP; uniform vec3 uCam; uniform vec2 uGSize,uRJ; uniform float uRatio; uniform int uFrame,uRis,uSteps,uGI; uniform float uRT; uniform vec4 uSpP[8],uSpD[8]; uniform int uSpN; uniform vec4 uUnder,uUnderC,uSir[2],uSirC[2]; uniform vec2 uPix;
+uint sd; float rnd(){ sd=sd*747796405u+2891336453u; uint w=((sd>>((sd>>28u)+4u))^sd)*277803737u; w=(w>>22u)^w; return float(w>>8u)/16777216.; }
+void basis(vec3 n,out vec3 t,out vec3 b){ float s=n.z>=0.?1.:-1.,a=-1./(s+n.z),c=n.x*n.y*a; t=vec3(1.+s*n.x*n.x*a,s*c,-s*n.x); b=vec3(c,s+n.y*n.y*a,-n.y); }
+vec3 ggx(vec3 v,vec3 n,float a){ vec3 t,b; basis(n,t,b); vec3 w=vec3(dot(v,t),dot(v,b),dot(v,n)); vec3 s=normalize(vec3(a*w.xy,w.z)); float ph=2.*PI*rnd(), z=(1.-rnd()*.92)*(1.+s.z)-s.z, st=sqrt(clamp(1.-z*z,0.,1.)); vec3 h=vec3(st*cos(ph),st*sin(ph),z)+s; h=normalize(vec3(a*h.xy,max(h.z,1e-4))); return normalize(t*h.x+b*h.y+n*h.z); }
+float spot(vec3 p,int i,out vec3 L,out float d){ L=uSpP[i].xyz-p; d=length(L); L/=d; float c=dot(-L,uSpD[i].xyz); float k=smoothstep(uSpD[i].w,mix(uSpD[i].w,1.,.55),c); vec3 q=-L; float cut=smoothstep(.10,-.02,q.y-uSpD[i].y); return uSpP[i].w*k*(.25+.75*cut)/(d*d+2.); }
+`;
+const RT_SETUP = /* glsl */ `  ivec2 px=ivec2(min((floor(gl_FragCoord.xy)+uRJ)*uRatio,uGSize-1.)); float z=texelFetch(gDepth,px,0).r; if(z>=1.){ oD=vec4(0.); oS=vec4(0.,0.,0.,400.); return; }
+  vec2 uv=(vec2(px)+.5)/uGSize; vec4 wp=uInvVP*vec4(uv*2.-1.,z*2.-1.,1.); vec3 p=wp.xyz/wp.w; vec4 G1=texelFetch(g1,px,0),G0=texelFetch(g0,px,0); vec3 n=octD(G1.xy); float rough=G1.z;
+  vec3 v=normalize(uCam-p); float dist=length(uCam-p); if(dot(n,v)<.02) n=normalize(n+v*(.03-dot(n,v)));
+  sd=uint(px.x)*1973u+uint(px.y)*9277u+uint(uFrame&1023)*26699u; rnd(); sd^=uint(px.x)<<16u; rnd();
+  vec3 o=p+n*(.012+dist*.0006+(G1.w>.5?.035:0.));
+`;
+/* 二次光線：k=1 漫反射、k=2 反射；各自重新播種，走訪與著色兩段才會得到同一條光線 */
+const RT_RAYS = /* glsl */ `
+#define NEED bool mir=rough<.5, gi=uGI>0; if(uGI==1){ if(dist>150.) gi=false; if(rough>.25&&G0.a<.1&&dot(n,v)>.45) mir=false; }
+vec3 ray(int k,ivec2 px,vec3 n,vec3 v,float rough,out float tm){ sd=uint(px.x)*2503u+uint(px.y)*7919u+uint(uFrame&1023)*(k==1?31337u:48611u); rnd(); sd^=uint(px.y)<<16u; rnd();
+  if(k==1){ vec3 t,b; basis(n,t,b); float r=sqrt(rnd()),ph=6.2831853*rnd(); tm=220.; return normalize(t*r*cos(ph)+b*r*sin(ph)+n*(sqrt(max(1.-r*r,0.))+1e-3)); }
+  vec3 h=rough<.03?n:ggx(v,n,max(rough*rough,.0004)), d=reflect(-v,h); if(dot(d,n)<=0.) d=normalize(d-n*(dot(d,n)-.02)); tm=600.; return d; }`;
+export const RT1_FRAG = COMMON + TRACE + `layout(location=0) out vec4 oD; layout(location=1) out vec4 oS;` + RT_DECL + RT_RAYS + `void main(){` + RT_SETUP + /* glsl */ `  if(uRT<.5){ // 對照組：關閉光追，只剩預計算環境光
+    vec3 L; float d; oD=vec4(volAt(p+n*1.5)*.9,1.); for(int i=0;i<uSpN;i++){ float s=spot(p,i,L,d); oD.rgb+=vec3(.8,.92,1.)*s*max(dot(n,L),0.); } vec3 r=reflect(-v,n); oS=vec4(mix(volAt(p+r*10.),sky(vec3(r.x,abs(r.y)+.02,r.z)),.5),50.); return; }
+  vec3 D=vec3(0.);
+  // --- 直接光：每像素從該格的重要光源中做 RIS 重取樣，只對勝出者射一條陰影光線 ---
+  ivec3 ce=ivec3(clamp((p.xz+n.xz*1.+EXT)/16.,0.,float(CELLS-1)),p.y<-1.5?4:(p.y<9.?0:(p.y<24.?1:(p.y<55.?2:3)))); int cell=(ce.z*CELLS+ce.y)*CELLS+ce.x; float wS=0.,pB=0.; vec3 cB=vec3(0.),dB=vec3(0.); float tB=0.;
+  for(int m=0;m<uRis;m++){ float x=rnd(); x*=x; int k=min(int(x*16.),15); float pdf=(sqrt(float(k+1)/16.)-sqrt(float(k)/16.)); float li=fx(tCells,cell*4+(k>>2))[k&3]; float r1=rnd()*2.-1.,r2=rnd()*2.-1.,r3=rnd(); if(li<0.) continue; int l=int(li)*4; vec4 a=fx(tLights,l),u=fx(tLights,l+1),w=fx(tLights,l+2),c=fx(tLights,l+3);
+    vec3 nn=cross(u.xyz,w.xyz); float ar=length(nn); nn/=ar; vec3 q=a.xyz+u.xyz*r1+w.xyz*r2; if(a.w>.5){ if(dot(nn,p-q)<0.) nn=-nn; q+=nn*u.w; } vec3 dl=q-p; float d2=dot(dl,dl),d=sqrt(d2); dl/=d; float g=max(dot(n,dl),0.)*max(-dot(nn,dl),0.)*ar*4./(PI*(d2+.15)); vec3 e=c.rgb*g; float ph=lum(e), wt=ph/(pdf*float(uRis)); wS+=wt; if(rnd()*wS<wt){ pB=ph; cB=e; dB=dl; tB=d; } }
+  for(int i=0;i<uSpN;i++){ vec3 L; float d; float s=spot(p,i,L,d)*max(dot(n,L),0.); if(s<1e-4) continue; vec3 e=vec3(.8,.92,1.)*s; float ph=lum(e); wS+=ph; if(rnd()*wS<ph){ pB=ph; cB=e; dB=L; tB=d; } }
+  if(uUnderC.w>0.){ vec3 L=uUnder.xyz-p; L.y=.22-p.y; float d2=dot(L,L); if(d2<36.) D+=uUnderC.rgb*max(n.y,.15)*exp(-d2*.32)*uUnderC.w; }
+  for(int i=0;i<2;i++) if(uSirC[i].w>0.){ vec3 L=uSir[i].xyz-p; float d2=dot(L,L); if(d2<1200.) D+=uSirC[i].rgb*uSirC[i].w*(max(dot(n,L)/sqrt(d2),0.)*.9+.1)/(d2+5.)*(1.-d2/1200.); } // 警燈照亮周圍（無陰影，只取最近兩輛）
+  if(pB>1e-5&&(uGI==0||wS*lum(G0.rgb*G0.rgb)*(1.-G0.a)>=(uGI==1?4e-4:1e-4)||rough<=.3)){ Hit h; h.t=tB-.08; h.prim=-1; h.inst=-1; h.tri=-1; h.n=h.pl=vec3(0.); if(!traceCity(o,dB,h,true,uSteps)&&!traceCars(o,dB,h,true,-1)) D+=min(cB/pB*wS,vec3(24.)); }
+  NEED if(!gi) D+=volAt(p+n*2.)*.35; if(any(isnan(D))||any(isinf(D))) D=vec3(0.); oD=vec4(D,1.); oS=vec4(0.,0.,0.,60.); }`;
+// 每條光線存兩個整數：距離、命中編號（0 沒打到、1 地面、2 起為城市圖元、最高位為車輛：實例 << 26 | 三角形）
+export const RT2_FRAG = COMMON + TRACE + `precision highp usampler2D; layout(location=0) out uvec4 oH;` + RT_DECL + RT_RAYS + `void main(){ oH=uvec4(0u);` + RT_SETUP.replace('oD=vec4(0.); oS=vec4(0.,0.,0.,400.); return;', 'return;') + /* glsl */ `
+  NEED for(int k=1;k<3;k++){ if(k==1?!gi:!mir) continue; float tm; vec3 d=ray(k,px,n,v,rough,tm); Hit h; h.t=tm; h.prim=-1; h.inst=-1; h.tri=-1; h.n=h.pl=vec3(0.); uint id=0u;
+    if(d.y<-1e-4){ float t=groundT(o,d); if(t>1e-3&&t<h.t){ h.t=t; id=1u; } }
+    if(traceCity(o,d,h,false,k==2?uSteps+uSteps/2:uSteps)) id=uint(h.prim)+2u; if(traceCars(o,d,h,false,-1)) id=0x80000000u|(uint(h.inst)<<26u)|uint(h.tri);
+    uvec2 r=uvec2(floatBitsToUint(h.t),id); if(k==1) oH.xy=r; else oH.zw=r; } }`;
+export const RT3_FRAG = COMMON + TRACE + `layout(location=0) out vec4 oD; layout(location=1) out vec4 oS; uniform usampler2D tHit; uniform sampler2D tDir;` + RT_DECL + RT_RAYS + /* glsl */ `
+void rebuild(vec3 ro,vec3 rd,uint id,inout Hit h){ // 由編號還原命中點的局部座標與法線
+  if(id>=0x80000000u){ int k=int((id>>26u)&31u), t=int(id&0x3ffffffu); h.inst=k; h.tri=t; h.prim=-1; vec4 m0=texelFetch(tInst,ivec2(0,k),0),m1=texelFetch(tInst,ivec2(1,k),0),m2=texelFetch(tInst,ivec2(2,k),0); vec3 w=ro+rd*h.t-vec3(m0.w,m1.w,m2.w), n=normalize(cross(fx(tMTris,t*3+1).xyz,fx(tMTris,t*3+2).xyz)); h.pl=w.x*m0.xyz+w.y*m1.xyz+w.z*m2.xyz; h.n=vec3(dot(m0.xyz,n),dot(m1.xyz,n),dot(m2.xyz,n)); if(dot(h.n,rd)>0.) h.n=-h.n; return; }
+  int q=int(id)-2; h.prim=q; vec4 pc=fx(tPrims,q*4),e=fx(tPrims,q*4+1),r=fx(tPrims,q*4+2); vec3 o=ro-pc.xyz,d=rd; o.xz=vec2(r.x*o.x-r.y*o.z,r.y*o.x+r.x*o.z); d.xz=vec2(r.x*d.x-r.y*d.z,r.y*d.x+r.x*d.z);
+  if(r.z<.5||r.z>1.5){ float sh=r.z>1.5?r.z-4.:0.; o.y-=sh*o.z; d.y-=sh*d.z; vec3 iv=1./(d+vec3(equal(d,vec3(0.)))*1e-7),x1=-iv*o-abs(iv)*e.xyz; float ta=max(max(x1.x,x1.y),x1.z); h.n=-sign(d)*vec3(ta==x1.x,ta==x1.y&&ta!=x1.x,ta==x1.z&&ta!=x1.x&&ta!=x1.y); if(h.n.y!=0.) h.n=normalize(vec3(0.,h.n.y,-h.n.y*sh)); h.pl=o+d*h.t; }
+  else { h.pl=o+d*h.t; float iy=1./(abs(d.y)<1e-7?1e-7:d.y),y1=(-sign(iy)*e.y-o.y)*iy; h.n=h.t-y1>1e-3*(1.+abs(y1)*.01)?vec3(h.pl.x,0.,h.pl.z)/e.x:vec3(0.,-sign(d.y),0.); } }
+void main(){` + RT_SETUP + /* glsl */ `
+  ivec2 at=ivec2(gl_FragCoord.xy); vec3 D=texelFetch(tDir,at,0).rgb,S=vec3(0.); uvec4 H=texelFetch(tHit,at,0); float hT=60.; NEED if(!mir) S=volAt(p+reflect(-v,n)*8.);
+  for(int k=1;k<3;k++){ if(k==1?!gi:!mir) continue; float tm; vec3 d=ray(k,px,n,v,rough,tm); uvec2 r=k==1?H.xy:H.zw; Hit h; h.t=uintBitsToFloat(r.x); h.prim=-1; h.inst=-1; h.tri=-1; h.n=vec3(0.,1.,0.); h.pl=vec3(0.); if(r.y>1u) rebuild(o,d,r.y,h); bool c=r.y>=0x80000000u;
+    float hd; vec3 L=shade(o,d,h,r.y>1u&&!c,c,r.y==1u,k==2,k==2&&rough<.3,k==1?.03:uPix.x+rough*rough*.5,hd); if(k==1) D+=min(L,vec3(6.)); else { S=L*min(1.,18./max(lum(L),1e-3)); hT=hd; } }
+  if(any(isnan(D))||any(isinf(D))) D=vec3(0.); if(any(isnan(S))||any(isinf(S))) S=vec3(0.);
+  D*=min(1.,24./max(lum(D),1e-3)); oD=vec4(D,1.); oS=vec4(S,min(hT,400.)); }`;
+
 // ---------- 時間累積 ----------
 export const TEMPORAL_FRAG = /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D;
