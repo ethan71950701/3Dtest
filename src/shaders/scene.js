@@ -196,7 +196,7 @@ Surf surfGround(vec2 q, float fw, bool det){
   }
   vec2 mg=floor(q/23.), mo=(h22(mg)-.5)*14.+(mg+.5)*23.; float md=length(q-mo); if(md<.6){ float r=1.-aa(.45,md,fw); float pt=band(fract(q.x*7.),.2,.8,fw*7.)*band(fract(q.y*7.),.2,.8,fw*7.); alb=mix(alb,vec3(.06)*(.5+pt),r); }
   float tar=0.; if(det&&fw<.12){ vec2 w=q+(vec2(vn(q*2.1),vn(q*2.1+9.))-.5)*.55; float m=smoothstep(.5,.62,vn(q*.11+5.)), c=abs(vn(w*.42)-.5); tar=(1.-smoothstep(.006,.012+fw*.5,c))*m*smoothstep(.12,.03,fw); alb=mix(alb,vec3(.011),tar*.9); // 補過的裂縫
-    float ag=fw<.02?h21(floor(q*70.)):.5; alb*=1.+(ag-.5)*.9*smoothstep(.02,.006,fw); }
+    float ag=.5; if(fw<.02){ vec2 r=mat2(.8,.6,-.6,.8)*q; ag=vn(r*76.); if(fw<.007) ag+=(vn(r.yx*190.)-.5)*smoothstep(.007,.0025,fw)*1.2; } alb*=1.+(ag-.5)*.9*smoothstep(.02,.006,fw); }
   // 積水：低頻雜訊 + 路緣排水溝
   float gut=0.; if(inX!=inZ){ float al=inX?abs(a.x):abs(a.y), w=inX?hw.x:hw.y; gut=smoothstep(w-2.2,w-.2,al)*.12; }
   float pd=smoothstep(.525,.60,n2+gut+(n1-.5)*.22+(g3-.5)*.05+trk*.018)*uWet;

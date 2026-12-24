@@ -4,7 +4,7 @@ import { HS } from './damage.js';
 export const C = { DASH: 36, TRIM: 37, MIRROR: 38, STRIP: 39 };
 /** 眼睛位置 [左右, 高度, 前後] */
 export const seat = (t) => { const e = TYPES[t].eye || [1.2, 0.6]; return [Math.min(0.36, HS[t][0] - 0.55), e[0], e[1] - 0.65]; };
-export const WHEEL = [0, -0.362, 0.46]; // 方向盤中心（相對眼睛）
+export const WHEEL = [0, -0.405, 0.46]; // 方向盤中心（相對眼睛）
 const norm = (v) => { const l = Math.hypot(...v); return v.map((a) => a / l); };
 function bar(S, a, b, w, d, m) { // 兩點之間的方柱（A 柱、C 柱）
   const c = [[-w, -d], [w, -d], [w, d], [-w, d]]; for (let i = 0; i < 4; i++) { const p = c[i], q = c[(i + 1) % 4], v = (o, e) => [o[0] + e[0], o[1], o[2] + e[1]]; S.quad(v(a, p), v(a, q), v(b, q), v(b, p), m); } }
@@ -28,7 +28,7 @@ export function buildCabin(t, full) {
   const Q = new Soup(), R = 0.158, n = 40; for (let i = 0; i < n; i++) for (let k = 0; k < 8; k++) { const v = (a, b) => { const A = a / n * 6.28319, B = b / 8 * 6.28319, r = R + Math.cos(B) * 0.0125, y = Math.sin(A) * r; return [Math.cos(A) * r, Math.max(y, -0.128 + Math.cos(B) * 0.004), Math.sin(B) * 0.0125]; }; Q.quad(v(i, k), v(i + 1, k), v(i + 1, k + 1), v(i, k + 1), T); }
   Q.box(0, 0, 0.012, 0.045, 0.034, 0.012, T, { taper: 0.9 }); Q.box(0.095, 0, 0.006, 0.055, 0.012, 0.005, M.RIM, { mirror: true }); Q.box(0, -0.08, 0.006, 0.011, 0.05, 0.005, M.RIM); Q.box(0, 0, -0.002, 0.016, 0.004, 0.002, C.STRIP); Q.box(0, R, -0.011, 0.014, 0.006, 0.004, C.STRIP);
   // 車身：只留擋風玻璃前的引擎蓋與車尾，玻璃與車頂都不要
-  const cut = ez + 0.86, back = ez - 1.3, P = full.pos, keep = []; for (let i = 0; i < full.mat.length; i += 3) { const o = i * 3, z = [P[o + 2], P[o + 5], P[o + 8]]; if ([M.GLASS, M.HEAD, M.GLOW, M.RIM].includes(full.mat[i] % 100)) continue; const top = Math.max(P[o + 1], P[o + 4], P[o + 7]); if (top < ey - 0.2 && (Math.min(...z) > cut || Math.max(...z) < back)) keep.push(i); }
+  const cut = ez + 0.86, back = ez - 1.3, P = full.pos, keep = []; for (let i = 0; i < full.mat.length; i += 3) { const o = i * 3, z = [P[o + 2], P[o + 5], P[o + 8]]; if ([M.GLASS, M.HEAD, M.GLOW, M.RIM].includes(full.mat[i] % 100)) continue; if (full.mat[i] % 100 === M.BLACK && Math.min(Math.abs(P[o]), Math.abs(P[o + 3]), Math.abs(P[o + 6])) > 0.42) continue; /* 輪拱內側 */ const top = Math.max(P[o + 1], P[o + 4], P[o + 7]); if (top < (full.mat[i] % 100 === M.PAINT ? ey - 0.07 : ey - 0.2) && (Math.min(...z) > cut || Math.max(...z) < back)) keep.push(i); }
   const hood = { pos: new Float32Array(keep.length * 9), normal: new Float32Array(keep.length * 9), mat: new Float32Array(keep.length * 3) }; keep.forEach((i, k) => { hood.pos.set(P.subarray(i * 3, i * 3 + 9), k * 9); hood.normal.set(full.normal.subarray(i * 3, i * 3 + 9), k * 9); hood.mat.set(full.mat.subarray(i, i + 3), k * 3); });
   return { seat: [ex, ey, ez], room: pack(S), wheel: pack(Q), hood };
 }
