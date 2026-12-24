@@ -11,6 +11,7 @@ import { Garage, PRESETS as PAINTS } from './garage.js';
 import { Audio } from './audio.js';
 import { Game } from './game.js';
 import { UI } from './ui.js';
+import { pad, B } from './pad.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const angLerp = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
@@ -35,8 +36,8 @@ async function boot() {
   } catch (e) { console.error(e); ui.failed('無法啟動：' + e.message + '。請用較新的 Chrome、Edge、Firefox 或 Safari，並開啟硬體加速。'); return; }
   solids = new Solids(E.city.solids); pl = new Player(solids); pl.assist = assist; useCar(); E.fx.navMode = nav; pl.onHit = (k) => audio.crash(k); tr = new Traffic(isTouch ? 26 : 44, solids); setAuto(true, true);
   game = E.game = new Game({ pl, tr, solids, P, N, store }); useCar(); gar.ends = () => game.data.story.ends; ui.attach({ E, pl, tr, game }); crash = new Crash({ E, pl, tr, solids, game, audio }); crash.on = dmgOn; pl.onDent = (...a) => { if (playing && !auto) crash.bump(...a); };
-  foot = ui.foot = new Foot({ E, pl, tr, solids, game, crash, audio, gar, toast, touch: isTouch, auto: () => auto, view: () => camMode, cut: (soft) => { if (!soft) cut = true; cam.init = false; look.reset(); prev.delete('pl'); } });
-  arms = new Arms({ E, pl, tr, solids, game, crash, audio, foot, toast, touch: isTouch });
+  foot = ui.foot = new Foot({ E, pl, tr, solids, game, crash, audio, gar, toast, touch: ui.touch, kbd: (k) => ui.kbd(k), auto: () => auto, view: () => camMode, cut: (soft) => { if (!soft) cut = true; cam.init = false; look.reset(); prev.delete('pl'); } });
+  arms = new Arms({ E, pl, tr, solids, game, crash, audio, foot, toast, touch: ui.touch });
   { const f = game.onEvent; game.onEvent = (t, d) => { if (t === 'repaired') { crash.repair(); foot.home(); } f(t, d); if (t === 'wrecked' && dmgOn) crash.explode(pl); }; } requestAnimationFrame(loop); window.__nh = { E, pl, tr, api, ui, game, crash, foot, arms };
 }
 /** 換上目前選的車；換車時車況維持不變，但外觀損傷與零件跟著舊車留下 */
@@ -121,7 +122,7 @@ const fsEl = () => document.fullscreenElement || document.webkitFullscreenElemen
 async function fullscreen(on = !fsEl()) { // 必須由點擊或按鍵觸發；iPhone 的 Safari 與部分內嵌視窗不允許
   const d = document, r = d.documentElement;
   try { if (on) { const f = r.requestFullscreen || r.webkitRequestFullscreen; if (!f) throw new Error('unsupported'); await f.call(r, { navigationUI: 'hide' }); if (isTouch) await screen.orientation?.lock?.('landscape').catch(() => {}); } else await (d.exitFullscreen || d.webkitExitFullscreen).call(d); }
-  catch { toast(isTouch ? '這個瀏覽器不支援全螢幕' : '這裡不允許全螢幕，請改按 F11'); }
+  catch { toast(ui.dev === 'pad' ? '瀏覽器不讓手把切換全螢幕，請按鍵盤 G 或點畫面上的按鈕' : isTouch ? '這個瀏覽器不支援全螢幕' : '這裡不允許全螢幕，請改按 F11'); }
 }
 
 // ---------- 控制 ----------
@@ -153,7 +154,15 @@ const ACT = {
 };
 for (const o of OPTS) ACT[o.k] = () => { const l = o.list(); o.set((o.get() + 1) % l.length); toast(`${o.name}：${l[o.get()]}`); };
 const release = () => { mouse = false; foot?.unlock(); dragEnd(); for (const k in keys) keys[k] = false; for (const k in touch) touch[k] = 0; };
-const ui = new UI({ gar, useCar, touch: isTouch, store, audio, bench, limit, opts: OPTS, act: (k) => ACT[k]?.(), start, fullscreen, release, wake: () => { still = 40; }, time: () => time, free: (c) => { freeCam = c; if (!c) { cut = true; cam.init = false; } }, capture: (cb) => { draw(1 / 60); $('gl').toBlob(cb, 'image/png'); } }); // 繪圖緩衝不保留，畫完要馬上擷取
+/** 換裝置：放掉上一種裝置殘留的輸入 */
+function device(d) { for (const k in touch) touch[k] = 0; if (d !== 'kb') { mouse = false; foot?.unlock(); } if (foot) { foot.touch = d === 'touch'; foot.tn = null; } if (arms) { arms.touch = d === 'touch'; if (d !== 'touch') { arms.auto = false; $('ta').classList.remove('on'); } } if (look.pad) { look.pad = look.held = false; look.ta = look.te = 0; } }
+const ui = new UI({ device, gar, useCar, touch: isTouch, store, audio, bench, limit, opts: OPTS, act: (k) => ACT[k]?.(), start, fullscreen, release, wake: () => { still = 40; }, time: () => time, free: (c) => { freeCam = c; if (!c) { cut = true; cam.init = false; } }, capture: (cb) => { draw(1 / 60); $('gl').toBlob(cb, 'image/png'); } }); // 繪圖緩衝不保留，畫完要馬上擷取
+{ // 自動偵測目前使用的裝置；手把由 ui.poll 偵測
+  let far = 0, at = 0; const wake = () => { if (audio.c?.state === 'suspended') audio.c.resume().catch(() => {}); };
+  addEventListener('keydown', () => { wake(); if (!pad.now.some(Boolean)) ui.setDev('kb'); }, true); addEventListener('pointerdown', (e) => { wake(); ui.setDev(e.pointerType === 'touch' ? 'touch' : 'kb'); }, true);
+  addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || ui.dev === 'kb') return; const t = performance.now(); if (t - at > 300) far = 0; at = t; far += Math.hypot(e.movementX, e.movementY); if (far > 14) ui.setDev('kb'); }, true); // 桌子的輕微震動不算
+  addEventListener('focusin', (e) => { if (ui.dev === 'pad') e.target.classList?.add('pf'); }); addEventListener('focusout', (e) => e.target.classList?.remove('pf'));
+}
 addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (!playing) { if (k === 'enter' && !$('menu').hidden && !document.activeElement?.closest('button')) start(); return; } if (ui.key(e, k)) return; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); if (auto && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { setAuto(false); toast('手動接管'); } keys[k] = true; if (!e.repeat && ACT[k]) ACT[k](); });
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur', release);
 document.addEventListener('visibilitychange', () => { paused = document.hidden; audio.mute(paused); last = 0; });
@@ -175,8 +184,8 @@ $('tf').onclick = () => { $('tf').blur(); if (!pl.foot || foot.near || foot.targ
   const b = $('ta'); let t0 = 0; b.addEventListener('pointerdown', (e) => { e.preventDefault(); t0 = performance.now(); touch.a = 1; if (auto) setAuto(false); }); const up = () => { if (!touch.a) return; touch.a = 0; if (performance.now() - t0 < 260) { arms.auto = !arms.auto; b.classList.toggle('on', arms.auto); toast(arms.auto ? '自動射擊：開' : '自動射擊：關'); } }; for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, up);
   $('tm').addEventListener('pointerdown', (e) => { e.preventDefault(); ACT.t(); });
 }
-/** 扳機：R、左鍵、觸控、手把 RB；飛彈在手把 LB */
-let lb = false; function trigger() { const gp = navigator.getGamepads?.().find?.((g) => g && g.connected), l = !!gp?.buttons[4]?.pressed, r = l && !lb; lb = l; return { fire: !!(keys.r || mouse || touch.a || gp?.buttons[5]?.pressed) && !auto, rocket: r }; }
+/** 扳機：R、左鍵、觸控、手把 RB（步行時是 RT）；手把的飛彈由 ui.poll 觸發 */
+function trigger() { return { fire: !!(keys.r || mouse || touch.a || pad.b(pl.foot ? B.RT : B.RB)) && !auto, rocket: false }; }
 { // 觸控方向盤：以按下的位置附近為中心，拉過頭時中心會跟著走，反打立刻有反應；中段細、兩端粗
   const p = $('pad'), i = p.firstChild, R = 58; let o = 0; const mv = (e, down) => { const r = p.getBoundingClientRect(), c = r.left + r.width / 2; if (down) o = Math.abs(e.clientX - c) < R * 0.6 ? e.clientX : c; let v = (e.clientX - o) / R; if (Math.abs(v) > 1) { o = e.clientX - Math.sign(v) * R; v = Math.sign(v); } const m = Math.max(0, Math.abs(v) - 0.06) / 0.94; touch.steer = -Math.sign(v) * Math.pow(m, 1.35); i.style.transform = `translateX(${v * 60}px)`; };
   p.addEventListener('pointerdown', (e) => { p.setPointerCapture(e.pointerId); mv(e, true); if (auto) setAuto(false); }); p.addEventListener('pointermove', (e) => { if (p.hasPointerCapture(e.pointerId)) mv(e); }); for (const n of ['pointerup', 'pointercancel']) p.addEventListener(n, () => { touch.steer = 0; i.style.transform = ''; });
@@ -186,14 +195,21 @@ let lb = false; function trigger() { const gp = navigator.getGamepads?.().find?.
   p.addEventListener('pointerdown', (e) => { p.setPointerCapture(e.pointerId); mv(e); }); p.addEventListener('pointermove', (e) => { if (p.hasPointerCapture(e.pointerId)) mv(e); }); for (const n of ['pointerup', 'pointercancel']) p.addEventListener(n, end);
   const j = $('tj'); j.addEventListener('pointerdown', (e) => { e.preventDefault(); touch.j = 1; }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) j.addEventListener(n, () => { touch.j = 0; });
 }
+let sprint = false;
+/** 右搖桿環視：推哪邊看哪邊，往下是看後面，放開就回正；環繞視角則是自由旋轉 */
+function padLook(dt) {
+  if (!playing || pl.foot || ui.frozen || freeCam) return; const [x, y, m] = pad.stick(1); if (camMode === 2) { if (m) { orbit.x -= x * m * dt * 2.8; orbit.y = clamp(orbit.y + y * m * dt * 1.8, -0.05, 1.3); } return; }
+  if (m > 0.05) { look.pad = look.held = true; const up = y < 0 && Math.abs(x) < 0.45, a = up ? -x : -Math.atan2(x, -y) * Math.min(1, m * 1.15); look.ta = a + Math.round((look.ta - a) / (2 * Math.PI)) * 2 * Math.PI; look.te = up ? clamp(y * 0.2, -0.2, 0) : 0; }
+  else if (look.pad) { look.pad = look.held = false; const n = Math.round(look.ta / (2 * Math.PI)) * 2 * Math.PI; look.a -= n; look.ta = look.te = 0; look.t = 9; }
+}
 function walk(dt) { // 步行輸入：s 為正 = 左
   let f = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) + (touch.my || 0), s = (keys.a ? 1 : 0) - (keys.d ? 1 : 0) + (touch.mx || 0), run = keys.shift || Math.hypot(touch.mx || 0, touch.my || 0) > 0.93, jump = keys[' '] || touch.j; const t = (keys.arrowleft ? 1 : 0) - (keys.arrowright ? 1 : 0); if (t) foot.look(-t * dt * 2.4, 0, 1);
-  const gp = navigator.getGamepads?.().find?.((g) => g && g.connected); if (gp) { const a = (i) => { const v = gp.axes[i] || 0; return Math.abs(v) > 0.14 ? v : 0; }; f -= a(1); s -= a(0); run ||= Math.hypot(a(0), a(1)) > 0.93; jump ||= gp.buttons[0]?.pressed; foot.look(a(2) * Math.abs(a(2)) * dt * 3.4, a(3) * Math.abs(a(3)) * dt * 2.4, 1); }
+  if (pad.g) { const [x, y, m] = pad.stick(0), [u, v, q] = pad.stick(1); f -= y; s -= x; if (pad.hit(B.L3)) sprint = !sprint; if (m < 0.2) sprint = false; run ||= sprint || m > 0.97; jump ||= pad.b(B.A); if (q) foot.look(u * q * dt * 3.4, v * q * dt * 2.4, 1); }
   return { f, s, run, jump };
 }
 function input() { // 轉向為正 = 左轉（yaw 增加）
-  let st = (keys.a || keys.arrowleft ? 1 : 0) - (keys.d || keys.arrowright ? 1 : 0) + touch.steer, th = (keys.w || keys.arrowup || touch.g || touch.b ? 1 : 0) - (keys.s || keys.arrowdown || touch.r ? 1 : 0), hand = keys[' '] || touch.h, boost = keys.shift || touch.b; if (autoGas && !th && !keys.s) th = 1;
-  const gp = navigator.getGamepads?.().find?.((g) => g && g.connected); if (gp) { const ax = gp.axes[0] || 0; if (Math.abs(ax) > 0.1) st -= Math.sign(ax) * Math.pow((Math.abs(ax) - 0.1) / 0.9, 1.5); th += (gp.buttons[7]?.value || 0) - (gp.buttons[6]?.value || 0); hand ||= gp.buttons[0]?.pressed; boost ||= gp.buttons[2]?.pressed; if (auto && playing && Math.abs(th) > 0.3) setAuto(false); }
+  let st = (keys.a || keys.arrowleft ? 1 : 0) - (keys.d || keys.arrowright ? 1 : 0) + touch.steer, th = (keys.w || keys.arrowup || touch.g || touch.b ? 1 : 0) - (keys.s || keys.arrowdown || touch.r ? 1 : 0), hand = keys[' '] || touch.h, boost = keys.shift || touch.b; if (autoGas && ui.touch && !th && !keys.s) th = 1;
+  if (pad.g) { const ax = pad.g.axes[0] || 0; if (Math.abs(ax) > 0.1) st -= Math.sign(ax) * Math.pow((Math.abs(ax) - 0.1) / 0.9, 1.5); th += pad.v(B.RT) - pad.v(B.LT); hand ||= pad.b(B.A); boost ||= pad.b(B.LB); }
   return { steer: clamp(st, -1, 1), throttle: clamp(th, -1, 1), hand, boost, wet: E.U.uWet.value };
 }
 
@@ -270,11 +286,11 @@ function adapt(ms, tq = E.tq) {
 api.adapt = adapt; api.calibrate = calibrate; api.goal = goal;
 /** 動態模糊強度：約 50 km/h 開始出現、130 km/h 全開，氮氣再加強；選單、拍照與停車時完全不做 */
 function blurK() { if (testBlur) return testBlur; if (!playing || ui.frozen || freeCam || !blur) return 0; const k = clamp((Math.abs(pl.speed) - 14) / 22, 0, 1); return k * k * (3 - 2 * k) * 1.7 * (1 + 0.45 * pl.boosting); }
-function draw(dt) { E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); if (playing && !freeCam) foot?.shoot(E.cam, clip); E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); if (playing) { foot?.hud(E.cam); arms?.hud(E.cam); } E.U.uHit.value = pl.hit; E.render({ time, dt, cut: c0 || cut, blur: blurK() }); cut = false; }
+function draw(dt) { padLook(dt); E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); if (playing && !freeCam) foot?.shoot(E.cam, clip); E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); if (playing) { foot?.hud(E.cam); arms?.hud(E.cam); } E.U.uHit.value = pl.hit; E.render({ time, dt, cut: c0 || cut, blur: blurK() }); cut = false; }
 function loop(t) { requestAnimationFrame(loop); if (paused || testing || api.manual) return;
   const gap = t - lastRaf; lastRaf = t; if (gap > 2 && gap < 700 / hz) { if (++fastRaf > 30) { hz = snapHz(gap); fastRaf = 0; } } else fastRaf = 0; // 開機時量到的更新率偏低就修正
   const n = Math.round(hz / cap()); if (n > 1 && last && t - last < (n - 0.5) * 1000 / hz) return;
-  const raw = last ? t - last : 16; last = t; const dt = clamp(raw / 1000, 0.001, 0.05); ui.poll();
+  const raw = last ? t - last : 16; last = t; const dt = clamp(raw / 1000, 0.001, 0.05); ui.poll(); if (auto && playing && pad.g && (Math.abs(pad.v(B.RT) - pad.v(B.LT)) > 0.3 || Math.abs(pad.g.axes[0] || 0) > 0.5 || pad.b(B.A)) && !ui.frozen) { setAuto(false); toast('手動接管'); }
   if (ui.frozen) { audio.siren(0); if (ui.photo || ui.garage || still-- > 0) draw(dt); audio.update(Object.assign(Object.create(pl), { speed: 0, slip: 0, throttle: 0, rpm: 0, boosting: 0 }), E.U.uRain.value, false); return; } // 選單與拍照時世界暫停；選單只重畫幾十幀讓畫面收斂
   if (calib && playing && !freeCam && !--calib) { calibrate(); return; } const c0 = performance.now(); sim(dt); draw(dt); if (playing) { ui.frame(raw / 1000); audio.update(pl, E.U.uRain.value, !auto, E.U.uWet.value); } cpuMs = lerp(cpuMs, performance.now() - c0, 0.05); adapt(raw); }
 $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); paused = true; toast('顯示卡中斷了連線，請重新整理頁面並改用較低品質', 1e9); });
