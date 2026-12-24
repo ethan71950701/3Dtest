@@ -29,7 +29,7 @@ const toast = (s, ms) => ui.toast(s, ms);
 // ---------- 啟動 ----------
 async function boot() {
   try {
-    hz = await probeHz(); E = new Engine($('gl')); const saved = store.get('nh-q'); E.setQuality(PRESETS[saved] ? saved : isTouch ? 'low' : 'medium');
+    hz = await probeHz(); E = new Engine($('gl')); const saved = store.get('nh-q'); E.setQuality(PRESETS[saved] ? saved : isTouch ? 'low' : 'medium'); E.res = res;
     if (document.fonts) await Promise.race([Promise.all(['700 80px "Chakra Petch"', '900 80px "Noto Sans TC"'].map((f) => document.fonts.load(f, '霓虹 NEON'))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
     await E.build((p, s) => ui.loading(p, s));
   } catch (e) { console.error(e); ui.failed('無法啟動：' + e.message + '。請用較新的 Chrome、Edge、Firefox 或 Safari，並開啟硬體加速。'); return; }
@@ -52,6 +52,14 @@ const cap = () => { const l = caps(); return fps ? l.reduce((a, b) => (Math.abs(
 const goal = () => (fps || isTouch ? cap() : Math.min(60, hz));
 function retune() { slow = fast = 0; warm = 0; need = 5; since = 99; acc.length = accG.length = 0; }
 const probeHz = () => new Promise((res) => { const d = []; let p = 0; const f = (t) => { if (p) d.push(t - p); p = t; if (d.length < 16) requestAnimationFrame(f); else res(snapHz(d.sort((a, b) => a - b)[8])); }; requestAnimationFrame(f); setTimeout(() => res(60), 900); });
+// ---------- 輸出解析度 ----------
+// 以畫面短邊計（720P = 短邊 720）；只列出這個螢幕顯示得出來的檔位。0 = 自動（依品質檔位），Infinity = 原生
+let res = store.get('nh-res') === 'max' ? Infinity : +store.get('nh-res') || 0;
+const screenP = () => Math.round(Math.min(screen.width, screen.height) * (devicePixelRatio || 1));
+const resList = () => { const m = screenP(), l = [720, 1080, 1440, 2160].filter((r) => r <= m * 1.03); if (!l.some((r) => Math.abs(r / m - 1) < 0.03) && m < 2160) l.push(Infinity); return [0, ...l]; };
+const resIdx = () => { const l = resList(), i = l.indexOf(res); return i >= 0 ? i : l.length - 1; }; // 換到較小的螢幕時用最高檔
+const resName = (r) => (r === 0 ? '自動' : r === Infinity ? `原生 ${screenP()}P` : r === 2160 ? '4K' : `${r}P`);
+function setRes(r) { res = E.res = r; store.set('nh-res', r === Infinity ? 'max' : r); E.dyn = 1; E.reset = 1; retune(); }
 function quality(k) { E.setQuality(k); store.set('nh-q', k); slow = 0; fast = 0; }
 function setAuto(on, first) {
   if (!on) { if (auto) { pl.vx = Math.sin(pl.yaw) * auto.v; pl.vz = Math.cos(pl.yaw) * auto.v; } auto = null; return; }
@@ -73,6 +81,7 @@ const PK = Object.keys(PRESETS), ONOFF = () => ['關', '開'];
 // 可調選項：快捷鍵循環、設定頁直接選
 const OPTS = [
   { k: 'q', name: '光追品質', list: () => PK.map((k) => PRESETS[k].name), get: () => PK.indexOf(E.preset), set: (i) => quality(PK[i]) },
+  { k: '0', name: '解析度', list: () => resList().map(resName), get: resIdx, set: (i) => setRes(resList()[i]) },
   { k: 'i', name: '幀數上限', list: () => caps().map((f, i, l) => (i === l.length - 1 ? `${f}（螢幕上限）` : `${f}`)), get: () => caps().indexOf(cap()), set: (i) => { fps = caps()[i]; store.set('nh-fps', fps); retune(); } },
   { k: ',', name: '光線追蹤', list: ONOFF, get: () => +E.rt, set: (i) => { E.rt = !!i; E.reset = 1; } },
   { k: 'y', name: '動態模糊', list: ONOFF, get: () => +!!blur, set: (i) => { blur = i; store.set('nh-blur', i); } },
