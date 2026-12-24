@@ -117,21 +117,32 @@ export const RT1_FRAG = COMMON + TRACE + `layout(location=0) out vec4 oD; layout
   if(pB>1e-5&&(uGI==0||wS*lum(G0.rgb*G0.rgb)*(1.-G0.a)>=(uGI==1?4e-4:1e-4)||rough<=.3)){ Hit h; h.t=tB-.08; h.prim=-1; h.inst=-1; h.tri=-1; h.n=h.pl=vec3(0.); if(!traceCity(o,dB,h,true,uSteps)&&!traceCars(o,dB,h,true,-1)) D+=min(cB/pB*wS,vec3(24.)); }
   NEED if(!gi) D+=volAt(p+n*2.)*.35; if(any(isnan(D))||any(isinf(D))) D=vec3(0.); oD=vec4(D,1.); oS=vec4(0.,0.,0.,60.); }`;
 // 每條光線存兩個整數：距離、命中編號（0 沒打到、1 地面、2 起為城市圖元、最高位為車輛：實例 << 26 | 三角形）
-export const RT2_FRAG = COMMON + TRACE + `precision highp usampler2D; layout(location=0) out uvec4 oH;` + RT_DECL + RT_RAYS + `void main(){ oH=uvec4(0u);` + RT_SETUP.replace('oD=vec4(0.); oS=vec4(0.,0.,0.,400.); return;', 'return;') + /* glsl */ `
-  NEED for(int k=1;k<3;k++){ if(k==1?!gi:!mir) continue; float tm; vec3 d=ray(k,px,n,v,rough,tm); Hit h; h.t=tm; h.prim=-1; h.inst=-1; h.tri=-1; h.n=h.pl=vec3(0.); uint id=0u;
+// 漫射光線以棋盤格只追一半像素（uGW=2 時目標寬度減半），合成時由上下左右補齊；半寬的目標才會真的少算，不是算了再丟
+const GI_SETUP = 'uniform float uGW; vec2 fc(){ vec2 f=floor(gl_FragCoord.xy); if(uGW>1.5) f.x=f.x*2.+float((int(f.y)+uFrame)&1); return f; }', atGI = (c) => c.replace('floor(gl_FragCoord.xy)', 'fc()');
+const trace = (K) => COMMON + TRACE + `layout(location=0) out uvec4 oH;` + RT_DECL + RT_RAYS + (K === 1 ? GI_SETUP : '') + `void main(){ oH=uvec4(0u);` + (K === 1 ? atGI : (c) => c)(RT_SETUP).replace('oD=vec4(0.); oS=vec4(0.,0.,0.,400.); return;', 'return;') + /* glsl */ `
+  NEED const int k=${K}; if(k==1?!gi:!mir) return; float tm; vec3 d=ray(k,px,n,v,rough,tm); Hit h; h.t=tm; h.prim=-1; h.inst=-1; h.tri=-1; h.n=h.pl=vec3(0.); uint id=0u;
     if(d.y<-1e-4){ float t=groundT(o,d); if(t>1e-3&&t<h.t){ h.t=t; id=1u; } }
     if(traceCity(o,d,h,false,k==2?uSteps+uSteps/2:uSteps)) id=uint(h.prim)+2u; if(traceCars(o,d,h,false,-1)) id=0x80000000u|(uint(h.inst)<<26u)|uint(h.tri);
-    uvec2 r=uvec2(floatBitsToUint(h.t),id); if(k==1) oH.xy=r; else oH.zw=r; } }`;
-export const RT3_FRAG = COMMON + TRACE + `layout(location=0) out vec4 oD; layout(location=1) out vec4 oS; uniform usampler2D tHit; uniform sampler2D tDir;` + RT_DECL + RT_RAYS + /* glsl */ `
+    oH=uvec4(floatBitsToUint(h.t),id,0u,0u); }`;
+export const RT2G_FRAG = trace(1), RT2S_FRAG = trace(2);
+const REBUILD = /* glsl */ `uniform usampler2D tHit;
 void rebuild(vec3 ro,vec3 rd,uint id,inout Hit h){ // 由編號還原命中點的局部座標與法線
   if(id>=0x80000000u){ int k=int((id>>26u)&31u), t=int(id&0x3ffffffu); h.inst=k; h.tri=t; h.prim=-1; vec4 m0=texelFetch(tInst,ivec2(0,k),0),m1=texelFetch(tInst,ivec2(1,k),0),m2=texelFetch(tInst,ivec2(2,k),0); vec3 w=ro+rd*h.t-vec3(m0.w,m1.w,m2.w), n=normalize(cross(fx(tMTris,t*3+1).xyz,fx(tMTris,t*3+2).xyz)); h.pl=w.x*m0.xyz+w.y*m1.xyz+w.z*m2.xyz; h.n=vec3(dot(m0.xyz,n),dot(m1.xyz,n),dot(m2.xyz,n)); if(dot(h.n,rd)>0.) h.n=-h.n; return; }
   int q=int(id)-2; h.prim=q; vec4 pc=fx(tPrims,q*4),e=fx(tPrims,q*4+1),r=fx(tPrims,q*4+2); vec3 o=ro-pc.xyz,d=rd; o.xz=vec2(r.x*o.x-r.y*o.z,r.y*o.x+r.x*o.z); d.xz=vec2(r.x*d.x-r.y*d.z,r.y*d.x+r.x*d.z);
   if(r.z<.5||r.z>1.5){ float sh=r.z>1.5?r.z-4.:0.; o.y-=sh*o.z; d.y-=sh*d.z; vec3 iv=1./(d+vec3(equal(d,vec3(0.)))*1e-7),x1=-iv*o-abs(iv)*e.xyz; float ta=max(max(x1.x,x1.y),x1.z); h.n=-sign(d)*vec3(ta==x1.x,ta==x1.y&&ta!=x1.x,ta==x1.z&&ta!=x1.x&&ta!=x1.y); if(h.n.y!=0.) h.n=normalize(vec3(0.,h.n.y,-h.n.y*sh)); h.pl=o+d*h.t; }
   else { h.pl=o+d*h.t; float iy=1./(abs(d.y)<1e-7?1e-7:d.y),y1=(-sign(iy)*e.y-o.y)*iy; h.n=h.t-y1>1e-3*(1.+abs(y1)*.01)?vec3(h.pl.x,0.,h.pl.z)/e.x:vec3(0.,-sign(d.y),0.); } }
+Hit load(uvec2 r,vec3 o,vec3 d){ Hit h; h.t=uintBitsToFloat(r.x); h.prim=-1; h.inst=-1; h.tri=-1; h.n=vec3(0.,1.,0.); h.pl=vec3(0.); if(r.y>1u) rebuild(o,d,r.y,h); return h; }`;
+export const RT3G_FRAG = COMMON + TRACE + `out vec4 oD;` + RT_DECL + RT_RAYS + GI_SETUP + REBUILD + `void main(){ oD=vec4(0.);` + atGI(RT_SETUP).replace('oD=vec4(0.); oS=vec4(0.,0.,0.,400.); return;', 'return;') + /* glsl */ `
+  NEED if(!gi) return; float tm; vec3 d=ray(1,px,n,v,rough,tm); uvec2 r=texelFetch(tHit,ivec2(gl_FragCoord.xy),0).xy; Hit h=load(r,o,d); bool c=r.y>=0x80000000u; float hd;
+  vec3 L=min(shade(o,d,h,r.y>1u&&!c,c,r.y==1u,false,false,.03,hd),vec3(6.)); if(any(isnan(L))||any(isinf(L))) L=vec3(0.); oD=vec4(L,1.); }`;
+export const RT3_FRAG = COMMON + TRACE + `layout(location=0) out vec4 oD; layout(location=1) out vec4 oS; uniform sampler2D tDir,tGI; uniform vec2 uRSize; uniform float uGW,uNear,uFar;` + RT_DECL + RT_RAYS + REBUILD + /* glsl */ `
+float linZ(float z){ return 2.*uNear*uFar/(uFar+uNear-(z*2.-1.)*(uFar-uNear)); }
+vec3 giAt(ivec2 q,vec3 p,vec3 n,float z){ if(uGW<1.5) return texelFetch(tGI,q,0).rgb; if(((q.x^(q.y+uFrame))&1)==0) return texelFetch(tGI,ivec2(q.x>>1,q.y),0).rgb;
+  vec4 s=vec4(0.); float l=linZ(z); for(int i=0;i<4;i++){ ivec2 e=clamp(q+(i<2?ivec2(i*2-1,0):ivec2(0,i*2-5)),ivec2(0),ivec2(uRSize)-1); vec4 g=texelFetch(tGI,ivec2(e.x>>1,e.y),0); ivec2 x=ivec2(min((vec2(e)+uRJ)*uRatio,uGSize-1.)); vec3 m=octD(texelFetch(g1,x,0).xy); float w=g.a*(pow(max(dot(m,n),0.),16.)*exp(-abs(linZ(texelFetch(gDepth,x,0).r)-l)/(l*.03+.03))+1e-4); s+=vec4(g.rgb*w,w); }
+  return s.a>0.?s.rgb/s.a:volAt(p+n*2.)*.35; }
 void main(){` + RT_SETUP + /* glsl */ `
-  ivec2 at=ivec2(gl_FragCoord.xy); vec3 D=texelFetch(tDir,at,0).rgb,S=vec3(0.); uvec4 H=texelFetch(tHit,at,0); float hT=60.; NEED if(!mir) S=volAt(p+reflect(-v,n)*8.);
-  for(int k=1;k<3;k++){ if(k==1?!gi:!mir) continue; float tm; vec3 d=ray(k,px,n,v,rough,tm); uvec2 r=k==1?H.xy:H.zw; Hit h; h.t=uintBitsToFloat(r.x); h.prim=-1; h.inst=-1; h.tri=-1; h.n=vec3(0.,1.,0.); h.pl=vec3(0.); if(r.y>1u) rebuild(o,d,r.y,h); bool c=r.y>=0x80000000u;
-    float hd; vec3 L=shade(o,d,h,r.y>1u&&!c,c,r.y==1u,k==2,k==2&&rough<.3,k==1?.03:uPix.x+rough*rough*.5,hd); if(k==1) D+=min(L,vec3(6.)); else { S=L*min(1.,18./max(lum(L),1e-3)); hT=hd; } }
+  ivec2 at=ivec2(gl_FragCoord.xy); vec3 D=texelFetch(tDir,at,0).rgb,S=vec3(0.); float hT=60.; NEED if(gi) D+=giAt(at,p,n,z);
+  if(!mir) S=volAt(p+reflect(-v,n)*8.); else { float tm,hd; vec3 d=ray(2,px,n,v,rough,tm); uvec2 r=texelFetch(tHit,at,0).xy; Hit h=load(r,o,d); bool c=r.y>=0x80000000u; vec3 L=shade(o,d,h,r.y>1u&&!c,c,r.y==1u,true,rough<.3,uPix.x+rough*rough*.5,hd); S=L*min(1.,18./max(lum(L),1e-3)); hT=hd; }
   if(any(isnan(D))||any(isinf(D))) D=vec3(0.); if(any(isnan(S))||any(isinf(S))) S=vec3(0.);
   D*=min(1.,24./max(lum(D),1e-3)); oD=vec4(D,1.); oS=vec4(S,min(hT,400.)); }`;
 
@@ -162,10 +173,10 @@ layout(location=0) out vec4 oD; layout(location=1) out vec4 oS; uniform sampler2
 float lum(vec3 c){ return dot(c,vec3(.2126,.7152,.0722)); }
 vec3 octD(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.); return normalize(n); }
 void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec4 G=texelFetch(tG,q,0),D=texelFetch(tD,q,0),S=texelFetch(tS,q,0); if(G.z>9e3){ oD=D; oS=S; return; }
-  vec3 n=octD(G.xy); float ld=lum(D.rgb),ls=lum(S.rgb); vec4 aD=vec4(D.rgb,1.)*.36; vec4 aS=vec4(S.rgb,1.)*.36; float r=G.w; float sr=smoothstep(.02,.34,r)*float(uStep<5); float young=1.+4./max(D.a,1.); vec2 dg=vec2(texelFetch(tG,min(q+ivec2(1,0),ivec2(uSize)-1),0).z-texelFetch(tG,max(q-ivec2(1,0),ivec2(0)),0).z, texelFetch(tG,min(q+ivec2(0,1),ivec2(uSize)-1),0).z-texelFetch(tG,max(q-ivec2(0,1),ivec2(0)),0).z)*.5; dg=clamp(dg,-G.z*.05,G.z*.05);
-  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ if(i==0&&j==0) continue; ivec2 o=ivec2(i,j)*uStep,c=q+o; if(any(lessThan(c,ivec2(0)))||any(greaterThanEqual(c,ivec2(uSize)))) continue; vec4 g=texelFetch(tG,c,0); vec4 d=texelFetch(tD,c,0),s=texelFetch(tS,c,0); float k=(i==0||j==0)?.12:.06; float zw=exp(-abs(g.z-G.z-dot(dg,vec2(o)))/(G.z*.006+.02)); float nd=max(dot(octD(g.xy),n),0.);
-    float wd=k*zw*pow(nd,24.)*exp(-abs(lum(d.rgb)-ld)/(.55*young*(ld+.12))); aD+=vec4(d.rgb,1.)*wd;
-    float ws=k*zw*pow(nd,48.)*sr*exp(-abs(lum(s.rgb)-ls)/((.4+3.*r)*young*(ls+.05)))*exp(-abs(g.w-r)*14.); aS+=vec4(s.rgb,1.)*ws; }
+  vec3 n=octD(G.xy); float ld=lum(D.rgb),ls=lum(S.rgb); vec4 aD=vec4(D.rgb,1.)*.36; vec4 aS=vec4(S.rgb,1.)*.36; float r=G.w; float sr=smoothstep(.02,.34,r)*float(uStep<5); float young=1.+4./max(D.a,1.); vec2 dg=vec2(texelFetch(tG,min(q+ivec2(1,0),ivec2(uSize)-1),0).z-texelFetch(tG,max(q-ivec2(1,0),ivec2(0)),0).z, texelFetch(tG,min(q+ivec2(0,1),ivec2(uSize)-1),0).z-texelFetch(tG,max(q-ivec2(0,1),ivec2(0)),0).z)*.5; dg=clamp(dg,-G.z*.05,G.z*.05); float iz=1./(G.z*.006+.02),id=1./(.55*young*(ld+.12)),is=1./((.4+3.*r)*young*(ls+.05));
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ if(i==0&&j==0) continue; ivec2 o=ivec2(i,j)*uStep,c=q+o; if(any(lessThan(c,ivec2(0)))||any(greaterThanEqual(c,ivec2(uSize)))) continue; vec4 g=texelFetch(tG,c,0); vec3 d=texelFetch(tD,c,0).rgb; float k=(i==0||j==0)?.12:.06; float zw=abs(g.z-G.z-dot(dg,vec2(o)))*iz; float nd=max(dot(octD(g.xy),n),0.); nd*=nd; nd*=nd; nd*=nd; nd=nd*nd*nd; // nd^24
+    aD+=vec4(d,1.)*(k*nd*exp(-zw-abs(lum(d)-ld)*id));
+    if(sr>0.){ vec3 s=texelFetch(tS,c,0).rgb; aS+=vec4(s,1.)*(k*nd*nd*sr*exp(-zw-abs(lum(s)-ls)*is-abs(g.w-r)*14.)); } }
   oD=vec4(aD.rgb/aD.a,D.a); oS=vec4(aS.rgb/aS.a,S.a); }`;
 
 // ---------- 合成 + 體積霧 ----------
@@ -258,3 +269,6 @@ void main(){ vec2 d=vUv-.5; float r2=dot(d,d); vec2 ca=d*r2*(.0012+.05*uHit); ve
     vec3 b=texture(tB,vUv).rgb; c=mix(c,b,.06)+b*.05; c*=uExp*(1.-r2*.62); c=aces(c); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.12); c=mix(c,c*vec3(.95,1.,1.07),(1.-l)*.45); }
   else if(uView==4||uView==3) c=c; else c=aces(c*uExp);
   c=pow(max(c,0.),vec3(1./2.2)); c+=(h(gl_FragCoord.xy+fract(uTime)*311.)-.5)*.022; o=vec4(c,1.); }`;
+
+/** 手機用半精度版本：只用在輸入本來就是半精度貼圖、沒有世界座標的濾鏡；貼圖座標仍為全精度 */
+export const half = (f) => f.replace('precision highp float;', 'precision mediump float;').replace('in vec2 vUv;', 'in highp vec2 vUv;').replace('uniform vec2 uPx;', 'uniform highp vec2 uPx;');
