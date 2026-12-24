@@ -41,7 +41,7 @@ async function boot() {
 }
 /** 換上目前選的車；換車時車況維持不變，但外觀損傷與零件跟著舊車留下 */
 function useCar() { const c = gar.spec, was = pl.kind; if (foot?.own) { const o = foot.own; if (o.kind !== c.kind) { crash.hurt.delete(o); o.dmg = null; o.kind = c.kind; } return; } /* 自己的車停在別處 */ pl.kind = c.kind; pl.base = c.mul; game?.applyUpgrades(); if (was !== c.kind) { crash?.repair(); prev.delete('pl'); } }
-function start(full) { if (playing || !E?.city) return; if (full) fullscreen(true); playing = true; ui.start(); audio.start(); ui.applyVol(); setAuto(false); camMode = 0; cut = true; cam.init = false; if (E.gpu.soft) ui.toast('沒有用到顯示卡，會非常慢。請開啟瀏覽器的「硬體加速」', 9000); }
+function start(full) { if (playing || !E?.city) return; if (full) fullscreen(true); playing = true; calib = 70; ui.start(); audio.start(); ui.applyVol(); setAuto(false); camMode = 0; cut = true; cam.init = false; if (E.gpu.soft) ui.toast('沒有用到顯示卡，會非常慢。請開啟瀏覽器的「硬體加速」', 9000); }
 // ---------- 幀數上限 ----------
 // 只提供螢幕更新率的整數分之一（60Hz → 30／60，120Hz → 30／40／60／120），每幀停留時間一致才不會一頓一頓
 let hz = 60, fps = +store.get('nh-fps') || 0, fastRaf = 0, lastRaf = 0, starved = 0;
@@ -50,7 +50,7 @@ const caps = () => { const l = []; for (let n = 8; n >= 1; n--) if (hz / n >= 29
 const cap = () => { const l = caps(); return fps ? l.reduce((a, b) => (Math.abs(b - fps) < Math.abs(a - fps) ? b : a)) : isTouch ? l.filter((f) => f <= 61).pop() ?? l[0] : l[l.length - 1]; };
 /** 自動解析度要追的幀數：沒選過就以 60 為目標，選了就照選的 */
 const goal = () => (fps || isTouch ? cap() : Math.min(60, hz));
-function retune() { slow = fast = 0; warm = 0; need = 5; since = 99; acc.length = accG.length = 0; }
+function retune() { slow = fast = 0; warm = 0; need = 5; since = 99; bad = 9; from = null; hold = 0; acc.length = accG.length = 0; }
 const probeHz = () => new Promise((res) => { const d = []; let p = 0; const f = (t) => { if (p) d.push(t - p); p = t; if (d.length < 16) requestAnimationFrame(f); else res(snapHz(d.sort((a, b) => a - b)[8])); }; requestAnimationFrame(f); setTimeout(() => res(60), 900); });
 // ---------- 輸出解析度 ----------
 // 以畫面短邊計（720P = 短邊 720）；只列出這個螢幕顯示得出來的檔位。0 = 自動（依品質檔位），Infinity = 原生
@@ -59,16 +59,31 @@ const screenP = () => Math.round(Math.min(screen.width, screen.height) * (device
 const resList = () => { const m = screenP(), l = [720, 1080, 1440, 2160].filter((r) => r <= m * 1.03); if (!l.some((r) => Math.abs(r / m - 1) < 0.03) && m < 2160) l.push(Infinity); return [0, ...l]; };
 const resIdx = () => { const l = resList(), i = l.indexOf(res); return i >= 0 ? i : l.length - 1; }; // 換到較小的螢幕時用最高檔
 const resName = (r) => (r === 0 ? '自動' : r === Infinity ? `原生 ${screenP()}P` : r === 2160 ? '4K' : `${r}P`);
-function setRes(r) { res = E.res = r; store.set('nh-res', r === Infinity ? 'max' : r); E.dyn = 1; E.reset = 1; retune(); }
-/** 效能檢測：實測每一步的顯卡耗時，比較兩種光追寫法，改用較快的那種 */
-let testing = false; const STEP = { gbuf: '場景幾何', rt: '光追（單段）', rt1: '光追：直接光', rt2g: '光追：漫射走訪', rt3g: '光追：漫射著色', rt2s: '光追：反射走訪', rt3: '光追：反射著色', temporal: '降噪', atrous: '降噪', comp: '合成', fog: '合成', taa: '重建' };
-async function bench(say) {
-  if (testing) return; testing = true; const was = E.split, raf = () => new Promise((r) => requestAnimationFrame(r)), run = async (on) => { say(`檢測中 ${on ? '2' : '1'}/2…`); await raf(); await raf(); await E.useSplit(on); const N = 6, L = []; draw(1 / 60); E.tax = 0; E.tare(); E.tax = E.tare(); for (let i = 0; i < N + 2; i++) { await raf(); E.prof = {}; E.profT = performance.now(); draw(1 / 60); if (i > 1) L.push(E.prof); E.prof = null; } const o = {}; for (const l of L) for (const k in l) { const n = STEP[k] || '後製'; o[n] = (o[n] || 0) + l[k] / N; } return o; }, whole = async () => { const n = 10; draw(1 / 60); E.prof = {}; E.mark(); const t = E.profT; for (let i = 0; i < n; i++) { E.prof = null; draw(1 / 60); } E.prof = {}; E.mark(); E.prof = null; return (E.profT - t) / n; };
-  try { const a = await run(false), b = await run(true), rt = (o) => Object.keys(o).filter((k) => k.startsWith('光追')).reduce((s, k) => s + o[k], 0), A = rt(a), B = rt(b); if (Math.abs(A - B) > 0.05 * Math.max(A, B)) { await E.useSplit(B < A); store.set('nh-split', B < A ? 1 : 0); } else await E.useSplit(was); const all = await whole(); E.tax = 0; E.reset = 1; retune();
-    const f = (v) => v.toFixed(1), u = E.split ? b : a; say([`${E.gpu.name}　${E.gpu.api}`, `${PRESETS[E.preset].name}　輸出 ${E.ow}×${E.oh}　渲染 ${E.w}×${E.h}　光追 ${E.rw}×${E.rh}`, `光追 單段 ${f(A)} ms／分段 ${f(B)} ms → 使用${E.split ? '分段' : '單段'}`, `整幀實測 ${f(all)} ms（約 ${Math.round(1000 / all)} FPS）`, Object.entries(u).map(([k, v]) => `${k} ${f(v)}`).join('　')].join('\n'));
-  } catch (e) { console.error(e); E.prof = null; E.tax = 0; await E.useSplit(was).catch(() => {}); say('檢測失敗：' + e.message); } testing = false;
+function setRes(r) { res = E.res = r; store.set('nh-res', r === Infinity ? 'max' : r); E.dyn = 1; E.reset = 1; retune(); calib = 2; }
+/** 連畫幾幀再等顯卡做完，量出真正的每幀耗時（毫秒）；先暖機，讓顯卡時脈升上來 */
+function realCost(n = 3, warmup = 2) { for (let i = 0; i < warmup; i++) draw(1 / 60); const t = E.sync(); for (let i = 0; i < n; i++) draw(1 / 60); return (E.sync() - t) / n; }
+/** 瀏覽器不提供顯卡計時（多數手機）時：直接量三種解析度的耗時，一次設到這台裝置撐得住的最高檔，不必慢慢試 */
+let calib = 0 /* 幾幀後要量 */, autoCap = false;
+function calibrate(cost = realCost) {
+  calib = 0; if (autoCap) { fps = 0; autoCap = false; } if (E.gpu.soft || E.tq?.n) return; const D = [1, 0.7, 0.45], C = []; for (const d of D) { E.dyn = d; C.push(cost(C[0] > 60 ? 1 : 3, C.length ? 1 : 3)); }
+  const fit = (f) => { const b = 850 / f; if (C[0] <= b || C[2] > C[0] * 0.9) return 1; /* 降了也不會變快 */ if (C[2] >= b) return 0.45; const k = C[1] <= b ? 0 : 1; return clamp(D[k + 1] + (D[k] - D[k + 1]) * (b - C[k + 1]) / Math.max(C[k] - C[k + 1], 1e-3), 0.45, 1); };
+  if (isTouch && !fps && cap() > 31 && fit(cap()) < 0.6) { fps = 30; autoCap = true; toast('已改成 30 幀，換取更清楚的畫面。可在「設定」改回', 5000); }
+  E.dyn = Math.floor(fit(goal()) * 20 + 1e-6) / 20; E.costs = C; E.reset = 1; retune(); bad = E.dyn < 1 ? E.dyn + 0.05 : 9; need = 20; last = 0;
 }
-function quality(k) { E.setQuality(k); store.set('nh-q', k); slow = 0; fast = 0; }
+/** 效能檢測：比較兩種光追寫法，改用較快的那種，並列出每一步的占比 */
+let testing = false; const STEP = { gbuf: '場景幾何', rt: '光追（單段）', rt1: '直接光', rt2g: '漫射走訪', rt3g: '漫射著色', rt2s: '反射走訪', rt3: '反射著色', temporal: '降噪', atrous: '降噪', comp: '合成', fog: '合成', taa: '重建' };
+async function bench(say) {
+  if (testing) return; testing = true; const was = E.split, d0 = E.dyn, raf = () => new Promise((r) => requestAnimationFrame(r)), f = (v) => v.toFixed(1);
+  try {
+    E.dyn = 1; say('編譯中…'); await raf(); await raf(); await E.useSplit(!was); const T = [0, 0], O = [0, 1, 1, 0]; // 交錯順序，先後的時脈與溫度差異會互相抵消
+    for (let i = 0; i < 4; i++) { say(`檢測中 ${i + 1}/5…`); await raf(); await raf(); await E.useSplit(!!O[i]); T[O[i]] += realCost(6, 4) / 2; }
+    say('檢測中 5/5…'); await raf(); const best = Math.abs(T[0] - T[1]) > 0.04 * Math.max(...T) ? T[1] < T[0] : was; await E.useSplit(best); store.set('nh-split', best ? 1 : 0);
+    const N = 6, o = {}; let sum = 0; E.tax = 0; draw(1 / 60); E.tare(); E.tax = E.tare(); for (let i = 0; i < N; i++) { await raf(); E.prof = {}; E.sync(); draw(1 / 60); const l = E.prof; E.prof = null; for (const k in l) { const n = STEP[k] || '後製'; o[n] = (o[n] || 0) + l[k]; sum += l[k]; } } E.tax = 0;
+    const all = T[+best], head = `${PRESETS[E.preset].name}　輸出 ${E.ow}×${E.oh}　渲染 ${E.w}×${E.h}　光追 ${E.rw}×${E.rh}`, cpu = `程式 ${f(cpuMs)} ms`; calibrate();
+    say([`${E.gpu.name}　${E.gpu.api}`, head, `整幀 單段 ${f(T[0])} ms／分段 ${f(T[1])} ms → 使用${best ? '分段' : '單段'}`, `最高畫質約 ${Math.round(1000 / all)} FPS　${cpu}　目標 ${goal()} 幀 → 解析度倍率 ${Math.round(E.dyn * 100)}%`, '占比　' + Object.entries(o).map(([k, v]) => `${k} ${Math.round(v / sum * 100)}%`).join('　')].join('\n'));
+  } catch (e) { console.error(e); E.prof = null; E.tax = 0; E.dyn = d0; await E.useSplit(was).catch(() => {}); say('檢測失敗：' + e.message); } testing = false;
+}
+function quality(k) { E.setQuality(k); store.set('nh-q', k); retune(); calib = 2; }
 function setAuto(on, first) {
   if (!on) { if (auto) { pl.vx = Math.sin(pl.yaw) * auto.v; pl.vz = Math.cos(pl.yaw) * auto.v; } auto = null; return; }
   const a = new Agent(rng((performance.now() | 0) + 3), 0); a.vmax = 17; a.axis = Math.abs(Math.cos(pl.yaw)) > 0.7 ? 0 : 1; const run = a.axis ? pl.x : pl.z, off = a.axis ? pl.z : pl.x; a.k = clamp(Math.round(off / P), -N, N); a.dir = (a.axis ? Math.sin(pl.yaw) : Math.cos(pl.yaw)) > 0 ? 1 : -1; a.i = clamp(a.dir > 0 ? Math.floor(run / P) : Math.ceil(run / P), a.dir > 0 ? -N : -N + 1, a.dir > 0 ? N - 1 : N); a.s = clamp((run - a.i * P) * a.dir, 1, P - 25); a.lane = a.laneX = halfW(a.k) > 10 ? 3 : 4; a.turn = null; a.v = clamp(pl.speed, 0, 17); a.choose(); if (pl.on) { const q = probe(pl.on, pl.x, pl.z); a.w = q.id; a.ws = clamp(q.s, 8, q.w.L - 8); a.wd = !q.w.dead && Math.sin(pl.yaw) * q.tx + Math.cos(pl.yaw) * q.tz > 0 ? 1 : -1; a.wl = 0; } a.update(); auto = a; autoK = first ? 1 : 0; }
@@ -90,7 +105,7 @@ const PK = Object.keys(PRESETS), ONOFF = () => ['關', '開'];
 const OPTS = [
   { k: 'q', name: '光追品質', list: () => PK.map((k) => PRESETS[k].name), get: () => PK.indexOf(E.preset), set: (i) => quality(PK[i]) },
   { k: '0', name: '解析度', list: () => resList().map(resName), get: resIdx, set: (i) => setRes(resList()[i]) },
-  { k: 'i', name: '幀數上限', list: () => caps().map((f, i, l) => (i === l.length - 1 ? `${f}（螢幕上限）` : `${f}`)), get: () => caps().indexOf(cap()), set: (i) => { fps = caps()[i]; store.set('nh-fps', fps); retune(); } },
+  { k: 'i', name: '幀數上限', list: () => caps().map((f, i, l) => (i === l.length - 1 ? `${f}（螢幕上限）` : `${f}`)), get: () => caps().indexOf(cap()), set: (i) => { autoCap = false; fps = caps()[i]; store.set('nh-fps', fps); retune(); calib = 2; } },
   { k: ',', name: '光線追蹤', list: ONOFF, get: () => +E.rt, set: (i) => { E.rt = !!i; E.reset = 1; } },
   { k: 'y', name: '動態模糊', list: ONOFF, get: () => +!!blur, set: (i) => { blur = i; store.set('nh-blur', i); } },
   { k: 'v', name: '光追分層', list: () => VIEWS, get: () => E.view, set: (i) => { E.view = i; } },
@@ -217,16 +232,17 @@ const shake = (C, sp) => { const a = sp * sp * 2.2e-6 + pl.hit * 0.07 + pl.boost
 
 // ---------- 主迴圈與動態解析度 ----------
 // 有顯卡計時就看顯卡耗時（60Hz 螢幕的幀間隔永遠 ≥16.7ms，看不出有沒有餘裕）；沒有就看幀間隔並試探性調高，失敗則加長等待
-let slow = 0, fast = 0, warm = 0, need = 5, since = 99, tqN = 0; const acc = [], accG = [];
+let slow = 0, fast = 0, warm = 0, need = 5, since = 99, tqN = 0, bad = 9 /* 試過會掉幀的檔位 */, from = null /* 這一輪開始降之前 */, hold = 0, prevDyn = 1 /* 這次試升之前 */, cpuMs = 0; const acc = [], accG = [];
 function adapt(ms, tq = E.tq) {
   if (++warm < 30 || ms > 400) return; acc.push(ms); if (tq?.n && tq.n !== tqN) { tqN = tq.n; accG.push(tq.ms); }
   if (acc.length < (ms > 45 ? 8 : 24)) return; const med = (l) => l.sort((x, y) => x - y)[l.length >> 1], m = med(acc), g = accG.length ? med(accG) : 0; acc.length = accG.length = 0; since++;
   const B = 1000 / goal(), busy = m > B * 1.29 && (!g || g > B * 1.02), idle = g ? g < B * 0.66 && m < B * 1.5 : m < B * 1.08, set = (v) => { E.dyn = clamp(Math.round(v * 100) / 100, 0.45, 1); slow = fast = 0; warm = 10; };
-  if (busy) { fast = 0; if (++slow >= 2 && E.dyn > 0.45) { if (since < 8) need = Math.min(60, need * 2); const over = (g || m) / B; set(E.dyn - (over > 2 ? 0.25 : over > 1.5 ? 0.15 : 0.1)); since = 99; } }
-  if (busy && isTouch && !fps && playing && E.dyn <= 0.45 && cap() > 31 && ++starved > 3) { fps = 30; retune(); toast('已改成 30 幀，畫面更清楚也比較不燙。可在「設定」改回', 6000); return; }
-  if (idle) { slow = 0; if (++fast >= (g ? need : need * 2) && E.dyn < 1) { set(E.dyn + 0.1); since = 0; } } else if (!busy) slow = fast = 0;
+  if (hold > 0) { hold--; return; }
+  if (busy) { fast = 0; if (++slow >= 2 && !g && from && from.n > 1 && m > from.m * 0.93) { bad = 9; hold = 40; set(from.d); from = null; return; } /* 連降兩次都沒變快：瓶頸不在解析度，還原畫質 */ if (slow >= 2 && E.dyn > 0.45) { bad = E.dyn; from ||= { m, d: E.dyn, n: 0 }; from.n++; if (since < 8) need = Math.min(60, need * 2); const over = (g || m) / B; set(since < 8 ? prevDyn : E.dyn - (over > 2 ? 0.25 : over > 1.5 ? 0.15 : 0.1)); since = 99; } }
+  if (busy && isTouch && !fps && playing && E.dyn <= 0.45 && cap() > 31 && ++starved > 3) { fps = 30; autoCap = true; retune(); toast('已改成 30 幀，畫面更清楚也比較不燙。可在「設定」改回', 6000); return; }
+  if (idle) { slow = 0; from = null; if (++fast >= (E.dyn + 0.1 < bad - 0.01 ? 2 : g ? need : need * 2) && E.dyn < 1) { prevDyn = E.dyn; set(E.dyn + 0.1); since = 0; } } else if (!busy) slow = fast = 0;
 }
-api.adapt = adapt;
+api.adapt = adapt; api.calibrate = calibrate; api.goal = goal;
 /** 動態模糊強度：約 50 km/h 開始出現、130 km/h 全開，氮氣再加強；選單、拍照與停車時完全不做 */
 function blurK() { if (!playing || ui.frozen || freeCam || !blur) return 0; const k = clamp((Math.abs(pl.speed) - 14) / 22, 0, 1); return k * k * (3 - 2 * k) * 1.7 * (1 + 0.45 * pl.boosting); }
 function draw(dt) { E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); if (playing && !freeCam) foot?.shoot(E.cam, clip); E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); if (playing) { foot?.hud(E.cam); arms?.hud(E.cam); } E.U.uHit.value = pl.hit; E.render({ time, dt, cut: c0 || cut, blur: blurK() }); cut = false; }
@@ -235,6 +251,6 @@ function loop(t) { requestAnimationFrame(loop); if (paused || api.manual) return
   const n = Math.round(hz / cap()); if (n > 1 && last && t - last < (n - 0.5) * 1000 / hz) return;
   const raw = last ? t - last : 16; last = t; const dt = clamp(raw / 1000, 0.001, 0.05); ui.poll();
   if (ui.frozen) { audio.siren(0); if (ui.photo || ui.garage || still-- > 0) draw(dt); audio.update(Object.assign(Object.create(pl), { speed: 0, slip: 0, throttle: 0, rpm: 0, boosting: 0 }), E.U.uRain.value, false); return; } // 選單與拍照時世界暫停；選單只重畫幾十幀讓畫面收斂
-  sim(dt); draw(dt); if (playing) { ui.frame(raw / 1000); audio.update(pl, E.U.uRain.value, !auto, E.U.uWet.value); } adapt(raw); }
+  if (calib && playing && !freeCam && !--calib) { calibrate(); return; } const c0 = performance.now(); sim(dt); draw(dt); if (playing) { ui.frame(raw / 1000); audio.update(pl, E.U.uRain.value, !auto, E.U.uWet.value); } cpuMs = lerp(cpuMs, performance.now() - c0, 0.05); adapt(raw); }
 $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); paused = true; toast('顯示卡中斷了連線，請重新整理頁面並改用較低品質', 1e9); });
 boot();

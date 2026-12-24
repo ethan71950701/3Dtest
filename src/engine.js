@@ -121,6 +121,8 @@ export class Engine {
   async useSplit(on) { if (on ? this.M.rt1 : this.M.rt) { this.split = on; return; } const m = this.rtMats[on ? 'split' : 'one'](), cs = new THREE.Scene(); for (const k in m) { const q = new THREE.Mesh(this.quad.geometry, m[k]); q.frustumCulled = false; cs.add(q); } await this.r.compileAsync(cs, this.qc); Object.assign(this.M, m); this.split = on; }
   /** 量測本身的開銷（換目標＋讀像素），每一步都要扣掉 */
   tare() { this.prof = {}; this.mark(); for (let i = 0; i < 12; i++) { this.U.tC.value = this.SKY.texture; this.pass(this.M.copy, this.MT[i & 1]); } const v = this.prof.copy / 12; this.prof = null; return v; }
+  /** 等顯卡把目前送出的工作做完，回傳時間 */
+  sync() { const p = this.prof; this.prof ||= {}; this.mark(); this.prof = p; return this.profT; }
   /** 檢測用：讀一個像素逼顯卡做完，量出這一步花的時間 */
   mark(k) { const gl = this.gl, f = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT), t = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE), B = { [gl.UNSIGNED_BYTE]: Uint8Array, [gl.HALF_FLOAT]: Uint16Array, [gl.UNSIGNED_INT]: Uint32Array }[t] || Float32Array; gl.readPixels(0, 0, 1, 1, f, t, new B(4)); const n = performance.now(); if (k) this.prof[k] = (this.prof[k] || 0) + Math.max(0, n - this.profT - (this.tax || 0)); this.profT = n; }
 
