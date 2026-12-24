@@ -76,8 +76,11 @@ void main(){
   if(uUnderC.w>0.){ vec3 L=uUnder.xyz-p; L.y=.22-p.y; float d2=dot(L,L); if(d2<36.) D+=uUnderC.rgb*max(n.y,.15)*exp(-d2*.32)*uUnderC.w; }
   for(int i=0;i<2;i++) if(uSirC[i].w>0.){ vec3 L=uSir[i].xyz-p; float d2=dot(L,L); if(d2<1200.) D+=uSirC[i].rgb*uSirC[i].w*(max(dot(n,L)/sqrt(d2),0.)*.9+.1)/(d2+5.)*(1.-d2/1200.); } // 警燈照亮周圍（無陰影，只取最近兩輛）
   // --- 三條光線共用一個迴圈（陰影 / GI / 反射）：只展開一次走訪程式碼，編譯快很多 ---
-  vec3 S=vec3(0.); float hT=60.; bool mir=rough<.5; if(uGI<1) D+=volAt(p+n*2.)*.35; if(!mir) S=volAt(p+reflect(-v,n)*8.);
-  for(int k=pB>1e-5?0:1;k<3;k++){ if(k==1&&uGI<1) continue; if(k==2&&!mir) break; vec3 d; float tm; int ms=uSteps;
+  vec3 S=vec3(0.); float hT=60.; bool mir=rough<.5, gi=uGI>0, sh=pB>1e-5; if(sh&&uGI==1){ // 省光線：只跳過貢獻低於可見程度的（極致品質 uGI=2 全部照射）
+    if(wS*lum(G0.rgb*G0.rgb)*(1.-G0.a)<4e-4&&rough>.3) sh=false; if(dist>150.) gi=false;
+    if(rough>.25&&G0.a<.1&&dot(n,v)>.45) mir=false; }
+  if(!gi) D+=volAt(p+n*2.)*.35; if(!mir) S=volAt(p+reflect(-v,n)*8.);
+  for(int k=sh?0:1;k<3;k++){ if(k==1&&!gi) continue; if(k==2&&!mir) break; vec3 d; float tm; int ms=uSteps;
     if(k==0){ d=dB; tm=tB-.08; } else if(k==1){ vec3 t,b; basis(n,t,b); float r=sqrt(rnd()),ph=6.2831853*rnd(); d=normalize(t*r*cos(ph)+b*r*sin(ph)+n*(sqrt(max(1.-r*r,0.))+1e-3)); tm=220.; } else { vec3 h=rough<.03?n:ggx(v,n,max(rough*rough,.0004)); d=reflect(-v,h); if(dot(d,n)<=0.) d=normalize(d-n*(dot(d,n)-.02)); tm=600.; ms+=ms/2; }
     Hit h; h.t=tm; h.prim=-1; h.inst=-1; h.tri=-1; h.n=vec3(0.,1.,0.); h.pl=vec3(0.); bool gr=false; if(k>0&&d.y<-1e-4){ float t=-o.y/d.y; if(t>1e-3&&t<h.t){ h.t=t; gr=true; } }
     bool a=traceCity(o,d,h,k==0,ms), c=(k==0&&a)?false:traceCars(o,d,h,k==0,-1); if(k==0){ if(!a&&!c) D+=min(cB/pB*wS,vec3(24.)); continue; } if(a||c) gr=false;
