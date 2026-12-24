@@ -1,10 +1,9 @@
 // 主角車「VANTA R」：整台車由一個連續曲面 P(t, z) 定義，燈、開口與碳纖維件都在曲面上取點，所以會貼合車身。
 // 同一套函式以不同取樣密度輸出高模（光柵化）與低模（光追）。零件編號與 carmesh.js 相同。
-import { ext } from './guns.js';
+import { ext } from './extrude.js';
+import { mix, cl, sm, seq, tools } from './shell.js';
 
-const mix = (a, b, t) => a + (b - a) * t, cl = (v) => Math.min(1, Math.max(0, v)), sm = (a, b, v) => { const t = cl((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const R0 = 0.37, AR = R0 + 0.058, WF = 1.42, WR = -1.38, Z0 = -2.32, Z1 = 2.38, SILL = 0.19;
-const seq = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
 
 export const heroBuilder = ({ key, inner, M }) => {
   const W = key([[Z0, 0.87], [-2.0, 0.965], [WR, 1.03], [-0.75, 0.985], [-0.2, 0.945], [0.45, 0.94], [WF, 1.0], [1.95, 0.955], [Z1, 0.8]]);
@@ -26,11 +25,8 @@ export const heroBuilder = ({ key, inner, M }) => {
 
   return (S, hi) => {
     // ---- 小工具：兩側對稱的網格片、管子、薄板 ----
-    const both = (f) => { for (const s of [1, -1]) f(s); }, mx = (p, s) => [p[0] * s, p[1], p[2]];
-    const grid = (g, m, o = {}) => both((s) => { if (o.one && s < 0) return; for (let i = 0; i < g.length - 1; i++) for (let j = 0; j < g[0].length - 1; j++) { const q = [g[i][j], g[i + 1][j], g[i + 1][j + 1], g[i][j + 1]].map((p) => mx(p, s)); if (s < 0) q.reverse(); S.side(o.one ? q[0][0] + 1e-6 : s); const mm = typeof m === 'function' ? m(i, j) : m; if (mm >= 0) S.quad(...q, mm); } });
+    const { both, mx, grid, tube, blob } = tools(S, hi);
     const skin = (t0, t1, z0, z1, nt, nz, d, m) => grid(seq(z0, z1, nz).map((z, i) => seq(0, 1, nt).map((u) => { const a = typeof t0 === 'function' ? t0(i / nz) : t0, b = typeof t1 === 'function' ? t1(i / nz) : t1; return off(mix(a, b, u), z, d); })), m);
-    const tube = (pts, r, m, n = hi ? 7 : 4, one) => { const rings = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = b.map((v, k) => v - a[k]), l = Math.hypot(...d) || 1, T = d.map((v) => v / l), up = Math.abs(T[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], A = [T[1] * up[2] - T[2] * up[1], T[2] * up[0] - T[0] * up[2], T[0] * up[1] - T[1] * up[0]], q = Math.hypot(...A), A1 = A.map((v) => v / q), B = [T[1] * A1[2] - T[2] * A1[1], T[2] * A1[0] - T[0] * A1[2], T[0] * A1[1] - T[1] * A1[0]]; return seq(0, 6.28319, n).map((t) => p.map((v, k) => v + (A1[k] * Math.cos(t) + B[k] * Math.sin(t)) * r)); }); grid(rings, m, { one }); };
-    const blob = (c, r, m, nu = hi ? 18 : 5, nv = hi ? 12 : 4) => grid(seq(0, Math.PI, nv).map((a) => seq(0, 6.28319, nu).map((b) => { const e = (v) => Math.sign(v) * Math.abs(v) ** 0.8; return [c[0] + r[0] * e(Math.sin(a) * Math.cos(b)), c[1] + r[1] * e(Math.cos(a)), c[2] + r[2] * e(Math.sin(a) * Math.sin(b))]; })), m);
 
     // ---- 車身 ----
     const cuts = [1.98, 0.66, 0.86, -0.3, -1.93], zs = [...seq(Z0, Z1, hi ? 92 : 16), ...cuts, -0.62, -0.662]; for (const c of [WF, WR]) for (const a of seq(0, Math.PI, hi ? 34 : 6)) zs.push(c + Math.cos(a) * AR * 0.99995); if (hi) zs.push(0.98, 1.3, 1.36, 1.375); const G = 0.0032; if (hi) for (const c of cuts) zs.push(c - G, c + G);
@@ -104,22 +100,3 @@ export const heroBuilder = ({ key, inner, M }) => {
       S.pt = 1; skin(1.12, 1.2, 1.9, 1.99, 2, 4, 0.004, M.AMBER); S.pt = 2; skin(1.25, 1.33, -2.03, -1.94, 2, 3, 0.004, M.TAIL); }
   };
 };
-
-/** 主角車的高模輪子：三道溝槽的輪胎、內凹 Y 字輪輻、中央鎖、打孔碟盤與卡鉗（卡鉗在著色器裡不跟著轉） */
-export function heroWheel(S, M) {
-  const n = 60, ringX = (x, r) => seq(0, 6.28319, n).map((a) => [x, Math.sin(a) * r, Math.cos(a) * r]);
-  const rev = (pf, m) => { for (let k = 0; k < pf.length - 1; k++) { const A = ringX(...pf[k]), B = ringX(...pf[k + 1]), mm = typeof m === 'function' ? m(k) : m; for (let i = 0; i < n; i++) S.quad(A[i], B[i], B[i + 1], A[i + 1], mm); } };
-  const half = [[0.138, 0.276], [0.149, 0.292], [0.1515, 0.325], [0.146, 0.348], [0.134, 0.3625], [0.12, 0.368], [0.098, 0.3695], [0.095, 0.36], [0.079, 0.36], [0.076, 0.37], [0.012, 0.37], [0.009, 0.3605]];
-  rev([...half, ...half.slice().reverse().map(([x, r]) => [-x, r])], (k) => (k < 3 || k > 19 ? M.RUBBER : M.TREAD));
-  { const s = 1; // 只做外側；左邊的輪子由 main.js 轉半圈
-    rev([[-0.138, 0.277], [-0.13, 0.25], [-0.05, 0.2], [-0.05, 0]], M.SPOKE);
-    rev([[s * 0.138, 0.277], [s * 0.144, 0.273], [s * 0.142, 0.265], [s * 0.128, 0.262], [s * 0.11, 0.252], [0, 0.246]], (k) => (k < 3 ? M.RIM : M.SPOKE));
-    rev([[s * 0.028, 0.075], [s * 0.028, 0.212], [s * 0.012, 0.212]], M.DISC); rev([[s * 0.034, 0], [s * 0.05, 0.03], [s * 0.05, 0.07], [s * 0.028, 0.078]], M.SPOKE);
-    // 輪輻：截面是帶倒角的梯形，中段往內凹
-    const X = (r) => 0.128 - 0.052 * Math.sin(Math.PI * cl((r - 0.03) / 0.235)) ** 1.2, spoke = (a0, a1, r0, r1, w0, w1) => { const K = 7, sec = seq(0, 1, K).map((u) => { const r = mix(r0, r1, u), a = mix(a0, a1, u), w = mix(w0, w1, u), x = X(r), c = Math.cos(a), q = Math.sin(a), pt = (k, d) => [s * (x - d), q * r + c * k * w, c * r - q * k * w]; return [pt(-1, 0.036), pt(-1, 0.007), pt(-0.55, 0), pt(0.55, 0), pt(1, 0.007), pt(1, 0.036)]; }); for (let i = 0; i < K; i++) for (let j = 0; j < 5; j++) S.quad(sec[i][j], sec[i + 1][j], sec[i + 1][j + 1], sec[i][j + 1], j === 2 ? M.RIM : M.SPOKE); };
-    for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28319; spoke(a, a, 0.03, 0.13, 0.017, 0.014); for (const e of [-1, 1]) spoke(a + e * 0.03, a + e * 0.2, 0.12, 0.264, 0.009, 0.0085); }
-    rev([[s * 0.1, 0.046], [s * 0.131, 0.043], [s * 0.134, 0.036], [s * 0.128, 0.03]], M.SPOKE); { const m6 = (r, x) => seq(0, 6.28319, 6).map((a) => [s * x, Math.sin(a) * r, Math.cos(a) * r]); const A = m6(0.026, 0.12), B = m6(0.024, 0.142); for (let i = 0; i < 6; i++) { S.quad(A[i], B[i], B[i + 1], A[i + 1], M.CALIPER2); S.tri([s * 0.142, 0, 0], B[i], B[i + 1], M.CALIPER2); } }
-    // 卡鉗：抱住碟盤的弧形塊
-    const cp = seq(-0.6, 0.6, 10).map((a) => { const t = a + 1.57, e = 1 - 0.22 * Math.abs(a / 0.6) ** 4, q = (r, x) => [s * x, Math.sin(t) * r, Math.cos(t) * r]; return [q(0.222, 0.012), q(0.226, 0.046 * e), q(0.218, 0.06 * e), q(0.16, 0.06 * e), q(0.15, 0.05 * e), q(0.15, 0.03)]; }); for (let i = 0; i < 10; i++) for (let j = 0; j < 5; j++) S.quad(cp[i][j], cp[i + 1][j], cp[i + 1][j + 1], cp[i][j + 1], M.CALIPER); for (const e of [cp[0], cp[10]]) for (let j = 1; j < 5; j++) S.tri(e[0], e[j], e[j + 1], M.CALIPER);
-  }
-}

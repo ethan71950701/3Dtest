@@ -1,8 +1,9 @@
 // 車輛網格：以縱向截面放樣，產生原創造型。同一函式輸出高模（光柵化）與低模（光追 BVH）。
-import { ext } from './guns.js';
+import { ext } from './extrude.js';
 import { buildBVH } from './bvh.js';
 import { garageBuilders, GARAGE_TYPES } from './carmodels.js';
-import { heroBuilder, heroWheel } from './hero.js';
+import { heroBuilder } from './hero.js';
+import { buildWheel } from './shell.js';
 export const M = { PAINT: 20, GLASS: 21, BLACK: 22, RUBBER: 23, HEAD: 24, TAIL: 25, RIM: 26, GLOW: 27, CABIN: 28, JET: 29, BARR: 30, BARB: 31, WHITE: 32, PLATE: 33, AMBER: 34, SCREEN: 35, /* 36–47 是座艙與手持武器 */ CARBON: 48, MESH: 49, DISC: 50, CALIPER: 51, TREAD: 52, SPOKE: 53, CALIPER2: 54 };
 
 export class Soup {
@@ -46,9 +47,9 @@ function body(S, o, hi) {
   S.loft(rows, (k, z) => k >= 6 || cut(k, z) ? M.BLACK : (o.trim ? o.trim(k, z) : M.PAINT), o.capF ?? M.BLACK, o.capB ?? M.BLACK, o.part, o.part ? 1 : 0, o.part ? 2 : 0);
 }
 // 零件拆掉後才看得到的內部：防撞梁、水箱、動力單元、車室
-function inner(S, f, b, hood, door, w, dy = 0) {
+function inner(S, f, b, hood, door, w, dy = 0, df = dy) {
   S.pt = 0; const [h0, h1, hy] = hood, hc = (h0 + h1) / 2, hl = (h1 - h0) / 2;
-  S.box(0, 0.42 + dy, f - 0.03, w * 0.74, 0.2, 0.012, M.BLACK); S.box(0, 0.46 + dy, f + 0.02, w * 0.72, 0.05, 0.03, M.RIM); S.box(0.5, 0.4 + dy, f + 0.01, 0.03, 0.14, 0.04, M.RIM, { mirror: true });
+  S.box(0, 0.42 + df, f - 0.03, w * 0.74, 0.2, 0.012, M.BLACK); S.box(0, 0.46 + df, f + 0.02, w * 0.72, 0.05, 0.03, M.RIM); S.box(0.5, 0.4 + df, f + 0.01, 0.03, 0.14, 0.04, M.RIM, { mirror: true });
   S.box(0, 0.5 + dy, b + 0.03, w * 0.76, 0.24, 0.012, M.BLACK); S.box(0, 0.48 + dy, b - 0.02, w * 0.72, 0.05, 0.03, M.RIM);
   S.box(0, hy - 0.2, hc, 0.46, 0.06, hl * 0.86, M.BLACK); S.box(0.17, hy - 0.115, hc - hl * 0.15, 0.1, 0.035, hl * 0.6, M.RIM, { mirror: true }); S.box(0, hy - 0.1, hc - hl * 0.15, 0.025, 0.012, hl * 0.6, M.GLOW); S.box(0, hy - 0.11, h1 - 0.16, 0.38, 0.025, 0.05, M.RIM);
   S.box(0, 0.45 + dy, (door[0] + door[1]) / 2, w * 0.7, 0.22, (door[1] - door[0]) / 2 + 0.05, M.BLACK); S.box(0.36, 0.7 + dy, door[0] + 0.16, 0.2, 0.2, 0.07, M.BLACK, { mirror: true, rx: 0.2 });
@@ -121,7 +122,7 @@ const builders = {
     S.box(0, 1.75, 0, 1.45, 1.55, 9.6, M.RIM); S.box(0, 3.4, 0, 1.2, 0.12, 9.3, M.BLACK); S.box(1.455, 2.15, 0, 0.01, 0.55, 9.0, M.CABIN, { mirror: true }); S.box(1.455, 1.15, 0, 0.01, 0.05, 9.4, M.GLOW, { mirror: true }); for (let z = -8; z <= 8; z += 4) S.box(1.465, 2.15, z, 0.012, 0.6, 0.12, M.BLACK, { mirror: true }); S.box(0, 0.12, 0, 1.1, 0.12, 9.2, M.BLACK); S.box(0, 1.3, 9.61, 1.1, 0.06, 0.03, M.HEAD); S.box(0, 2.4, 9.61, 1.2, 0.5, 0.02, M.GLASS); S.box(0, 1.3, -9.61, 1.1, 0.06, 0.03, M.TAIL);
   },
 };
-Object.assign(builders, garageBuilders({ body, canopy, inner, M }), {
+Object.assign(builders, garageBuilders({ key, inner, M }), {
   // 12：車頂砲塔，原點在車頂；雙管、散熱套、彈箱與瞄具
   turret(S, hi) {
     if (!hi) { S.cylY(0, 0.03, 0, 0.2, 0.06, 8, M.BLACK, M.RIM); S.box(0, 0.22, -0.04, 0.13, 0.11, 0.24, M.BLACK); S.box(0.07, 0.24, 0.52, 0.03, 0.03, 0.38, M.RIM, { mirror: true }); return; }
@@ -132,7 +133,7 @@ Object.assign(builders, garageBuilders({ body, canopy, inner, M }), {
   },
 });
 export const TYPES = [
-  { name: 'hero', wf: 1.42, wr: -1.38, tx: 0.86, r: 0.37, tw: 0.15, jet: [0.27, 0.5, -2.42], eye: [1.06, 0.62] }, { name: 'sedan', wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12, jet: [0.5, 0.32, -2.3], eye: [1.2, 0.6] }, { name: 'van', wf: 1.75, wr: -2.1, tx: 0.86, r: 0.42, tw: 0.15, jet: [0.6, 0.35, -3], eye: [1.75, 1.5] }, { name: 'av' }, { name: 'train' },
+  { name: 'hero', rim: 'y', wf: 1.42, wr: -1.38, tx: 0.86, r: 0.37, tw: 0.15, jet: [0.27, 0.5, -2.42], eye: [1.06, 0.62] }, { name: 'sedan', wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12, jet: [0.5, 0.32, -2.3], eye: [1.2, 0.6] }, { name: 'van', wf: 1.75, wr: -2.1, tx: 0.86, r: 0.42, tw: 0.15, jet: [0.6, 0.35, -3], eye: [1.75, 1.5] }, { name: 'av' }, { name: 'train' },
   { name: 'police', wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12 }, { name: 'truck', wf: 2.65, wr: -2.05, ax: [-3.1], tx: 1.0, r: 0.5, tw: 0.17 },
   ...GARAGE_TYPES, // 7–11：車庫車款
   { name: 'turret' }, // 12：車頂砲塔，跟車一樣用實例畫，倒影裡也看得到
@@ -171,5 +172,5 @@ export function buildCars() {
   for (let i = 0; i < n; i++) { const a = i / n * 6.28319, b = (i + 1) / n * 6.28319; for (let k = 0; k < prof.length - 1; k++) { const v = (q, t) => [prof[q][0] * 0.15, Math.sin(t) * prof[q][1] * 0.37, Math.cos(t) * prof[q][1] * 0.37]; W.quad(v(k, a), v(k + 1, a), v(k + 1, b), v(k, b), M.RUBBER); } }
   for (const s of [-1, 1]) { for (let i = 0; i < n; i++) { const a = i / n * 6.28319, b = (i + 1) / n * 6.28319, v = (x, r, t) => [x, Math.sin(t) * r, Math.cos(t) * r]; W.quad(v(s * 0.148, 0.268, a), v(s * 0.148, 0.268, b), v(s * 0.13, 0.245, b), v(s * 0.13, 0.245, a), M.RIM); W.tri([s * 0.06, 0, 0], v(s * 0.06, 0.25, a), v(s * 0.06, 0.25, b), M.BLACK); W.quad(v(s * 0.13, 0.245, a), v(s * 0.13, 0.245, b), v(s * 0.06, 0.25, b), v(s * 0.06, 0.25, a), M.BLACK); }
     for (let i = 0; i < 5; i++) for (const e of [-0.13, 0.13]) { const a = i / 5 * 6.28319 + e, c = Math.cos(a), q = Math.sin(a), p = [-q, c], w = 0.017, P = (r, k, x) => [x, q * r + p[1] * k * w, c * r + p[0] * k * w]; W.quad(P(0.03, -1, s * 0.125), P(0.03, 1, s * 0.125), P(0.255, 1, s * 0.142), P(0.255, -1, s * 0.142), M.RIM); W.quad(P(0.03, 1, s * 0.125), P(0.03, 1, s * 0.08), P(0.255, 1, s * 0.1), P(0.255, 1, s * 0.142), M.RIM); W.quad(P(0.03, -1, s * 0.125), P(0.03, -1, s * 0.08), P(0.255, -1, s * 0.1), P(0.255, -1, s * 0.142), M.RIM); } W.cylX(s * 0.11, 0, 0, 0.045, 0.025, 10, M.BLACK); }
-  const W2 = new Soup(); heroWheel(W2, M); return { raster, parts, wheel: pack(W), wheelHi: pack(W2), nodes: cat(nodes), tris: cat(tris), meta, quant };
+  const wheels = {}; TYPES.forEach((T, t) => { if (T.rim) { const Q = new Soup(); buildWheel(Q, M, { style: T.rim, dish: T.dish, r: T.r, tw: T.tw }); wheels[t] = pack(Q); } }); return { raster, parts, wheel: pack(W), wheels, nodes: cat(nodes), tris: cat(tris), meta, quant };
 }
