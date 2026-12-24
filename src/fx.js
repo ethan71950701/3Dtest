@@ -120,6 +120,11 @@ export class FX {
     // 濕地水花：自己 + 附近的車
     if (wet > 0.3) {
       const spray = (key, x, z, vx, vz, sy, cy, v, hw, zr, k) => { for (let i = this.rate(key, k * Math.min(1, (v - 7) / 26) * wet, dt); i-- > 0;) { const e = i & 1 || Math.random() < 0.3 ? 1 : -1, sx = e * hw, j = Math.random() * dt, px = x + cy * sx + sy * zr - vx * j, pz = z - sy * sx + cy * zr - vz * j, o = e * R(0.3, 1.5) * (0.4 + v * 0.03); this.part(SPRAY, time - j, px, 0.14, pz, vx * R(0.25, 0.6) + cy * o, R(0.9, 2.1) * (0.5 + v * 0.025), vz * R(0.25, 0.6) - sy * o, R(0.45, 0.85), R(0.6, 0.95) * (0.75 + v * 0.012), 0.62); } };
+      if (sp > 7 && !pl.on && this.puddle) { // 壓過積水：每個輪胎在水窪上就往外掀起一片水牆
+        const rn = this.E.U.uRain.value; for (const [k, sx, zr] of [['wl', -1, 1.35], ['wr', 1, 1.35], ['xl', -1, -1.35], ['xr', 1, -1.35]]) { const [wx, wz] = at(sx * 0.85, zr), dep = this.puddle(wx, wz) - (rn > 0.5 ? 0.47 : 0.52); if (dep < 0 || groundY(wx, wz) > 0.05) { this.debt[k] = 0; continue; }
+          const v = Math.min(1, (sp - 5) / 24), amt = Math.min(1, 0.45 + dep * 5); this.wet = Math.max(this.wet || 0, v * amt);
+          for (let i = this.rate(k, (zr > 0 ? 170 : 60) * v * amt, dt); i-- > 0;) { const j = Math.random() * dt, o = sx * R(2.2, 6.2) * (0.45 + v * 0.75), f = R(0.3, 0.75); this.part(SPRAY, time - j, wx - pl.vx * j, 0.1, wz - pl.vz * j, pl.vx * f + c * o, R(3.5, 9.5) * (0.4 + v * 0.7), pl.vz * f - s * o, R(0.6, 1.1), R(0.38, 0.8), 1.7); if (i % 3 === 0) this.part(GLASS, time - j, wx, 0.1, wz, pl.vx * f * 0.6 + c * o * 0.9, R(4, 9) * (0.4 + v * 0.7), pl.vz * f * 0.6 - s * o * 0.9, R(0.4, 0.8), 1, 0.13); } }
+      }
       if (sp > 9) spray('me', pl.x, pl.z, pl.vx, pl.vz, s, c, sp, 0.86, -1.5, 95);
       const near = (l, tag) => l?.forEach((a, i) => { const v = Math.abs(a.v ?? a.speed ?? 0); if (v < 8 || Math.abs(a.x - pl.x) + Math.abs(a.z - pl.z) > 85) return; const y = a.yaw, sy = Math.sin(y), cy = Math.cos(y); spray(tag + i, a.x + (a.ox || 0), a.z + (a.oz || 0), sy * v, cy * v, sy, cy, v, 0.8, a.kind === 6 ? -3.1 : -1.6, 46); }); near(tr?.cars, 'c'); near(game?.cops, 'k');
     }

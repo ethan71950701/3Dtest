@@ -6,6 +6,7 @@ import { Engine, PRESETS } from './engine.js';
 import { P, N, halfW, rng, RAIL_Z } from './city.js';
 import { Player, Traffic, Agent, Solids, pose, groundY } from './vehicles.js';
 import { probe, at, cutAt } from './ways.js';
+import { Storm } from './storm.js';
 import { TYPES } from './carmesh.js';
 import { Garage, PRESETS as PAINTS } from './garage.js';
 import { Audio } from './audio.js';
@@ -50,6 +51,13 @@ async function boot() {
 /** 換上目前選的車；換車時車況維持不變，但外觀損傷與零件跟著舊車留下 */
 function useCar() { const c = gar.spec, was = pl.kind; if (foot?.own) { const o = foot.own; if (o.kind !== c.kind) { crash.hurt.delete(o); o.dmg = null; o.kind = c.kind; } return; } /* 自己的車停在別處 */ pl.kind = c.kind; pl.base = c.mul; game?.applyUpgrades(); if (was !== c.kind) { crash?.repair(); prev.delete('pl'); } }
 pad.mode = saved('nh-trig', 0);
+/** 頭上有沒有遮蔽：隧道、地下道、高架下層 */
+const covered = () => { if (E.cam.position.y < -0.3) return true; if (!pl.on) return false; const q = probe(pl.on, pl.x, pl.z); return q.top !== null && q.top !== undefined; };
+function weatherFx(dt) {
+  if (!storm) { storm = api.storm = new Storm(E.U, audio); storm.bolt = saved('nh-bolt', 1); storm.lens = saved('nh-lens', 1); E.fx.puddle = (x, z) => audio.puddleAt(x, z); }
+  if (E.fx.wet) { storm.wash = Math.max(storm.wash, E.fx.wet * 0.8); E.fx.wet = 0; }
+  const cabin = cabOn(); storm.update(ui.frozen ? 0 : dt, { rain: E.U.uRain.value, covered: covered(), cabin, m: camM, ex: cabin ? seat(pl.kind)[0] : 0, sp: Math.abs(pl.speed), off: !playing || freeCam || ui.frozen || camMode === 1 && !cabin && !pl.foot });
+}
 function start(full) { if (playing || !E?.city) return; if (full) fullscreen(true); playing = true; calib = 70; ui.start(); audio.start(); ui.applyVol(); setAuto(false); camMode = CAMI[saved('nh-cam', 0)] ?? 0; cut = true; cam.init = false; if (E.gpu.soft) ui.toast('沒有用到顯示卡，會非常慢。請開啟瀏覽器的「硬體加速」', 9000); }
 // ---------- 幀數上限 ----------
 // 只提供螢幕更新率的整數分之一（60Hz → 30／60，120Hz → 30／40／60／120），每幀停留時間一致才不會一頓一頓
@@ -137,6 +145,7 @@ async function fullscreen(on = !fsEl()) { // 必須由點擊或按鍵觸發；iP
 const PK = Object.keys(PRESETS), ONOFF = () => ['關', '開'];
 // 可調選項：快捷鍵循環、設定頁直接選
 let cars = store.get('nh-cars') !== '0';
+let storm = null;
 const OPTS = [
   { k: 'q', name: '光追品質', list: () => PK.map((k) => PRESETS[k].name), get: () => PK.indexOf(E.preset), set: (i) => quality(PK[i]) },
   { k: '0', name: '解析度', list: () => resList().map(resName), get: resIdx, set: (i) => setRes(resList()[i]) },
@@ -151,6 +160,9 @@ const OPTS = [
   { k: 'j', name: '駕駛輔助', list: ONOFF, get: () => +assist, set: (i) => { assist = !!i; store.set('nh-assist', i); if (pl) pl.assist = assist; } },
   ...(isTouch ? [{ k: 'u', name: '自動油門', list: ONOFF, get: () => +autoGas, set: (i) => { autoGas = !!i; store.set('nh-gas', i); } }] : []),
   { k: 'o', name: '車輛損毀', list: ONOFF, get: () => +dmgOn, set: (i) => { dmgOn = !!i; store.set('nh-dmg', i); if (crash) { crash.on = dmgOn; if (!dmgOn) crash.clear(); } } },
+  { k: 'bolt', name: '閃電', list: ONOFF, get: () => saved('nh-bolt', 1), set: (i) => { store.set('nh-bolt', i); if (storm) storm.bolt = i; } },
+  { k: 'lens', name: '鏡頭雨滴', list: ONOFF, get: () => saved('nh-lens', 1), set: (i) => { store.set('nh-lens', i); if (storm) storm.lens = i; } },
+  { k: 'gl', name: '介面故障', list: ONOFF, get: () => saved('nh-gl', 1), set: (i) => { store.set('nh-gl', i); ui.glOn = !!i; } },
   { k: 'cars', name: '路上車輛', list: () => ['正常', '無（純兜風）'], get: () => +!cars, set: (i) => { cars = !i; store.set('nh-cars', cars ? 1 : 0); tr?.setTraffic(cars, pl); } },
   { k: 'z', name: '自動駕駛', list: ONOFF, get: () => +!!auto, set: (i) => { if (pl.foot) return; if (!!auto !== !!i) setAuto(!!i); } },
   { k: 'p', name: '塗裝', list: () => PAINTS.map((l) => l[0]), get: () => gar.preset, set: (i) => { gar.preset = i; gar.save(); } },
@@ -179,7 +191,7 @@ for (const o of OPTS) ACT[o.k] = () => { const l = o.list(); o.set((o.get() + 1)
 const release = () => { mouse = aim = false; foot?.unlock(); dragEnd(); for (const k in keys) keys[k] = false; for (const k in touch) touch[k] = 0; };
 /** 換裝置：放掉上一種裝置殘留的輸入 */
 function device(d) { for (const k in touch) touch[k] = 0; if (d !== 'kb') { mouse = false; foot?.unlock(); } if (foot) { foot.touch = d === 'touch'; foot.tn = null; } if (arms) { arms.touch = d === 'touch'; arms.assist = d !== 'kb'; if (d !== 'touch') { arms.auto = false; $('ta').classList.remove('on'); } } if (look.pad) { look.pad = look.held = false; look.ta = look.te = 0; } }
-const ui = new UI({ device, gar, useCar, touch: isTouch, store, audio, bench, limit, opts: OPTS, act: (k) => ACT[k]?.(), start, fullscreen, release, manual: () => { if (auto) setAuto(false); }, wake: () => { still = 40; }, time: () => time, free: (c) => { freeCam = c; if (!c) { cut = true; cam.init = false; } }, capture: (cb) => { draw(1 / 60); $('gl').toBlob(cb, 'image/png'); } }); // 繪圖緩衝不保留，畫完要馬上擷取
+const ui = new UI({ glitch: (k) => storm?.glitch(k), device, gar, useCar, touch: isTouch, store, audio, bench, limit, opts: OPTS, act: (k) => ACT[k]?.(), start, fullscreen, release, manual: () => { if (auto) setAuto(false); }, wake: () => { still = 40; }, time: () => time, free: (c) => { freeCam = c; if (!c) { cut = true; cam.init = false; } }, capture: (cb) => { draw(1 / 60); $('gl').toBlob(cb, 'image/png'); } }); // 繪圖緩衝不保留，畫完要馬上擷取
 { // 自動偵測目前使用的裝置；手把由 ui.poll 偵測
   let far = 0, at = 0; const wake = () => { if (audio.c?.state === 'suspended') audio.c.resume().catch(() => {}); };
   addEventListener('keydown', () => { wake(); if (!pad.now.some(Boolean)) ui.setDev('kb'); }, true); addEventListener('pointerdown', (e) => { wake(); ui.setDev(e.pointerType === 'touch' ? 'touch' : 'kb'); }, true);
@@ -327,7 +339,7 @@ function adapt(ms, tq = E.tq) {
 api.adapt = adapt; api.calibrate = calibrate; api.goal = goal;
 /** 動態模糊強度：約 50 km/h 開始出現、130 km/h 全開，氮氣再加強；選單、拍照與停車時完全不做 */
 function blurK() { if (testBlur) return testBlur; if (!playing || ui.frozen || freeCam || !blur) return 0; const k = clamp((Math.abs(pl.speed) - 14) / 22, 0, 1); return k * k * (3 - 2 * k) * 1.7 * (1 + 0.45 * pl.boosting); }
-function draw(dt) { padLook(dt); E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); if (playing && !freeCam) { foot?.shoot(E.cam, clip); arms?.camera(E.cam, dt); } E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); if (playing) { foot?.hud(E.cam); arms?.hud(E.cam); } E.U.uHit.value = pl.hit; E.render({ time, dt, cut: c0 || cut, blur: blurK(), gy: pl.y }); cut = false; }
+function draw(dt) { padLook(dt); E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); if (playing && !freeCam) { foot?.shoot(E.cam, clip); arms?.camera(E.cam, dt); } E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); if (playing) { foot?.hud(E.cam); arms?.hud(E.cam); } E.U.uHit.value = pl.hit; weatherFx(dt); E.render({ time, dt, cut: c0 || cut, blur: blurK(), gy: pl.y }); cut = false; }
 function loop(t) { requestAnimationFrame(loop); if (paused || testing || api.manual) return;
   const gap = t - lastRaf; lastRaf = t; if (gap > 2 && gap < 700 / hz) { if (++fastRaf > 30) { hz = snapHz(gap); fastRaf = 0; } } else fastRaf = 0; // 開機時量到的更新率偏低就修正
   const n = Math.round(hz / cap()); if (n > 1 && last && t - last < (n - 0.5) * 1000 / hz) return;

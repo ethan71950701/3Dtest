@@ -42,17 +42,16 @@
 <div id="toast" role="status"></div>
 <main id="intro">
   <div class="box">
-    <h1>霓港 2088</h1>
-    <p id="lede">雨夜、霓虹、一台不屬於你的 VANTA R。整座城市的倒影、陰影與反彈光，都在你的 GPU 上即時追蹤。</p>
+    <h1 class="logo" aria-label="霓港 2088"><span class="lg" data-t="霓港" aria-hidden="true">霓港</span><span class="yr" data-t="2088" aria-hidden="true">2088</span><small aria-hidden="true">NEON HARBOR</small></h1>
     <div id="load"><div id="bar"><i></i></div><div id="lr"><span id="msg">載入中</span><b id="pct">000</b></div></div>
     <div id="menu" hidden>
-      <div id="starts"><button id="go" class="k pri">開始駕駛</button><button id="gofs" class="k">全螢幕開始</button></div>
       <p id="save" hidden></p>
+      <div id="starts"><button id="go" class="mi" data-t="開始駕駛">開始駕駛</button><button id="gofs" class="mi" data-t="全螢幕開始">全螢幕開始</button><button id="goset" class="mi" data-t="設定">設定</button><button id="gohelp" class="mi" data-t="操作說明">操作說明</button></div>
       <fieldset id="qual"><legend>光追品質</legend></fieldset>
-      <dl id="keys" class="ks"></dl>
       <button class="ver" type="button"></button>
     </div>
   </div>
+  <p id="sys" aria-hidden="true"></p>
 </main>
 <script type="module" src="src/main.js"></script>
 </body>
