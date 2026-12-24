@@ -340,11 +340,13 @@ api.adapt = adapt; api.calibrate = calibrate; api.goal = goal;
 /** 動態模糊強度：約 50 km/h 開始出現、130 km/h 全開，氮氣再加強；選單、拍照與停車時完全不做 */
 function blurK() { if (testBlur) return testBlur; if (!playing || ui.frozen || freeCam || !blur) return 0; const k = clamp((Math.abs(pl.speed) - 14) / 22, 0, 1); return k * k * (3 - 2 * k) * 1.7 * (1 + 0.45 * pl.boosting); }
 function draw(dt) { padLook(dt); E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); if (playing && !freeCam) { foot?.shoot(E.cam, clip); arms?.camera(E.cam, dt); } E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); if (playing) { foot?.hud(E.cam); arms?.hud(E.cam); } E.U.uHit.value = pl.hit; weatherFx(dt); E.render({ time, dt, cut: c0 || cut, blur: blurK(), gy: pl.y }); cut = false; }
+/** 某一步出錯時記下來並繼續跑，畫面不會因此停住；同一個錯誤只提示一次 */
+const faults = new Set(); const guard = (name, f) => { try { f(); } catch (e) { const k = name + e.message; if (faults.has(k)) return; faults.add(k); console.error(name, e); toast(`程式出錯（${name}）：${e.message}`.slice(0, 90), 8000); } };
 function loop(t) { requestAnimationFrame(loop); if (paused || testing || api.manual) return;
   const gap = t - lastRaf; lastRaf = t; if (gap > 2 && gap < 700 / hz) { if (++fastRaf > 30) { hz = snapHz(gap); fastRaf = 0; } } else fastRaf = 0; // 開機時量到的更新率偏低就修正
   const n = Math.round(hz / cap()); if (n > 1 && last && t - last < (n - 0.5) * 1000 / hz) return;
   const raw = last ? t - last : 16; last = t; const dt = clamp(raw / 1000, 0.001, 0.05); ui.poll(); if (auto && playing && pad.g && (Math.abs(pad.v(B.RT) - pad.v(B.LT)) > 0.3 || Math.abs(pad.g.axes[0] || 0) > 0.5 || pad.b(B.A)) && !ui.frozen) { setAuto(false); toast('手動接管'); }
   if (ui.frozen) { audio.siren(0); if (ui.photo || ui.garage || still-- > 0) draw(dt); audio.update(Object.assign(Object.create(pl), { speed: 0, slip: 0, throttle: 0, rpm: 0, boosting: 0 }), E.U.uRain.value, false); return; } // 選單與拍照時世界暫停；選單只重畫幾十幀讓畫面收斂
-  if (calib && playing && !freeCam && !--calib) { calibrate(); return; } const c0 = performance.now(); sim(dt); draw(dt); if (playing) { ui.frame(raw / 1000); audio.update(pl, E.U.uRain.value, !auto, E.U.uWet.value); } cpuMs = lerp(cpuMs, performance.now() - c0, 0.05); adapt(raw); }
+  if (calib && playing && !freeCam && !--calib) { calibrate(); return; } const c0 = performance.now(); guard('模擬', () => sim(dt)); guard('繪圖', () => draw(dt)); if (playing) guard('介面', () => { ui.frame(raw / 1000); audio.update(pl, E.U.uRain.value, !auto, E.U.uWet.value); }); cpuMs = lerp(cpuMs, performance.now() - c0, 0.05); adapt(raw); }
 $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); paused = true; toast('顯示卡中斷了連線，請重新整理頁面並改用較低品質', 1e9); });
 boot();

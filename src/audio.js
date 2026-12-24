@@ -259,7 +259,7 @@ export class Audio {
     if (k > 0.6) for (let i = 0; i < 7; i++) this.tone(F, t + 0.05 + R() * 0.4, 2600 + R() * 3800, 0.05 + R() * 0.12, { type: 'sine', g: 0.035 + R() * 0.03, pan: R() * 1.6 - 0.8, rev: 0.3 });
   }
   /** 遠雷：先一聲悶裂，再拖長的低頻滾動；走雨聲音量 */
-  thunder(k, muffled) { if (!this.on || this.paused) return; const t = this.c.currentTime + 0.01, G = this.rainBus, m = (muffled ? 0.4 : 1) * k; this.hit(G, t, { type: 'lowpass', f: 900, f2: 160, g: 0.5 * m, len: 0.7, atk: 0.02, rev: 0.4 }); for (let i = 0, d = 0.1; i < 6; i++, d += 0.25 + Math.random() * 0.5) this.hit(G, t + d, { type: 'lowpass', f: 210 - i * 18, f2: 60, g: 0.95 * m * Math.exp(-i * 0.32), len: 1.3 + Math.random(), atk: 0.12, pan: Math.random() * 1.2 - 0.6, rev: 0.3 }); }
+  thunder(k, muffled) { if (!this.on || this.paused) return; const t = this.c.currentTime + 0.01, G = this.sky ||= { out: this.rainBus, rev: this.verbS, live: new Set() }, m = (muffled ? 0.4 : 1) * k; this.hit(G, t, { type: 'lowpass', f: 900, f2: 160, g: 0.5 * m, len: 0.7, atk: 0.02, rev: 0.4 }); for (let i = 0, d = 0.1; i < 6; i++, d += 0.25 + Math.random() * 0.5) this.hit(G, t + d, { type: 'lowpass', f: 210 - i * 18, f2: 60, g: 0.95 * m * Math.exp(-i * 0.32), len: 1.3 + Math.random(), atk: 0.12, pan: Math.random() * 1.2 - 0.6, rev: 0.3 }); }
   splash(v) { const t = this.c.currentTime + 0.005; this.hit(this.fx, t, { type: 'bandpass', f: 900, f2: 3200, q: 0.6, g: 0.16 + 0.26 * v, len: 0.3 + 0.3 * v, atk: 0.03, pan: Math.random() - 0.5 }); this.hit(this.fx, t, { type: 'lowpass', f: 420, g: 0.35 * v, len: 0.16, atk: 0.01 }); }
   // 與地面著色器同一個積水雜訊（最後一層取平均），水花聲大致對得上看得到的水窪
   puddleAt(x, z) { const fr = (v) => v - Math.floor(v), h = (a, b) => { let p = fr(a * 0.1031), q = fr(b * 0.1031), r = p; const d = p * (q + 33.33) + q * (r + 33.33) + r * (p + 33.33); p += d; q += d; r += d; return fr((p + q) * r); }, vn = (a, b) => { const i = Math.floor(a), j = Math.floor(b); let u = a - i, v = b - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; }; const a = x * 0.075 + 3, b = z * 0.075 + 3; return vn(a, b) * 0.5 + vn(a * 2.03 + 7.1, b * 2.03 + 7.1) * 0.25 + vn(a * 4.1 + 3.7, b * 4.1 + 3.7) * 0.125 + 0.061; }
@@ -282,3 +282,6 @@ export class Audio {
     while (this.groups.length && this.groups[0].dead < t) for (const n of this.groups.shift().all) n.disconnect(); const s = this.sir; if (s && s.quiet && t - s.quiet > 2) { for (const o of s.src) o.stop(); for (const n of s.all) n.disconnect(); this.sir = null; this.live -= s.n; }
   }
 }
+
+// 聲音出錯時只記錄，不往外丟：音效絕不能讓畫面停住
+for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(Audio.prototype))) if (k !== 'constructor' && typeof d.value === 'function') { const f = d.value, seen = new Set(); Audio.prototype[k] = function (...a) { try { return f.apply(this, a); } catch (e) { if (!seen.has(e.message)) { seen.add(e.message); console.error('音效', k, e); } } }; }
