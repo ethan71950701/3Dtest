@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>霓港 2088</title>
-<meta name="claude:search" content="在瀏覽器裡開車的賽博朋克夜城遊戲。玩家駕駛楔形跑車穿過雨中的霓虹街道，接競速、送貨、甩尾與躲避警車的任務，也能看地圖設定導航、改裝車輛、聽電台或播放自己的音樂、用拍照模式取景。畫面偏暗、高對比，濕路面有即時光線追蹤的倒影、陰影與反彈光。類型是開放城市的街頭賽車，支援鍵盤、觸控與手把。">
+<meta name="claude:search" content="在瀏覽器裡開車的賽博朋克夜城遊戲。玩家駕駛楔形跑車穿過雨中的霓虹街道，跟著有來電對話與三個結局的主線劇情，也接競速、送貨、甩尾與躲避警車的任務，也能看地圖設定導航、改裝車輛、聽電台或播放自己的音樂、用拍照模式取景。畫面偏暗、高對比，濕路面有即時光線追蹤的倒影、陰影與反彈光。類型是開放城市的街頭賽車，支援鍵盤、觸控與手把。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;500;600;700&family=Noto+Sans+TC:wght@500;900&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -25,6 +25,7 @@
   <div id="combo" role="status"></div>
   <div id="count" role="status"></div>
   <button id="near" hidden></button>
+  <section id="call" aria-live="polite" aria-label="通話" hidden><canvas id="cf" width="144" height="144" aria-hidden="true"></canvas><div><div class="h"><b id="cn"></b><small id="cr"></small></div><p id="cx"></p><div id="cc"></div><div id="cb"><i></i></div></div></section>
   <div id="speedo"><div id="num">0</div><div id="su"><span>km/h</span><b id="gear">1</b></div><div id="rpm"><i></i></div><div id="nos"><i></i></div><div id="hp" hidden><i></i></div></div>
 </div>
 <div id="tools" hidden><button id="gear2" aria-label="選單（Tab）" title="選單（Tab）"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 5h16M2 10h16M2 15h10"/></svg></button><button id="fs" aria-label="全螢幕（G）" title="全螢幕（G）"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg></button></div>

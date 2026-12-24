@@ -87,6 +87,8 @@ const SFX = {
   part: [[0, 50, 0.3, { type: 'square', g: 0.1, cut: 900, to: 0.7 }], [0.09, 74, 0.2, { type: 'triangle', g: 0.09 }], [0.2, 69, 0.26, { type: 'triangle', g: 0.08 }], [0.36, 72, 0.18, { type: 'triangle', g: 0.05 }]],
   scrap: [[0, 66, 0.12, { type: 'triangle', g: 0.09 }], [0.05, 73, 0.14, { type: 'triangle', g: 0.06 }]],
   explode: [[0, 31, 1.5, { type: 'sine', g: 0.95, to: 0.42, atk: 0.004 }], [0.02, 38, 0.8, { type: 'sawtooth', g: 0.3, cut: 420, to: 0.5 }]], boom: [[0, 29, 1.2, { type: 'sine', g: 0.4, to: 0.5 }]],
+  ring: [0, 1.15].flatMap((d) => [[d, 81, 0.13, { type: 'square', g: 0.07, cut: 3200 }], [d + 0.16, 88, 0.13, { type: 'square', g: 0.07, cut: 3200 }], [d + 0.32, 81, 0.13, { type: 'square', g: 0.07, cut: 3200 }], [d + 0.48, 88, 0.26, { type: 'square', g: 0.07, cut: 3200, rev: 0.3 }]]),
+  talk: [[0, 67, 0.04, { type: 'triangle', g: 0.09 }]], sms: [[0, 79, 0.08, { type: 'triangle', g: 0.2 }], [0.1, 86, 0.2, { type: 'triangle', g: 0.2, rev: 0.3 }]],
   ui: [[0, 84, 0.045, { type: 'triangle', g: 0.16 }]],
   accept: [[0, 72, 0.09, { type: 'triangle', g: 0.24 }], [0.07, 79, 0.22, { type: 'triangle', g: 0.26, rev: 0.2 }]],
 };
@@ -179,7 +181,8 @@ export class Audio {
   // ---------- 我的音樂 ----------
   // 檔案只在瀏覽器內播放：不經網路，用 blob 網址交給 <audio>，並盡量存進 IndexedDB 供下次使用。
   // 直接由 <audio> 出聲而不接進 WebAudio，沙箱頁面裡才不會被當成跨來源而靜音。
-  level() { if (this.el) this.el.volume = clamp(this.vol.master * this.vol.music * 0.8, 0, 1); }
+  level() { if (this.el) this.el.volume = clamp(this.vol.master * this.vol.music * 0.8 * (this.talking ? 0.4 : 1), 0, 1); }
+  talk(on) { if (!!this.talking === on) return; this.talking = on; if (this.on) this.musicBus.gain.setTargetAtTime(this.vol.music * 0.62 * (on ? 0.4 : 1), this.c.currentTime, 0.25); this.level(); } // 通話時把音樂壓低
   /** 讓 <audio> 的狀態符合目前設定；任何改變電台、曲目、暫停的操作最後都呼叫它。 */
   sync() {
     const T = this.tracks[this.track], want = this.on && !this.paused && this.station === this.localIdx && !!T; if (!want) { this.el?.pause(); return; }
@@ -210,7 +213,7 @@ export class Audio {
   }
 
   // ---------- 控制 ----------
-  setVolume(kind, v) { v = clamp(+v || 0, 0, 1); if (!(kind in this.vol)) return; this.vol[kind] = v; if (this.on) ({ master: this.master, music: this.musicBus, sfx: this.sfxBus })[kind].gain.setTargetAtTime(kind === 'music' ? v * 0.62 : v, this.c.currentTime, 0.04); this.level(); }
+  setVolume(kind, v) { v = clamp(+v || 0, 0, 1); if (!(kind in this.vol)) return; this.vol[kind] = v; if (this.on) ({ master: this.master, music: this.musicBus, sfx: this.sfxBus })[kind].gain.setTargetAtTime(kind === 'music' ? v * 0.62 * (this.talking ? 0.4 : 1) : v, this.c.currentTime, 0.04); this.level(); }
   sfx(name) { if (!this.on || this.paused || !SFX[name]) return; const t = this.c.currentTime + 0.01, pan = name === 'nearmiss' ? (Math.random() < 0.5 ? -0.6 : 0.6) : 0; for (const [d, m, l, o] of SFX[name]) this.tone(this.fx, t + d, hz(m), l, pan ? { ...o, pan } : o); if (SFX_HIT[name]) this.hit(this.fx, t, pan ? { ...SFX_HIT[name], pan } : SFX_HIT[name]); }
   mute(b) { // 淡出後連同整個音訊引擎一起休眠；恢復時音樂從原處接續
     b = !!b; if (this.paused === b) return; this.paused = b; if (!this.on) return; this.sync(); const c = this.c, g = this.gate.gain; g.cancelScheduledValues(c.currentTime); if (b) { g.setTargetAtTime(0, c.currentTime, 0.04); clearTimeout(this.sl); this.sl = setTimeout(() => { if (this.paused && c.state === 'running') c.suspend?.().catch?.(() => {}); }, 280); } else { clearTimeout(this.sl); if (c.state !== 'running') c.resume?.().catch?.(() => {}); g.setTargetAtTime(1, c.currentTime, 0.06); } }

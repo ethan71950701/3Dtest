@@ -31,7 +31,7 @@ async function boot() {
     await E.build((p, s) => ui.loading(p, s));
   } catch (e) { console.error(e); ui.failed('無法啟動：' + e.message + '。請用較新的 Chrome、Edge、Firefox 或 Safari，並開啟硬體加速。'); return; }
   solids = new Solids(E.city.solids); pl = new Player(solids); pl.assist = assist; useCar(); E.fx.navMode = nav; pl.onHit = (k) => audio.crash(k); tr = new Traffic(isTouch ? 26 : 44, solids); setAuto(true, true);
-  game = E.game = new Game({ pl, tr, solids, P, N, store }); useCar(); ui.attach({ E, pl, tr, game }); crash = new Crash({ E, pl, tr, solids, game, audio }); crash.on = dmgOn; pl.onDent = (...a) => { if (playing && !auto) crash.bump(...a); };
+  game = E.game = new Game({ pl, tr, solids, P, N, store }); useCar(); gar.ends = () => game.data.story.ends; ui.attach({ E, pl, tr, game }); crash = new Crash({ E, pl, tr, solids, game, audio }); crash.on = dmgOn; pl.onDent = (...a) => { if (playing && !auto) crash.bump(...a); };
   { const f = game.onEvent; game.onEvent = (t, d) => { if (t === 'repaired') crash.repair(); f(t, d); if (t === 'wrecked' && dmgOn) crash.explode(pl); }; } requestAnimationFrame(loop); window.__nh = { E, pl, tr, api, ui, game, crash };
 }
 /** 換上目前選的車；換車時車況維持不變，但外觀損傷與零件跟著舊車留下 */

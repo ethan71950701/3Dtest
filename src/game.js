@@ -3,10 +3,11 @@
 import { halfW, rng } from './city.js';
 import { Agent } from './vehicles.js';
 import { TYPES } from './carmesh.js';
+import { Story } from './story.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot;
 const SAVE = 'nh-game', SQUAD = [0, 1, 2, 4, 5, 6]; // 各通緝等級的追緝車數
-const COL = { race: [1, 0.16, 0.36], delivery: [0.08, 0.85, 0.95], drift: [0.75, 0.25, 1], chase: [1, 0.42, 0.06], check: [1, 0.85, 0.05], way: [0.1, 1, 0.55] };
+const COL = { race: [1, 0.16, 0.36], delivery: [0.08, 0.85, 0.95], drift: [0.75, 0.25, 1], chase: [1, 0.42, 0.06], check: [1, 0.85, 0.05], way: [0.1, 1, 0.55], story: [1, 0.85, 0.05] };
 const POLICE = () => { const i = TYPES.findIndex((t) => t.name === 'police'); return i < 0 ? 1 : i; };
 export const fmtTime = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}`; };
 
@@ -94,12 +95,12 @@ export class Game {
   constructor({ pl, tr, solids, P, N, store }) {
     Object.assign(this, { pl, tr, solids, P, N, store }); this.R = rng(4242); this.grid = new Grid(P, N); this.L = P * N; this.onEvent = () => {};
     this.data = { money: 500, rep: 0, best: {}, up: { engine: 0, grip: 0, nitro: 0, armor: 0 } };
-    try { const s = JSON.parse(store?.get(SAVE) || 'null'), D = this.data, n = (v, d) => (Number.isFinite(v) && v >= 0 ? v : d); if (s && typeof s === 'object') { D.money = n(s.money, 500); D.rep = n(s.rep, 0); for (const k in s.best || {}) if (Number.isFinite(s.best[k])) D.best[k] = s.best[k]; for (const k in D.up) D.up[k] = clamp(Math.round(n(s.up?.[k], 0)), 0, 5); } } catch { /* 存檔毀損就重新開始 */ }
+    try { const s = JSON.parse(store?.get(SAVE) || 'null'), D = this.data, n = (v, d) => (Number.isFinite(v) && v >= 0 ? v : d); if (s && typeof s === 'object') { D.money = n(s.money, 500); D.rep = n(s.rep, 0); for (const k in s.best || {}) if (Number.isFinite(s.best[k])) D.best[k] = s.best[k]; for (const k in D.up) D.up[k] = clamp(Math.round(n(s.up?.[k], 0)), 0, 5); D.story = s.story; } } catch { /* 存檔毀損就重新開始 */ }
     this.shop = [['engine', '引擎調校', '加速與極速提升', 800], ['grip', '軟質胎', '過彎抓地力提升', 700], ['nitro', '氮氣瓶組', '氮氣更耐用、恢復更快', 600], ['armor', '複合裝甲', '碰撞損傷降低', 650]].map(([id, name, desc, base]) => ({ id, name, desc, base, price: 0, level: 0, max: 5 })); this.applyUpgrades();
     this.used = []; this.missions = DEF.map((d) => this.place(d));
     this.state = { money: 0, rep: 0, level: 1, mode: null, title: '', objective: '', timeLeft: null, elapsed: null, score: null, combo: 1, progress: null, heat: 0, near: null, target: null, distance: null, health: 1, place: null, racers: null, countdown: 0, type: null, repNext: 0, wanted: null };
     this.markers = []; this.nav = null; this.route = []; this.cops = []; this.rivals = []; this.way = null; this.cur = null; this.heatP = 0; this.lost = 0; this.bust = 0; this.health = 1; this.heal = 0; this.dead = 0; this.rb = 6; this.known = { x: 0, z: 0 }; this.knownK = 0; this.met = 0; this.rt = 0; this.mt = 0; this.time = 0; this.dr = { cur: 0, t: 0, idle: 0, combo: 1 }; this.nm = new Map(); this.chain = 0; this.chainT = 0; this.traffic = [];
-    for (let i = 0; i < 3; i++) this.cops.push(new Cop(rng(900 + i * 17), POLICE())); tr.extra = []; pl.onBump = (imp, car) => this.bump(imp, car); this.publish();
+    for (let i = 0; i < 3; i++) this.cops.push(new Cop(rng(900 + i * 17), POLICE())); tr.extra = []; pl.onBump = (imp, car) => this.bump(imp, car); this.story = new Story(this); this.publish();
   }
 
   // ---------- 位置 ----------
@@ -114,7 +115,7 @@ export class Game {
   sight(c, max) { const p = this.pl, dx = p.x - c.x, dz = p.z - c.z, d = hyp(dx, dz); if (d > max) return false; const n = Math.ceil(d / 5); for (let i = 1; i < n; i++) if (this.solids.inside(c.x + dx * i / n, c.z + dz * i / n, 0)) return false; return true; }
 
   // ---------- 經濟 ----------
-  emit(type, data = {}) { try { this.onEvent(type, data); } catch (e) { console.error(e); } }
+  emit(type, data = {}) { try { this.onEvent(type, data); this.story?.on(type, data); } catch (e) { console.error(e); } }
   persist() { this.store?.set(SAVE, JSON.stringify(this.data)); }
   pay(n, reason) { n = Math.round(n); if (!n) return; this.data.money = Math.max(0, this.data.money + n); this.persist(); this.emit('money', { delta: n, total: this.data.money, reason, text: `${n > 0 ? '+' : '−'}$${Math.abs(n).toLocaleString()}` }); }
   static level(rep) { return 1 + Math.floor(Math.sqrt(rep / 60)); }
@@ -129,7 +130,7 @@ export class Game {
   interact() { const n = this.state.near; return n && !this.cur && this.heatP < 1 ? this.begin(n.id) : false; }
   begin(id) {
     const m = this.missions.find((q) => q.id === id); if (!m || this.cur) return false; this.way = null; this.dr = { cur: 0, t: 0, idle: 0, combo: 1 };
-    const c = this.cur = { m, i: 0, t: 0, score: 0, count: 0, dmg: 0, pts: m.pts, limit: null, late: false }; this.pos = 1;
+    const c = this.cur = { m, i: 0, t: 0, score: 0, count: 0, dmg: 0, pts: m.pts, limit: null, late: false, open: m.ways || null, aim: null, way: null, hot: m.hot }; this.pos = 1;
     if (m.type === 'race') { c.count = 3; this.spawnRivals(m); }
     if (m.type === 'delivery' && m.pace) { let l = 0, a = m; for (const q of m.pts) { l += pathLen(this.grid.path(a.x, a.z, q.x, q.z)); a = q; } c.limit = Math.round(l / m.pace + 8 + m.pts.length * 3); }
     if (m.type === 'drift') c.limit = m.limit;
@@ -145,8 +146,8 @@ export class Game {
   end() { this.cur = null; this.rivals = []; this.pl.hold = false; this.rt = this.mt = 0; }
   fail(why) { const c = this.cur; if (!c) return; const m = c.m; this.end(); if (m.type === 'chase' && this.heatP >= 1) this.setHeat(1); this.emit('fail', { id: m.id, type: m.type, name: m.name, reason: why, text: `任務失敗：${why}` }); }
   complete(factor, value, note) {
-    const m = this.cur.m, b = m.best, first = b == null, rec = first || (m.type === 'drift' ? value > b : value < b); if (rec) { m.best = value; this.data.best[m.id] = value; }
-    const reward = Math.round(m.reward * factor * (first ? 1 : 0.6) / 10) * 10, rep = Math.round(m.reward * factor / 14); this.end(); this.emit('complete', { id: m.id, type: m.type, name: m.name, reward, rep, value, record: rec, first, note, text: `${m.name} 完成　${note}${rec && !first ? '　新紀錄' : ''}` }); this.pay(reward, m.name); this.addRep(rep);
+    const m = this.cur.m, way = this.cur.way, pos = this.pos, b = m.best, first = b == null, rec = first || (m.type === 'drift' ? value > b : value < b); if (rec) { m.best = value; this.data.best[m.id] = value; }
+    const reward = way ? (this.data.story.ends.includes(way.id) ? 0 : way.reward || 0) : Math.round(m.reward * factor * (first ? 1 : 0.6) / 10) * 10, rep = m.final ? 60 : Math.round(m.reward * factor / 14); this.end(); this.emit('complete', { id: m.id, type: m.type, name: m.name, reward: reward || null, way, pos, rep, value, record: rec, first, note, text: `${m.name} 完成　${note}${rec && !first ? '　新紀錄' : ''}` }); this.pay(reward, m.name); this.addRep(rep);
   }
   setWaypoint(x, z) { const s = this.grid.snap(x, z); this.way = { x: s.p[0], z: s.p[1] }; this.rt = this.mt = 0; this.publish(); }
   clearWaypoint() { this.way = null; this.rt = this.mt = 0; this.publish(); }
@@ -211,18 +212,19 @@ export class Game {
     const n = dt > 0.022 ? 2 : 1; for (let i = 0; i < n; i++) { this.police(dt / n, time); this.race(dt / n); } this.tr.extra = [...this.cops, ...this.rivals];
     this.heal += dt; if (this.heal > 6 && this.heatP < 1) this.health = Math.min(1, this.health + dt * 0.035); if (this.dead > 0) { p.hold = true; this.heal = 0; if ((this.dead -= dt) <= 0) { const fee = Math.min(300, Math.round(this.data.money * 0.08)); this.dead = 0; p.hold = false; this.health = 1; this.emit('repaired', { text: `拖吊完成，維修費 $${fee}` }); this.pay(-fee, '緊急維修'); } }
     else if (this.health <= 0) { this.fail('車輛損毀'); this.dead = 3; p.hold = true; p.vx *= 0.3; p.vz *= 0.3; this.emit('wrecked', { text: '車輛爆炸' }); } // 先爆炸，三秒後修好
-    this.drifting(dt, sp); this.misses(dt, sp); if (this.cur && this.cur === c) this.mission(dt);
+    this.story.update(dt); this.drifting(dt, sp); this.misses(dt, sp); if (this.cur && this.cur === c) this.mission(dt);
     if (this.way && !this.cur && hyp(this.way.x - p.x, this.way.z - p.z) < 14) { this.way = null; this.emit('toast', { text: '已抵達標記地點' }); }
     this.publish(dt);
   }
   mission(dt) {
     const c = this.cur, m = c.m, p = this.pl; if (c.count > 0) { const a = Math.ceil(c.count); c.count = Math.max(0, c.count - dt); const b = Math.ceil(c.count); if (!b) p.hold = false; if (b !== a) this.emit('toast', { text: b ? String(b) : '出發！' }); return; } c.t += dt;
     if (m.type === 'race' || m.type === 'delivery') {
-      const race = m.type === 'race', q = c.pts[c.i], hot = m.hot && this.heatP >= 1; if (hyp(q.x - p.x, q.z - p.z) < (race ? 15 : 12) && (race || (hyp(p.vx, p.vz) < 14 && !hot))) {
+      if (c.open) { const w = c.open.find((o) => hyp(o.pts[0].x - p.x, o.pts[0].z - p.z) < 12 && (o.pass?.includes(0) || hyp(p.vx, p.vz) < 14)); if (!w) return; c.way = w; c.pts = w.pts; c.hot = w.hot; c.open = null; } // 最後一章：開到哪裡就是哪個結局
+      const S = c.way || m, race = m.type === 'race', q = c.pts[c.i], hot = c.hot && this.heatP >= 1, pass = race || S.pass?.includes(c.i); if (hyp(q.x - p.x, q.z - p.z) < (pass ? 15 : 12) && (pass || (hyp(p.vx, p.vz) < 14 && !hot))) {
         c.i++; this.rt = this.mt = 0; if (c.i >= c.pts.length) {
           if (race) { const pos = 1 + this.rivals.filter((o) => o.done).length; this.complete([1, 0.6, 0.35, 0.15][pos - 1], c.t, `第 ${pos} 名　${fmtTime(c.t)}`); }
           else { const f = clamp(1 - c.dmg * 0.12, 0.5, 1), k = c.late ? 0.5 : c.limit ? 1 + (1 - c.t / c.limit) * 0.6 : 1; this.complete(f * k, c.t, (c.late ? '逾時，酬勞減半' : c.limit ? `剩餘 ${(c.limit - c.t).toFixed(1)} 秒` : `耗時 ${fmtTime(c.t)}`) + (f < 0.99 ? `　貨損 ${Math.round((1 - f) * 100)}%` : '')); } return; }
-        this.emit('checkpoint', { i: c.i, n: c.pts.length, elapsed: c.t, text: race ? `檢查點 ${c.i}/${c.pts.length}　${fmtTime(c.t)}` : m.hot ? '到手了，追兵已經上路' : `已送達 ${c.i}/${c.pts.length}` }); if (m.hot && c.i === 1) this.setHeat(m.hot + 0.05); }
+        this.emit('checkpoint', { i: c.i, n: c.pts.length, elapsed: c.t, text: race ? `檢查點 ${c.i}/${c.pts.length}　${fmtTime(c.t)}` : S.goals ? S.goals[c.i] : m.hot ? '到手了，追兵已經上路' : `已送達 ${c.i}/${c.pts.length}` }); if (c.hot && c.i === 1) this.setHeat(c.hot + 0.05); }
       if (race && this.rivals.every((o) => o.done) && c.t > Math.max(...this.rivals.map((o) => o.done)) + 45) return this.fail('對手早已收工');
     }
     if (!c.limit || c.t < c.limit || c.late) return;
@@ -261,12 +263,13 @@ export class Game {
     s.money = D.money; s.rep = D.rep; s.level = Game.level(D.rep); s.repNext = 60 * s.level * s.level; s.heat = h; s.health = this.health; s.combo = this.dr.combo; s.mode = m ? m.type : h ? 'chase' : null; s.type = m?.type ?? null; s.countdown = c ? Math.ceil(c.count) : 0;
     s.wanted = h ? { hidden: left !== null, escape: clamp(this.lost / this.need(h), 0, 1), bust: clamp(this.bust / 3, 0, 1) } : null;
     s.title = m ? m.name : h ? '警方追緝' : ''; s.elapsed = m ? c.t : null; s.timeLeft = c?.limit ? Math.max(0, c.limit - c.t) : left; s.score = drift ? Math.round(c.score + this.dr.cur) : this.dr.cur > 0 ? Math.round(this.dr.cur) : null; s.progress = c?.pts.length ? [c.i, c.pts.length] : null; s.place = race ? this.pos : null; s.racers = race ? this.rivals.length + 1 : null;
-    const t = m ? c.pts[c.i] || null : this.way, td = t ? hyp(t.x - p.x, t.z - p.z) : 1e9, run = h ? (left !== null ? '躲藏中，別被看見' : this.bust > 0.5 ? '快離開，警方正在包圍' : '脫離警方視線') : '';
-    s.objective = !m || m.type === 'chase' ? run : s.countdown ? `準備　${s.countdown}` : race ? `檢查點 ${c.i + 1}/${c.pts.length}　名次 ${s.place}/${s.racers}` : drift ? `目標 ${m.target.toLocaleString()} 分` : m.hot ? (h && c.i ? `先甩開警方再交貨${left !== null ? '（躲藏中）' : ''}` : c.i ? '前往交貨地點' : '前往取貨') : c.late ? '逾時，酬勞減半' : td < 45 && hyp(p.vx, p.vz) > 14 ? '減速停靠' : `送達 ${c.i + 1}/${c.pts.length}`;
+    const t = m ? (c.open ? c.open[c.aim]?.pts[0] : c.pts[c.i]) || null : this.way, S = c?.way || m, td = t ? hyp(t.x - p.x, t.z - p.z) : 1e9, run = h ? (left !== null ? '躲藏中，別被看見' : this.bust > 0.5 ? '快離開，警方正在包圍' : '脫離警方視線') : '';
+    s.objective = !m || m.type === 'chase' ? run : s.countdown ? `準備　${s.countdown}` : race ? `檢查點 ${c.i + 1}/${c.pts.length}　名次 ${s.place}/${s.racers}` : drift ? `目標 ${m.target.toLocaleString()} 分` : c.open ? '把車開去你決定的地方' : S.goals && !(c.hot && h && c.i) ? (td < 45 && hyp(p.vx, p.vz) > 14 && !S.pass?.includes(c.i) ? '減速停靠' : S.goals[c.i]) : c.hot ? (h && c.i ? `先甩開警方再交貨${left !== null ? '（躲藏中）' : ''}` : c.i ? '前往交貨地點' : '前往取貨') : c.late ? '逾時，酬勞減半' : td < 45 && hyp(p.vx, p.vz) > 14 ? '減速停靠' : `送達 ${c.i + 1}/${c.pts.length}`;
     s.target = t ? { x: t.x, z: t.z } : null; this.rt -= dt; if (!t) { this.plan = null; this.nav = null; if (this.route.length) this.route = []; s.distance = null; } else if (this.rt <= 0) { this.rt = 0.25; this.guide(t); s.distance = pathLen(this.route); }
-    let b = 11; s.near = null; if (!m && !h) for (const q of this.missions) { const d = hyp(q.x - p.x, q.z - p.z); if (d < b) { b = d; s.near = { id: q.id, name: q.name, type: q.type, typeName: q.typeName, desc: q.desc, reward: q.reward, best: q.best }; } }
+    let b = 11; s.near = null; if (!m && !h) for (const q of this.missions) { const d = hyp(q.x - p.x, q.z - p.z); if (d < b) { b = d; s.near = { id: q.id, name: q.name, type: q.story ? 'story' : q.type, typeName: q.typeName, desc: q.desc, reward: q.reward, best: q.best }; } }
     this.mt -= dt; if (this.mt > 0) return; this.mt = 0.1; const k = this.markers = [];
-    if (m) { const z = c.pts[c.i + 1]; if (t) k.push({ x: t.x, z: t.z, r: race ? 11 : 7, col: z ? COL.check : COL[m.type], kind: z ? 'check' : 'goal' }); if (z && race) k.push({ x: z.x, z: z.z, r: 8, col: COL.check.map((v) => v * 0.3), kind: c.pts[c.i + 2] ? 'check' : 'goal' }); return; }
-    if (t) k.push({ x: t.x, z: t.z, r: 6, col: COL.way, kind: 'way' }); if (!h) for (const [, q] of this.missions.map((o) => [hyp(o.x - p.x, o.z - p.z), o]).filter((o) => o[0] < 420).sort((a, q) => a[0] - q[0]).slice(0, 12)) k.push({ x: q.x, z: q.z, r: 4, col: COL[q.type], kind: 'start', id: q.id });
+    if (c?.open) { c.open.forEach((o, i) => k.push({ x: o.pts[0].x, z: o.pts[0].z, r: 9, col: i === c.aim ? COL.story : COL.delivery, kind: 'goal', name: o.name })); return; }
+    if (m) { const z = c.pts[c.i + 1]; if (t) k.push({ x: t.x, z: t.z, r: race ? 11 : 7, col: z || m.story ? COL.check : COL[m.type], kind: z ? 'check' : 'goal' }); if (z && race) k.push({ x: z.x, z: z.z, r: 8, col: COL.check.map((v) => v * 0.3), kind: c.pts[c.i + 2] ? 'check' : 'goal' }); return; }
+    if (t) k.push({ x: t.x, z: t.z, r: 6, col: COL.way, kind: 'way' }); if (!h) for (const [, q] of this.missions.map((o) => [hyp(o.x - p.x, o.z - p.z), o]).filter((o) => o[0] < 420).sort((a, q) => a[0] - q[0]).slice(0, 12)) k.push({ x: q.x, z: q.z, r: q.story ? 6 : 4, col: COL[q.story ? 'story' : q.type], kind: 'start', id: q.id });
   }
 }

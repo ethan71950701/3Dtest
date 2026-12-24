@@ -13,8 +13,8 @@ export const STATS = [['加速', (m) => (m.engine - 0.8) / 0.4], ['極速', (m) 
 export const COLORS = [['警示黃', 0xffbb00], ['熔岩橙', 0xff5a0a], ['緋紅', 0xc8102e], ['霓虹粉', 0xff2a8a], ['毒藤紫', 0x6a1fd0], ['午夜藍', 0x10245e], ['電光藍', 0x0a6cff], ['冰河青', 0x12c8d8], ['翡翠綠', 0x0a7a4a], ['酸液綠', 0x9be600], ['沙漠褐', 0x9a7446], ['香檳金', 0xc9a25a], ['珍珠白', 0xe4e4ea], ['鈦灰', 0x7c838c], ['石墨', 0x2c3036], ['曜石黑', 0x0c0c10]].map(([n, h]) => ({ n, css: '#' + h.toString(16).padStart(6, '0'), c: lin(h) }));
 export const PATTERNS = ['素色', '賽道雙線', '雙色分層', '漸層', '數位迷彩', '碳纖維', '電路', '斜紋', '碎晶', '變色龍', '鬼爪', '格紋旗'];
 export const FINISH = ['亮面', '金屬漆', '消光', '鏡面鉻'];
-// [名稱, 主色, 副色, 圖案, 質感]
-export const PRESETS = [['原廠黃', 0, 1, 0, 0], ['緋紅賽道', 2, 12, 1, 0], ['夜行者', 15, 3, 6, 2], ['變色龍', 7, 4, 9, 1], ['都市迷彩', 14, 13, 4, 2], ['夕陽漸層', 3, 1, 3, 1], ['鬼火', 15, 9, 10, 0], ['液態金屬', 13, 7, 0, 3], ['碎晶藍', 6, 7, 8, 1], ['老派格紋', 12, 15, 11, 0]];
+// [名稱, 主色, 副色, 圖案, 質感, 需要的主線結局]
+export const PRESETS = [['原廠黃', 0, 1, 0, 0], ['緋紅賽道', 2, 12, 1, 0], ['夜行者', 15, 3, 6, 2], ['變色龍', 7, 4, 9, 1], ['都市迷彩', 14, 13, 4, 2], ['夕陽漸層', 3, 1, 3, 1], ['鬼火', 15, 9, 10, 0], ['液態金屬', 13, 7, 0, 3], ['碎晶藍', 6, 7, 8, 1], ['老派格紋', 12, 15, 11, 0], ['七號資產', 13, 12, 2, 1, 'back'], ['夜鶯', 15, 7, 6, 0, 'free'], ['沈夜', 2, 15, 8, 2, 'stay']];
 const ok = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
 export class Garage {
   constructor(store) {
@@ -25,6 +25,7 @@ export class Garage {
   get col() { return COLORS[this.c].c; }
   get acc() { return COLORS[this.a].c; }
   get preset() { return PRESETS.findIndex(([, c, a, p, f]) => c === this.c && a === this.a && p === this.p && f === this.f); }
-  set preset(i) { const [, c, a, p, f] = PRESETS[i % PRESETS.length]; Object.assign(this, { c, a, p, f }); }
+  locked(i) { const k = PRESETS[i % PRESETS.length][5]; return !!k && !this.ends?.().includes(k); }
+  set preset(i) { while (this.locked(i)) i++; const [, c, a, p, f] = PRESETS[i % PRESETS.length]; Object.assign(this, { c, a, p, f }); }
   save() { const { car, c, a, p, f } = this; this.store.set('nh-car', JSON.stringify({ car, c, a, p, f })); }
 }
