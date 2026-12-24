@@ -87,8 +87,12 @@ Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col
   float u=cyl?(atan(pl.x,pl.z)+PI)*h.x:dot(pl,T)+L*.5; float v=pl.y+h.y;
   if(mat==16&&nl.y>.5){ // 高架與隧道路面：標線跟著路線走；地底是乾的
     float x=pl.x, S=prm+pl.z, ax=abs(x), nz=det?fbm(wp.xz*.4):.5, n2=det?fbm(wp.xz*3.1):.5, wet=wp.y<-1.?0.:uWet, e=h.x-.4, aa=fw+.01; s.alb=vec3(.036,.036,.04)*(.7+.6*n2)*(.82+.36*nz); s.alb*=1.-.22*smoothstep(1.1,.2,abs(ax-3.)); // 車輪磨痕
+    vec2 mn=vec2(0.); float mh=0.;
+#ifdef MATS
+    if(fw<.3){ float kf=smoothstep(.3,.1,fw); vec4 m1=mtex(1.,wp.xz,mGx,mGy,11.); float c=m1.w*smoothstep(.4,.6,nz)*kf; s.alb*=1.+(m1.z-.5)*.8*kf; s.alb=mix(s.alb,vec3(.009),c*.85); mn+=m1.xy*c; if(fw<.06){ float k2=smoothstep(.06,.015,fw); vec4 m0=mtex(0.,wp.xz,mGx,mGy,1.7); s.alb*=1.+(m0.z-.45)*1.7*k2; mn+=m0.xy*k2; mh=(m0.w-.35)*k2; } }
+#endif
     float ln=band(ax,.1,.24,aa)*.9+band(ax,min(e,6.)-.62,min(e,6.)-.46,aa); if(e>7.) ln+=step(6.,ax)*band(abs(fract(S/2.9)-.5)*2.9,-1.,.06,aa)*step(ax,e-1.)*step(e-6.5,6.); ln*=.55+.45*smoothstep(.25,.6,n2); if(prm<0.) ln=0.; s.alb=mix(s.alb,ax<.5?vec3(.42,.27,.03):vec3(.4),clamp(ln,0.,1.));
-    float j=abs(fract(S/27.)-.5)*27.; if(wp.y>1.) s.alb*=1.-.7*band(j,-1.,.09,aa); float pd=smoothstep(.5,.68,nz)*wet; float film=uRain*step(.001,wet); s.rough=mix(mix(wet>.0?mix(.62,.3,wet):.68,.085+.05*n2,film),.05,pd); s.alb*=1.-.45*max(pd,film*.8); return s; }
+    float j=abs(fract(S/27.)-.5)*27.; if(wp.y>1.) s.alb*=1.-.7*band(j,-1.,.09,aa); float pd=smoothstep(.5,.68,nz-mh*.06)*wet; float film=uRain*step(.001,wet); s.n=normalize(nl+vec3(mn.x,0.,mn.y)*.55*(1.-pd)*(1.-.65*film)); s.rough=mix(mix(wet>.0?mix(.62,.3,wet):.68,.085+.05*n2,film),.05,pd); s.alb*=1.-.45*max(pd,film*.8); return s; }
   if(mat==16){ float n2=det?fbm(vec2(u*.5,v*2.)):.5; s.alb=vec3(.075,.075,.08)*(.6+.7*n2); s.rough=.75; return s; }
   if(top&&mat!=9){ // 屋頂：積水的防水層
     float nz=det?fbm(wp.xz*.35):.5; s.alb=mix(vec3(.045),col*.4,.4)*(.6+.8*nz); s.rough=mix(mix(.55,.13,uRain),.09,uWet*smoothstep(.45,.6,nz)); if(nl.y<0.) s.rough=.8; if(mat==6||mat==14) s.alb=vec3(.03); return s; }
@@ -180,11 +184,24 @@ Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col
     if(!top){ s.alb=vec3(.12); s.rough=.5; return s; }
     vec2 q=wp.xz; vec2 g=abs(fract(q/.8)-.5)*.8; float e=max(aa(.385,g.x,fw),aa(.385,g.y,fw))*smoothstep(.7,.15,fw); vec2 ed=h.xz-abs(pl.xz); float d=min(ed.x,ed.y); float nz=det?fbm(q*.28):.5; float hh=h21(floor(q/.8));
     s.alb=vec3(.085,.085,.09)*(.6+.5*nz+.25*hh*smoothstep(1.,.2,fw))*(1.-.5*e); s.alb=mix(s.alb,vec3(.2),1.-aa(.3,d,fw)); float tac=band(d,1.6,2.,fw); vec2 dt=fract(q*6.)-.5; s.alb=mix(s.alb,vec3(.42,.3,.03)*(fw<.05?.7+.6*(1.-aa(.28,length(dt),fw*6.)):1.),tac);
+#ifdef MATS
+    if(fw<.2){ float kf=smoothstep(.2,.05,fw); vec2 of=floor(h22(floor(q/.8))*8.)/8.*3.; vec4 m=mtex(2.,q+of,mGx,mGy,3.); s.alb*=1.+(m.z-.5)*1.5*kf; s.alb=mix(s.alb,vec3(.018),m.w*.6*kf); s.n=normalize(vec3(m.x*.55*kf,1.,m.y*.55*kf)); }
+#endif
     float pd=smoothstep(.56,.66,nz)*uWet; if(det&&fw<.05){ float gm=h21(floor(q*3.1)); s.alb*=1.-.6*step(.86,gm)*(1.-aa(.05+.03*gm,length(fract(q*3.1)-.5)/3.1,fw)); } s.rough=mix(mix(mix(.55,.3+.14*hh,uWet),.09+.05*hh+.05*e,uRain),.05,pd); s.alb*=mix(1.,.45,uWet*.6+max(pd,uRain*.8)*.4);
     return s; }
   if(det&&(mat==0||mat==1||mat==13||mat==3||mat==5)){ // 外牆共通：表面顆粒、霓虹染色、雨水
     float wl=1.-smoothstep(.1,.3,s.metal*step(s.rough,.1)); // 玻璃不算牆
-    if(wl>.5){ float kb=smoothstep(.045,.012,fw); s.alb=s.alb*1.45+.008; if(kb>0.&&mat!=3){ vec2 q=vec2(u*15.,v*11.)+seed*30.; float a0=vn(q), b0=a0+.5*vn(q*2.7), e=.12; nt+=vec2(a0-vn(q+vec2(e,0.)),a0-vn(q+vec2(0.,e)))*3.4*kb; s.alb*=1.-.2*kb*smoothstep(.9,.2,b0)-.25*kb*smoothstep(.55,.8,vn(vec2(u*1.1,v*.7)+seed*60.)); }
+    if(wl>.5){ float kb=smoothstep(.045,.012,fw); s.alb=s.alb*1.45+.008; 
+#ifdef MATS
+      if(fw<.22){ // 水泥孔洞與髮絲裂縫；上漆的牆會剝落露出底層；鐵板生鏽。每棟的老舊程度不同
+        float kf=smoothstep(.22,.05,fw), ag=h11(seed*91.7+3.), pt=mat==0?0.:(mat==3?1.:step(.38,h11(seed*47.3))); vec2 dx=vec2(cyl?fw:dot(mPx,T),mPx.y), dy=vec2(cyl?0.:dot(mPy,T),cyl?fw:mPy.y), q=vec2(u,v)+floor(seed*vec2(97.,61.)); vec4 m=mtex(pt>.5?3.:2.,q,dx,dy,4.3);
+        s.alb*=1.+(m.z-.5)*1.45*kf; nt-=m.xy*(mat==3?.5:1.15)*kf;
+        if(pt>.5){ float lo=smoothstep(2.6,.2,wp.y)*.07, th=mix(.70,.55,ag)-lo+(mat==3?.05:0.), w=.012+fw*.12, pl=smoothstep(th-w,th+w,m.w)*kf, eg=pl*(1.-smoothstep(th+w,th+w+.035,m.w)); if(mat==3){ s.alb=mix(s.alb,vec3(.13,.045,.016)*(.5+m.z),pl*.85); s.metal*=1.-pl; s.rough=mix(s.rough,.8,pl); } else { s.alb=mix(s.alb,vec3(.115,.108,.098)*(.35+1.2*m.z),pl*.9); s.alb*=1.-.55*eg; s.rough=mix(s.rough,.78,pl); } }
+        else { s.alb=mix(s.alb,s.alb*.22,m.w*kf); }
+        s.alb*=1.-.55*kf*smoothstep(1.5,.1,wp.y+(gr-.5)*1.4)*step(-.5,wp.y); } // 牆腳濺起的泥水
+#else
+      if(kb>0.&&mat!=3){ vec2 q=vec2(u*15.,v*11.)+seed*30.; float a0=vn(q), b0=a0+.5*vn(q*2.7), e=.12; nt+=vec2(a0-vn(q+vec2(e,0.)),a0-vn(q+vec2(0.,e)))*3.4*kb; s.alb*=1.-.2*kb*smoothstep(.9,.2,b0)-.25*kb*smoothstep(.55,.8,vn(vec2(u*1.1,v*.7)+seed*60.)); }
+#endif
       float W=max(uWet*.4,uRain); if(W>.01){ float c0=vn(vec2(u*2.1+seed*40.,v*.09)), c1=vn(vec2(u*7.+seed*13.,v*.2+3.)), sk=smoothstep(.5,.72,c0*.6+c1*.55)*smoothstep(.3,.08,fw); s.alb*=1.-W*(.22+.33*sk); { float rw=mix(s.rough,mix(.52,.2,sk),W*.85); s.rough=uRain>.3?rw:max(rw,min(s.rough,.52)); } /* 沒下大雨就不讓牆面觸發反射光線，省效能 */ // 整面變深、水痕發亮
         if(uRain>.3&&fw<.03){ float x=u*7.,ci=floor(x),r=h11(ci+seed*77.),dx=fract(x)-.5-.22*(vn(vec2(v*1.6,ci))-.5); float y=fract(v*.22+uTime*(.18+.25*r)+r*9.), tr=step(.45,r)*smoothstep(.0,.25,y)*smoothstep(.3,.0,y-.0)+step(.45,r)*smoothstep(.16,.0,y); float d=smoothstep(.16,.03,abs(dx))*min(tr,1.)*smoothstep(.03,.012,fw)*uRain; s.rough=mix(s.rough,.07,d); nt.x+=sign(dx)*d*.5; s.alb*=1.-.4*d; } } // 往下流的水
       vec3 na=volAt(wp-vec3(0.,2.5,0.)),nc=volAt(wp+vec3(0.,2.5,0.)),nb=(na+nc)*.5; float l=lum(nb),gy=clamp((lum(na)-lum(nc))/(l+.02)*1.5+.35,-1.,1.); /* 光多半從街上往上打：樓板底面與窗楣較亮 */ s.emi+=(s.alb+.012)*nb*smoothstep(.015,.2,l)*7.5/(1.+l*2.)*(1.-.6*s.metal)*ao*clamp(1.-(sd.y+nt.y*.6)*gy+(sd.x+nt.x*.8)*.35,.25,2.); } } // 只有靠近招牌的牆會被染亮，其他地方維持暗
@@ -210,23 +227,43 @@ Surf surfGround(vec2 q, float fw, bool det){
   Surf s; s.metal=0.; s.emi=vec3(0.); s.n=vec3(0.,1.,0.);
   vec2 k=clamp(floor(q/PITCH+.5),-ROADS,ROADS), a=q-k*PITCH; vec2 hw=vec2(roadHW(k.x),roadHW(k.y)); bool inX=abs(a.x)<hw.x, inZ=abs(a.y)<hw.y; // inX: 在沿 z 的道路上
   float n1=det?fbm(q*.45):.5, n2=det?fbm(q*.075+3.):.5; vec3 alb=vec3(.043,.043,.045)*(.55+.9*n1); float g3=det&&fw<.12?vn(q*8.):.5, chip=det&&fw<.1?smoothstep(.2,.42,vn(q*6.3)*.6+vn(q*19.)*.4):1., trk=0.; 
-  float patchy=det?step(.8,h21(floor(q/vec2(5.3,7.1))))*.35:0.; alb*=1.-patchy;
+  vec2 mn=vec2(0.); float mh=0., crk=0., pat=0., gmet=0.; bool alongX=inZ&&!inX; vec2 qr=alongX?q.yx:q; // qr：y 沿著道路
+  if(det&&fw<.6){ // 管線開挖後的補丁：長條溝槽或方形，新舊不同，邊緣有封邊瀝青
+    vec2 pz=vec2(6.5,17.), pc=floor(qr/pz), pr=h22(pc+31.); float ph=h21(pc+7.); if(ph>.5){ vec2 ps=ph>.78?vec2(.55+.3*pr.x,4.+3.*pr.y):vec2(1.1+pr.x,1.2+1.2*pr.y), pp=abs(qr-(pc+.5)*pz-(pr-.5)*vec2(2.4,3.5)); pp.x+=(vn(qr*3.)-.5)*.05; float di=min(ps.x-pp.x,ps.y-pp.y); pat=aa(0.,di,fw); float tn=h21(pc+77.); alb=mix(alb,vec3(.03+.035*tn)*(.7+.6*n1),pat*.85); alb=mix(alb,vec3(.010),band(di,-.045,.05,fw)*.9*smoothstep(.35,.05,fw)); } }
+#ifdef MATS
+  if(fw<.4){ float kf=smoothstep(.4,.12,fw); vec4 m1=mtex(1.,q,mGx,mGy,12.7); crk=m1.w*smoothstep(.45,.65,vn(q*.07+5.))*(1.-.85*pat)*kf; alb*=1.+(m1.z-.5)*.95*kf; mn+=m1.xy*crk*1.2;
+    if(fw<.07){ float k2=smoothstep(.07,.016,fw); vec4 m0=mtex(0.,q,mGx,mGy,1.6); alb*=1.+(m0.z-.45)*mix(2.1,1.1,pat)*k2; mn+=m0.xy*k2*mix(1.,.55,pat); mh=(m0.w-.35)*k2; } }
+#endif
   if(inX!=inZ){ float l=inX?a.x:a.y, w=inX?hw.x:hw.y, s_=inX?a.y:a.x, wo=inX?hw.y:hw.x; float e=abs(s_)-wo; float al=abs(l); float run=inX?q.y:q.x; float wear=.55+.45*n1; float mk=0.; vec3 mc=vec3(.55);
     if(e>6.5){ float cl=band(al,.12,.24,fw); mk=max(mk,cl); if(cl>0.) mc=vec3(.62,.4,.04); mk=max(mk,band(al,w-.55,w-.4,fw)); if(w>10.) mk=max(mk,band(al,5.93,6.07,fw)*band(fract(run/8.),.0,.42,fw/8.)); }
     if(e>5.4&&e<6.1&&l*(s_>0.?1.:-1.)*(inX?1.:-1.)>.3) mk=max(mk,band(e,5.5,6.,fw)); 
     if(e>.9&&e<4.9) mk=max(mk,band(e,1.1,4.6,fw)*band(fract(l/1.3),.0,.52,fw/1.3)*(1.-aa(w-.5,al,fw)));
-    trk=band(abs(al-(w>10.?(al>6.?9.:3.):4.)),.55,1.15,.35); alb=mix(alb,mc*wear*(.75+.4*g3),mk*.8*mix(1.,chip,smoothstep(.1,.03,fw))*(1.-.35*trk));
+    if(e>8.5&&e<13.6&&l*(s_>0.?1.:-1.)*(inX?1.:-1.)>.3){ float ax=abs(al-(w>10.?(al>6.?9.:3.):4.)), y=e-8.8; mk=max(mk,max(aa(0.,(y*.36-ax),fw)*band(y,0.,1.75,fw),(1.-aa(.11,ax,fw))*band(y,1.7,4.5,fw))); } // 路口前的直行箭頭
+    trk=band(abs(al-(w>10.?(al>6.?9.:3.):4.)),.55,1.15,.35); float worn=mk*.8*mix(1.,chip,smoothstep(.1,.03,fw))*(1.-.35*trk)*(1.-.8*crk)*(1.-.75*pat)*clamp(1.+mh*1.1,.25,1.); alb=mix(alb,mc*wear*(.75+.4*g3),worn); mn*=1.-.5*worn;
+    { float gx=al-(w-.24), gy=(fract(run/31.)-.5)*31., gt=band(gx,-.17,.17,fw)*band(abs(gy),-1.,.48,fw); if(gt>0.){ float sl=band(fract(gy*11.),.0,.45,fw*11.); alb=mix(alb,mix(vec3(.004),vec3(.10,.10,.105),sl),gt); gmet=gt*sl; mn.y+=(sl-.5)*.3*gt*step(fw,.04); } } // 路緣排水溝蓋
     float ov=step(6.,e)*band(abs(abs(l)-(w>10.?3.2:4.)),.5,1.1,.5)*.25; alb*=1.-ov;
   }
-  vec2 mg=floor(q/23.), mo=(h22(mg)-.5)*14.+(mg+.5)*23.; float md=length(q-mo); if(md<.6){ float r=1.-aa(.45,md,fw); float pt=band(fract(q.x*7.),.2,.8,fw*7.)*band(fract(q.y*7.),.2,.8,fw*7.); alb=mix(alb,vec3(.06)*(.5+pt),r); }
-  float tar=0.; if(det&&fw<.12){ vec2 w=q+(vec2(vn(q*2.1),vn(q*2.1+9.))-.5)*.55; float m=smoothstep(.5,.62,vn(q*.11+5.)), c=abs(vn(w*.42)-.5); tar=(1.-smoothstep(.006,.012+fw*.5,c))*m*smoothstep(.12,.03,fw); alb=mix(alb,vec3(.011),tar*.9); // 補過的裂縫
+  vec2 mg=floor(q/23.), mo=(h22(mg)-.5)*14.+(mg+.5)*23.; float md=length(q-mo); if(md<.75){ float r=1.-aa(.45,md,fw); alb=mix(alb,vec3(.024)*(.7+.6*n1),1.-aa(.68,md,fw)); alb=mix(alb,vec3(.004),band(md,.44,.475,fw)); mn=mix(mn,normalize(q-mo+1e-4)*(band(md,.36,.40,fw)-band(md,.40,.44,fw))*.35,r); gmet=max(gmet,r*.7); float pt=band(fract(q.x*7.),.2,.8,fw*7.)*band(fract(q.y*7.),.2,.8,fw*7.); alb=mix(alb,vec3(.06)*(.5+pt),r); }
+  float tar=0.;
+#ifndef MATS
+  if(det&&fw<.12){ vec2 w=q+(vec2(vn(q*2.1),vn(q*2.1+9.))-.5)*.55; float m=smoothstep(.5,.62,vn(q*.11+5.)), c=abs(vn(w*.42)-.5); tar=(1.-smoothstep(.006,.012+fw*.5,c))*m*smoothstep(.12,.03,fw); alb=mix(alb,vec3(.011),tar*.9); // 補過的裂縫
     float ag=.5; if(fw<.02){ vec2 r=mat2(.8,.6,-.6,.8)*q; ag=vn(r*76.); if(fw<.007) ag+=(vn(r.yx*190.)-.5)*smoothstep(.007,.0025,fw)*1.2; } alb*=1.+(ag-.5)*.9*smoothstep(.02,.006,fw); }
+#else
+  tar=crk; alb=mix(alb,vec3(.008),crk*.88);
+#endif
   // 積水：低頻雜訊 + 路緣排水溝
   float gut=0.; if(inX!=inZ){ float al=inX?abs(a.x):abs(a.y), w=inX?hw.x:hw.y; gut=smoothstep(w-2.2,w-.2,al)*.12; }
-  float pd=smoothstep(.525,.60,n2+gut+(n1-.5)*.22+(g3-.5)*.05+trk*.018)*uWet;
-  s.rough=mix(mix(mix(.7,.19+.19*n1+.1*(g3-.5)-.05*trk-.1*tar,uWet),.07+.05*n1+.03*(g3-.5),uRain),.028,pd); s.alb=alb*mix(1.,.5,uWet*.5+max(pd,uRain*.8)*.5);
+  float pd=smoothstep(.525,.60,n2+gut+(n1-.5)*.22+(g3-.5)*.05+trk*.018-mh*.045+crk*.05-pat*.02)*uWet; // 石粒會從薄水膜裡露出來
+  s.metal=gmet*.6; s.rough=mix(mix(mix(mix(.7,.42,gmet),.19+.19*n1+.1*(g3-.5)-.05*trk-.1*tar+.10*mh-.06*pat,uWet),.07+.05*n1+.03*(g3-.5),uRain),.028,pd); s.alb=alb*mix(1.,.5,uWet*.5+max(pd,uRain*.8)*.5);
   float wp_=max(pd,uRain*.55); // 暴雨時整片路面都有一層水膜：漣漪與微波到處都有，積水處更明顯
-  if(det&&fw<.05){ vec2 g=vec2(vn(q*41.),vn(q*41.+17.))-.5; float f=smoothstep(.05,.008,fw)*(1.-pd); s.n.xz+=g*.16*f*(1.-.75*uRain); 
+#ifdef MATS
+  s.n.xz+=mn*.6*(1.-pd)*(1.-.68*uRain); s.n=normalize(s.n);
+#endif
+  if(det&&fw<.05){
+#ifndef MATS
+    vec2 g=vec2(vn(q*41.),vn(q*41.+17.))-.5; float f=smoothstep(.05,.008,fw)*(1.-pd); s.n.xz+=g*.16*f*(1.-.75*uRain);
+#endif
+
     if(wp_>.01&&uRain>0.){ vec2 rn=vec2(0.); for(int i=0;i<2;i++){ vec2 g2=q*(1.7+float(i)*.9)+float(i)*5.3; vec2 c=floor(g2); vec2 r=h22(c); float t=fract(uTime*(1.1+r.x*.5)+r.y); vec2 o=fract(g2)-(.25+.5*r); float dd=length(o)+1e-4; float wv=sin((dd-t*.45)*48.)*smoothstep(.09,.0,abs(dd-t*.45))*(1.-t); rn+=o/dd*wv; } s.n.xz+=rn*.10*wp_*uRain*smoothstep(.05,.015,fw); } s.n=normalize(s.n); }
   if(det&&wp_>.01){ float t=uTime*.5; s.n.xz+=((vec2(vn(q*1.7+t),vn(q*1.7+vec2(5.-t,3.)))-.5)*.014+(vec2(vn(q*7.+vec2(t*2.,1.)),vn(q*7.+vec2(3.,-t*2.)))-.5)*.010*smoothstep(.08,.02,fw))*wp_*(.45+.55*uRain); s.n=normalize(s.n); } // 風吹的微波
   return s;

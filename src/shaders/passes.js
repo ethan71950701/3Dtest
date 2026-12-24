@@ -1,3 +1,4 @@
+import { MAT_LIB } from './mats.js';
 import { COMMON, TRACE, DEFS, DENT } from './scene.js';
 
 export const FS_VERT = /* glsl */ `in vec3 position; out vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
@@ -19,14 +20,14 @@ void main(){ vec3 ps=position,nr=normal; bool hide=false;
   if(!cy){ // 盒子只有三個面的幾何：依攝影機方位翻到看得見的那一側；翻面時連同一條面內軸一起翻，維持環繞方向
     vec3 c=uCam-iA.xyz; c.xz=vec2(iC.x*c.x-iC.y*c.z,iC.y*c.x+iC.x*c.z); c.y-=sh*c.z; hide=dot(normal,abs(c)-iB.xyz)<=0.; if(dot(normal,c)<0.){ nr=-normal; ps*=1.-2.*(normal+normal.zxy); } }
   vec3 l=ps*iB.xyz; vPl=l; vNl=abs(nr.y)>.5?normalize(vec3(nr.x,nr.y,-nr.y*sh)):nr; fA=iA; fB=iB; fC=iC; fD=iD; vec3 w=vec3(iC.x*l.x+iC.y*l.z,l.y+sh*l.z,-iC.y*l.x+iC.x*l.z)+iA.xyz; vWp=w; vCur=uVP*vec4(w,1.); vPrev=uPVP*vec4(w,1.); gl_Position=hide?vec4(2.,2.,2.,1.):uVPj*vec4(w,1.); }`;
-export const PRIM_FRAG = COMMON + GB_OUT + /* glsl */ `
+export const PRIM_FRAG = MAT_LIB + COMMON + GB_OUT + /* glsl */ `
 in vec3 vPl; in vec3 vWp; in vec3 vNl; flat in vec4 fA; flat in vec4 fB; flat in vec4 fC; flat in vec4 fD; uniform vec3 uCam; uniform float uLod;
 void main(){ bool cy=fC.z>.5&&fC.z<1.5; vec3 nl=cy&&abs(vNl.y)<.5?normalize(vec3(vNl.x,0.,vNl.z)):vNl; vec3 v=normalize(vWp-uCam); vec3 vl=vec3(fC.x*v.x-fC.y*v.z,v.y,fC.y*v.x+fC.x*v.z);
   vec3 dx=dFdx(vWp),dy=dFdy(vWp); float fw=clamp(sqrt(length(dx)*length(dy))*uLod,.0004,8.);
-  Surf s=surfPrim(int(fA.w+.5),vPl,nl,fB.xyz,fB.w,fC.w,fD.rgb,fD.w,vWp,vl,fw,true,cy); vec3 q=s.n; put(s,vec3(fC.x*q.x+fC.y*q.z,q.y,-fC.y*q.x+fC.x*q.z),0.); }`;
+  mGx=dx.xz*uLod; mGy=dy.xz*uLod; mPx=dFdx(vPl)*uLod; mPy=dFdy(vPl)*uLod; Surf s=surfPrim(int(fA.w+.5),vPl,nl,fB.xyz,fB.w,fC.w,fD.rgb,fD.w,vWp,vl,fw,true,cy); vec3 q=s.n; put(s,vec3(fC.x*q.x+fC.y*q.z,q.y,-fC.y*q.x+fC.x*q.z),0.); }`;
 
 export const GROUND_VERT = /* glsl */ `precision highp float; in vec3 position; uniform mat4 uVPj,uVP,uPVP; out vec3 vWp; out vec4 vCur,vPrev; void main(){ vWp=position; vCur=uVP*vec4(position,1.); vPrev=uPVP*vec4(position,1.); gl_Position=uVPj*vec4(position,1.); }`;
-export const GROUND_FRAG = COMMON + GB_OUT + /* glsl */ `in vec3 vWp; uniform float uLod; void main(){ if(hole(vWp.xz)) discard; vec3 dx=dFdx(vWp),dy=dFdy(vWp); float fw=clamp(sqrt(length(dx)*length(dy))*uLod,.0004,8.); Surf s=surfGround(vWp.xz,fw,true); put(s,s.n,0.); }`;
+export const GROUND_FRAG = MAT_LIB + COMMON + GB_OUT + /* glsl */ `in vec3 vWp; uniform float uLod; void main(){ if(hole(vWp.xz)) discard; vec3 dx=dFdx(vWp),dy=dFdy(vWp); float fw=clamp(sqrt(length(dx)*length(dy))*uLod,.0004,8.); mGx=dx.xz*uLod; mGy=dy.xz*uLod; Surf s=surfGround(vWp.xz,fw,true); put(s,s.n,0.); }`;
 
 // ---------- 車輛（實例矩陣存在 tInst） ----------
 export const CAR_VERT = /* glsl */ `
