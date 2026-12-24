@@ -147,7 +147,7 @@ const builders = {
 };
 Object.assign(builders, garageBuilders({ body, canopy, inner, M }));
 export const TYPES = [
-  { name: 'hero', wf: 1.42, wr: -1.38, tx: 0.86, r: 0.37, tw: 0.15, jet: [0.27, 0.5, -2.42], eye: [1.06, 0.62] }, { name: 'sedan', wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12 }, { name: 'van', wf: 1.75, wr: -2.1, tx: 0.86, r: 0.42, tw: 0.15 }, { name: 'av' }, { name: 'train' },
+  { name: 'hero', wf: 1.42, wr: -1.38, tx: 0.86, r: 0.37, tw: 0.15, jet: [0.27, 0.5, -2.42], eye: [1.06, 0.62] }, { name: 'sedan', wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12, jet: [0.5, 0.32, -2.3], eye: [1.2, 0.6] }, { name: 'van', wf: 1.75, wr: -2.1, tx: 0.86, r: 0.42, tw: 0.15, jet: [0.6, 0.35, -3], eye: [1.75, 1.5] }, { name: 'av' }, { name: 'train' },
   { name: 'police', wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12 }, { name: 'truck', wf: 2.65, wr: -2.05, ax: [-3.1], tx: 1.0, r: 0.5, tw: 0.17 },
   ...GARAGE_TYPES, // 7–11：車庫車款
 ];

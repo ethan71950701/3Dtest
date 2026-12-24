@@ -4,7 +4,7 @@ import { groundY } from './vehicles.js';
 import { GARAGE_TYPES } from './carmodels.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a);
 // 半寬、半長（與著色器 CHS 相同）
-const HS = [[0.97, 2.35], [0.92, 2.22], [1.05, 2.9], [1.5, 3.4], [1.45, 9.6], [0.92, 2.22], [1.2, 3.57], ...GARAGE_TYPES.map((t) => t.hs)];
+export const HS = [[0.97, 2.35], [0.92, 2.22], [1.05, 2.9], [1.5, 3.4], [1.45, 9.6], [0.92, 2.22], [1.2, 3.57], ...GARAGE_TYPES.map((t) => t.hs)];
 const ZC = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]]; // 方位 0 = 正前，順著 +x（左側）繞一圈
 export const PART = { FB: 1, RB: 2, HOOD: 3, WING: 4, DL: 5, DR: 6, ML: 7, MR: 8, SL: 9, SR: 10, BAR: 11, WHEEL: 0 };
 const NAME = { 1: '前保險桿', 2: '後保險桿', 3: '引擎蓋', 4: '尾翼', 5: '左車門', 6: '右車門' };
@@ -60,7 +60,7 @@ export class Crash {
     const own = c === this.pl, sd = own ? (Math.abs(o[0]) > 0.3 ? Math.sign(o[0]) : Math.random() < 0.5 ? 1 : -1) * rnd(1.5, 3.2) : 0; // 自己的零件往路邊飛，不擋視線
     const w = [q.x + q.c * o[0] + q.s * o[2], q.y + o[1], q.z - q.s * o[0] + q.c * o[2]], dx = q.c * ax + q.s * az, dz = -q.s * ax + q.c * az, v = pow * rnd(0.7, 1.3);
     const Z = { t: d.t, z: Float32Array.from(d.z) }; if (id === 1) for (const i of [0, 1, 7]) Z.z[i] = Math.max(Z.z[i], 0.45); if (id === 2) for (const i of [3, 4, 5]) Z.z[i] = Math.max(Z.z[i], 0.45); const pk = (k) => d.pack.call(Z, k); // 掉下來的保險桿：車燈一定是熄的
-    this.debris.push({ t: d.t, id, col: c === this.pl ? null : c.col, src: c, ex: (c === this.pl ? 1 : 0) + Math.round(d.burn * 15) * 32768, z1: id ? pk(0) : 0, z2: id ? pk(4) : 0, c: o, h: g.h, thin, p: w, v: [q.vx * 0.7 + dx * v + q.c * sd + rnd(-1, 1), rnd(0.9, 1.7) * (1 + pow * 0.45), q.vz * 0.7 + dz * v - q.s * sd + rnd(-1, 1)], w: [rnd(-5, 5), rnd(-4, 4), rnd(-5, 5)].map((a) => a * (0.4 + pow * 0.14)), R: [q.c, 0, q.s, 0, 1, 0, -q.s, 0, q.c], born: this.time, rest: 0, key: 'd' + (this.dk = (this.dk || 0) + 1), fresh: true });
+    this.debris.push({ t: d.t, id, col: c.own || (c === this.pl && !c.stolen) ? null : c.stolen || c.col, src: c, ex: (c.own || (c === this.pl && !c.stolen) ? 1 : 0) + Math.round(d.burn * 15) * 32768, z1: id ? pk(0) : 0, z2: id ? pk(4) : 0, c: o, h: g.h, thin, p: w, v: [q.vx * 0.7 + dx * v + q.c * sd + rnd(-1, 1), rnd(0.9, 1.7) * (1 + pow * 0.45), q.vz * 0.7 + dz * v - q.s * sd + rnd(-1, 1)], w: [rnd(-5, 5), rnd(-4, 4), rnd(-5, 5)].map((a) => a * (0.4 + pow * 0.14)), R: [q.c, 0, q.s, 0, 1, 0, -q.s, 0, q.c], born: this.time, rest: 0, key: 'd' + (this.dk = (this.dk || 0) + 1), fresh: true });
     if (this.debris.length > MAXD) this.debris.shift();
   }
   explode(c) {
@@ -76,7 +76,7 @@ export class Crash {
 
   update(dt, time) {
     this.time = time; const p = this.pl, G = this.game, fx = this.fx;
-    for (const b of this.blasts.splice(0)) { if (time < b.at) { this.blasts.push(b); continue; } for (const c of [...this.tr.cars, ...this.tr.parked, ...(G?.cops || [])]) { if (c === b.src || c.wreck) continue; const x = c.x + (c.ox || 0), z = c.z + (c.oz || 0), dx = b.x - x, dz = b.z - z, d = Math.hypot(dx, dz); if (d > 6.5) continue; const s = Math.sin(c.yaw), q = Math.cos(c.yaw), k = 1 - d / 8; c.vox = (c.vox || 0) - dx / d * 4 * k; c.voz = (c.voz || 0) - dz / d * 4 * k; this.hurtCar(c, 0.35 + 0.65 * k, dx * q - dz * s, dx * s + dz * q); } }
+    for (const b of this.blasts.splice(0)) { if (time < b.at) { this.blasts.push(b); continue; } for (const c of [...this.tr.cars, ...this.tr.parked, ...(this.tr.loose || []), ...(G?.cops || [])]) { if (c === b.src || c.wreck) continue; const x = c.x + (c.ox || 0), z = c.z + (c.oz || 0), dx = b.x - x, dz = b.z - z, d = Math.hypot(dx, dz); if (d > 6.5) continue; const s = Math.sin(c.yaw), q = Math.cos(c.yaw), k = 1 - d / 8; c.vox = (c.vox || 0) - dx / d * 4 * k; c.voz = (c.voz || 0) - dz / d * 4 * k; this.hurtCar(c, 0.35 + 0.65 * k, dx * q - dz * s, dx * s + dz * q); } }
     // 冒煙與起火：玩家看車況，其他車看耐久；殘骸燒一陣子後熄滅
     for (const c of this.hurt) {
       if (!c.dmg) { this.hurt.delete(c); continue; } const me = c === p; if (c.hv !== undefined) { c.hv -= 13 * dt; c.hy += c.hv * dt; if (c.hy <= 0) { c.hy = 0; c.hv = c.hv < -2 ? -c.hv * 0.25 : undefined; } }

@@ -89,6 +89,8 @@ const SFX = {
   explode: [[0, 31, 1.5, { type: 'sine', g: 0.95, to: 0.42, atk: 0.004 }], [0.02, 38, 0.8, { type: 'sawtooth', g: 0.3, cut: 420, to: 0.5 }]], boom: [[0, 29, 1.2, { type: 'sine', g: 0.4, to: 0.5 }]],
   ring: [0, 1.15].flatMap((d) => [[d, 81, 0.13, { type: 'square', g: 0.07, cut: 3200 }], [d + 0.16, 88, 0.13, { type: 'square', g: 0.07, cut: 3200 }], [d + 0.32, 81, 0.13, { type: 'square', g: 0.07, cut: 3200 }], [d + 0.48, 88, 0.26, { type: 'square', g: 0.07, cut: 3200, rev: 0.3 }]]),
   talk: [[0, 67, 0.04, { type: 'triangle', g: 0.09 }]], sms: [[0, 79, 0.08, { type: 'triangle', g: 0.2 }], [0.1, 86, 0.2, { type: 'triangle', g: 0.2, rev: 0.3 }]],
+  step: [[0, 33, 0.05, { type: 'sine', g: 0.16, to: 0.7 }]], door: [[0, 40, 0.12, { type: 'triangle', g: 0.4, to: 0.6 }], [0.05, 52, 0.06, { type: 'square', g: 0.07, cut: 1200 }]],
+  hack: [[0, 86, 0.05, { type: 'square', g: 0.06, cut: 5000 }], [0.07, 91, 0.05, { type: 'square', g: 0.06, cut: 5000 }], [0.14, 98, 0.1, { type: 'square', g: 0.06, cut: 6000 }]],
   ui: [[0, 84, 0.045, { type: 'triangle', g: 0.16 }]],
   accept: [[0, 72, 0.09, { type: 'triangle', g: 0.24 }], [0.07, 79, 0.22, { type: 'triangle', g: 0.26, rev: 0.2 }]],
 };
@@ -239,7 +241,7 @@ export class Audio {
   /** 每幀呼叫。p = 玩家車（rpm, gear, throttle, boosting, slip, speed, x, z），rain 0..1，driving = 手動駕駛中，wet 可省略。 */
   update(p, rain, driving, wet = rain) {
     if (!this.on || this.paused) return; const t = this.c.currentTime; this.seq(); if (t - this.ut < 0.03) return; const dt = this.ut < 0 ? 0.03 : Math.min(0.2, t - this.ut); this.ut = t;
-    const set = (q, v, k = 0.06) => q.setTargetAtTime(v, t, k), E = this.eng, B = this.bed, sp = Math.abs(p.speed), th = p.throttle, bo = p.boosting, amp = driving ? 1 : 0.32;
+    const set = (q, v, k = 0.06) => q.setTargetAtTime(v, t, k), E = this.eng, B = this.bed, sp = Math.abs(p.speed), th = p.throttle, bo = p.boosting, amp = p.foot ? 0 : driving ? 1 : 0.32;
     // 換檔：短暫斷油 + 變速箱聲；渦輪在油門下慢慢轉起，鬆油門時洩壓
     let cutK = 1; if (p.gear !== this.gear) { if (p.gear > this.gear && sp > 5) { cutK = 0.25; this.hit(this.fx, t + 0.01, { type: 'lowpass', f: 260, g: 0.3 * amp, len: 0.08 }); this.hit(this.fx, t + 0.05, { type: 'bandpass', f: 2600, f2: 900, q: 0.8, g: 0.1 * amp * (0.3 + this.spool), len: 0.16, atk: 0.01 }); } this.gear = p.gear; }
     this.spool += (th * (0.25 + 0.75 * p.rpm) - this.spool) * Math.min(1, dt * (th > 0.2 ? 1.8 : 3.5)); if (this.thr > 0.5 && th < 0.2 && this.spool > 0.42) { this.hit(this.fx, t + 0.01, { type: 'bandpass', f: 3400, f2: 1100, q: 1.1, g: 0.2 * amp * this.spool, len: 0.36, atk: 0.012 }); } this.thr = th;
@@ -248,7 +250,7 @@ export class Audio {
     E.out.cancelScheduledValues(t); set(E.out, (0.14 + 0.14 * load + 0.04 * p.rpm) * amp * cutK, cutK < 1 ? 0.012 : 0.07); if (cutK < 1) this.ut = t + 0.05; // 斷油持續約 80 毫秒
     set(B.intake.a, 0.09 * load * p.rpm * amp); set(B.intake.fl[0].frequency, 240 + p.rpm * 420); set(B.nitro.a, 0.2 * bo * amp, 0.09); set(B.nitro.fl[0].frequency, 500 + 900 * bo + 300 * p.rpm);
     const sl = clamp((p.slip - 2.2) / 8, 0, 1) * clamp(sp / 6, 0, 1); set(B.skid.a, sl * (0.34 - 0.14 * wet)); set(B.skid2.a, sl * (0.26 - 0.16 * wet)); set(B.skid.fl[0].frequency, 760 + sp * 7 + sl * 180); set(B.skid2.fl[0].frequency, 1450 + sp * 9 + sl * 300);
-    set(B.wind.a, Math.min(0.17, sp * sp * 6e-5 + sp * 0.0008), 0.12); set(B.wind.fl[0].frequency, 380 + sp * 9); set(B.spray.a, Math.min(0.09, sp * 0.0021) * wet + sl * 0.06 * wet, 0.1); set(B.rain.a, rain * (0.05 + Math.min(0.03, sp * 0.0008)), 0.3); set(B.roof.a, rain * 0.17, 0.3);
+    set(B.wind.a, Math.min(0.17, sp * sp * 6e-5 + sp * 0.0008), 0.12); set(B.wind.fl[0].frequency, 380 + sp * 9); set(B.spray.a, Math.min(0.09, sp * 0.0021) * wet + sl * 0.06 * wet, 0.1); set(B.rain.a, rain * (0.05 + Math.min(0.03, sp * 0.0008)), 0.3); set(B.roof.a, p.foot ? 0 : rain * 0.17, 0.3);
     if (wet > 0.3) { const w = this.puddleAt(p.x, p.z) > 0.52 ? 1 : 0; if (w && !this.puddle && sp > 7 && t > this.splashT) { this.splash(clamp((sp - 7) / 32, 0, 1)); this.splashT = t + 0.4; } this.puddle = w; }
     // 回收：換掉的電台、已安靜的警笛
     while (this.groups.length && this.groups[0].dead < t) for (const n of this.groups.shift().all) n.disconnect(); const s = this.sir; if (s && s.quiet && t - s.quiet > 2) { for (const o of s.src) o.stop(); for (const n of s.all) n.disconnect(); this.sir = null; this.live -= 11; }

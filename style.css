@@ -91,3 +91,17 @@ fieldset{border:0;padding:0;margin:22px 0 18px;display:flex;flex-wrap:wrap;gap:8
 .touch #call{left:50%;transform:translateX(-50%);bottom:12px;width:min(470px,calc(100vw - 350px));animation:none;padding:8px 14px 8px 8px;gap:10px}.touch #call canvas{width:52px;height:52px}.touch #cx{font-size:15px;line-height:1.4}.touch #cc button{min-height:44px}.touch #hud:has(#call:not([hidden])) #near,.touch#hud:has(#call:not([hidden])) #near{bottom:150px}
 @media(max-width:700px){.touch #call{width:calc(100vw - 24px);bottom:184px}.touch #hud:has(#call:not([hidden])) #near{bottom:400px}#pmb.p-story{display:block;overflow-y:auto;overflow-anchor:none}#pmb.p-story>.scroll,#pmb.p-story #slog{overflow:visible;height:auto;max-height:none}#pmb.p-story>aside{display:block;margin:22px 0 30px}#slog{margin-top:10px}#chs{grid-template-columns:minmax(0,1fr);gap:12px}}
 @media(max-height:560px){#pmb.p-story .end h3{font-size:26px}#chs{gap:12px;margin-top:12px}}
+
+/* 步行與駭入 */
+#use{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);pointer-events:auto;display:flex;align-items:center;gap:10px;min-height:40px;padding:6px 20px 6px 8px;background:rgba(13,11,14,.8);font-weight:600;clip-path:polygon(0 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%)}#use kbd{padding:6px 9px;background:var(--y);color:#0b0a00}
+.foot #speedo,.foot #pad,.foot #tb,.foot #th,.foot #tr,.foot #tg,body:not(.foot) #joy,body:not(.foot) #tj{display:none}
+#xh{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:var(--ink);box-shadow:0 0 3px #000}
+#tgt{position:absolute;left:0;top:0;--b:linear-gradient(var(--c),var(--c));background:var(--b) 0 0/14px 2px,var(--b) 0 0/2px 14px,var(--b) 100% 0/14px 2px,var(--b) 100% 0/2px 14px,var(--b) 0 100%/14px 2px,var(--b) 0 100%/2px 14px,var(--b) 100% 100%/14px 2px,var(--b) 100% 100%/2px 14px;background-repeat:no-repeat}
+#hack{position:absolute;left:calc(50% + min(230px,18vw));top:50%;transform:translateY(-50%);width:180px;padding:7px 10px 9px;background:rgba(9,8,11,.82);border-left:2px solid var(--c)}#hack .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px;line-height:1.3}#hack .h small{color:var(--c);white-space:nowrap}
+#hb{height:3px;margin-top:7px;background:rgba(241,239,240,.16)}#hb i{display:block;height:100%;width:0;background:var(--c)}
+#body{position:absolute;right:22px;bottom:22px;width:190px}#fhb{height:5px;background:rgba(241,239,240,.2)}#fhb i{display:block;height:100%;background:var(--r)}
+#joy{left:18px;bottom:18px;width:132px;height:132px;border:1px solid rgba(37,230,240,.6);border-radius:50%;background:rgba(13,11,14,.3)}#joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(37,230,240,.5)}#tj{right:18px;bottom:62px}
+.touch #body{width:120px;right:14px;bottom:18px}.touch #hack{left:auto;right:12px;top:46%;width:178px}.touch #use{bottom:14px}
+@media(max-width:700px){.touch #use{bottom:170px}.touch #hack{top:auto;bottom:150px;transform:none}}
+@media(max-height:560px){.touch #hack{top:52px;transform:none}}
+#hud:has(#near:not([hidden])) #use{display:none}

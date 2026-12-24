@@ -14,9 +14,9 @@ const num = (v) => Math.round(v || 0).toLocaleString('en-US'), cash = (v) => '$'
 const clock = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(1).padStart(4, '0')}`; };
 const metres = (d) => (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m');
 const css = (c) => (Array.isArray(c) ? `rgb(${c.map((v) => Math.round(clamp(v, 0, 1) * 255)).join(',')})` : typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c || Y);
-const KEYS = [['W A S D', '駕駛（方向鍵亦可）'], ['空白鍵', '手煞車甩尾'], ['Shift', '氮氣加速'], ['E', '接受任務／互動'], ['1 2 3', '通話中選擇回應'], ['Enter', '跳過這句對話'], ['Tab', '選單與地圖'], ['G', '全螢幕'], ['C', '切換視角，拖曳環視'], ['F', '自動駕駛'], ['L', '路面導航線：全程／彎前／關'], ['J', '駕駛輔助：直線自動扶正'], ['K', '修車'], ['O', '車輛損毀開關'], ['X', '回到路上'], ['N', '下一個電台'], ['M', '音樂開關'], ['B', '拍照模式'], ['P', '換塗裝'], ['R', '換天氣'], ['T', '光追開關'], ['Y', '動態模糊開關'], ['V', '光追分層檢視'], ['Q', '光追品質'], ['I', '幀數上限'], ['H', '隱藏介面']];
-const PAD = [['左搖桿', '轉向'], ['RT／LT', '油門／煞車'], ['A', '手煞車'], ['X', '氮氣'], ['B', '接受任務／互動'], ['Y', '切換視角'], ['十字鍵上', '下一個電台'], ['十字鍵左／右／下', '通話中選擇回應'], ['Start', '選單，LB／RB 換頁']];
-const TOUCH = [['左下滑桿', '轉向'], ['右下按鈕', '油門、煞車、甩尾、氮氣'], ['右上按鈕', '全螢幕、選單'], ['拖曳畫面', '環視車輛'], ['任務提示', '點一下接受任務'], ['通話框', '點選項回應，點文字跳過']];
+const KEYS = [['W A S D', '駕駛（方向鍵亦可）'], ['空白鍵', '手煞車甩尾'], ['Shift', '氮氣加速'], ['E', '接受任務／互動'], ['1 2 3', '通話中選擇回應'], ['Enter', '跳過這句對話'], ['Tab', '選單與地圖'], ['G', '全螢幕'], ['C', '切換視角，拖曳環視'], ['F', '下車／上車；看著路邊的車可以解鎖'], ['滑鼠', '步行時看四周，點畫面鎖定游標'], ['Z', '自動駕駛'], ['L', '路面導航線：全程／彎前／關'], ['J', '駕駛輔助：直線自動扶正'], ['K', '修車'], ['O', '車輛損毀開關'], ['X', '回到路上；步行時叫車'], ['N', '下一個電台'], ['M', '音樂開關'], ['B', '拍照模式'], ['P', '換塗裝'], ['R', '換天氣'], ['T', '光追開關'], ['Y', '動態模糊開關'], ['V', '光追分層檢視'], ['Q', '光追品質'], ['I', '幀數上限'], ['H', '隱藏介面']];
+const PAD = [['左搖桿', '轉向'], ['RT／LT', '油門／煞車'], ['A', '手煞車'], ['X', '氮氣'], ['B', '接受任務／互動'], ['Y', '切換視角'], ['按下左搖桿', '下車／上車'], ['步行', '左搖桿移動、右搖桿看、A 跳'], ['十字鍵上', '下一個電台'], ['十字鍵左／右／下', '通話中選擇回應'], ['Start', '選單，LB／RB 換頁']];
+const TOUCH = [['左下滑桿', '轉向'], ['右下按鈕', '油門、煞車、甩尾、氮氣'], ['右上按鈕', '全螢幕、選單'], ['拖曳畫面', '環視車輛'], ['下車／上車', '停車後點畫面下方的按鈕'], ['步行', '左下搖桿推到底會跑，拖曳畫面看四周，看著路邊的車點「解鎖車門」'], ['任務提示', '點一下接受任務'], ['通話框', '點選項回應，點文字跳過']];
 const PARTS = [['map', '小地圖'], ['speed', '時速'], ['mission', '任務列'], ['pop', '彈出提示']];
 
 export class UI {
@@ -143,6 +143,7 @@ export class UI {
       if (!G.state.type && !G.state.mode) for (const m of G.missions || []) { const p = at(m.x, m.z); if (inb(p)) this.icon(g, kd(m), p[0], p[1], 24, m.id === G.state.near?.id); }
       (G.cops || []).forEach((q, i) => { const p = at(q.x, q.z), idle = q.siren === false, o = idle ? [...p, null] : this.edge(p, cx, cy); if (idle && !inb(p)) return; this.arrow(g, o[0], o[1], o[2] ?? a - q.yaw + Math.PI, idle ? 13 : 17, idle || (i + (performance.now() / 350 | 0)) % 2 ? '#4d8bff' : R); });
     }
+    const o = this.foot?.own; if (o) { const p = this.edge(at(o.x, o.z), cx, cy); g.fillStyle = Y; g.strokeStyle = BG; g.lineWidth = 5; g.strokeRect(p[0] - 14, p[1] - 14, 28, 28); g.fillRect(p[0] - 14, p[1] - 14, 28, 28); g.fillStyle = BG; g.font = `900 20px ${CJK}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('車', p[0], p[1] + 1); }
     const t = this.target(); if (t) { const p = at(t.x, t.z), o = this.edge(p, cx, cy); if (o[2] != null) this.arrow(g, o[0], o[1], o[2], 24, C); else { g.strokeStyle = BG; g.lineWidth = 10; const r = 13; g.beginPath(); g.moveTo(p[0], p[1] - r); g.lineTo(p[0] + r, p[1]); g.lineTo(p[0], p[1] + r); g.lineTo(p[0] - r, p[1]); g.closePath(); g.stroke(); g.fillStyle = C; g.fill(); } }
     this.arrow(g, cx, cy, 0, 20, INK);
   }
@@ -312,7 +313,7 @@ export class UI {
     if (this.garage) this.aimCar();
     if (this.mode === 'menu' && this.tab === 'radio') this.nowBar();
     const g = [...(navigator.getGamepads?.() || [])].find((q) => q?.connected); if (!g || this.mode === 'intro') return; const ev = {}, was = this.pad, b = (i) => !!g.buttons[i]?.pressed, ax = (i) => (Math.abs(g.axes[i] || 0) > 0.18 ? g.axes[i] : 0); this.pad = {}; for (let i = 0; i < 16; i++) { this.pad[i] = b(i); ev[i] = b(i) && !was[i]; }
-    if (this.mode === 'drive') { if (this.game?.story.choice) { const i = [14, 15, 13].findIndex((n) => ev[n]); if (i >= 0) return this.reply(i); } if (ev[9]) this.openMenu(); else if (ev[8]) this.openMenu('map'); else if (ev[1]) this.h.act('e'); else if (ev[3]) this.h.act('c'); else if (ev[12]) this.h.act('n'); return; }
+    if (this.mode === 'drive') { if (this.game?.story.choice) { const i = [14, 15, 13].findIndex((n) => ev[n]); if (i >= 0) return this.reply(i); } if (ev[9]) this.openMenu(); else if (ev[8]) this.openMenu('map'); else if (ev[10]) this.h.act('f'); else if (ev[1]) this.h.act('e'); else if (ev[3]) this.h.act('c'); else if (ev[12]) this.h.act('n'); return; }
     if (this.mode === 'photo') { const c = this.pc, zm = (g.buttons[6]?.value || 0) - (g.buttons[7]?.value || 0); if (ev[1] || ev[9]) return this.closePhoto(); if (ev[0]) this.shoot(); if (ax(0) || ax(1) || ax(2) || ax(3) || zm) { this.pan(ax(0) * 9, 0, -ax(1) * 9); c.a -= ax(2) * 0.04; c.e = clamp(c.e + ax(3) * 0.03, -0.3, 1.45); c.d = clamp(c.d * (1 + zm * 0.03), 1.5, 90); this.aim(); } return; }
     const el = document.activeElement; if (ev[9] || ev[1]) return this.closeMenu(); if (ev[4]) this.cycle(-1); else if (ev[5]) this.cycle(1); else if (ev[0]) el?.click?.(); else if (ev[12]) this.move('up'); else if (ev[13]) this.move('down'); else if (ev[14] || ev[15]) { if (el?.type === 'range') { el.value = +el.value + (ev[15] ? 0.1 : -0.1); el.dispatchEvent(new Event('input', { bubbles: true })); } else this.move(ev[15] ? 'right' : 'left'); }
     if (this.garage && (ax(2) || ax(3))) { this.gc.spin = 0; this.gc.a -= ax(2) * 0.04; this.gc.e = clamp(this.gc.e + ax(3) * 0.03, 0.02, 1.2); }
