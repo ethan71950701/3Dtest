@@ -3,7 +3,7 @@
 import { TILE } from './atlas.js';
 
 export const P = 120;           // 街區間距
-export const N = 6;             // 道路線 -N..N
+export const N = 8;             // 道路線 -N..N
 export const EDGE = P * N;      // 環路位置
 export const HALF = P * (N + 1); // 地圖半寬（公尺）：陸地範圍 ±HALF
 export const EXT = Math.ceil((HALF + 20) / 16) * 16; // 光源格與輻照體積的半寬
@@ -13,6 +13,7 @@ export const halfW = (k) => (Math.abs(k) % 2 === 0 ? 12 : 8);
 export const RIM = EDGE + 26; // 可行駛範圍的最後防線，比外圈建築立面再外面一點
 import { WAYS, HW, hits, at, layout, cutBoxes, coilBoxes } from './ways.js';
 import { buildWays } from './waygeo.js';
+import { ODD, oddBlock } from './oddblocks.js';
 export const MAT = {
   CONCRETE: 0, RES: 1, GLASS: 2, METAL: 3, MONO: 4, STORE: 5, SIGN: 6, NEON: 7, DARK: 8, WALK: 9, LAMP: 10, CLOTH: 11, SIGNAL: 12, MEGA: 13, FRAME: 14, CONT: 15, ROAD: 16,
 };
@@ -55,7 +56,7 @@ const sat = (q, o) => { const A = q.x0 === undefined ? corners(q) : [[q.x0, q.z0
 layout(P, N, halfW);
 export function buildCity(atlas, seed = 2088) {
   let R = rng(seed);
-  const prims = [], lights = [], solids = [], cables = [], steam = [], sites = []; // sites：特殊街區與地標的位置
+  const prims = [], lights = [], solids = [], cables = [], steam = [], sites = [], odd = {}; // sites：特殊街區與地標的位置
 
   let grp = 0; // 同一件街道家具共用一個編號：碰到高架或引道時整件拿掉；0 表示逐塊判斷，-1 表示不檢查
   const add = (x, y, z, hx, hy, hz, mat, o = {}) => {
@@ -381,7 +382,11 @@ export function buildCity(atlas, seed = 2088) {
     if (i === 0 && j === 0) { plaza(r, cx, cz); continue; }
     if (i === 3 && j === 3) { lotusTower(cx, cz); continue; }
     if (hits(r.x0, r.x1, r.z0, r.z1, 0, 1e9, 4)) redo = [prims, lights, solids, cables, steam, sites].map((l) => [l, l.length]); else redo = null; // 先照原樣生成（維持亂數順序，其他街區才不會跟著變），再換成避開路線的小地塊
+    const mark = [prims, lights, solids, cables, steam, sites].map((l) => [l, l.length]);
     block(i, j, outer, D, r, cx, cz); if (redo) { for (const [l, n] of redo) l.length = n; const keep = [R, R2]; R = R2 = rng((i + 20) * 977 + (j + 20) * 31); split(r, D); [R, R2] = keep; }
+    else { const Q = rng((i + 40) * 7919 + (j + 40) * 104729); if (sites.length === mark[5][1] && Q.chance(outer ? 0.34 : 0.3)) { // 部分街區換成不方正的建築；原本的先照樣生成再丟掉，其他街區的亂數才不會變
+      for (const [l, n] of mark) l.length = n; const keep = [R, R2], dist = districtOf(cx, cz), kinds = dist === 'coast' ? ['ruin', 'ruin', 'cross', 'pile'] : dist === 'harbor' ? ['ruin', 'ruin', 'brace', 'cross', 'pair'] : ODD; R = R2 = Q; const kind = kinds[(((i * 3 + j * 5) % kinds.length) + kinds.length) % kinds.length];
+      solids.push({ x: cx, z: cz, hx: (r.x1 - r.x0) / 2, hz: (r.z1 - r.z0) / 2 }); oddBlock(kind, { add, light, cables, MAT, NEON, TILE, storefront, Q, D: { ...D, dens: 0.8 }, r, cx, cz }); (odd[kind] ||= []).push([cx, cz]); [R, R2] = keep; } }
   }
   /** 沿著彎街蓋一排跟著路轉向的房子，回傳占地 */
   function frontage(r, D) {
@@ -440,7 +445,7 @@ export function buildCity(atlas, seed = 2088) {
     for (let x = -W + 6; x < W; x += 12) { add(x, 0.55, WATER_Z + 0.9, 0.22, 0.42, 0.22, MAT.DARK, { cyl: true, col: [0.2, 0.16, 0.02] }); add(x, 1.0, WATER_Z + 0.9, 0.3, 0.07, 0.3, MAT.DARK, { cyl: true, col: [0.2, 0.16, 0.02] }); if (x > -60) add(x + 3, -0.6, WATER_Z - 0.25, 0.8, 0.7, 0.22, MAT.CLOTH, { col: [0.02, 0.02, 0.02] }); }
     for (let x = -W + 36; x < W; x += 48) { const c = x > -60 ? NEON.sodium : NEON.white; if (x > -60 || R2.chance(0.45)) mast(x + (clear(x, 6) ? 0 : 9), zq - 3.2, x > -60 ? 13 : 7, c); }
     for (let x = -W + 20; x < W; x += 32) { const port = x > -60, c = port ? NEON.orange : R2.chance(0.4) ? NEON.cyan : null; if (c) strip(x, -0.75, WATER_Z - 0.13, 3.4, 0.07, 0.05, c, 11, true); }
-    for (let x = 30; x < 712; x += 60) { const c = NEON.white, z = WATER_Z + 3; add(x, 4.5, z, 0.13, 4.5, 0.13, MAT.DARK, { cyl: true, col: [0.07, 0.07, 0.07] }); add(x, 9.1, z + 0.3, 0.8, 0.3, 0.12, MAT.LAMP, { col: c, em: 20 }); light([x, 9.1, z + 0.5], [0.8, 0, 0], [0, 0.35, 0], c.map((v) => v * 900), { fog: 0.05 }); solids.push({ x, z, hx: 0.2, hz: 0.2 }); } // 岸側投光燈照向貨櫃
+    for (let x = 30; x < EDGE; x += 60) { const c = NEON.white, z = WATER_Z + 3; add(x, 4.5, z, 0.13, 4.5, 0.13, MAT.DARK, { cyl: true, col: [0.07, 0.07, 0.07] }); add(x, 9.1, z + 0.3, 0.8, 0.3, 0.12, MAT.LAMP, { col: c, em: 20 }); light([x, 9.1, z + 0.5], [0.8, 0, 0], [0, 0.35, 0], c.map((v) => v * 900), { fog: 0.05 }); solids.push({ x, z, hx: 0.2, hz: 0.2 }); } // 岸側投光燈照向貨櫃
     // 貨櫃堆場
     for (let x = 0; x < 712; x += 13.6) { if (!clear(x, 17)) continue; for (const z of [-752, -754.8, -770.5]) if (z === -770.5 && R2.chance(0.22)) litBox(x, z, R2.chance(0.5) ? 1 : -1); else if (R2.chance(0.8)) stack(x, z, R2.int(1, 5), true); } for (const x of [96, 264, 612]) hut(x, -761.5);
     // 岸邊起重機
@@ -467,11 +472,20 @@ export function buildCity(atlas, seed = 2088) {
       add(x, 0.75, z, 9, 0.55, 4, MAT.METAL, { col: [0.1, 0.1, 0.1] }); solids.push({ x, z, hx: 9, hz: 4 }); add(x + 21, 1.7, z + 9, 1.6, 1.55, 1.6, MAT.METAL, { col: [0.2, 0.06, 0.05] }); solids.push({ x: x + 21, z: z + 9, hx: 1.7, hz: 1.7 }); flat(2, x + 21, 4.2, z + 9.4, 4.4, 1.1, Hh(), 1.1); mast(x + 25, z + 6, 8, NEON.sodium); }
     // 棧橋與涼亭
     { const x = -588, z = WATER_Z - 46; add(x, -0.05, z, 4.5, 0.18, 46.5, MAT.CLOTH, { col: [0.075, 0.06, 0.05] }); for (let q = 0; q < 12; q++) for (const s of [-1, 1]) add(x + s * 4, -1.6, WATER_Z - 4 - q * 8, 0.22, 2.6, 0.22, MAT.CLOTH, { cyl: true, col: [0.05, 0.045, 0.04] }); add(x, -0.02, z - 54, 12, 0.2, 12, MAT.CLOTH, { cyl: true, col: [0.075, 0.06, 0.05] }); for (let q = 0; q < 8; q++) { const a = q / 8 * 6.283; add(x + Math.cos(a) * 8, 2.4, z - 54 + Math.sin(a) * 8, 0.2, 2.3, 0.2, MAT.CONCRETE, { cyl: true, col: [0.16, 0.15, 0.14] }); } for (let q = 0; q < 4; q++) add(x, 4.9 + q * 0.7, z - 54, 9.4 - q * 2.3, 0.35, 9.4 - q * 2.3, MAT.METAL, { cyl: true, col: [0.05, 0.12, 0.12] }); add(x, 4.45, z - 54, 9.3, 0.07, 9.3, MAT.NEON, { cyl: true, col: NEON.pink, em: 5 }); light([x, 4.3, z - 54], [6, 0, 0], [0, 0, 6], NEON.pink.map((v) => v * 1.6)); for (let q = 0; q < 6; q++) for (const s of [-1, 1]) { const pz = WATER_Z - 4 - q * 16; add(x + s * 4.2, 1.7, pz, 0.06, 1.7, 0.06, MAT.DARK, { cyl: true }); if (q < 5) cables.push({ a: [x + s * 4.2, 3.35, pz], b: [x + s * 4.2, 3.35, pz - 16], sag: 0.8, lamps: true, col: NEON.warm }); if (s > 0) light([x, 2.9, pz - 8], [0.4, 0, 0], [0, 0, 6], NEON.warm.map((v) => v * 1.5)); } solids.push({ x, z: WATER_Z + 1.2, hx: 5, hz: 0.4 }); add(x, 0.7, WATER_Z + 1.2, 5, 0.5, 0.1, MAT.FRAME, { col: [0.2, 0.05, 0.02] }); }
-    for (let x = -W + 18; x < -70; x += 21) { if (clear(x, 9) && Math.abs(x + 420) > 40) palm(x, zq - 9); if (Math.abs(x + 420) > 40 && clear(x + 8, 12)) { add(x + 8, 0.55, -770, 1.4, 0.08, 0.35, MAT.CLOTH, { col: [0.1, 0.08, 0.06] }); for (const s of [-1, 1]) add(x + 8 + s, 0.32, -770, 0.08, 0.2, 0.3, MAT.DARK); } } for (let x = -W; x < -66; x += 6) { add(x + 3, 1.12, WATER_Z + 0.35, 3, 0.04, 0.04, MAT.DARK, { col: [0.12, 0.12, 0.12] }); add(x + 3, 0.7, WATER_Z + 0.35, 3, 0.03, 0.03, MAT.DARK, { rt: false, col: [0.12, 0.12, 0.12] }); add(x, 0.62, WATER_Z + 0.35, 0.05, 0.5, 0.05, MAT.DARK, { col: [0.12, 0.12, 0.12] }); }
+    for (let x = -W + 18; x < -70; x += 21) { if (clear(x, 9) && Math.abs(x + 420) > 40) palm(x, zq - 9); if (Math.abs(x + 420) > 40 && clear(x + 8, 12)) { add(x + 8, 0.55, WATER_Z + 20, 1.4, 0.08, 0.35, MAT.CLOTH, { col: [0.1, 0.08, 0.06] }); for (const s of [-1, 1]) add(x + 8 + s, 0.32, WATER_Z + 20, 0.08, 0.2, 0.3, MAT.DARK); } } for (let x = -W; x < -66; x += 6) { add(x + 3, 1.12, WATER_Z + 0.35, 3, 0.04, 0.04, MAT.DARK, { col: [0.12, 0.12, 0.12] }); add(x + 3, 0.7, WATER_Z + 0.35, 3, 0.03, 0.03, MAT.DARK, { rt: false, col: [0.12, 0.12, 0.12] }); add(x, 0.62, WATER_Z + 0.35, 0.05, 0.5, 0.05, MAT.DARK, { col: [0.12, 0.12, 0.12] }); }
     // 兩端倉庫收邊、海上燈浮標與防波堤
     for (const s of [-1, 1]) { const x = s * (EDGE + 62), b = add(x, 9, zq - qd, 42, 9, qd - 4, MAT.METAL, { col: s > 0 ? [0.15, 0.09, 0.05] : [0.11, 0.13, 0.13] }); solids.push({ x, z: b.z, hx: 42, hz: qd - 4 }); clutter(b, DISTRICTS[s > 0 ? 'harbor' : 'coast'], s > 0 ? 1 : 0, 0.6); dressRoof(b, DISTRICTS.harbor, false); }
-    for (let i = 0; i < 9; i++) { const x = -680 + i * 165 + R2.range(-30, 30), z = WATER_Z - R2.range(85, 210); add(x, -1.2, z, 1, 0.9, 1, MAT.DARK, { cyl: true, col: i % 2 ? [0.25, 0.04, 0.02] : [0.03, 0.18, 0.08] }); add(x, 0.8, z, 0.12, 1.3, 0.12, MAT.DARK, { cyl: true }); add(x, 2.3, z, 0.24, 0.24, 0.24, MAT.LAMP, { cyl: true, col: i % 2 ? NEON.red : NEON.green, em: 26, prm: 1 }); } add(-60, -1.4, WATER_Z - 250, 420, 1.6, 4, MAT.CONCRETE, { col: [0.06, 0.06, 0.06] });
-    for (let i = 0; i < 20; i++) { const x = -720 + i * 76 + R2.range(-20, 20), h = R2.range(20, 60) * (i % 5 === 2 ? 1.7 : 1), w = R2.range(12, 24); add(x, h, WATER_Z - 330 - R2.range(0, 60), w, h, w * 0.7, R2.pick([MAT.MEGA, MAT.GLASS, MAT.RES]), { col: [0.08, 0.08, 0.1] }); add(x, h * 2 + 0.6, WATER_Z - 345, w * 0.5, 0.5, 5, MAT.NEON, { col: NEON[R2.pick(['cyan', 'pink', 'red', 'white'])], em: 60 }); add(x + w + 0.5, h * 1.1, WATER_Z - 335, 0.5, h * 0.8, 0.5, MAT.NEON, { col: NEON[R2.pick(['cyan', 'pink', 'orange', 'purple'])], em: 45 }); } // 對岸：亮度補償霧的衰減
+    for (let i = 0; i < 9; i++) { const x = -920 + i * 225 + R2.range(-30, 30), z = WATER_Z - R2.range(85, 210); add(x, -1.2, z, 1, 0.9, 1, MAT.DARK, { cyl: true, col: i % 2 ? [0.25, 0.04, 0.02] : [0.03, 0.18, 0.08] }); add(x, 0.8, z, 0.12, 1.3, 0.12, MAT.DARK, { cyl: true }); add(x, 2.3, z, 0.24, 0.24, 0.24, MAT.LAMP, { cyl: true, col: i % 2 ? NEON.red : NEON.green, em: 26, prm: 1 }); } add(-60, -1.4, WATER_Z - 250, 420, 1.6, 4, MAT.CONCRETE, { col: [0.06, 0.06, 0.06] });
+    // 環城快速道路北段看出去的海景：海上平台與發光塔、面向道路的大看板、錨泊的貨船
+    { const keep = R2, Q = rng(7712), C = Object.values(NEON), dk = { col: [0.05, 0.05, 0.06] };
+      for (let i = 0; i < 9; i++) { const x = -880 + i * 220 + Q.range(-35, 35), z = WATER_Z - Q.range(120, 230), h = Q.range(26, 62), w = Q.range(7, 12), c = Q.pick(C), c2 = Q.pick(C);
+        add(x, 0.4, z, w * 2, 1.4, w * 1.7, MAT.CONCRETE, { col: [0.09, 0.09, 0.1] }); add(x, 2, z + w * 1.7, w * 2, 0.12, 0.12, MAT.NEON, { col: c, em: 9 }); add(x, h + 1.5, z, w, h, w * 0.8, i % 3 ? MAT.RES : MAT.GLASS, { col: [0.09, 0.09, 0.11] }); add(x, h * 2 + 4, z, w * 0.55, 2.6, w * 0.45, MAT.DARK, dk); add(x, h * 2 + 16, z, 0.25, 10, 0.25, MAT.DARK, dk); add(x, h * 2 + 26, z, 0.5, 0.5, 0.5, MAT.LAMP, { col: NEON.red, em: 24, prm: 1 });
+        for (const e of [-1, 1]) add(x + e * (w + 0.1), h + 2, z + w * 0.8, 0.16, h, 0.16, MAT.NEON, { col: c, em: 9 }); for (const f of [0.35, 0.7, 1]) add(x, h * 2 * f + 1.5, z, w + 0.3, 0.16, w * 0.8 + 0.3, MAT.NEON, { col: c2, em: 7 }); light([x, h, z + w * 0.8 + 0.6], [w, 0, 0], [0, h * 0.7, 0], c.map((v) => v * 6)); light([x, 3, z + w * 1.8], [w * 2, 0, 0], [0, 0.4, 0], c.map((v) => v * 30)); }
+      for (let i = 0; i < 6; i++) { const x = [-760, -500, -250, -20, 560, 800][i], z = WATER_Z - 24, y = 28, yaw = i % 2 ? 0.95 : -0.95, L = i % 3 !== 1, hx = L ? 16 : 5, hy = L ? 8 : 16, c = Q.pick(C), ca = Math.cos(yaw), sa = Math.sin(yaw); add(x, 0.2, z, 5, 1.2, 5, MAT.CONCRETE, { col: [0.09, 0.09, 0.1] }); for (const e of [-0.5, 0.5]) add(x + e * hx * ca, (y - hy) / 2, z - e * hx * sa, 0.45, (y - hy) / 2 + 1, 0.45, MAT.DARK, { ...dk, yaw });
+        add(x, y, z, hx + 0.6, hy + 0.6, 0.3, MAT.DARK, { ...dk, yaw }); for (const b of [1, -1]) add(x + b * sa * 0.36, y, z + b * ca * 0.36, hx, hy, 0.08, MAT.SIGN, { yaw: b > 0 ? yaw : yaw + Math.PI, prm: L ? TILE.LAND + i % 4 : TILE.VERT + i * 2, em: 3, col: [1, 1, 1] }); for (const e of [-1, 1]) add(x, y + e * (hy + 0.5), z, hx + 0.6, 0.12, 0.16, MAT.NEON, { yaw, col: c, em: 9 }); light([x + sa * 0.6, y, z + ca * 0.6], [hx * 0.9 * ca, 0, -hx * 0.9 * sa], [0, hy * 0.9, 0], c.map((v) => v * 4)); }
+      for (let i = 0; i < 4; i++) { const x = -790 + i * 470 + Q.range(-40, 40), z = WATER_Z - Q.range(260, 300), L = Q.range(34, 52); add(x, 1.4, z, L, 3.4, 6, MAT.METAL, { col: i % 2 ? [0.13, 0.03, 0.025] : [0.03, 0.06, 0.1] }); for (let k = -3; k < 3; k++) add(x + (k + 0.5) * L * 0.27, 7.4, z, L * 0.125, 2.6, 5, MAT.CONT, { col: Q.pick(CONT) }); add(x + L * 0.86, 9.5, z, 4, 5, 5, MAT.RES, { col: [0.2, 0.2, 0.2] }); for (const e of [-1, 1]) add(x + e * L * 0.95, 16, z, 0.4, 0.4, 0.4, MAT.LAMP, { col: e > 0 ? NEON.green : NEON.red, em: 22 }); add(x, 5, z + 6.05, L, 0.12, 0.06, MAT.LAMP, { col: NEON.sodium, em: 8 }); }
+      R2 = keep; }
+    for (let i = 0; i < 28; i++) { const x = -1040 + i * 76 + R2.range(-20, 20), h = R2.range(20, 60) * (i % 5 === 2 ? 1.7 : 1), w = R2.range(12, 24); add(x, h, WATER_Z - 330 - R2.range(0, 60), w, h, w * 0.7, R2.pick([MAT.MEGA, MAT.GLASS, MAT.RES]), { col: [0.08, 0.08, 0.1] }); add(x, h * 2 + 0.6, WATER_Z - 345, w * 0.5, 0.5, 5, MAT.NEON, { col: NEON[R2.pick(['cyan', 'pink', 'red', 'white'])], em: 60 }); add(x + w + 0.5, h * 1.1, WATER_Z - 335, 0.5, h * 0.8, 0.5, MAT.NEON, { col: NEON[R2.pick(['cyan', 'pink', 'orange', 'purple'])], em: 45 }); } // 對岸：亮度補償霧的衰減
   }
 
   // 廣場：全息錦鯉 + 環形基座 + 攤販
@@ -591,5 +605,5 @@ export function buildCity(atlas, seed = 2088) {
   cut(prims, box); cut(lights, (q) => hits(q.c[0], q.c[0], q.c[2], q.c[2], q.c[1] - 0.3, q.c[1] + 0.3, 0.5)); cut(cables, line); cut(solids, () => false); cut(steam, (q) => hits(q[0], q[0], q[2], q[2], 0, 0.5, 0.5));
   for (let i = sites.length; i--;) if (sites[i].kind === 'bridge' && hits(sites[i].x - 1, sites[i].x + 1, sites[i].z - 1, sites[i].z + 1, 5, 9, 1)) sites.splice(i, 1);
   grp = -1; buildWays({ add, light, solids, MAT, NEON, R: R2, tiles: { h: Hh }, halfW, P, N, RAIL_Z, lamp: (x, z) => DISTRICTS[districtOf(x, z)].lamp }); solids.push(...cutBoxes(), ...coilBoxes());
-  return { prims, lights, solids, cables, steam, sites };
+  return { prims, lights, solids, cables, steam, sites, odd };
 }

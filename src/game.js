@@ -13,7 +13,8 @@ const COL = { race: [1, 0.16, 0.36], delivery: [0.08, 0.85, 0.95], drift: [0.75,
 const POLICE = () => { const i = TYPES.findIndex((t) => t.name === 'police'); return i < 0 ? 1 : i; };
 export const fmtTime = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}`; };
 
-// ---------- 任務資料：節點座標以 N 的比例表示，地圖擴大時會自動攤開 ----------
+// ---------- 任務資料：節點座標以 M 為 1（離中心第 6 條街），大於 1 就是外圈 ----------
+const M = 6;
 // at: [節點 x 比例, 節點 z 比例, 沿 z=0 / 沿 x=1, 方向]；soft：逾時只扣酬勞；hot：取貨後引來警方，甩開才能交貨
 const DEF = [
   { id: 'r1', type: 'race', name: '霓虹環線', desc: '繞街區一圈。輸的人請全場吃麵。', at: [-0.25, -0.5, 1, 1], pts: [[0.5, -0.5], [0.5, 0], [0, 0], [0, 0.25], [-0.5, 0.25], [-0.5, -0.5]], reward: 900, skill: 31 },
@@ -29,6 +30,7 @@ const DEF = [
   { id: 'd6', type: 'delivery', name: '五點黑箱', desc: '別問裡面是什麼。五個點，別回頭。', at: [1, -0.25, 0, 1], pts: [[0.5, 1], [0, 0.5], [-0.5, 1], [-1, 0.5], [-0.25, 0]], reward: 1800, pace: 23 },
   { id: 'r6', type: 'race', name: '上天入地', desc: '先飆上天際快速道路，再鑽進深層隧道。', at: [-0.3333, 1, 1, -1], pts: [[-0.6667, 1], { w: 'sky', s: 420 }, { w: 'sky', s: 1080 }, [0.6667, -0.6667], { w: 'low', s: 560 }, [-0.3333, 0.1667]], reward: 2000, skill: 38 },
   { id: 'r7', type: 'race', name: '斜街亂舞', desc: '風箏大道、月牙街，全是彎。', at: [0.8333, 1, 0, -1], pts: [{ w: 'moon', s: 300 }, [0.1667, 0.8333], [0.3333, 0.3333], [0.8333, 0.5], { w: 'kite', s: 260 }, [0.3333, 0.1667]], reward: 1700, skill: 33 },
+  { id: 'r8', type: 'race', name: '環城極速', desc: '七公里環城快速道路，從頭到尾不用煞車。', at: [-0.1667, 1.3333, 1, 1], pts: [{ w: 'ring', s: 300 }, { w: 'ring', s: 1450 }, { w: 'ring', s: 2700 }, { w: 'ring', s: 3500 }, { w: 'ring', s: 4600 }, { w: 'ring', s: 5800 }, { w: 'ring', s: 6850 }], reward: 2600, skill: 47 },
   { id: 'd8', type: 'delivery', name: '屋頂交車', desc: '沿尖塔螺旋停車場一路繞上屋頂。', at: [0, -0.5, 0, 1], pts: [{ w: 'spire', s: 540 }], reward: 900, pace: 11 },
   { id: 'd9', type: 'delivery', name: '井底取件', desc: '霓虹井底下有人等你，拿了就上來。', at: [-0.3333, 0, 0, 1], pts: [{ w: 'well', s: 350 }, [-0.3333, 0.5]], reward: 1100, pace: 11 },
   { id: 'd7', type: 'delivery', name: '地下市集', desc: '貨要送到地底大廳，再從另一頭鑽出來。', at: [-1, 0, 0, -1], pts: [{ w: 'deep', s: 580 }, [0.5, 0.8333]], reward: 1300, pace: 24 },
@@ -113,7 +115,7 @@ export class Game {
   }
 
   // ---------- 位置 ----------
-  node(f) { const N = this.N; return [clamp(Math.round(f[0] * N), -N, N), clamp(Math.round(f[1] * N), -N, N)]; }
+  node(f) { const N = this.N; return [clamp(Math.round(f[0] * M), -N, N), clamp(Math.round(f[1] * M), -N, N)]; }
   clear(x, z, r) { return !this.solids.inside(x, z, r) && !this.tr.parked.some((c) => hyp(c.x - x, c.z - z) < r + 3); }
   place(d) {
     const [i, j] = this.node(d.at), axis = d.at[2], P = this.P, N = this.N, k = axis ? j : i, n = axis ? i : j; let dir = d.at[3]; if (Math.abs(n + dir) > N) dir = -dir;

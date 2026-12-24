@@ -41,7 +41,7 @@ async function boot() {
     if (document.fonts) await Promise.race([Promise.all(['700 80px "Chakra Petch"', '900 80px "Noto Sans TC"'].map((f) => document.fonts.load(f, '霓虹 NEON'))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
     await E.build((p, s) => ui.loading(p, s));
   } catch (e) { console.error(e); ui.failed('無法啟動：' + e.message + '。請用較新的 Chrome、Edge、Firefox 或 Safari，並開啟硬體加速。'); return; }
-  solids = new Solids(E.city.solids); pl = new Player(solids); pl.assist = assist; useCar(); E.fx.navMode = nav; pl.onHit = (k) => audio.crash(k); tr = new Traffic(isTouch ? 26 : 44, solids); setAuto(true, true);
+  solids = new Solids(E.city.solids); pl = new Player(solids); pl.assist = assist; useCar(); E.fx.navMode = nav; pl.onHit = (k) => audio.crash(k); tr = new Traffic(isTouch ? 26 : 44, solids); if (!cars) tr.setTraffic(false, pl); setAuto(true, true);
   game = E.game = new Game({ pl, tr, solids, P, N, store }); useCar(); gar.ends = () => game.data.story.ends; ui.attach({ E, pl, tr, game }); crash = new Crash({ E, pl, tr, solids, game, audio }); crash.on = dmgOn; pl.onDent = (...a) => { if (playing && !auto) crash.bump(...a); };
   foot = ui.foot = new Foot({ E, pl, tr, solids, game, crash, audio, gar, toast, touch: ui.touch, kbd: (k) => ui.kbd(k), auto: () => auto, view: () => camMode, cut: (soft) => { if (!soft) cut = true; cam.init = false; look.reset(); prev.delete('pl'); } });
   arms = new Arms({ E, pl, tr, solids, game, crash, audio, foot, toast, touch: ui.touch });
@@ -136,6 +136,7 @@ async function fullscreen(on = !fsEl()) { // 必須由點擊或按鍵觸發；iP
 // ---------- 控制 ----------
 const PK = Object.keys(PRESETS), ONOFF = () => ['關', '開'];
 // 可調選項：快捷鍵循環、設定頁直接選
+let cars = store.get('nh-cars') !== '0';
 const OPTS = [
   { k: 'q', name: '光追品質', list: () => PK.map((k) => PRESETS[k].name), get: () => PK.indexOf(E.preset), set: (i) => quality(PK[i]) },
   { k: '0', name: '解析度', list: () => resList().map(resName), get: resIdx, set: (i) => setRes(resList()[i]) },
@@ -150,6 +151,7 @@ const OPTS = [
   { k: 'j', name: '駕駛輔助', list: ONOFF, get: () => +assist, set: (i) => { assist = !!i; store.set('nh-assist', i); if (pl) pl.assist = assist; } },
   ...(isTouch ? [{ k: 'u', name: '自動油門', list: ONOFF, get: () => +autoGas, set: (i) => { autoGas = !!i; store.set('nh-gas', i); } }] : []),
   { k: 'o', name: '車輛損毀', list: ONOFF, get: () => +dmgOn, set: (i) => { dmgOn = !!i; store.set('nh-dmg', i); if (crash) { crash.on = dmgOn; if (!dmgOn) crash.clear(); } } },
+  { k: 'cars', name: '路上車輛', list: () => ['正常', '無（純兜風）'], get: () => +!cars, set: (i) => { cars = !i; store.set('nh-cars', cars ? 1 : 0); tr?.setTraffic(cars, pl); } },
   { k: 'z', name: '自動駕駛', list: ONOFF, get: () => +!!auto, set: (i) => { if (pl.foot) return; if (!!auto !== !!i) setAuto(!!i); } },
   { k: 'p', name: '塗裝', list: () => PAINTS.map((l) => l[0]), get: () => gar.preset, set: (i) => { gar.preset = i; gar.save(); } },
   { k: '.', name: '天氣', list: () => WX.map((w) => w[0]), get: () => wx, set: (i) => weather(i) },
