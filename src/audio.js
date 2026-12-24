@@ -89,6 +89,7 @@ const SFX = {
   explode: [[0, 31, 1.5, { type: 'sine', g: 0.95, to: 0.42, atk: 0.004 }], [0.02, 38, 0.8, { type: 'sawtooth', g: 0.3, cut: 420, to: 0.5 }]], boom: [[0, 29, 1.2, { type: 'sine', g: 0.4, to: 0.5 }]],
   ring: [0, 1.15].flatMap((d) => [[d, 81, 0.13, { type: 'square', g: 0.07, cut: 3200 }], [d + 0.16, 88, 0.13, { type: 'square', g: 0.07, cut: 3200 }], [d + 0.32, 81, 0.13, { type: 'square', g: 0.07, cut: 3200 }], [d + 0.48, 88, 0.26, { type: 'square', g: 0.07, cut: 3200, rev: 0.3 }]]),
   talk: [[0, 67, 0.04, { type: 'triangle', g: 0.09 }]], sms: [[0, 79, 0.08, { type: 'triangle', g: 0.2 }], [0.1, 86, 0.2, { type: 'triangle', g: 0.2, rev: 0.3 }]],
+  shot: [[0, 40, 0.05, { type: 'square', g: 0.07, cut: 900, to: 0.5 }]], shotc: [[0, 45, 0.04, { type: 'square', g: 0.05, cut: 1100, to: 0.6 }]], shotf: [], jam: [[0, 81, 0.09, { type: 'square', g: 0.07, cut: 3000, to: 0.6 }]], ping: [[0, 98, 0.05, { type: 'triangle', g: 0.06, to: 0.8 }]], missile: [[0, 38, 0.5, { type: 'sawtooth', g: 0.12, cut: 900, to: 2.4 }]],
   step: [[0, 33, 0.05, { type: 'sine', g: 0.16, to: 0.7 }]], door: [[0, 40, 0.12, { type: 'triangle', g: 0.4, to: 0.6 }], [0.05, 52, 0.06, { type: 'square', g: 0.07, cut: 1200 }]],
   hack: [[0, 86, 0.05, { type: 'square', g: 0.06, cut: 5000 }], [0.07, 91, 0.05, { type: 'square', g: 0.06, cut: 5000 }], [0.14, 98, 0.1, { type: 'square', g: 0.06, cut: 6000 }]],
   ui: [[0, 84, 0.045, { type: 'triangle', g: 0.16 }]],
@@ -96,6 +97,7 @@ const SFX = {
 };
 const SFX_HIT = {
   part: { type: 'bandpass', f: 1700, f2: 600, q: 0.8, g: 0.34, len: 0.26 }, scrap: { type: 'bandpass', f: 2400, q: 1.2, g: 0.16, len: 0.1 }, explode: { type: 'lowpass', f: 2600, f2: 90, g: 1, len: 1.7, rev: 0.5 }, boom: { type: 'lowpass', f: 420, f2: 80, g: 0.45, len: 1.4, rev: 0.5 },
+  shot: { type: 'bandpass', f: 1500, f2: 420, q: 0.7, g: 0.26, len: 0.09 }, shotc: { type: 'bandpass', f: 1100, f2: 350, q: 0.7, g: 0.3, len: 0.12 }, shotf: { type: 'lowpass', f: 900, f2: 250, g: 0.16, len: 0.14, rev: 0.3 }, missile: { type: 'bandpass', f: 500, f2: 3200, q: 0.8, g: 0.4, len: 0.6 },
   start: { type: 'bandpass', f: 400, f2: 5000, q: 1, g: 0.14, len: 0.4, rise: true }, busted: { type: 'lowpass', f: 420, g: 0.7, len: 0.5 }, heat: { type: 'bandpass', f: 1200, q: 1, g: 0.08, len: 0.1 },
   nearmiss: { type: 'bandpass', f: 2600, f2: 420, q: 1.6, g: 0.42, len: 0.34, atk: 0.06 }, complete: { f: 6000, g: 0.09, len: 0.7, rev: 0.4 }, fail: { type: 'lowpass', f: 300, g: 0.3, len: 0.35 },
 };

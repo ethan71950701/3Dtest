@@ -145,11 +145,23 @@ const builders = {
     S.box(0, 1.75, 0, 1.45, 1.55, 9.6, M.RIM); S.box(0, 3.4, 0, 1.2, 0.12, 9.3, M.BLACK); S.box(1.455, 2.15, 0, 0.01, 0.55, 9.0, M.CABIN, { mirror: true }); S.box(1.455, 1.15, 0, 0.01, 0.05, 9.4, M.GLOW, { mirror: true }); for (let z = -8; z <= 8; z += 4) S.box(1.465, 2.15, z, 0.012, 0.6, 0.12, M.BLACK, { mirror: true }); S.box(0, 0.12, 0, 1.1, 0.12, 9.2, M.BLACK); S.box(0, 1.3, 9.61, 1.1, 0.06, 0.03, M.HEAD); S.box(0, 2.4, 9.61, 1.2, 0.5, 0.02, M.GLASS); S.box(0, 1.3, -9.61, 1.1, 0.06, 0.03, M.TAIL);
   },
 };
-Object.assign(builders, garageBuilders({ body, canopy, inner, M }));
+Object.assign(builders, garageBuilders({ body, canopy, inner, M }), {
+  // 12：車頂砲塔，原點在車頂
+  turret(S, hi) {
+    S.cylY(0, 0.03, 0, 0.2, 0.06, hi ? 20 : 8, M.BLACK, M.RIM); S.box(0, 0.17, -0.04, 0.12, 0.09, 0.2, M.BLACK, { taper: 0.8 }); S.box(0.16, 0.17, -0.02, 0.035, 0.06, 0.15, M.RIM, { mirror: true });
+    S.box(0.055, 0.17, 0.42, 0.018, 0.018, 0.27, M.RIM, { mirror: true }); S.box(0.055, 0.17, 0.66, 0.028, 0.028, 0.05, M.BLACK, { mirror: true }); S.box(0, 0.245, 0.09, 0.045, 0.014, 0.03, M.GLOW);
+  },
+  // 13：手槍，槍口朝 +z
+  pistol(S, hi) {
+    S.box(0, 0.03, 0.04, 0.017, 0.02, 0.13, M.RIM); S.box(0, 0.003, 0.03, 0.014, 0.012, 0.11, M.BLACK); S.box(0, -0.055, -0.06, 0.015, 0.055, 0.024, M.BLACK, { rx: 0.22 }); S.box(0.0175, 0.03, 0.02, 0.001, 0.004, 0.09, M.GLOW, { mirror: true });
+    if (hi) { S.box(0, 0.054, -0.07, 0.008, 0.005, 0.008, M.BLACK); S.box(0, 0.054, 0.15, 0.003, 0.005, 0.006, M.GLOW); S.box(0, -0.032, -0.008, 0.004, 0.003, 0.028, M.BLACK); S.box(0, -0.02, 0.018, 0.004, 0.013, 0.003, M.BLACK); S.cylZ(0, 0.03, 0.172, 0.008, 0.004, 10, M.BLACK, M.BLACK); }
+  },
+});
 export const TYPES = [
   { name: 'hero', wf: 1.42, wr: -1.38, tx: 0.86, r: 0.37, tw: 0.15, jet: [0.27, 0.5, -2.42], eye: [1.06, 0.62] }, { name: 'sedan', wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12, jet: [0.5, 0.32, -2.3], eye: [1.2, 0.6] }, { name: 'van', wf: 1.75, wr: -2.1, tx: 0.86, r: 0.42, tw: 0.15, jet: [0.6, 0.35, -3], eye: [1.75, 1.5] }, { name: 'av' }, { name: 'train' },
   { name: 'police', wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12 }, { name: 'truck', wf: 2.65, wr: -2.05, ax: [-3.1], tx: 1.0, r: 0.5, tw: 0.17 },
   ...GARAGE_TYPES, // 7–11：車庫車款
+  { name: 'turret' }, { name: 'pistol' }, // 12、13：武器，跟車一樣用實例畫，倒影裡也看得到
 ];
 
 function smoothNormals(p, crease = 0.82) {

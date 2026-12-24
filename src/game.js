@@ -7,6 +7,7 @@ import { TYPES } from './carmesh.js';
 import { Story } from './story.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot;
+const SLOT = [[0, -9.5], [-4.3, -5], [4.3, -5], [0, -18], [-4, -15], [4, -15]]; // 隊形：左右、前後（公尺）
 const SAVE = 'nh-game', SQUAD = [0, 1, 2, 4, 5, 6]; // 各通緝等級的追緝車數
 const COL = { race: [1, 0.16, 0.36], delivery: [0.08, 0.85, 0.95], drift: [0.75, 0.25, 1], chase: [1, 0.42, 0.06], check: [1, 0.85, 0.05], way: [0.1, 1, 0.55], story: [1, 0.85, 0.05] };
 const POLICE = () => { const i = TYPES.findIndex((t) => t.name === 'police'); return i < 0 ? 1 : i; };
@@ -173,7 +174,7 @@ export class Game {
   // ---------- 警方 ----------
   need(h) { return 4 + h * 1.4; } // 脫離視線多久才會解除通緝
   setHeat(v) { const cm = this.cur?.m; if (cm?.type === 'chase' && v > this.heatP) v = Math.min(v, cm.heat + 0.9); const a = Math.floor(this.heatP); // 追逐任務的星等有上限
-    this.heatP = clamp(v, 0, 5.99); const b = Math.floor(this.heatP); if (b !== a) this.emit('heat', { heat: b, up: b > a, text: b > a ? `通緝等級 ${b}` : b ? `通緝降至 ${b}` : '' }); if (b > a) { if (!a) { this.lost = this.bust = 0; this.rb = 6; this.met = 0; } this.callCops(); } }
+    this.heatP = clamp(v, 0, 5.99); const b = Math.floor(this.heatP); if (b !== a) this.emit('heat', { heat: b, up: b > a, text: b > a ? `通緝等級 ${b}：${['', '警方要求你停車', '警方獲准開火', '警方設置路障', '大批警力出動', '特勤隊出動'][b]}` : b ? `通緝降至 ${b}` : '' }); if (b > a) { if (!a) { this.lost = this.bust = 0; this.rb = 6; this.met = 0; } this.callCops(); } }
   crime(n) { if (this.pl.hold) return; if (this.cur) n *= this.cur.m.type === 'drift' ? 0.25 : 0.5; this.setHeat(this.heatP + n); }
   /** 增援：玩家在高架或隧道裡就從同一條路的後方出現，否則從附近街上來 */
   send(c) { const p = this.pl, q = p.on && probe(p.on, p.x, p.z), w = q?.w, d = q && Math.sin(p.yaw) * q.tx + Math.cos(p.yaw) * q.tz < 0 ? -1 : 1, s = q ? q.s - d * this.R.range(110, 170) : 0; if (!q || s < 20 || s > w.L - 20) { c.place(p.x, p.z, 120, 210); c.w = null; return; } const g = at(w.id, s, -3 * d); c.place(); c.land(); Object.assign(c, { x: g.x, z: g.z, y: g.y, on: { id: w.id, i: g.i }, yaw: Math.atan2(g.tx * d, g.tz * d), fresh: true }); }
@@ -186,9 +187,17 @@ export class Game {
     let run = (ax ? p.x : p.z) + dir * 150; const n = Math.floor(run / P); run = n * P + clamp(run - n * P, 30, P - 30); if (Math.abs(run) > this.L - 20) return; this.rb = 26 - h * 2; const wide = halfW(k) > 10, sh = this.R.pick([-1, 1]) * (wide ? 2.5 : 1.6); let made = 0;
     for (const o of wide ? [-6.4, 0, 6.4] : [-3, 3]) { const a = k * P + o + sh, x = ax ? run : a, z = ax ? a : run; if (!this.clear(x, z, 2.5)) continue; const c = new Cop(rng((this.R() * 1e6) | 0), POLICE()); c.land(); c.x = x; c.z = z; c.yaw = (ax ? 0 : Math.PI / 2) + this.R.range(-0.25, 0.25); c.v = 0; c.turn = null; c.block = 22; c.siren = true; c.brake = 1; c.mass = 1.3; this.cops.push(c); made++; } if (made) this.emit('toast', { text: '前方設有路障' });
   }
+  /** 擊毀警車：增援要隔幾秒才到，讓你有機會脫身 */
+  downed() { this.wave = Math.max(3.5, 8.5 - Math.floor(this.heatP)); this.addRep(4); this.emit('toast', { text: '擊毀警車' }); }
+  /** 追車隊形：後方、兩側、後排；偶爾派一台上來撞。回傳 [x, z, 速度]，null = 直接衝向玩家 */
+  slot(c, i, d, sp, top, h) {
+    const p = this.pl; if (c.ram > 0 || sp < 8 || d > 34 || h < 1) return null; const a = Math.atan2(p.vx, p.vz), s = Math.sin(a), q = Math.cos(a); if (Math.cos(c.yaw - a) < 0.2) return null; const S = SLOT[i % 6]; let l = S[0]; const at = (k, f) => [p.x + q * k + s * f, p.z - s * k + q * f];
+    if (l && (this.solids.inside(...at(l, S[1]), 1.2) || this.solids.inside(...at(l, S[1] + 14), 1.2))) l = 0; const [tx, tz] = at(l, l ? S[1] : Math.min(S[1], -9 - (i % 6) * 3)), e = (tx - c.x) * s + (tz - c.z) * q, [x, z] = at(l, S[1] + 13); return [x + p.vx * 0.15, z + p.vz * 0.15, clamp(sp + e * 0.8, 3, top + 4)];
+  }
   standDown(clear) { const p = this.pl; for (const c of this.cops) { if (c.block) { c.block = 1e-3; c.siren = false; } if (!c.chasing) continue; c.chasing = c.siren = false; if (clear) c.place(p.x, p.z, 150, 260); else { c.leave = 14; const n = this.grid.snap(c.x + (c.x - p.x || 1) * 3, c.z + (c.z - p.z || 1) * 3).n[0]; c.setPath(this.go(c, { x: n[0] * this.P, z: n[1] * this.P }, false)); } } this.heatP = 0; this.bust = this.lost = 0; this.emit('heat', { heat: 0, up: false, text: '' }); }
   police(dt, time) {
-    const p = this.pl, h = Math.floor(this.heatP), sp = hyp(p.vx, p.vz), eye = 70 + h * 10; let seen = false, close = 0, idx = 0; this.roadblock(dt);
+    const p = this.pl, h = Math.floor(this.heatP), sp = hyp(p.vx, p.vz), eye = 70 + h * 10; let seen = false, close = 0, idx = 0, rank = 0; this.roadblock(dt); this.wave = Math.max(0, (this.wave || 0) - dt);
+    if (h > 1 && (this.ramT = (this.ramT ?? 5) - dt) <= 0) { this.ramT = this.R.range(5, 9) - h * 0.7; const c = this.cops.filter((q) => q.chasing && !q.wreck && q.see).sort((a, b) => hyp(a.x - p.x, a.z - p.z) - hyp(b.x - p.x, b.z - p.z))[0]; if (c && hyp(c.x - p.x, c.z - p.z) < 26) c.ram = 1.8; } // 一星只跟車喊停，二星起才會撞
     for (const c of this.cops) {
       if (c.wreck) { c.settle(dt); c.walls(dt, this.solids); const d = hyp(c.x - p.x, c.z - p.z); if (d > 280 || (d > 90 && time - c.wreck > 20)) c.dead = true; continue; }
       const d = hyp(c.x - p.x, c.z - p.z), lvl = Math.abs((c.y || 0) - p.y) < 3; c.rt -= dt; const i = idx++;
@@ -200,7 +209,8 @@ export class Game {
             c.age = (c.age || 0) + 0.35; if (!c.path || c.path.length < 2 || c.age > 5 || hyp(q.x - c.tx, q.z - c.tz) > 22) { c.age = 0; c.tx = q.x; c.tz = q.z; c.setPath(this.go(c, q, false)); } } else c.path = null; }
         if (c.see) seen = true; const top = Math.min(31 + h * 3, Math.max(d > 70 ? 22 : 17, sp + (d > 70 ? 11 : 4))) + (c.elite ? 4 : 0); // 貼近後只比玩家快一點，留下甩開的機會
         if (c.see && d < 60) { // 直接攔截：瞄準玩家前方，輪流取左右側包夾
-          const lead = clamp(d / 45, 0, 0.9), ang = p.yaw + c.side * (d < 16 ? 0.5 : 1.2) * (i % 2 ? 1 : 0.3), r = d > 14 ? 3.2 : 0; c.drive(dt, p.x + p.vx * lead + Math.sin(ang) * r, p.z + p.vz * lead + Math.cos(ang) * r, d < 7 && sp < 4 ? 0 : d < 11 ? Math.max(5, sp + 5) : top, this.solids, this.traffic);
+          c.ram = Math.max(0, (c.ram || 0) - dt); const n = rank++, F = this.slot(c, n, d, sp, top, h); if (F) { c.drive(dt, F[0], F[1], F[2], this.solids, this.traffic); if (d < 10.5 && lvl) close++; continue; }
+          const lead = clamp(d / 45, 0, 0.9), ang = p.yaw + c.side * (d < 16 ? 0.5 : 1.2) * (i % 2 ? 1 : 0.3), r = d > 14 ? 3.2 : 0; c.drive(dt, p.x + p.vx * lead + Math.sin(ang) * r, p.z + p.vz * lead + Math.cos(ang) * r, sp < 4 && d < (n > 2 ? 15 : 8.5) ? 0 : d < 11 ? Math.max(5, sp + 5) : top, this.solids, this.traffic);
         } else if (c.path?.length > 1) c.follow(dt, top, this.solids, this.traffic, 11.5 + h * 0.5 + (c.elite ? 1 : 0));
         if (d < 10.5 && lvl) close++;
       } else if (c.leave > 0) { c.leave -= dt; if (c.path?.length > 1) c.follow(dt, 14, this.solids, this.traffic); if (d > 170 || (c.leave <= 0 && !this.sight(c, 130))) { c.leave = 0; c.place(p.x, p.z, 150, 260); c.vmax = 12; } else c.leave = Math.max(c.leave, 0.5); }
@@ -215,7 +225,7 @@ export class Game {
       if (seen || this.lost < 1.5) { this.known = { x: p.x, z: p.z }; if (seen && this.lost > 1.5) this.knownK++; } this.lost = seen || this.met < 20 ? 0 : this.lost + dt; if (seen) this.setHeat(this.heatP + dt * 0.006); this.bust = close >= (h >= 3 ? 2 : 1) && sp < 3 ? this.bust + dt : Math.max(0, this.bust - dt * 1.5);
       if (this.bust > 3) { const fine = Math.min(Math.round(this.data.money * 0.15), 400 * h); this.standDown(true); this.emit('busted', { fine, text: `遭到逮捕　罰款 $${fine.toLocaleString()}` }); this.fail('遭到逮捕'); this.pay(-fine, '罰款'); }
       else if (this.lost > this.need(h)) { const bonus = 60 * h * h, c = this.cur; this.standDown(false); this.emit('escaped', { heat: h, bonus, text: `甩開警方　+$${bonus}` }); this.pay(bonus, '甩開警方'); this.addRep(10 * h); if (c?.m.type === 'chase') this.complete(1, c.t, `耗時 ${fmtTime(c.t)}`); }
-      else if (this.cops.filter((c) => c.chasing).length < SQUAD[Math.floor(this.heatP)]) this.callCops();
+      else if (!this.wave && this.cops.filter((c) => c.chasing).length < SQUAD[Math.floor(this.heatP)]) this.callCops();
     } else if (this.heatP > 0) this.heatP = Math.max(0, this.heatP - dt * 0.05);
   }
   bump(imp, car) {

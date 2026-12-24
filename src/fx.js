@@ -15,15 +15,15 @@ const PART_VERT = /* glsl */ `precision highp float; precision highp sampler3D;
 in vec3 position; in vec4 iA,iB,iC; uniform mat4 uVPj; uniform vec3 uCam,uVolO; uniform float uTime; uniform sampler3D tVol; uniform vec4 uTail; out vec2 vU; out vec4 vC; out vec3 vL; flat out int vK;
 ${VOL}
 void main(){ float t=uTime-iA.w; vU=position.xy; vK=int(iC.x+.5); gl_Position=vec4(2.,2.,2.,1.); vC=vec4(0.); vL=vec3(0.); if(t<0.||t>=iB.w) return; float a=t/iB.w;
-  const float KD[6]=float[6](1.7,2.6,.9,2.,1.3,.7), KG[6]=float[6](.55,-4.2,-9.8,2.4,1.1,-9.8); bool puff=vK==0||vK==4, thin=vK==2||vK==5; float k=KD[vK], g=KG[vK]; float e=(1.-exp(-k*t))/k; vec3 p=iA.xyz+iB.xyz*e+vec3(0.,.5*g*t*t,0.); p.y=max(p.y,thin?.02:.06); vec3 vel=iB.xyz*exp(-k*t)+vec3(0.,g*t,0.);
+  const float KD[8]=float[8](1.7,2.6,.9,2.,1.3,.7,.02,.02), KG[8]=float[8](.55,-4.2,-9.8,2.4,1.1,-9.8,0.,0.); bool puff=vK==0||vK==4, shot=vK>5, thin=vK==2||vK==5||shot; float k=KD[vK], g=KG[vK]; float e=(1.-exp(-k*t))/k; vec3 p=iA.xyz+iB.xyz*e+vec3(0.,.5*g*t*t,0.); p.y=max(p.y,thin?.02:.06); vec3 vel=iB.xyz*exp(-k*t)+vec3(0.,g*t,0.);
   vec3 f=normalize(uCam-p); float d=length(uCam-p);
-  if(thin){ vec3 ax=normalize(vel+vec3(1e-4)); vec3 r=normalize(cross(ax,f)); float len=.03+length(vel)*.016; p+=ax*position.y*len+r*position.x*(.006+d*.0007); vC=vec4((vK==5?vec3(.45,.62,.7)*1.5:mix(vec3(1.,.62,.22),vec3(1.,.16,.02),a)*18.)*(1.-a)*iC.w,0.); }
+  if(thin){ vec3 ax=normalize(vel+vec3(1e-4)); vec3 r=normalize(cross(ax,f)); float len=shot?4.:.03+length(vel)*.016; p+=ax*position.y*len+r*position.x*(shot?.03+d*.0034:.006+d*.0007); vC=shot?vec4((vK==6?vec3(.25,.95,1.):vec3(1.,.42,.08))*85.*smoothstep(1.,7.,d),0.):vec4((vK==5?vec3(.45,.62,.7)*1.5:mix(vec3(1.,.62,.22),vec3(1.,.16,.02),a)*18.)*(1.-a)*iC.w,0.); }
   else { vec3 r=normalize(cross(vec3(0.,1.,0.),f)),u=cross(f,r); float sz=iC.y*(puff?.35+sqrt(a)*1.9:(vK==3?(.45+sqrt(a)*1.1)*(1.-.45*a):.45+a*2.)); p+=(r*position.x+u*position.y*(puff?.85:(vK==3?1.25:.7)))*sz; float fade=smoothstep(0.,puff?.12:.06,a)*(1.-a)*(1.-a)*smoothstep(1.2,4.2,d)*smoothstep(150.,90.,d); vC=vec4(vec3(iC.z),fade*iC.w);
     vec3 q=p-uTail.xyz; vL=vol(p)*2.3+.016+vec3(1.,.03,.05)*uTail.w*(vK==0?.8:.22)/(1.+dot(q,q)*2.2); vL=mix(vL,vec3(dot(vL,vec3(.3,.55,.15))),puff?.35:.7)*(puff?vec3(1.):vec3(.86,1.,1.2)); if(vK==4) vL=vL*.16+vec3(.05,.014,.003)*(1.-a)*(1.-a); if(vK==3) vL=mix(vec3(1.,.55,.14)*7.,vec3(1.,.13,.01)*2.6,smoothstep(0.,.7,a)); if(fade<.003) return; }
   gl_Position=uVPj*vec4(p,1.); }`;
 const PART_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vU; in vec4 vC; in vec3 vL; flat in int vK; out vec4 o; uniform sampler2D gDepth; uniform float uNear,uFar,uTime; ${LIN} ${NOISE}
 void main(){ float dz=LZ(texelFetch(gDepth,ivec2(gl_FragCoord.xy),0).r)-LZ(gl_FragCoord.z); if(dz<=0.) discard;
-  if(vK==2||vK==5){ float a=(1.-vU.x*vU.x)*(1.-vU.y*vU.y); o=vec4(vC.rgb*a,0.); return; }
+  if(vK==2||vK==5||vK>5){ float a=(1.-vU.x*vU.x)*(1.-vU.y*vU.y); o=vec4(vC.rgb*a,0.); return; }
   if(vK==3){ float q=vC.x*40.,b=vn(vec2(vU.x*2.2+q,vU.y*1.7-uTime*2.6+q))*.65+vn(vec2(vU.x*5.-q,vU.y*3.6-uTime*4.4))*.35, r=length(vU*vec2(1.+.35*max(vU.y,0.),1.)); float a=smoothstep(.95,.1,r+.9*(b-.42))*min(vC.a*1.6,1.)*smoothstep(0.,.35,dz); o=vec4(vL*a*(.35+b),a*.22); return; }
   bool pf=vK==0||vK==4;
   float s=vC.x*60.,l=length(vU); float n=pf?vn(vU*1.9+s+uTime*.25)*.6+vn(vU*4.3-s-uTime*.35)*.4:vn(vU*3.6+s)*.45+vn(vU*9.-s)*.55; float a=smoothstep(1.,.15,l+.7*(n-.5))*vC.a*smoothstep(0.,pf?.7:.35,dz)*(pf?.55+.6*n:smoothstep(-.1,.95,n)*.8); a=clamp(a,0.,1.);

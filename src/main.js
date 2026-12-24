@@ -1,4 +1,5 @@
 import { Foot } from './foot.js';
+import { Arms, TURRET } from './arms.js';
 import { Crash } from './damage.js';
 import * as THREE from 'three';
 import { Engine, PRESETS } from './engine.js';
@@ -18,7 +19,7 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 const gar = new Garage(store); // 車庫：目前的車款與塗裝
 const VIEWS = ['最終畫面', '漫射光', '反射', '反照率', '法線'], CAMS = ['追車', '引擎蓋', '環繞', '電影'], WX = [['暴雨', 1, 1, 0.0078], ['雨後', 1, 0, 0.0058], ['乾燥', 0, 0, 0.004]];
 
-let E, pl, tr, solids, auto = null, autoK = 0, time = 40, playing = false, camMode = 0, wx = 0, orbit = { x: 0.6, y: 0.22, d: 6.2 }, last = 0, cinT = 0, cin = null, cut = true, paused = false, game = null /* 任務、警方與升級 */, foot = null /* 步行與駭入 */, still = 0 /* 選單開著時還要重畫幾幀 */; const cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), v: 0 };
+let E, pl, tr, solids, auto = null, autoK = 0, time = 40, playing = false, camMode = 0, wx = 0, orbit = { x: 0.6, y: 0.22, d: 6.2 }, last = 0, cinT = 0, cin = null, cut = true, paused = false, game = null /* 任務、警方與升級 */, foot = null /* 步行與駭入 */, arms = null /* 武器 */, still = 0 /* 選單開著時還要重畫幾幀 */; const cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), v: 0 };
 // 自由轉頭：a/e/z 是相對追車視角的偏移（目前值），ta/te/tz 是手指要的目標；放開後慢慢歸零，永遠不會瞬間跳
 const look = { a: 0, e: 0, z: 1, ta: 0, te: 0, tz: 1, w: 0, t: 9, held: false, reset() { Object.assign(this, { a: 0, e: 0, z: 1, ta: 0, te: 0, tz: 1, w: 0, t: 9 }); } };
 const saved = (k, d) => { const v = store.get(k); return v === null || v === '' || isNaN(+v) ? d : +v; }; let blur = saved('nh-blur', 1), crash = null, dmgOn = !!saved('nh-dmg', 1), nav = saved('nh-nav', 2), assist = !!saved('nh-assist', 1), autoGas = !!saved('nh-gas', 0); // 路面導航 0 關 1 彎前 2 全程
@@ -35,7 +36,8 @@ async function boot() {
   solids = new Solids(E.city.solids); pl = new Player(solids); pl.assist = assist; useCar(); E.fx.navMode = nav; pl.onHit = (k) => audio.crash(k); tr = new Traffic(isTouch ? 26 : 44, solids); setAuto(true, true);
   game = E.game = new Game({ pl, tr, solids, P, N, store }); useCar(); gar.ends = () => game.data.story.ends; ui.attach({ E, pl, tr, game }); crash = new Crash({ E, pl, tr, solids, game, audio }); crash.on = dmgOn; pl.onDent = (...a) => { if (playing && !auto) crash.bump(...a); };
   foot = ui.foot = new Foot({ E, pl, tr, solids, game, crash, audio, gar, toast, touch: isTouch, auto: () => auto, cut: () => { cut = true; cam.init = false; look.reset(); prev.delete('pl'); } });
-  { const f = game.onEvent; game.onEvent = (t, d) => { if (t === 'repaired') { crash.repair(); foot.home(); } f(t, d); if (t === 'wrecked' && dmgOn) crash.explode(pl); }; } requestAnimationFrame(loop); window.__nh = { E, pl, tr, api, ui, game, crash, foot };
+  arms = new Arms({ E, pl, tr, solids, game, crash, audio, foot, toast, touch: isTouch });
+  { const f = game.onEvent; game.onEvent = (t, d) => { if (t === 'repaired') { crash.repair(); foot.home(); } f(t, d); if (t === 'wrecked' && dmgOn) crash.explode(pl); }; } requestAnimationFrame(loop); window.__nh = { E, pl, tr, api, ui, game, crash, foot, arms };
 }
 /** 換上目前選的車；換車時車況維持不變，但外觀損傷與零件跟著舊車留下 */
 function useCar() { const c = gar.spec, was = pl.kind; if (foot?.own) { const o = foot.own; if (o.kind !== c.kind) { crash.hurt.delete(o); o.dmg = null; o.kind = c.kind; } return; } /* 自己的車停在別處 */ pl.kind = c.kind; pl.base = c.mul; game?.applyUpgrades(); if (was !== c.kind) { crash?.repair(); prev.delete('pl'); } }
@@ -72,7 +74,7 @@ const PK = Object.keys(PRESETS), ONOFF = () => ['關', '開'];
 const OPTS = [
   { k: 'q', name: '光追品質', list: () => PK.map((k) => PRESETS[k].name), get: () => PK.indexOf(E.preset), set: (i) => quality(PK[i]) },
   { k: 'i', name: '幀數上限', list: () => caps().map((f, i, l) => (i === l.length - 1 ? `${f}（螢幕上限）` : `${f}`)), get: () => caps().indexOf(cap()), set: (i) => { fps = caps()[i]; store.set('nh-fps', fps); retune(); } },
-  { k: 't', name: '光線追蹤', list: ONOFF, get: () => +E.rt, set: (i) => { E.rt = !!i; E.reset = 1; } },
+  { k: ',', name: '光線追蹤', list: ONOFF, get: () => +E.rt, set: (i) => { E.rt = !!i; E.reset = 1; } },
   { k: 'y', name: '動態模糊', list: ONOFF, get: () => +!!blur, set: (i) => { blur = i; store.set('nh-blur', i); } },
   { k: 'v', name: '光追分層', list: () => VIEWS, get: () => E.view, set: (i) => { E.view = i; } },
   { k: 'c', name: '視角', list: () => CAMS, get: () => camMode, set: (i) => { camMode = i; cut = true; cam.init = false; look.reset(); } },
@@ -82,24 +84,26 @@ const OPTS = [
   { k: 'o', name: '車輛損毀', list: ONOFF, get: () => +dmgOn, set: (i) => { dmgOn = !!i; store.set('nh-dmg', i); if (crash) { crash.on = dmgOn; if (!dmgOn) crash.clear(); } } },
   { k: 'z', name: '自動駕駛', list: ONOFF, get: () => +!!auto, set: (i) => { if (pl.foot) return; if (!!auto !== !!i) setAuto(!!i); } },
   { k: 'p', name: '塗裝', list: () => PAINTS.map((l) => l[0]), get: () => gar.preset, set: (i) => { gar.preset = i; gar.save(); } },
-  { k: 'r', name: '天氣', list: () => WX.map((w) => w[0]), get: () => wx, set: (i) => weather(i) },
+  { k: '.', name: '天氣', list: () => WX.map((w) => w[0]), get: () => wx, set: (i) => weather(i) },
   { k: 'm', name: '音樂', list: ONOFF, get: () => +audio.music, set: (i) => { audio.music = !!i; } },
 ];
 const ACT = {
   f: () => { if (!foot || !playing) return; if (auto) setAuto(false); foot.use(); },
+  t: () => { if (playing && arms) { if (auto) setAuto(false); arms.launch(); } },
   h: () => ui.hudHidden(), g: () => { fullscreen(); }, b: () => ui.openPhoto(), e: () => { if (game?.interact()) { if (auto) setAuto(false); audio.sfx?.('accept'); } },
   n: () => ui.nextStation(), k: () => { if (game && playing && !pl.foot) { if (!pl.dmg && game.health > 0.98) toast('車況良好，不用修'); else if (game.repair(pl.dmg?.sum || 0)) audio.sfx?.('accept'); } },
   x: () => { if (pl.foot) return foot.recall(); auto = null; if (pl.on) { const q = probe(pl.on, pl.x, pl.z), d = Math.sin(pl.yaw) * q.tx + Math.cos(pl.yaw) * q.tz < 0 ? -1 : 1, g = at(q.id, clamp(q.s, 4, q.w.L - 4), -3 * d); pl.x = g.x; pl.z = g.z; pl.y = g.y; pl.yaw = Math.atan2(g.tx * d, g.tz * d); pl.vx = pl.vz = pl.vy = 0; cut = true; cam.init = false; return; } const a = Math.abs(Math.cos(pl.yaw)) > 0.7 ? 0 : 1, k = clamp(Math.round((a ? pl.z : pl.x) / P), -N, N); const w = cutAt(a, k * P, a ? pl.x : pl.z, 14) ? 9 : 3; if (a) { pl.z = k * P + w; pl.yaw = Math.PI / 2; } else { pl.x = k * P - w; pl.yaw = 0; } pl.vx = pl.vz = 0; cut = true; cam.init = false; },
 };
 for (const o of OPTS) ACT[o.k] = () => { const l = o.list(); o.set((o.get() + 1) % l.length); toast(`${o.name}：${l[o.get()]}`); };
-const release = () => { foot?.unlock(); dragEnd(); for (const k in keys) keys[k] = false; for (const k in touch) touch[k] = 0; };
+const release = () => { mouse = false; foot?.unlock(); dragEnd(); for (const k in keys) keys[k] = false; for (const k in touch) touch[k] = 0; };
 const ui = new UI({ gar, useCar, touch: isTouch, store, audio, opts: OPTS, act: (k) => ACT[k]?.(), start, fullscreen, release, wake: () => { still = 40; }, time: () => time, free: (c) => { freeCam = c; if (!c) { cut = true; cam.init = false; } }, capture: (cb) => { draw(1 / 60); $('gl').toBlob(cb, 'image/png'); } }); // 繪圖緩衝不保留，畫完要馬上擷取
 addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (!playing) { if (k === 'enter' && !$('menu').hidden && !document.activeElement?.closest('button')) start(); return; } if (ui.key(e, k)) return; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); if (auto && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { setAuto(false); toast('手動接管'); } keys[k] = true; if (!e.repeat && ACT[k]) ACT[k](); });
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur', release);
 document.addEventListener('visibilitychange', () => { paused = document.hidden; audio.mute(paused); last = 0; });
-const drag = { id: null, on: false }, dragEnd = (e) => { if (!e || drag.id === e.pointerId) { drag.id = null; drag.on = look.held = false; look.t = 0; } };
-$('gl').addEventListener('pointerdown', (e) => { if (pl?.foot && e.pointerType === 'mouse') { if (document.pointerLockElement) return; foot.lock(); } if (drag.id !== null) return; /* 第二根手指不搶控制 */ drag.id = e.pointerId; drag.on = false; drag.x = e.clientX; drag.y = e.clientY; try { $('gl').setPointerCapture(e.pointerId); } catch { /* 指標已離開 */ } });
+let mouse = false; /* 左鍵扳機 */ const drag = { id: null, on: false }, dragEnd = (e) => { if (!e || drag.id === e.pointerId) { drag.id = null; drag.on = look.held = false; look.t = 0; } };
+$('gl').addEventListener('pointerdown', (e) => { if (pl?.foot && e.pointerType === 'mouse') { if (document.pointerLockElement) { if (e.button === 0) mouse = true; return; } foot.lock(); return; } if (drag.id !== null) return; /* 第二根手指不搶控制 */ if (e.pointerType === 'mouse' && playing && arms?.hot && !ui.frozen && !auto && !freeCam) { if (e.button === 2) return arms.launch(); if (e.button === 0) mouse = true; } drag.id = e.pointerId; drag.on = false; drag.x = e.clientX; drag.y = e.clientY; try { $('gl').setPointerCapture(e.pointerId); } catch { /* 指標已離開 */ } });
 addEventListener('mousemove', (e) => { if (pl?.foot && document.pointerLockElement && !ui.frozen && Math.abs(e.movementX) < 400) foot.look(e.movementX, e.movementY); });
+$('gl').addEventListener('contextmenu', (e) => e.preventDefault()); addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') mouse = false; });
 $('use').onclick = () => { $('use').blur(); ACT.f(); };
 addEventListener('pointermove', (e) => {
   if (document.pointerLockElement) return;
@@ -109,6 +113,13 @@ addEventListener('pointermove', (e) => {
 for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(n, dragEnd); addEventListener('blur', () => dragEnd());
 addEventListener('wheel', (e) => { if (ui.frozen) return; const k = 1 + e.deltaY * 0.001; if (camMode === 2) orbit.d = clamp(orbit.d * k, 3.4, 26); else { look.tz = clamp(look.tz * k, 0.6, 4); look.t = 0; } }, { passive: true });
 for (const [id, k] of [['tg', 'g'], ['tr', 'r'], ['th', 'h'], ['tb', 'b']]) { const b = $(id), s = (v) => (e) => { e.preventDefault(); touch[k] = v; b.classList.toggle('on', !!v); if (v && auto) setAuto(false); }; b.addEventListener('pointerdown', s(1)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, s(0)); }
+$('tf').onclick = () => { $('tf').blur(); if (!pl.foot || foot.near || foot.target) ACT.f(); else foot.recall(); };
+{ // 機槍鍵：按住射擊；點一下切換自動射擊（鎖定到警車就開火）
+  const b = $('ta'); let t0 = 0; b.addEventListener('pointerdown', (e) => { e.preventDefault(); t0 = performance.now(); touch.a = 1; if (auto) setAuto(false); }); const up = () => { if (!touch.a) return; touch.a = 0; if (performance.now() - t0 < 260) { arms.auto = !arms.auto; b.classList.toggle('on', arms.auto); toast(arms.auto ? '自動射擊：開' : '自動射擊：關'); } }; for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, up);
+  $('tm').addEventListener('pointerdown', (e) => { e.preventDefault(); ACT.t(); });
+}
+/** 扳機：R、左鍵、觸控、手把 RB；飛彈在手把 LB */
+let lb = false; function trigger() { const gp = navigator.getGamepads?.().find?.((g) => g && g.connected), l = !!gp?.buttons[4]?.pressed, r = l && !lb; lb = l; return { fire: !!(keys.r || mouse || touch.a || gp?.buttons[5]?.pressed) && !auto, rocket: r }; }
 { // 觸控方向盤：以按下的位置附近為中心，拉過頭時中心會跟著走，反打立刻有反應；中段細、兩端粗
   const p = $('pad'), i = p.firstChild, R = 58; let o = 0; const mv = (e, down) => { const r = p.getBoundingClientRect(), c = r.left + r.width / 2; if (down) o = Math.abs(e.clientX - c) < R * 0.6 ? e.clientX : c; let v = (e.clientX - o) / R; if (Math.abs(v) > 1) { o = e.clientX - Math.sign(v) * R; v = Math.sign(v); } const m = Math.max(0, Math.abs(v) - 0.06) / 0.94; touch.steer = -Math.sign(v) * Math.pow(m, 1.35); i.style.transform = `translateX(${v * 60}px)`; };
   p.addEventListener('pointerdown', (e) => { p.setPointerCapture(e.pointerId); mv(e, true); if (auto) setAuto(false); }); p.addEventListener('pointermove', (e) => { if (p.hasPointerCapture(e.pointerId)) mv(e); }); for (const n of ['pointerup', 'pointercancel']) p.addEventListener(n, () => { touch.steer = 0; i.style.transform = ''; });
@@ -134,9 +145,9 @@ function sim(dt) {
   time += dt;
   if (pl.foot) foot.step(dt, walk(dt));
   else if (auto) { auto.step(dt, time, tr.cars, null, !playing); autoK = Math.min(1, autoK + dt * 0.8); const k = autoK * autoK * (3 - 2 * autoK), ox = pl.x, oz = pl.z, oy = pl.yaw; pl.x = lerp(pl.x, auto.x, k); pl.z = lerp(pl.z, auto.z, k); pl.yaw = angLerp(pl.yaw, auto.yaw, Math.min(1, k * dt * 14)); if (cut && autoK === 1) pl.yaw = auto.yaw; pl.vx = (pl.x - ox) / dt; pl.vz = (pl.z - oz) / dt; pl.speed = auto.v; pl.steer = clamp(Math.atan2(Math.sin(pl.yaw - oy), Math.cos(pl.yaw - oy)) / dt * 2.8 / Math.max(auto.v, 3), -0.5, 0.5); pl.y = lerp(pl.y, auto.y ?? groundY(pl.x, pl.z), auto.on || pl.on ? k : 1); pl.on = auto.on ? { ...auto.on } : null; pl.vy = 0; pl.pitch = lerp(pl.pitch, auto.pitch || 0, 0.08); pl.roll *= 0.95; pl.slip = 0; pl.brake = auto.brake; pl.throttle = 0.4; pl.rpm = 0.3 + (pl.speed / 17) * 0.25; pl.gear = 2; pl.boosting = 0; pl.hit = 0; pl.spin += pl.speed / 0.37 * dt; }
-  else { const n = Math.max(1, Math.ceil(dt / 0.009)), inp = input(); for (let i = 0; i < n; i++) pl.step(dt / n, inp); tr.collide(pl); }
+  else { const n = Math.max(1, Math.ceil(dt / 0.009)), inp = input(); if (foot?.stopping(dt)) { inp.throttle = 0; inp.hand = inp.boost = false; } if (!pl.foot) for (let i = 0; i < n; i++) pl.step(dt / n, inp); if (!pl.foot) tr.collide(pl); }
   if (playing) foot?.world(dt, time); tr.step(dt, time, pl);
-  if (playing) { game?.update(dt, time); crash?.update(dt, time); }
+  if (playing) { game?.update(dt, time); arms?.step(dt, time, trigger()); crash?.update(dt, time); }
   E.fx?.update(dt, time, { pl, tr, game: playing ? game : null });
 }
 // 實例表：前 uRtN 列會進入光追場景
@@ -147,10 +158,11 @@ function instances() {
   const away = !!foot?.own; if (!pl.foot || show) items.push({ k: 'pl', me: true, own: show || !pl.stolen, t: show ? L.spec.kind : pl.kind, x: pl.x, y: pl.y, z: pl.z, yaw: pl.yaw, pitch: pl.pitch, roll: pl.roll, col: show ? L.col : pl.stolen || L.col, brake: pl.brake, d: -1, fresh: cut, dmg: show && away ? null : pl.dmg }); // 車庫預覽永遠是自己的車
   const add = (c, i, pre) => { const x = c.x + (c.ox || 0), z = c.z + (c.oz || 0), dd = Math.hypot(x - cx, z - cz); if (show && Math.hypot(x - pl.x, z - pl.z) < 9) return; if (dd > 330) { prev.delete(pre + i); return; } items.push({ k: pre + i, t: c.kind, x, y: (c.y ?? groundY(x, z)) + (c.hy || 0), z, own: c.own, dmg: c.dmg, yaw: c.yaw + (c.oy || 0), pitch: c.pitch || 0, roll: c.roll || 0, col: c.own ? L.col : c.col, brake: (c.brake || 0) + (c.siren ? 10 : 0), d: dd + (c.kind === 3 ? 25 : 0), fresh: c.fresh }); c.fresh = false; };
   tr.cars.forEach((c, i) => add(c, i, 'c')); tr.parked.forEach((c, i) => add(c, i, 'p')); tr.loose?.forEach((c) => add(c, c.lid, 'l')); const cops = (playing && game?.cops) || []; if (playing) game?.rivals.forEach((c, i) => add(c, i, 'v')); cops.forEach((c, i) => { c.kind ??= COP; c.col ??= [0.012, 0.014, 0.02]; add(c, c.id ?? i, 'k'); }); tr.avs.forEach((c, i) => add(c, i, 'a')); if (Math.abs(cz - RAIL_Z) < 300) tr.train().forEach((c, i) => items.push({ k: 't' + i, t: 4, x: c.x, y: c.y, z: c.z, yaw: c.yaw, pitch: 0, roll: 0, col: [0.02, 0.8, 0.95], brake: 0, d: Math.hypot(c.x - cx, c.z - cz) - 10, fresh: tr.trainFresh && i === 2 })); tr.trainFresh = false;
+  if (playing && !show && arms && (camMode !== 1 || pl.foot)) items.push(...arms.items());
   items.sort((a, b) => a.d - b.d); const M = E.carMesh, WH = TYPES.length, cnt = new Array(WH + 1).fill(0); let row = 0, rtN = 0; const put = (m, pm, col, t, br, ex, z1 = 0, z2 = 0) => { const o = row * 32; d.set(m, o); d.set(pm, o + 12); d[o + 24] = col[0]; d[o + 25] = col[1]; d[o + 26] = col[2]; d[o + 27] = t; d[o + 28] = br; d[o + 29] = ex; d[o + 30] = z1; d[o + 31] = z2; return row++; };
   const wheels = [], VP = cullM.multiplyMatrices(E.cam.projectionMatrix, cullV.copy(E.cam.matrixWorld).invert()), F = cullF.setFromProjectionMatrix(VP); let seen;
   const cy = E.cam.position.y; /* 隔著地面互相看不到的車不畫、也不佔光追名額 */
-  for (const it of items) { if (!it.me && (cy > -0.3 ? it.y < -6 : cy < -5 && it.y > -0.5)) continue; pose(tmp, it.x, it.y, it.z, it.yaw, it.pitch, it.roll); let pv = prev.get(it.k); if (!pv || it.fresh || Math.abs(pv[3] - tmp[3]) + Math.abs(pv[11] - tmp[11]) > 12) { pv = Float32Array.from(tmp); prev.set(it.k, pv); } const R = E.cars.meta[it.t][2]; if (rtN < E.q.cars && it.d < 130) U.uCarS.value[rtN++].set(it.x, it.y + 0.7, it.z, R); cullS.center.set(it.x, it.y + 0.7, it.z); cullS.radius = R + 1.5; seen = F.intersectsSphere(cullS); const D = it.dmg, r = put(tmp, pv, it.col, it.t, it.brake, (it.own ? 1 : 0) + (D ? D.ex : 0), D ? D.pack(0) : 0, D ? D.pack(4) : 0); if (seen) M[it.t].id.array[cnt[it.t]++] = r; if (seen && TYPES[it.t].r && it.d < 120) wheels.push([it, Float32Array.from(tmp), Float32Array.from(pv)]); pv.set(tmp); }
+  for (const it of items) { if (!it.me && (cy > -0.3 ? it.y < -6 : cy < -5 && it.y > -0.5)) continue; if (it.R) { const R = it.R; tmp.set([R[0], R[1], R[2], it.x, R[3], R[4], R[5], it.y, R[6], R[7], R[8], it.z]); } else pose(tmp, it.x, it.y, it.z, it.yaw, it.pitch, it.roll); let pv = prev.get(it.k); if (!pv || it.fresh || Math.abs(pv[3] - tmp[3]) + Math.abs(pv[11] - tmp[11]) > 12) { pv = Float32Array.from(tmp); prev.set(it.k, pv); } const R = E.cars.meta[it.t][2]; if (rtN < E.q.cars && it.d < 130) U.uCarS.value[rtN++].set(it.x, it.y + 0.7, it.z, R); cullS.center.set(it.x, it.y + 0.7, it.z); cullS.radius = R + 1.5; seen = F.intersectsSphere(cullS); const D = it.dmg, r = put(tmp, pv, it.col, it.t, it.brake, (it.own ? 1 : 0) + (D ? D.ex : 0), D ? D.pack(0) : 0, D ? D.pack(4) : 0); if (seen) M[it.t].id.array[cnt[it.t]++] = r; if (seen && TYPES[it.t].r && it.d < 120) wheels.push([it, Float32Array.from(tmp), Float32Array.from(pv)]); pv.set(tmp); }
   // 光追排序依賴前 rtN 列為最近的車；輪子接在後面
   const w = new Float32Array(12); for (const [it, m, pm] of wheels) { const T = TYPES[it.t], s = T.r / 0.37; const nw = 4 + (T.ax ? T.ax.length * 2 : 0); for (let q = 0; q < nw; q++) { if (it.dmg?.wheels & (1 << q)) continue; if (row >= 600 || cnt[WH] >= 480) break; const lx = (q & 1 ? 1 : -1) * T.tx, lz = q < 2 ? T.wf : q < 4 ? T.wr : T.ax[(q - 4) >> 1], sp = it.me ? pl.spin : it.brake < 0 ? 0 : (it.x + it.z) / T.r, st = it.me && q < 2 ? pl.steer : 0; const mk = (B) => { const a = Math.cos(st), b = Math.sin(st), c = Math.cos(sp), e = Math.sin(sp), R = [a * s, b * e * s, b * c * s, 0, c * s, -e * s, -b * s, a * e * s, a * c * s], o = [lx, T.r - it.y * 0, lz]; for (let i = 0; i < 3; i++) { for (let j = 0; j < 3; j++) w[i * 4 + j] = B[i * 4] * R[j] + B[i * 4 + 1] * R[3 + j] + B[i * 4 + 2] * R[6 + j]; w[i * 4 + 3] = B[i * 4] * o[0] + B[i * 4 + 1] * o[1] + B[i * 4 + 2] * o[2] + B[i * 4 + 3]; } return w; }; const cur = Float32Array.from(mk(m)), old = Float32Array.from(mk(pm)); M[WH].id.array[cnt[WH]++] = put(cur, old, [0.1, 0.1, 0.1], 0, 0, (it.own ? 1 : 0) + (it.dmg ? Math.round(it.dmg.burn * 15) * 32768 : 0)); } }
   // 掉在地上的零件
@@ -158,7 +170,7 @@ function instances() {
   for (const q of E.partMesh) for (const k in q) { const m = q[k]; m.g.instanceCount = m.n; m.m.visible = m.n > 0; if (m.n) m.id.needsUpdate = true; }
   M.forEach((m, i) => { m.g.instanceCount = cnt[i]; m.m.visible = cnt[i] > 0; m.id.needsUpdate = true; }); E.instTex.needsUpdate = true; U.uRtN.value = rtN;
   // 車頭燈：玩家 + 最近的車流
-  let n = 0; const spot = (x, y, z, yaw, off, pw, pitch = 0) => { const s = Math.sin(yaw), c = Math.cos(yaw); U.uSpP.value[n].set(x + s * off, y + 0.62, z + c * off, pw); const dy = -0.055 - pitch; U.uSpD.value[n].set(s, dy, c, 0.86).normalize(); const q = Math.hypot(s, dy, c); U.uSpD.value[n].set(s / q, dy / q, c / q, 0.87); n++; }; if (!pl.foot) spot(pl.x, pl.y, pl.z, pl.yaw, 2.5, 230 * (1 - 0.8 * (pl.dmg?.lamps || 0)), pl.pitch); for (const it of items) { if (n >= 5 || it.d > 90) break; if (HL[it.t] && it.brake >= 0 && !(it.dmg?.lamps > 0.9)) spot(it.x, it.y, it.z, it.yaw, HL[it.t], 70, it.pitch); } U.uSpN.value = n; { const o = (!show && foot?.own) || pl; U.uUnder.value.set(o.x, (o.y ?? groundY(o.x, o.z)) + 0.2, o.z, 1); } U.uUnderC.value.set(Math.max(A[0], 0.02), Math.max(A[1], 0.02), Math.max(A[2], 0.02), 0.9);
+  let n = 0; const spot = (x, y, z, yaw, off, pw, pitch = 0) => { const s = Math.sin(yaw), c = Math.cos(yaw); U.uSpP.value[n].set(x + s * off, y + 0.62, z + c * off, pw); const dy = -0.055 - pitch; U.uSpD.value[n].set(s, dy, c, 0.86).normalize(); const q = Math.hypot(s, dy, c); U.uSpD.value[n].set(s / q, dy / q, c / q, 0.87); n++; }; if (!pl.foot) spot(pl.x, pl.y, pl.z, pl.yaw, 2.5, 230 * (1 - 0.8 * (pl.dmg?.lamps || 0)), pl.pitch); for (const it of items) { if (n >= 5 || it.d > 90) break; if (it.t < TURRET && HL[it.t] && it.brake >= 0 && !(it.dmg?.lamps > 0.9)) spot(it.x, it.y, it.z, it.yaw, HL[it.t], 70, it.pitch); } U.uSpN.value = n; { const o = (!show && foot?.own) || pl; U.uUnder.value.set(o.x, (o.y ?? groundY(o.x, o.z)) + 0.2, o.z, 1); } U.uUnderC.value.set(Math.max(A[0], 0.02), Math.max(A[1], 0.02), Math.max(A[2], 0.02), 0.9);
   { const near = cops.filter((c) => c.siren).map((c) => [Math.hypot(c.x - cx, c.z - cz), c]).sort((a, b) => a[0] - b[0]); const s0 = near[0], cr = E.cam.matrixWorld.elements; audio.siren(playing && s0 ? clamp(1 - s0[0] / 150, 0, 1) : 0, s0 ? ((s0[1].x - cx) * cr[0] + (s0[1].z - cz) * cr[2]) / Math.max(s0[0], 6) : 0); for (let i = 0; i < 2; i++) { const c = near[i]?.[1], w = 0.5 + 0.5 * Math.sin(time * 9.4248), r = w * w, b = (1 - w) ** 2; if (c) U.uSir.value[i].set(c.x, (c.y ?? 0) + 1.9, c.z, 1); U.uSirC.value[i].set(0.05 + r, 0.03 + b * 0.16, 0.05 + b, c && near[i][0] < 120 ? 34 : 0); } if (show) { const y = pl.yaw; for (let i = 0; i < 2; i++) { const a = y + (i ? -2.3 : 0.75); U.uSir.value[i].set(pl.x + Math.sin(a) * 4.6, pl.y + 3.6, pl.z + Math.cos(a) * 4.6, 1); U.uSirC.value[i].set(...(i ? [0.62, 0.72, 1] : [1, 0.88, 0.74]), i ? 40 : 58); } } /* 車庫：兩盞棚燈，借用警燈光源 */ const q = !show && playing && crash?.light(); if (q) { U.uSir.value[1].set(q[0], q[1], q[2], 1); U.uSirC.value[1].set(1, 0.42, 0.1, q[3]); } } // 爆炸與火光借用第二個警燈光源
 }
 
@@ -196,7 +208,7 @@ function adapt(ms, tq = E.tq) {
 api.adapt = adapt;
 /** 動態模糊強度：約 50 km/h 開始出現、130 km/h 全開，氮氣再加強；選單、拍照與停車時完全不做 */
 function blurK() { if (!playing || ui.frozen || freeCam || !blur) return 0; const k = clamp((Math.abs(pl.speed) - 14) / 22, 0, 1); return k * k * (3 - 2 * k) * 1.7 * (1 + 0.45 * pl.boosting); }
-function draw(dt) { E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); if (playing) foot?.hud(E.cam); E.U.uHit.value = pl.hit; E.render({ time, dt, cut: c0 || cut, blur: blurK() }); cut = false; }
+function draw(dt) { E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); if (playing) { foot?.hud(E.cam); arms?.hud(E.cam); } E.U.uHit.value = pl.hit; E.render({ time, dt, cut: c0 || cut, blur: blurK() }); cut = false; }
 function loop(t) { requestAnimationFrame(loop); if (paused || api.manual) return;
   const gap = t - lastRaf; lastRaf = t; if (gap > 2 && gap < 700 / hz) { if (++fastRaf > 30) { hz = snapHz(gap); fastRaf = 0; } } else fastRaf = 0; // 開機時量到的更新率偏低就修正
   const n = Math.round(hz / cap()); if (n > 1 && last && t - last < (n - 0.5) * 1000 / hz) return;
