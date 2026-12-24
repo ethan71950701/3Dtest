@@ -39,7 +39,7 @@ export function pose(out, x, y, z, yaw, pitch = 0, roll = 0) {
 
 const UNIT = { engine: 1, top: 1, grip: 1, nitro: 1, armor: 1 };
 export class Player {
-  constructor(solids) { this.S = solids; this.kind = 0; this.x = -3; this.z = -60; this.yaw = 0; this.vx = 0; this.vz = 0; this.steer = 0; this.pitch = 0; this.roll = 0; this.pv = 0; this.rv = 0; this.y = 0; this.vy = 0; this.spin = 0; this.brake = 0; this.speed = 0; this.slip = 0; this.boost = 1; this.boosting = 0; this.hit = 0; this.rpm = 0; this.gear = 1; this.throttle = 0; this.st = this.yr = this.dr = this.dir = this.off = this.om = 0; this.assist = true; }
+  constructor(solids) { this.S = solids; this.kind = 0; this.x = -3; this.z = -60; this.yaw = 0; this.vx = 0; this.vz = 0; this.steer = 0; this.pitch = 0; this.roll = 0; this.pv = 0; this.rv = 0; this.y = 0; this.vy = 0; this.spin = 0; this.brake = 0; this.speed = 0; this.slip = 0; this.boost = 1; this.boosting = 0; this.hit = 0; this.rpm = 0; this.gear = 1; this.throttle = 0; this.st = this.yr = this.dr = this.dir = this.off = this.om = this.bv = 0; this.assist = true; }
   /** 是否正在棋盤街道上（彎街與它平面相交時，直行的車不要被彎街帶走） */
   grid() { const k = Math.round(this.x / P), j = Math.round(this.z / P), a = Math.abs(Math.sin(this.yaw)) > 0.7; return a ? Math.abs(this.z - j * P) < halfW(clamp(j, -N, N)) : Math.abs(this.x - k * P) < halfW(clamp(k, -N, N)); }
   static T = { lat: 29, low: 0.2, rad: 4.8, ease: 0.7, scrub: 0.35, att: 7, attV: 3, ret: 22, exp: 1.3, yaw: 24, al: 5, alc: 0.9 };
@@ -56,15 +56,20 @@ export class Player {
     const top = (62 + 24 * this.boosting) * mu.top; let acc = 0; this.brake = 0; this.throttle = Math.max(0, inp.throttle);
     if (inp.throttle > 0) { acc = f < -0.5 ? 30 : (17 + 13 * this.boosting) * mu.engine * inp.throttle * Math.max(0, 1 - Math.pow(Math.max(0, f) / top, 1.35)); if (f < -0.5) this.brake = 1; }
     if (inp.throttle < 0) { if (f > 0.6) { acc = 30 * inp.throttle; this.brake = 1; } else acc = 11 * inp.throttle * Math.max(0, 1 + f / 13); }
-    const T0 = Player.T, turn = Math.abs(this.st) * (1 - this.dr); if (acc > 0 && f > 0) acc *= (1 - T0.ease * turn * clamp((f - 9) / 12, 0, 1)) * (1 - 0.4 * this.dr); acc -= f * (inp.throttle > 0 ? 0.012 : 0.1) + Math.sign(f) * Math.min(0.7, sp * 2) + Math.max(0, f - 14) * T0.scrub * turn * turn + Math.max(0, f - 15) * 1.5 * this.dr; // 打滿方向時自動收油、帶一點煞車，彎才收得進來
+    const T0 = Player.T, turn = Math.abs(this.st) * (1 - this.dr); if (acc > 0 && f > 0) acc *= (1 - T0.ease * turn * clamp((f - 9) / 12, 0, 1)) * (1 - 0.4 * this.dr); acc -= f * (inp.throttle > 0 ? 0.012 : 0.1) + Math.sign(f) * Math.min(0.7, sp * 2) + Math.max(0, f - 14) * T0.scrub * turn * turn + Math.max(0, f - 15) * 1.5 * this.dr * Math.min(1, this.slip / Math.max(sp, 1) / 0.6); // 打滿方向時自動收油、帶一點煞車，彎才收得進來
      if (inp.hand) { this.brake = 1; if (this.dr < 0.3) acc -= Math.sign(f) * Math.min(7, sp * 3); }
     // 車頭轉速上限：低速受最小迴轉半徑限制，高速受側向加速度限制；煞車時車頭更願意進彎
     const T = Player.T, lat = T.lat * (1 + T.low * clamp(1 - sp / 32, 0, 1)) * (0.75 + 0.25 * mu.grip) * (1 - 0.08 * wet) * (inp.throttle < 0 && f > 6 ? 1.22 : inp.throttle === 0 ? 1.08 : 1), ra = sp / T.rad, rb = lat / Math.max(sp, 1), cap = ra * rb / Math.max(1e-6, Math.pow(ra ** 4 + rb ** 4, 0.25));
     // 甩尾：手煞車 + 方向觸發，之後只要維持方向就會繼續滑；反打或回正一下就收
-    const beta = v0 > 3 && f > 0 ? Math.atan2(-l, f) : 0; if (inp.hand && f > 9 && !this.dir && Math.abs(this.st) > 0.25) { this.dir = Math.sign(this.st); this.off = 0; }
-    if (this.dir) { const into = S * this.dir; this.off = !inp.hand && into < 0.1 ? this.off + dt * (into < -0.1 ? 1.6 : 1) : 0; if (f < 7 || this.off > 0.28 || (inp.throttle < 0 && !inp.hand)) this.dir = 0; }
-    this.dr += ((this.dir ? 1 : 0) - this.dr) * Math.min(1, dt * (this.dir ? 7 : 5)); if (this.dr < 0.01) this.dr = 0; const D = this.dir;
-    let yr = Math.sign(this.st) * Math.pow(Math.abs(this.st), T.exp) * cap * Math.sign(f || 1); if (D) { const w = (0.5 * D + 0.62 * this.st) * cap * 1.05, want = D * clamp(0.36 + 0.3 * this.st * D + (inp.hand ? 0.12 : 0), 0.05, 0.8); yr = w + clamp((want - beta) * 4.2, -2.4, 2.4); this.om = w; }
+    const beta = v0 > 3 && f > 0 ? Math.atan2(-l, f) : 0; if (inp.hand && f > 9 && !this.dir && Math.abs(this.st) > 0.25) { this.dir = Math.sign(this.st); this.om = this.yr; this.bv = 0; this.off = 0; }
+    // 甩尾角沒有固定目標：方向、油門、手煞車把車尾推出去，輪胎把它拉回來，角度越大拉力越強（所以不會打轉）
+    if (this.dir && inp.hand && S * this.dir < -0.3 && beta * this.dir < 0.05) this.dir = -this.dir; // 拉著手煞反打：直接接到另一邊
+    if (this.dir) { const bd = beta * this.dir, into = S * this.dir; this.off = inp.hand || into > 0.1 ? 0 : this.off + dt; if (f < 5 || (!inp.hand && bd < 0.1 && (this.off > 0.12 || inp.throttle < 0))) this.dir = 0; }
+    this.dr += ((this.dir ? 1 : 0) - this.dr) * Math.min(1, dt * (this.dir ? 5 : 4)); if (this.dr < 0.01) this.dr = 0; const D = this.dir;
+    let yr = Math.sign(this.st) * Math.pow(Math.abs(this.st), T.exp) * cap * Math.sign(f || 1); if (D) {
+      const into = this.st * D, bd = beta * D, gas = inp.throttle > 0 ? inp.throttle : 0, push = (0.72 * into + 0.62 * gas * clamp(0.15 + into, 0, 1) + (inp.hand ? 0.62 : 0)) * clamp(1.2 - sp / 110, 0.7, 1.1) * (1 + 0.08 * wet), pull = bd * (inp.throttle < 0 && !inp.hand ? 3 : into < 0.1 ? 2.3 : 1.45) + 1.1 * bd * bd * bd;
+      this.bv += (clamp(D * (push - pull), -2.4, 2.4) - this.bv) * Math.min(1, dt * 6); // 車尾甩出／收回的速度，有慣性
+      const w = cap * (D * (0.1 + 0.65 * clamp(bd / 0.55, 0, 1)) + 0.38 * this.st); this.om += (w - this.om) * Math.min(1, dt * 5); yr = this.om + this.bv; }
     // 直線輔助：手離開方向時，車頭慢慢對齊道路（道路都是正交的）
     if (this.assist !== false && !D && this.dr < 0.2 && Math.abs(S) < 0.05 && Math.abs(this.st) < 0.3 && f > 5) { const q = Math.PI / 2; let e = wrap(Math.round(this.yaw / q) * q - this.yaw), m = 0.3; if (this.on && !(BY[this.on.id].flat && Math.abs(e) < 0.12 && this.grid())) { const p = probe(this.on, this.x, this.z), d = Math.sign(sy * p.tx + cy * p.tz) || 1, a = at(p.id, p.s + d * f * 0.22); e = wrap(Math.atan2(a.tx * d, a.tz * d) - this.yaw); m = 0.55; } /* 高架與隧道：對齊彎道切線 */ if (Math.abs(e) < m) yr += clamp(e * T.al, -T.alc, T.alc); }
     this.yr += (yr - this.yr) * Math.min(1, dt * T.yaw); this.yaw = wrap(this.yaw + this.yr * dt); f += acc * dt;
