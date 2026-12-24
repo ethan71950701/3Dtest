@@ -4,6 +4,7 @@ import * as City from './city.js';
 import { WAYS, BY } from './ways.js';
 import { CAST, CHAPTERS, ENDS } from './story.js';
 import { CLIENTS, SIDE } from './side.js';
+import { PAY } from './stunts.js';
 import { pad as GP, B, glyph } from './pad.js';
 import { verButton } from './version.js';
 import { CARS, STATS, COLORS, PATTERNS, FINISH, PRESETS } from './garage.js';
@@ -16,6 +17,7 @@ const TYPE = { race: ['街頭競速', '競'], delivery: ['限時快遞', '送'],
 const num = (v) => Math.round(v || 0).toLocaleString('en-US'), cash = (v) => '$' + num(v), pad = (v, n = 2) => String(v).padStart(n, '0');
 const clock = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(1).padStart(4, '0')}`; };
 const metres = (d) => (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m');
+const stars = (n) => `<span class="stars" data-n="${n}" role="img" aria-label="${n}／3 星"><i></i><i></i><i></i></span>`, mark = (q, v) => `${num(v)} ${q.kind.unit}`; // 街頭挑戰的星等與成績
 const css = (c) => (Array.isArray(c) ? `rgb(${c.map((v) => Math.round(clamp(v, 0, 1) * 255)).join(',')})` : typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c || Y);
 const KEYS = [['W A S D', '駕駛（方向鍵亦可）'], ['空白鍵', '手煞車甩尾'], ['Shift', '氮氣加速'], ['V', '定速：維持現在的車速，煞車或再按一次解除'], ['E', '接受任務／互動'], ['1 2 3', '通話中選擇回應'], ['Enter', '跳過這句對話'], ['Tab', '選單與地圖'], ['G', '全螢幕'], ['C', '切換視角'], ['拖曳', '自由轉動視角，滾輪調遠近'], ['U', '鏡頭轉回車後（或雙擊畫面）'], ['F', '下車（自動煞停）／上車；看著路邊的車可以解鎖'], ['滑鼠', '步行時看四周，點畫面鎖定游標'], ['Z', '自動駕駛'], ['L', '路面導航線：全程／彎前／關'], ['J', '駕駛輔助：直線自動扶正'], ['K', '修車'], ['O', '車輛損毀開關'], ['X', '回到路上；步行時叫車（車會自己開過來）'], ['R', '開車：開槍（被通緝時也可按住滑鼠左鍵）；步行：換彈'], ['1 2 3 4', '切換武器（步行也可用滾輪）'], ['左鍵 右鍵', '步行時開槍、瞄準'], ['T', '飛彈（被通緝時也可按滑鼠右鍵）'], ['N', '下一個電台'], ['M', '音樂開關'], ['B', '拍照模式'], ['P', '換塗裝'], ['.', '換天氣'], [',', '光追開關'], ['Y', '動態模糊開關'], ['Q', '光追品質'], ['0', '解析度'], ['I', '幀數上限'], ['H', '隱藏介面']];
 const PAD = [['LS', '轉向'], ['RT', '油門（線性扳機可控制輕重）'], ['LT', '煞車，停住後變倒車'], ['A', '手煞車甩尾'], ['LB', '氮氣（按住）'], ['RS', '自由轉動視角'], ['R3', '鏡頭轉回車後'], ['X', '接受任務／跳過對話'], ['B', '下車（自動煞停）'], ['RB', '開槍'], ['L3', '切換車載武器'], ['Y', '飛彈；沒被通緝時按住，回到路上'], ['U', '定速：維持現在的車速，煞車解除'], ['L', '下一個電台'], ['R', '切換視角'], ['D', '自動駕駛'], ['L U R', '通話中選擇回應'], ['VIEW', '地圖'], ['MENU', '選單']];
@@ -87,7 +89,8 @@ export class UI {
     if (typeof d === 'string') d = { text: d }; d ||= {}; const n = d.name ?? '', t = d.time ?? d.elapsed;
     if (type === 'toast' && /^(\d|出發！)$/.test(d.text)) { this.count(d.text); return; } // 起跑倒數
     if (['checkpoint', 'complete', 'fail', 'money', 'busted', 'escaped', 'drift', 'nearmiss', 'start'].includes(type) && !d.lost || (type === 'heat' && d.up !== false)) this.h.audio?.sfx?.(type);
-    if (type === 'accept') { this.hideCard(); if (d.far) this.toast('已接受：' + n, 2200); } else if (type === 'start') { this.hideCard(); this.toast(d.text || '任務開始：' + n, 2200); }
+    if (type === 'stunt') this.stunt(d);
+    else if (type === 'accept') { this.hideCard(); if (d.far) this.toast('已接受：' + n, 2200); } else if (type === 'start') { this.hideCard(); this.toast(d.text || '任務開始：' + n, 2200); }
     else if (type === 'checkpoint') this.toast(d.text || `檢查點 ${d.i}/${d.n}`, 1300);
     else if (type === 'complete') this.card(true, '任務完成', n, [['成績', d.note || (t ? clock(t) : d.score ? num(d.score) : '')], ['獎金', d.reward != null ? '+' + cash(d.reward) : null, 1], ['聲望', d.rep ? '+' + d.rep : null, 1], d.record ? ['紀錄', d.first ? '首次完成' : '刷新個人最佳', 1] : null]);
     else if (type === 'fail') this.card(false, '任務失敗', n, [['原因', d.reason ?? d.text]], 5000);
@@ -96,6 +99,19 @@ export class UI {
     else if (type === 'drift') { if (d.lost) this.pop('連段中斷'); else this.pop('甩尾', d.score, d.combo); } else if (type === 'nearmiss') this.pop('驚險擦身', d.reward != null ? '+' + cash(d.reward) : null, d.n ?? d.combo);
     else if (d.text) this.toast(d.text, d.ms ?? 1900); // heat、escaped、toast 與日後新增的事件
     if (this.mode === 'menu') this.renderTab();
+  }
+  // ---------- 街頭挑戰 ----------
+  /** 結果：照相閃光、成績、星等；三秒後自己消失，不擋操作 */
+  stunt(d) {
+    const { q } = d, e = $('stunt'); this.set('stt', `${q.kind.name}　${q.name}`); if (!d.fail) { this.stuntVal(q, d.value, d.stars); this.h.audio?.sfx?.(d.fresh ? 'complete' : 'checkpoint'); if (q.type === 'trap') { const f = $('shot'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); } }
+    this.set('stn', d.fail || (d.fresh ? `獲得 ${d.fresh} 顆新星　+${cash(PAY.slice(d.stars - d.fresh, d.stars).reduce((a, b) => a + b, 0))}` : d.record ? '刷新個人最佳' : `最佳 ${num(d.best)}${d.next ? `　下一顆星 ${num(d.next)}` : ''}`));
+    e.className = `on${d.fail ? ' bad' : d.fresh || d.record ? ' new' : ''}`; void e.offsetWidth; e.classList.add('pop'); this.sl = false; clearTimeout(this.st); this.st = setTimeout(() => { if (!this.sl) e.classList.remove('on'); }, d.fail ? 1800 : 3200);
+  }
+  stuntVal(q, v, n) { this.set('stv', num(v)); this.set('stu', q.kind.unit); if (this.sn !== n) $('sts').dataset.n = this.sn = n; }
+  /** 區間內的即時平均或分數 */
+  stuntLive(L) {
+    const e = $('stunt'); if (!L) { if (this.sl) { this.sl = false; e.classList.remove('on'); } return; } const { q } = L; if (!this.sl) { this.sl = true; e.className = 'on live'; this.set('stt', `${q.kind.name}　${q.name}`); }
+    this.stuntVal(q, L.value, L.stars); this.set('stn', L.stars < 3 ? `下一顆星 ${mark(q, q.goal[L.stars])}` : '三星門檻達成');
   }
   // ---------- 通話 ----------
   talk(k, d) {
@@ -133,7 +149,7 @@ export class UI {
   // ---------- 每幀 ----------
   frame(dt) { // 行駛中每幀呼叫；dt 為真實秒數
     const { pl } = this; this.fps = lerp(this.fps || 1 / Math.max(dt, 1e-3), 1 / Math.max(dt, 1e-3), 0.06); this.set('num', String(Math.round(Math.abs(pl.speed) * 3.6))); $('rpm').firstChild.style.width = Math.round(clamp(pl.rpm, 0, 1) * 20) * 5 + '%'; $('nos').firstChild.style.width = pl.boost * 100 + '%'; this.set('gear', pl.speed < -0.5 ? 'R' : String(pl.gear));
-    this.t += dt; if (this.t < 0.05) return; this.t = 0;
+    this.t += dt; if (this.t < 0.05) return; this.t = 0; this.stuntLive(this.game?.stunts.live);
     const wy = pl.on && Math.abs(pl.y) > 3 ? BY[pl.on.id] : null, d = wy ? wy.id : districtOf(pl.x, pl.z); if (d !== this.district) { this.district = d; const n = wy ? [wy.name, wy.en] : DISTRICT_NAME[d] || [d, '']; this.set('pz', n[0]); this.set('pe', n[1]); $('place').classList.remove('show'); void $('place').offsetWidth; $('place').classList.add('show'); }
     if (this.wp && !this.game && Math.hypot(this.wp.x - pl.x, this.wp.z - pl.z) < 16) { this.wp = null; this.toast('已到達導航點'); }
     this.set('clk', this.clk()); this.set('pos', this.pos()); if (this.perf) this.set('perf', this.perfText('\n')); this.hud(); this.mini();
@@ -166,6 +182,11 @@ export class UI {
   target() { return this.game ? this.game.state.target : this.wp; }
   route(g, w) { const r = this.game?.route; if (!r?.length) return; const line = () => { g.beginPath(); g.moveTo(this.pl.x, this.pl.z); for (const p of r) g.lineTo(p.x, p.z); g.stroke(); }; g.lineJoin = 'miter'; g.strokeStyle = BG; g.lineWidth = w * 2; line(); g.strokeStyle = Y; g.lineWidth = w; line(); }
   icon(g, type, x, y, r, on) { g.fillStyle = on ? Y : BG; g.strokeStyle = Y; g.lineWidth = r * 0.14; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fill(); g.stroke(); g.fillStyle = on ? BG : Y; g.font = `900 ${r * 0.92}px ${CJK}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ty(type)[1], x, y + r * 0.06); }
+  /** 街頭挑戰的圖示：切角方塊加三顆星，和任務的菱形區分 */
+  badge(g, q, x, y, r, on) {
+    const c = r * 0.55; g.fillStyle = on ? C : BG; g.strokeStyle = C; g.lineWidth = r * 0.14; g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y - r); g.lineTo(x + r, y + r - c); g.lineTo(x + r - c, y + r); g.lineTo(x - r, y + r); g.closePath(); g.fill(); g.stroke(); g.fillStyle = on ? BG : C; g.font = `900 ${r * 1.2}px ${CJK}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(q.kind.icon, x, y + r * 0.08);
+    g.font = `900 ${r * 0.8}px sans-serif`; g.strokeStyle = BG; g.lineWidth = r * 0.3; for (let i = 0; i < 3; i++) { const u = x + (i - 1) * r * 0.78, v = y + r * 1.5; g.strokeText('★', u, v); g.fillStyle = i < q.stars ? Y : '#6b646a'; g.fillText('★', u, v); }
+  }
   arrow(g, x, y, a, s, col) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = col; g.strokeStyle = BG; g.lineWidth = s * 0.3; g.beginPath(); g.moveTo(0, -s); g.lineTo(s * 0.72, s * 0.8); g.lineTo(0, s * 0.4); g.lineTo(-s * 0.72, s * 0.8); g.closePath(); g.stroke(); g.fill(); g.restore(); }
   mini() {
     if (!this.parts.map || document.body.classList.contains('nohud')) return; const g = $('mm').getContext('2d'), { pl, game: G } = this, cx = 180, cy = 222, H = HALF(), z = (this.mz = lerp(this.mz || 1.7, 1.75 - clamp(Math.abs(pl.speed) / 60, 0, 1) * 0.65, 0.05)), a = pl.yaw + Math.PI, ca = Math.cos(a) * z, sa = Math.sin(a) * z;
@@ -173,7 +194,8 @@ export class UI {
     g.fillStyle = 'rgba(241,239,240,.75)'; g.beginPath(); for (const q of this.tr.cars) if (Math.abs(q.x - pl.x) + Math.abs(q.z - pl.z) < 260) { g.moveTo(q.x + 2.2, q.z); g.arc(q.x, q.z, 2.2, 0, 7); } g.fill(); g.setTransform(1, 0, 0, 1, 0, 0);
     const at = (x, w) => { const dx = x - pl.x, dz = w - pl.z; return [cx + dx * ca - dz * sa, cy + dx * sa + dz * ca]; }, inb = (p) => p[0] > 4 && p[0] < 356 && p[1] > 4 && p[1] < 356;
     if (G) {
-      for (const m of G.markers || []) { if (m.kind === 'start' || m.kind === 'way') continue; const p = at(m.x, m.z); if (!inb(p)) continue; g.strokeStyle = css(m.col); g.lineWidth = 5; g.beginPath(); g.arc(p[0], p[1], Math.max(8, (m.r || 6) * z), 0, 7); g.stroke(); }
+      for (const m of G.markers || []) { if (m.kind === 'start' || m.kind === 'way' || m.kind === 'gate') continue; const p = at(m.x, m.z); if (!inb(p)) continue; g.strokeStyle = css(m.col); g.lineWidth = 5; g.beginPath(); g.arc(p[0], p[1], Math.max(8, (m.r || 6) * z), 0, 7); g.stroke(); }
+      if (!G.state.type) for (const q of G.stunts.list) { const p = at(q.x, q.z); if (inb(p)) this.badge(g, q, p[0], p[1], 17, G.stunts.live?.q === q); }
       if (!G.state.type && !G.state.mode) for (const m of G.missions || []) { const p = at(m.x, m.z); if (inb(p)) this.icon(g, kd(m), p[0], p[1], 24, m.id === G.state.near?.id); }
       (G.cops || []).forEach((q, i) => { const p = at(q.x, q.z), idle = q.siren === false, o = idle ? [...p, null] : this.edge(p, cx, cy); if (idle && !inb(p)) return; this.arrow(g, o[0], o[1], o[2] ?? a - q.yaw + Math.PI, idle ? 13 : 17, idle || (i + (performance.now() / 350 | 0)) % 2 ? '#4d8bff' : R); });
     }
@@ -205,12 +227,16 @@ export class UI {
   tMap() {
     const L = this.sorted(), t = this.target(), li = (st, n) => `<li><i style="${st}"></i>${n}</li>`; const nav = t && !this.game?.state.type; return `<div id="bigw" class="k"><canvas id="big" aria-label="城市地圖"></canvas><div id="bigb"><button class="k" data-z="1.5" aria-label="放大">+</button><button class="k" data-z="0.667" aria-label="縮小">−</button><button class="k" data-c="1" aria-label="回到車輛位置"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 1v5M10 14v5M1 10h5M14 10h5"/><circle cx="10" cy="10" r="4"/></svg></button></div></div>
     <aside class="scroll">${this.pickCard()}${nav && !this.game?.state.book ? `<button class="k wide" data-clear="1">清除導航<em>${metres(Math.hypot(t.x - this.pl.x, t.z - this.pl.z))}</em></button>` : ''}${L.length ? `<h3>附近任務</h3>${L.map((m) => `<button class="job" data-sel="${esc(m.id)}" aria-pressed="${m.id === this.sel}"><i class="dia">${ty(kd(m))[1]}</i><span><b>${esc(m.name)}</b><small>${ty(kd(m))[0]}　${metres(m.d)}</small></span>${m.reward ? `<em>${cash(m.reward)}</em>` : ''}</button>`).join('')}` : ''}
-    <h3>圖例</h3><ul id="legend">${li('background:' + INK, '你的車')}${li('background:' + C, '導航點')}${this.game ? li(`background:${Y};height:3px`, '路線') + li(`border:1px solid ${Y};transform:rotate(45deg)`, '任務') + li(`background:linear-gradient(90deg,${R} 50%,#4d8bff 50%)`, '警車') : ''}${li('border-top:2px dashed ' + INK + ';height:0', '高架列車')}</ul></aside>`; }
+    <h3>圖例</h3><ul id="legend">${li('background:' + INK, '你的車')}${li('background:' + C, '導航點')}${this.game ? li(`background:${Y};height:3px`, '路線') + li(`border:1px solid ${Y};transform:rotate(45deg)`, '任務') + li(`border:1px solid ${C}`, '街頭挑戰') + li(`background:linear-gradient(90deg,${R} 50%,#4d8bff 50%)`, '警車') : ''}${li('border-top:2px dashed ' + INK + ';height:0', '高架列車')}</ul></aside>`; }
   /** 地圖上選到的任務：看說明、直接接受，不必開到起點 */
-  pickCard() { const G = this.game, bk = G?.state.book, m = G && !G.cur && G.missions.find((q) => q.id === (bk || this.sel)); if (!m) return ''; const t = SIDE[m.id], w = t && CLIENTS[G.story.lead(t)]; return `<section class="k pickm"><small>${ty(kd(m))[0]}${w ? `　委託人 ${w.name}` : ''}</small><b>${esc(m.name)}</b><p>${esc(m.desc)}</p><p class="n">${m.reward ? cash(m.reward) + '　' : ''}${metres(Math.hypot(m.x - this.pl.x, m.z - this.pl.z))}</p>${bk ? '<button class="k" data-abort="1">取消任務</button>' : `<button class="k pri" data-take="${esc(m.id)}">接受任務</button><button class="k" data-go="${esc(m.id)}">只導航</button>`}</section>`; }
+  pickCard() { const q = this.game && !this.game.cur && !this.game.state.book && this.stuntOf(this.sel); if (q) return `<section class="k pickm"><small>${q.kind.name}</small><b>${esc(q.name)}</b>${stars(q.stars)}<p>${q.goal.map(num).join(' / ')} ${q.kind.unit}</p><p class="n">${q.best ? `最佳 ${mark(q, q.best)}　` : ''}${metres(Math.hypot(q.x - this.pl.x, q.z - this.pl.z))}</p><button class="k pri" data-sgo="${q.id}">導航</button></section>`;
+    const G = this.game, bk = G?.state.book, m = G && !G.cur && G.missions.find((q) => q.id === (bk || this.sel)); if (!m) return ''; const t = SIDE[m.id], w = t && CLIENTS[G.story.lead(t)]; return `<section class="k pickm"><small>${ty(kd(m))[0]}${w ? `　委託人 ${w.name}` : ''}</small><b>${esc(m.name)}</b><p>${esc(m.desc)}</p><p class="n">${m.reward ? cash(m.reward) + '　' : ''}${metres(Math.hypot(m.x - this.pl.x, m.z - this.pl.z))}</p>${bk ? '<button class="k" data-abort="1">取消任務</button>' : `<button class="k pri" data-take="${esc(m.id)}">接受任務</button><button class="k" data-go="${esc(m.id)}">只導航</button>`}</section>`; }
   select(m) { this.sel = m.id; this.view.x = m.x; this.view.z = m.z; this.renderTab(); const b = document.querySelector('.pickm button'); if (b) { b.scrollIntoView({ block: 'nearest' }); if (this.dev !== 'touch') b.focus({ preventScroll: true }); } this.cross = false; }
   take(id) { if (this.game.accept(id)) { this.sel = null; this.h.manual?.(); this.h.audio?.sfx?.('accept'); this.closeMenu(); } else this.renderTab(); }
-  tJobs() { const s = this.game.state, bk = !s.type && s.book; return `<div class="scroll">${bk || (s.type === undefined ? s.mode : s.type) ? `<section class="k active"><div><small>進行中</small><b>${esc(s.title || ty(s.mode)[0])}</b><p>${esc(s.objective)}</p></div><button class="k" data-abort="1">放棄任務</button></section>` : ''}<ul class="rows">${this.sorted().map((m) => `<li class="k"><i class="dia">${ty(kd(m))[1]}</i><div class="t"><b>${esc(m.name)}</b><p>${esc(m.desc)}</p></div><div class="n"><b>${m.reward ? cash(m.reward) : '主線'}</b><small>${this.best(m) || metres(m.d)}</small></div><button class="k pri" data-take="${esc(m.id)}" ${s.type || bk || s.heat ? 'aria-disabled="true"' : ''}>接受</button><button class="k" data-go="${esc(m.id)}">導航</button></li>`).join('') || '<li>目前沒有任務</li>'}</ul></div>`; }
+  stuntOf(id) { return this.game.stunts.list.find((q) => q.id === id); }
+  /** 任務分頁最上面的街頭挑戰：平常只有一行總計，展開才列出全部 */
+  tStunts() { const S = this.game.stunts, n = S.list.length; return `<ul class="rows sth"><li class="k"><i class="sq">挑</i><div class="t"><b>街頭挑戰</b><p>開過去就會計分，新拿到的星星才有獎金</p></div><div class="n"><b>${S.total}/${S.max} 星</b><small>已挑戰 ${S.list.filter((q) => q.best).length}/${n}</small></div><button class="k" data-sls="1" aria-expanded="${!!this.so}">${this.so ? '收合' : '清單'}</button></li></ul>${this.so ? `<div class="stl">${S.list.map((q) => `<button class="job" data-sgo="${q.id}" aria-label="導航到${q.name}，${q.stars} 星"><i class="sq">${q.kind.icon}</i><span><b>${esc(q.name)}</b><small>${q.best ? `最佳 ${mark(q, q.best)}` : `${q.goal.map(num).join(' / ')} ${q.kind.unit}`}</small></span>${stars(q.stars)}</button>`).join('')}</div>` : ''}`; }
+  tJobs() { const s = this.game.state, bk = !s.type && s.book; return `<div class="scroll">${bk || (s.type === undefined ? s.mode : s.type) ? `<section class="k active"><div><small>進行中</small><b>${esc(s.title || ty(s.mode)[0])}</b><p>${esc(s.objective)}</p></div><button class="k" data-abort="1">放棄任務</button></section>` : ''}${this.tStunts()}<ul class="rows">${this.sorted().map((m) => `<li class="k"><i class="dia">${ty(kd(m))[1]}</i><div class="t"><b>${esc(m.name)}</b><p>${esc(m.desc)}</p></div><div class="n"><b>${m.reward ? cash(m.reward) : '主線'}</b><small>${this.best(m) || metres(m.d)}</small></div><button class="k pri" data-take="${esc(m.id)}" ${s.type || bk || s.heat ? 'aria-disabled="true"' : ''}>接受</button><button class="k" data-go="${esc(m.id)}">導航</button></li>`).join('') || '<li>目前沒有任務</li>'}</ul></div>`; }
   tStory() {
     const G = this.game, S = G.story, s = S.s, f = s.f, E = s.end && ENDS[s.end], now = S.step, open = G.cur?.open, busy = !!G.cur;
     const act = E ? `<section class="end"><small>結局</small><h3>${E.name}</h3>${E.text(f).map((t) => `<p>${t}</p>`).join('')}<p class="got">解鎖塗裝「${E.livery}」，在車庫的塗裝分頁</p><div class="acts"><button class="k pri" data-rw="0" ${busy ? 'aria-disabled="true"' : ''}>回到最後的抉擇</button><button class="k" data-rw="1" ${busy ? 'aria-disabled="true"' : ''}>${this.sure ? '確定重來？' : '從頭開始'}</button></div></section>`
@@ -225,7 +251,8 @@ export class UI {
   tHelp() { const P = () => { const g = (r) => r.map(([k, v]) => [glyph(k), v]); return this.dev === 'pad' ? L('手把：駕駛', g(PAD)) + L('手把：步行', g(PADF)) + L('手把：選單', g(PADM)) : L('手把', g(PAD)); }, L = (t, r) => `<section><h3>${t}</h3><dl class="ks">${r.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></section>`; return `<div class="scroll"><div class="cols">${this.dev === 'pad' ? P() : this.touch ? L('觸控', TOUCH) + P() : L('鍵盤', KEYS) + P()}</div></div>`; }
   click(e) {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset, g = this.game, A = this.h.audio; this.h.wake(); if (b.getAttribute('aria-disabled') !== 'true') A?.sfx?.('ui');
-    if (d.sel) this.select(g.missions.find((q) => String(q.id) === d.sel)); else if (d.take) this.take(d.take);
+    if (d.sls) { this.so = !this.so; this.renderTab(); } else if (d.sgo) { const q = this.stuntOf(d.sgo), busy = !!g.cur; this.mark(q.x, q.z, q.name); if (!busy) g.stunts.guide(q); if (this.tab === 'map') { this.sel = null; this.view.x = q.x; this.view.z = q.z; this.renderTab(); } else if (!busy) this.closeMenu(); }
+    else if (d.sel) this.select(g.missions.find((q) => String(q.id) === d.sel)); else if (d.take) this.take(d.take);
     else if (d.go) { const m = g.missions.find((q) => String(q.id) === d.go); this.mark(m.x, m.z, m.name); if (this.tab === 'map') { this.view.x = m.x; this.view.z = m.z; this.renderTab(); } else this.closeMenu(); }
     else if (d.aim) { g.story.aim(+d.aim); if (g.story.choice?.nav) g.story.answer(+d.aim); this.closeMenu(); } else if (d.rw) { if (b.getAttribute('aria-disabled') === 'true') return; if (d.rw === '1' && !this.sure) { this.sure = true; this.renderTab(); return; } this.sure = false; g.story.rewind(d.rw === '1'); this.closeMenu(); }
     else if (d.clear) { if (g) g.clearWaypoint(); else this.wp = null; this.renderTab(); } else if (d.abort) { g.abort(); this.closeMenu(); }
@@ -271,7 +298,7 @@ export class UI {
   }
   unproj([x, y]) { const c = $('big'), v = this.view; return [v.x + (x - c.clientWidth / 2) / v.s, v.z + (y - c.clientHeight / 2) / v.s]; }
   proj(x, z) { const c = $('big'), v = this.view; return [(x - v.x) * v.s + c.clientWidth / 2, (z - v.z) * v.s + c.clientHeight / 2]; }
-  pick(p) { let b = null, bd = 20; for (const m of this.game?.missions || []) { const q = this.proj(m.x, m.z), d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; b = m; } } return b; }
+  pick(p) { let b = null, bd = 20; for (const m of this.game?.missions || []) { const q = this.proj(m.x, m.z), d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; b = m; } } for (const q of this.game?.stunts.list || []) { const o = this.proj(q.x, q.z), d = Math.hypot(o[0] - p[0], o[1] - p[1]); if (d < bd) { bd = d; b = q; } } return b; }
   zoom(k, p) { const c = $('big'); if (!c) return; p ||= [c.clientWidth / 2, c.clientHeight / 2]; const a = this.unproj(p); this.view.s *= k; this.limit(); const b = this.unproj(p); this.view.x += a[0] - b[0]; this.view.z += a[1] - b[1]; this.drawBig(); }
   limit() { const c = $('big'), H = HALF(), v = this.view, mn = Math.min(c.clientWidth, c.clientHeight) / (H * 2.1); if (!v.s) v.s = Math.max(mn, 0.62, Math.min(c.clientWidth, c.clientHeight) / 850); v.s = clamp(v.s, mn, 5); v.x = clamp(v.x, -H, H); v.z = clamp(v.z, -H, H); }
   panMap(dx, dz) { this.cross = true; this.view.x += dx / this.view.s; this.view.z += dz / this.view.s; this.drawBig(); }
@@ -279,10 +306,10 @@ export class UI {
     const c = $('big'); if (!c?.clientWidth) return; this.limit(); const r = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight, v = this.view, g = c.getContext('2d'), G = this.game, W = Math.round(w * r), K = Math.round(h * r); if (c.width !== W || c.height !== K) { c.width = W; c.height = K; }
     g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = BG; g.fillRect(0, 0, w, h); g.save(); g.translate(w / 2, h / 2); g.scale(v.s, v.s); g.translate(-v.x, -v.z); this.world(g, 1 / v.s, [...this.unproj([0, 0]), ...this.unproj([w, h])]); this.route(g, 3 / v.s); g.restore();
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = BG; g.lineJoin = 'round'; for (const l of this.cells().lab) { const p = this.proj(l.x, l.z); g.fillStyle = INK; if ('letterSpacing' in g) g.letterSpacing = '5px'; g.font = `600 15px "Chakra Petch",sans-serif`; g.lineWidth = 6; g.strokeText(l.n[1], p[0], p[1] - 10); g.fillText(l.n[1], p[0], p[1] - 10); g.font = `900 14px ${CJK}`; g.strokeText(l.n[0], p[0], p[1] + 11); g.fillText(l.n[0], p[0], p[1] + 11); if ('letterSpacing' in g) g.letterSpacing = '0px'; }
-    if (G) { for (const m of G.markers || []) { if (m.kind === 'start' || m.kind === 'way') continue; const p = this.proj(m.x, m.z); g.strokeStyle = css(m.col); g.lineWidth = 2; g.beginPath(); g.arc(p[0], p[1], 6, 0, 7); g.stroke(); } for (const m of G.missions || []) this.icon(g, kd(m), ...this.proj(m.x, m.z), 14, m === this.hv); (G.cops || []).forEach((q, i) => this.arrow(g, ...this.proj(q.x, q.z), Math.PI - q.yaw, 8, i % 2 ? '#4d8bff' : R)); }
+    if (G) { for (const m of G.markers || []) { if (m.kind === 'start' || m.kind === 'way' || m.kind === 'gate') continue; const p = this.proj(m.x, m.z); g.strokeStyle = css(m.col); g.lineWidth = 2; g.beginPath(); g.arc(p[0], p[1], 6, 0, 7); g.stroke(); } for (const q of G.stunts.list) { if (q.type !== 'trap') { g.strokeStyle = C; g.lineWidth = 2.5; g.beginPath(); for (const s of q.pts) g.lineTo(...this.proj(s.x, s.z)); g.stroke(); } this.badge(g, q, ...this.proj(q.x, q.z), 10, q === this.hv || q.id === this.sel); } for (const m of G.missions || []) this.icon(g, kd(m), ...this.proj(m.x, m.z), 14, m === this.hv); (G.cops || []).forEach((q, i) => this.arrow(g, ...this.proj(q.x, q.z), Math.PI - q.yaw, 8, i % 2 ? '#4d8bff' : R)); }
     const t = this.target(); if (t) { const [x, y] = this.proj(t.x, t.z); g.strokeStyle = BG; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 9, y - 13); g.lineTo(x, y - 26); g.lineTo(x + 9, y - 13); g.closePath(); g.stroke(); g.fillStyle = C; g.fill(); }
     this.arrow(g, ...this.proj(this.pl.x, this.pl.z), Math.PI - this.pl.yaw, 11, INK);
-    if (this.hv && G?.missions.includes(this.hv)) { const p = this.proj(this.hv.x, this.hv.z), s = `${this.hv.name}　${cash(this.hv.reward)}`; g.font = `600 14px "Chakra Petch",${CJK}`; const tw = g.measureText(s).width + 20, x = clamp(p[0], tw / 2 + 4, w - tw / 2 - 4), y = p[1] < 50 ? p[1] + 34 : p[1] - 34; g.fillStyle = Y; g.fillRect(x - tw / 2, y - 13, tw, 26); g.fillStyle = BG; g.fillText(s, x, y + 1); }
+    if (this.hv && (this.hv.kind || G?.missions.includes(this.hv))) { const p = this.proj(this.hv.x, this.hv.z), s = this.hv.kind ? `${this.hv.kind.name}　${this.hv.name}` : `${this.hv.name}　${cash(this.hv.reward)}`; g.font = `600 14px "Chakra Petch",${CJK}`; const tw = g.measureText(s).width + 20, x = clamp(p[0], tw / 2 + 4, w - tw / 2 - 4), y = p[1] < 50 ? p[1] + 34 : p[1] - 34; g.fillStyle = Y; g.fillRect(x - tw / 2, y - 13, tw, 26); g.fillStyle = BG; g.fillText(s, x, y + 1); }
     if (this.cross) { g.strokeStyle = C; g.lineWidth = 1.5; g.beginPath(); g.moveTo(w / 2 - 14, h / 2); g.lineTo(w / 2 + 14, h / 2); g.moveTo(w / 2, h / 2 - 14); g.lineTo(w / 2, h / 2 + 14); g.stroke(); }
   }
 
