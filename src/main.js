@@ -25,7 +25,7 @@ async function boot() {
   } catch (e) { console.error(e); $('msg').textContent = '無法啟動：' + e.message + '。請用較新的 Chrome、Edge、Firefox 或 Safari，並開啟硬體加速。'; $('bar').firstChild.style.background = 'var(--r)'; return; }
   solids = new Solids(E.city.solids); pl = new Player(solids); pl.onHit = (k) => audio.crash(k); tr = new Traffic(isTouch ? 26 : 44, solids); mapCv = drawMap(); setAuto(true, true);
   $('qual').insertAdjacentHTML('beforeend', Object.entries(PRESETS).map(([k, v]) => `<label><input type="radio" name="q" value="${k}" ${k === E.preset ? 'checked' : ''}>${v.name}</label>`).join('')); $('qual').addEventListener('change', (e) => quality(e.target.value));
-  $('load').hidden = true; $('menu').hidden = false; $('go').onclick = start; tools(); requestAnimationFrame(loop); window.__nh = { E, pl, tr, api };
+  $('load').hidden = true; $('menu').hidden = false; $('go').onclick = start; $('gofs').onclick = () => { fullscreen(true); start(); }; tools(); requestAnimationFrame(loop); window.__nh = { E, pl, tr, api };
 }
 function start() { if (playing) return; playing = true; $('intro').classList.add('off'); setTimeout(() => { $('intro').hidden = true; }, 700); $('hud').hidden = $('tools').hidden = false; if (isTouch) $('touch').hidden = false; audio.start(); setAuto(false); camMode = 0; cut = true; cam.init = false; document.activeElement?.blur(); tools(); }
 function quality(k) { E.setQuality(k); store.set('nh-q', k); slow = 0; fast = 0; tools(); }
@@ -36,16 +36,26 @@ const api = { loop: (t) => loop(t), setAuto, set: (o) => { if ('cam' in o) camMo
 let freeCam = null;
 const weather = (i) => { wx = i; const [, wet, rain, fog] = WX[i]; E.U.uWet.value = wet; E.U.uRain.value = rain; E.U.uFog.value = fog; };
 
+// ---------- 全螢幕 ----------
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+async function fullscreen(on = !fsEl()) { // 必須由點擊或按鍵觸發；iPhone 的 Safari 與部分內嵌視窗不允許
+  const d = document, r = d.documentElement;
+  try { if (on) { const f = r.requestFullscreen || r.webkitRequestFullscreen; if (!f) throw new Error('unsupported'); await f.call(r, { navigationUI: 'hide' }); if (isTouch) await screen.orientation?.lock?.('landscape').catch(() => {}); } else await (d.exitFullscreen || d.webkitExitFullscreen).call(d); }
+  catch { toast(isTouch ? '這個瀏覽器不支援全螢幕' : '這裡不允許全螢幕，請改按 F11'); }
+}
+
 // ---------- 控制 ----------
 const ACT = {
   t: () => { E.rt = !E.rt; E.reset = 1; toast(E.rt ? '光線追蹤：開' : '光線追蹤：關'); }, c: () => { camMode = (camMode + 1) % 4; cut = true; cam.init = false; orbit.t = 9; toast('視角：' + CAMS[camMode]); }, f: () => { setAuto(!auto); toast(auto ? '自動駕駛：開' : '自動駕駛：關'); }, v: () => { E.view = (E.view + 1) % 5; toast(VIEWS[E.view]); },
   r: () => { weather((wx + 1) % 3); toast('天氣：' + WX[wx][0]); }, p: () => { liv = (liv + 1) % LIVERY.length; toast('塗裝：' + LIVERY[liv][0]); }, q: () => { const k = Object.keys(PRESETS); quality(k[(k.indexOf(E.preset) + 1) % 4]); toast('光追品質：' + E.q.name); }, m: () => { audio.music = !audio.music; toast(audio.music ? '音樂：開' : '音樂：關'); }, h: () => { $('hud').hidden = !$('hud').hidden; $('tools').style.visibility = $('hud').hidden ? 'hidden' : ''; },
+  g: () => { fullscreen(); },
   x: () => { auto = null; const a = Math.abs(Math.cos(pl.yaw)) > 0.7 ? 0 : 1, k = clamp(Math.round((a ? pl.z : pl.x) / P), -N, N); if (a) { pl.z = k * P + 3; pl.yaw = Math.PI / 2; } else { pl.x = k * P - 3; pl.yaw = 0; } pl.vx = pl.vz = 0; cut = true; cam.init = false; },
 };
 const BTN = [['t', '光追', () => (E.rt ? '開' : '關')], ['q', '品質', () => E.q.name], ['c', '視角', () => CAMS[camMode]], ['r', '天氣', () => WX[wx][0]], ['p', '塗裝', () => LIVERY[liv][0]], ['v', '光追分層', () => (E.view ? VIEWS[E.view].replace('光追：', '') : '關')], ['f', '自動駕駛', () => (auto ? '開' : '關')], ['m', '音樂', () => (audio.music ? '開' : '關')]];
 let open = false;
 function panel(v) { open = v; $('tools').classList.toggle('open', open); $('gear2').setAttribute('aria-expanded', open); }
 function tools() { const list = isTouch ? BTN.slice(0, 7).concat([BTN[7]]) : BTN; $('list').innerHTML = list.map(([k, n, f]) => `<button data-k="${k}"><kbd>${k.toUpperCase()}</kbd>${n}<b>${f()}</b></button>`).join(''); }
+$('fs').onclick = () => { fullscreen(); $('fs').blur(); };
 $('gear2').onclick = () => { panel(!open); $('gear2').blur(); };
 $('list').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { ACT[b.dataset.k](); tools(); b.blur(); } });
 addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase(); if (playing && (k === 'tab' || k === 'escape')) { e.preventDefault(); if (!e.repeat) panel(k === 'tab' ? !open : false); return; } if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k) && playing) e.preventDefault(); if (!playing) { if (k === 'enter' && !$('menu').hidden) start(); return; } if (auto && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { setAuto(false); toast('手動接管'); tools(); } keys[k] = true; if (!e.repeat && ACT[k]) { ACT[k](); tools(); } });
