@@ -92,12 +92,17 @@ const SFX_HIT = {
   nearmiss: { type: 'bandpass', f: 2600, f2: 420, q: 1.6, g: 0.42, len: 0.34, atk: 0.06 }, complete: { f: 6000, g: 0.09, len: 0.7, rev: 0.4 }, fail: { type: 'lowpass', f: 300, g: 0.3, len: 0.35 },
 };
 
+/** 用 <audio> 試讀，回傳秒數；0 = 無法播放。 */
+const probe = (f) => new Promise((ok) => { const u = URL.createObjectURL(f), e = document.createElement('audio'); let done = false; const end = (v) => { if (done) return; done = true; clearTimeout(to); e.removeAttribute('src'); URL.revokeObjectURL(u); ok(v); }, to = setTimeout(() => end(0), 12000); e.preload = 'metadata'; e.onloadedmetadata = () => end(Number.isFinite(e.duration) && e.duration > 0 ? e.duration : 1e-3); e.onerror = () => end(0); e.src = u; });
+
 export class Audio {
   constructor() {
     this.on = false; this.paused = false; this.station = 0; this.lastStation = 0; this.live = 0; this.vol = { master: 0.8, music: 0.8, sfx: 0.8 };
-    this.stations = [{ name: '夜行者 88.8', desc: '暗黑合成波・高速公路專用' }, { name: '雨窗頻率 74.0', desc: '低傳真電鋼琴與雨聲' }, { name: '鏽蝕工廠 131', desc: '工業鐵克諾・重低音' }, { name: '紅燈籠 108', desc: '五聲音階合成器流行' }, { name: '關閉', desc: '只聽引擎與雨聲' }];
+    this.stations = [{ name: '夜行者 88.8', desc: '暗黑合成波・高速公路專用' }, { name: '雨窗頻率 74.0', desc: '低傳真電鋼琴與雨聲' }, { name: '鏽蝕工廠 131', desc: '工業鐵克諾・重低音' }, { name: '紅燈籠 108', desc: '五聲音階合成器流行' }, { name: '我的音樂', desc: '播放這台裝置上的音訊檔', local: true }, { name: '關閉', desc: '只聽引擎與雨聲' }];
+    this.tracks = []; this.track = 0; this.shuffle = false; this.onTracks = () => {}; this.el = null; this.cur = null; this.restore();
   }
   get off() { return this.stations.length - 1; }
+  get localIdx() { return this.stations.length - 2; }
   // 舊介面相容：audio.music = true / false
   get music() { return this.station !== this.off; }
   set music(b) { if (b !== this.music) this.setStation(b ? this.lastStation : this.off); }
@@ -150,7 +155,7 @@ export class Audio {
   kick(G, t, g, end, len = 0.26, top = 150) { this.tone(G, t, top, len, { type: 'sine', g, to: end, atk: 0.003 }); if (G.duck) { const p = G.duck.gain; p.setTargetAtTime(0.32, t, 0.008); p.setTargetAtTime(1, t + 0.07, 0.07); } }
 
   // ---------- 電台 ----------
-  /** 0–3 為電台，最後一個是關閉。 */
+  /** 0–3 為電台，倒數第二個是本機音樂，最後一個是關閉。 */
   setStation(i) {
     i = ((Math.round(i) % this.stations.length) + this.stations.length) % this.stations.length; if (i !== this.off) this.lastStation = i; const same = i === this.station; this.station = i; if (!this.on || same) return; const t = this.c.currentTime, F = this.fx;
     // 轉台雜訊：掃過頻段的沙沙聲加外差哨音
@@ -158,7 +163,7 @@ export class Audio {
     this.tune(i, t + 0.36);
   }
   tune(i, at) {
-    const c = this.c, t = c.currentTime; if (this.G) { const o = this.G; o.out.gain.cancelScheduledValues(t); o.out.gain.setTargetAtTime(0, t, 0.035); for (const s of o.live) { try { s.stop(t + 0.3); } catch { /* 已結束 */ } } o.dead = t + 0.5; this.groups.push(o); this.G = null; }
+    this.sync(); const c = this.c, t = c.currentTime; if (this.G) { const o = this.G; o.out.gain.cancelScheduledValues(t); o.out.gain.setTargetAtTime(0, t, 0.035); for (const s of o.live) { try { s.stop(t + 0.3); } catch { /* 已結束 */ } } o.dead = t + 0.5; this.groups.push(o); this.G = null; }
     const S = STATIONS[i]; this.S = S; if (!S) return; const st = this.st = 60 / S.bpm / 4, out = c.createGain(), dl = c.createDelay(1.2), fb = c.createGain(), duck = c.createGain(), rev = c.createGain(), lp = c.createBiquadFilter(); out.gain.value = S.gain; out.connect(this.musicBus); duck.connect(out); dl.delayTime.value = st * S.delay; fb.gain.value = S.fb; lp.type = 'lowpass'; lp.frequency.value = 3200; lp.Q.value = 0.3; dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(out); rev.gain.value = S.gain; rev.connect(this.verb);
     this.G = { out, dl, rev, duck, live: new Set(), all: [out, dl, fb, lp, duck, rev] }; this.next = at; this.stepN = 0;
   }
@@ -167,11 +172,44 @@ export class Audio {
     while (this.next < until) { const n = this.stepN++; S.step(this, this.G, n, this.next + (S.swing && n & 1 ? S.swing * this.st : 0), this.st); this.next += this.st; }
   }
 
+  // ---------- 我的音樂 ----------
+  // 檔案只在瀏覽器內播放：不經網路，用 blob 網址交給 <audio>，並盡量存進 IndexedDB 供下次使用。
+  // 直接由 <audio> 出聲而不接進 WebAudio，沙箱頁面裡才不會被當成跨來源而靜音。
+  level() { if (this.el) this.el.volume = clamp(this.vol.master * this.vol.music * 0.8, 0, 1); }
+  /** 讓 <audio> 的狀態符合目前設定；任何改變電台、曲目、暫停的操作最後都呼叫它。 */
+  sync() {
+    const T = this.tracks[this.track], want = this.on && !this.paused && this.station === this.localIdx && !!T; if (!want) { this.el?.pause(); return; }
+    if (!this.el) { const e = this.el = document.createElement('audio'); e.preload = 'auto'; e.addEventListener('ended', () => this.nextTrack(1, true)); e.addEventListener('playing', () => { this.bad = 0; }); e.addEventListener('error', () => { if (!this.cur) return; this.bad = (this.bad || 0) + 1; if (this.bad < this.tracks.length) this.nextTrack(1, true); }); }
+    if (this.cur !== T) { if (this.url) URL.revokeObjectURL(this.url); this.cur = T; this.url = URL.createObjectURL(T.blob); this.el.src = this.url; } this.level();
+    this.el.play()?.catch?.((x) => { if (x.name !== 'NotAllowedError' || this.wait) return; this.wait = true; const go = () => { this.wait = false; removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); this.sync(); }; addEventListener('pointerdown', go, true); addEventListener('keydown', go, true); });
+  }
+  get now() { return this.station === this.localIdx && this.cur && this.el ? { name: this.cur.name, time: this.el.currentTime || 0, dur: this.cur.dur } : null; }
+  playTrack(i) { if (!this.tracks[i]) return; const same = this.cur === this.tracks[i]; this.track = i; if (same && this.el) this.el.currentTime = 0; if (this.station !== this.localIdx) this.setStation(this.localIdx); else this.sync(); this.onTracks(); }
+  nextTrack(d = 1, auto = false) { const n = this.tracks.length; if (!n) return; if (!auto && d < 0 && this.el?.currentTime > 4) { this.el.currentTime = 0; return; } let i = (this.track + d + n) % n; if (this.shuffle && n > 1) do i = Math.floor(Math.random() * n); while (i === this.track); if (i === this.track && this.el) this.el.currentTime = 0; this.track = i; this.sync(); this.onTracks(); }
+  removeTrack(i) { const T = this.tracks[i]; if (!T) return; this.tracks.splice(i, 1); this.db('readwrite', (q) => q.delete(T.id)); if (i < this.track) this.track--; if (this.track >= this.tracks.length) this.track = 0; if (this.cur === T) this.drop(); this.sync(); this.onTracks(); }
+  clearTracks() { this.tracks.length = 0; this.track = 0; this.drop(); this.db('readwrite', (q) => q.clear()); this.onTracks(); }
+  drop() { this.cur = null; if (this.el) { this.el.pause(); this.el.removeAttribute('src'); this.el.load(); } if (this.url) URL.revokeObjectURL(this.url); this.url = null; }
+  /** 加入檔案；讀不出長度的視為不支援。回傳 { added, failed: [檔名] }。 */
+  async addFiles(list) {
+    const failed = []; let added = 0;
+    for (const f of [...list]) {
+      const dur = this.tracks.length < 300 ? await probe(f) : 0; if (!dur) { failed.push(f.name); continue; }
+      const T = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, name: f.name.replace(/\.[^.]{1,5}$/, '') || f.name, dur, blob: f }; this.tracks.push(T); added++; this.db('readwrite', (q) => q.put({ ...T, at: Date.now() + added })); this.onTracks();
+    }
+    if (added && this.station === this.localIdx) this.sync(); return { added, failed };
+  }
+  async restore() { const a = await this.db('readonly', (q) => q.getAll()); if (!a?.length) return; a.sort((x, y) => x.at - y.at); this.tracks.unshift(...a.filter((x) => x.blob instanceof Blob).map(({ id, name, dur, blob }) => ({ id, name, dur, blob }))); this.sync(); this.onTracks(); }
+  // IndexedDB 可能不存在、被封鎖或空間不足：一律當作「這次有效、下次不記得」
+  db(mode, fn) {
+    this.dbp ||= new Promise((ok) => { try { const r = indexedDB.open('neon-harbor-music', 1); r.onupgradeneeded = () => r.result.createObjectStore('tracks', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => ok(null); } catch { ok(null); } });
+    return this.dbp.then((d) => d && new Promise((ok) => { try { const t = d.transaction('tracks', mode), q = fn(t.objectStore('tracks')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = (e) => { e.preventDefault?.(); ok(null); }; } catch { ok(null); } }));
+  }
+
   // ---------- 控制 ----------
-  setVolume(kind, v) { v = clamp(+v || 0, 0, 1); if (!(kind in this.vol)) return; this.vol[kind] = v; if (this.on) ({ master: this.master, music: this.musicBus, sfx: this.sfxBus })[kind].gain.setTargetAtTime(kind === 'music' ? v * 0.62 : v, this.c.currentTime, 0.04); }
+  setVolume(kind, v) { v = clamp(+v || 0, 0, 1); if (!(kind in this.vol)) return; this.vol[kind] = v; if (this.on) ({ master: this.master, music: this.musicBus, sfx: this.sfxBus })[kind].gain.setTargetAtTime(kind === 'music' ? v * 0.62 : v, this.c.currentTime, 0.04); this.level(); }
   sfx(name) { if (!this.on || this.paused || !SFX[name]) return; const t = this.c.currentTime + 0.01, pan = name === 'nearmiss' ? (Math.random() < 0.5 ? -0.6 : 0.6) : 0; for (const [d, m, l, o] of SFX[name]) this.tone(this.fx, t + d, hz(m), l, pan ? { ...o, pan } : o); if (SFX_HIT[name]) this.hit(this.fx, t, pan ? { ...SFX_HIT[name], pan } : SFX_HIT[name]); }
   mute(b) { // 淡出後連同整個音訊引擎一起休眠；恢復時音樂從原處接續
-    b = !!b; if (this.paused === b) return; this.paused = b; if (!this.on) return; const c = this.c, g = this.gate.gain; g.cancelScheduledValues(c.currentTime); if (b) { g.setTargetAtTime(0, c.currentTime, 0.04); clearTimeout(this.sl); this.sl = setTimeout(() => { if (this.paused && c.state === 'running') c.suspend?.().catch?.(() => {}); }, 280); } else { clearTimeout(this.sl); if (c.state !== 'running') c.resume?.().catch?.(() => {}); g.setTargetAtTime(1, c.currentTime, 0.06); } }
+    b = !!b; if (this.paused === b) return; this.paused = b; if (!this.on) return; this.sync(); const c = this.c, g = this.gate.gain; g.cancelScheduledValues(c.currentTime); if (b) { g.setTargetAtTime(0, c.currentTime, 0.04); clearTimeout(this.sl); this.sl = setTimeout(() => { if (this.paused && c.state === 'running') c.suspend?.().catch?.(() => {}); }, 280); } else { clearTimeout(this.sl); if (c.state !== 'running') c.resume?.().catch?.(() => {}); g.setTargetAtTime(1, c.currentTime, 0.06); } }
 
   /** 警笛：level 0..1（距離）、pan -1..1，可每幀呼叫。第一次用到才建立，安靜兩秒後釋放。 */
   siren(level, pan = 0) {
