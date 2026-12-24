@@ -15,17 +15,18 @@ in vec3 position; in vec3 normal; in vec4 iA; in vec4 iB; in vec4 iC; in vec4 iD
 uniform mat4 uVPj, uVP, uPVP; uniform vec3 uCam;
 out vec3 vPl; out vec3 vWp; flat out vec4 fA; flat out vec4 fB; flat out vec4 fC; flat out vec4 fD; out vec3 vNl; out vec4 vCur, vPrev;
 void main(){ vec3 ps=position,nr=normal; bool hide=false;
-  if(iC.z<.5){ // 盒子只有三個面的幾何：依攝影機方位翻到看得見的那一側；翻面時連同一條面內軸一起翻，維持環繞方向
-    vec3 c=uCam-iA.xyz; c.xz=vec2(iC.x*c.x-iC.y*c.z,iC.y*c.x+iC.x*c.z); hide=dot(normal,abs(c)-iB.xyz)<=0.; if(dot(normal,c)<0.){ nr=-normal; ps*=1.-2.*(normal+normal.zxy); } }
-  vec3 l=ps*iB.xyz; vPl=l; vNl=nr; fA=iA; fB=iB; fC=iC; fD=iD; vec3 w=vec3(iC.x*l.x+iC.y*l.z,l.y,-iC.y*l.x+iC.x*l.z)+iA.xyz; vWp=w; vCur=uVP*vec4(w,1.); vPrev=uPVP*vec4(w,1.); gl_Position=hide?vec4(2.,2.,2.,1.):uVPj*vec4(w,1.); }`;
+  bool cy=iC.z>.5&&iC.z<1.5; float sh=iC.z>1.5?iC.z-4.:0.; // sh：坡度，盒子沿自己的 z 軸剪切
+  if(!cy){ // 盒子只有三個面的幾何：依攝影機方位翻到看得見的那一側；翻面時連同一條面內軸一起翻，維持環繞方向
+    vec3 c=uCam-iA.xyz; c.xz=vec2(iC.x*c.x-iC.y*c.z,iC.y*c.x+iC.x*c.z); c.y-=sh*c.z; hide=dot(normal,abs(c)-iB.xyz)<=0.; if(dot(normal,c)<0.){ nr=-normal; ps*=1.-2.*(normal+normal.zxy); } }
+  vec3 l=ps*iB.xyz; vPl=l; vNl=abs(nr.y)>.5?normalize(vec3(nr.x,nr.y,-nr.y*sh)):nr; fA=iA; fB=iB; fC=iC; fD=iD; vec3 w=vec3(iC.x*l.x+iC.y*l.z,l.y+sh*l.z,-iC.y*l.x+iC.x*l.z)+iA.xyz; vWp=w; vCur=uVP*vec4(w,1.); vPrev=uPVP*vec4(w,1.); gl_Position=hide?vec4(2.,2.,2.,1.):uVPj*vec4(w,1.); }`;
 export const PRIM_FRAG = COMMON + GB_OUT + /* glsl */ `
 in vec3 vPl; in vec3 vWp; in vec3 vNl; flat in vec4 fA; flat in vec4 fB; flat in vec4 fC; flat in vec4 fD; uniform vec3 uCam; uniform float uLod;
-void main(){ vec3 nl=fC.z>.5&&abs(vNl.y)<.5?normalize(vec3(vNl.x,0.,vNl.z)):vNl; vec3 v=normalize(vWp-uCam); vec3 vl=vec3(fC.x*v.x-fC.y*v.z,v.y,fC.y*v.x+fC.x*v.z);
+void main(){ bool cy=fC.z>.5&&fC.z<1.5; vec3 nl=cy&&abs(vNl.y)<.5?normalize(vec3(vNl.x,0.,vNl.z)):vNl; vec3 v=normalize(vWp-uCam); vec3 vl=vec3(fC.x*v.x-fC.y*v.z,v.y,fC.y*v.x+fC.x*v.z);
   vec3 dx=dFdx(vWp),dy=dFdy(vWp); float fw=clamp(sqrt(length(dx)*length(dy))*uLod,.0004,8.);
-  Surf s=surfPrim(int(fA.w+.5),vPl,nl,fB.xyz,fB.w,fC.w,fD.rgb,fD.w,vWp,vl,fw,true,fC.z>.5); vec3 q=s.n; put(s,vec3(fC.x*q.x+fC.y*q.z,q.y,-fC.y*q.x+fC.x*q.z),0.); }`;
+  Surf s=surfPrim(int(fA.w+.5),vPl,nl,fB.xyz,fB.w,fC.w,fD.rgb,fD.w,vWp,vl,fw,true,cy); vec3 q=s.n; put(s,vec3(fC.x*q.x+fC.y*q.z,q.y,-fC.y*q.x+fC.x*q.z),0.); }`;
 
 export const GROUND_VERT = /* glsl */ `precision highp float; in vec3 position; uniform mat4 uVPj,uVP,uPVP; out vec3 vWp; out vec4 vCur,vPrev; void main(){ vWp=position; vCur=uVP*vec4(position,1.); vPrev=uPVP*vec4(position,1.); gl_Position=uVPj*vec4(position,1.); }`;
-export const GROUND_FRAG = COMMON + GB_OUT + /* glsl */ `in vec3 vWp; uniform float uLod; void main(){ vec3 dx=dFdx(vWp),dy=dFdy(vWp); float fw=clamp(sqrt(length(dx)*length(dy))*uLod,.0004,8.); Surf s=surfGround(vWp.xz,fw,true); put(s,s.n,0.); }`;
+export const GROUND_FRAG = COMMON + GB_OUT + /* glsl */ `in vec3 vWp; uniform float uLod; void main(){ if(hole(vWp.xz)) discard; vec3 dx=dFdx(vWp),dy=dFdy(vWp); float fw=clamp(sqrt(length(dx)*length(dy))*uLod,.0004,8.); Surf s=surfGround(vWp.xz,fw,true); put(s,s.n,0.); }`;
 
 // ---------- 車輛（實例矩陣存在 tInst） ----------
 export const CAR_VERT = /* glsl */ `
@@ -63,7 +64,7 @@ void main(){
     vec3 L; float d; oD=vec4(volAt(p+n*1.5)*.9,1.); for(int i=0;i<uSpN;i++){ float s=spot(p,i,L,d); oD.rgb+=vec3(.8,.92,1.)*s*max(dot(n,L),0.); } vec3 r=reflect(-v,n); oS=vec4(mix(volAt(p+r*10.),sky(vec3(r.x,abs(r.y)+.02,r.z)),.5),50.); return; }
   vec3 D=vec3(0.);
   // --- 直接光：每像素從該格的重要光源中做 RIS 重取樣，只對勝出者射一條陰影光線 ---
-  ivec3 ce=ivec3(clamp((p.xz+n.xz*1.+EXT)/16.,0.,float(CELLS-1)),p.y<9.?0:(p.y<24.?1:(p.y<55.?2:3))); int cell=(ce.z*CELLS+ce.y)*CELLS+ce.x; float wS=0.,pB=0.; vec3 cB=vec3(0.),dB=vec3(0.); float tB=0.;
+  ivec3 ce=ivec3(clamp((p.xz+n.xz*1.+EXT)/16.,0.,float(CELLS-1)),p.y<-1.5?4:(p.y<9.?0:(p.y<24.?1:(p.y<55.?2:3)))); int cell=(ce.z*CELLS+ce.y)*CELLS+ce.x; float wS=0.,pB=0.; vec3 cB=vec3(0.),dB=vec3(0.); float tB=0.;
   for(int m=0;m<uRis;m++){ float x=rnd(); x*=x; int k=min(int(x*16.),15); float pdf=(sqrt(float(k+1)/16.)-sqrt(float(k)/16.)); float li=fx(tCells,cell*4+(k>>2))[k&3]; float r1=rnd()*2.-1.,r2=rnd()*2.-1.,r3=rnd(); if(li<0.) continue; int l=int(li)*4; vec4 a=fx(tLights,l),u=fx(tLights,l+1),w=fx(tLights,l+2),c=fx(tLights,l+3);
     vec3 nn=cross(u.xyz,w.xyz); float ar=length(nn); nn/=ar; vec3 q=a.xyz+u.xyz*r1+w.xyz*r2; if(a.w>.5){ if(dot(nn,p-q)<0.) nn=-nn; q+=nn*u.w; } vec3 dl=q-p; float d2=dot(dl,dl),d=sqrt(d2); dl/=d; float g=max(dot(n,dl),0.)*max(-dot(nn,dl),0.)*ar*4./(PI*(d2+.15)); vec3 e=c.rgb*g; float ph=lum(e), wt=ph/(pdf*float(uRis)); wS+=wt; if(rnd()*wS<wt){ pB=ph; cB=e; dB=dl; tB=d; } }
   for(int i=0;i<uSpN;i++){ vec3 L; float d; float s=spot(p,i,L,d)*max(dot(n,L),0.); if(s<1e-4) continue; vec3 e=vec3(.8,.92,1.)*s; float ph=lum(e); wS+=ph; if(rnd()*wS<ph){ pB=ph; cB=e; dB=L; tB=d; } }
@@ -120,7 +121,7 @@ const FOG = /* glsl */ `
 uniform vec3 uCam; uniform float uFog; uniform int uFogN,uFrame,uSpN; uniform vec4 uSpP[8],uSpD[8];
 // 沿視線取樣城市輻照體積，霓虹光暈會真的染到空氣上。回傳 (散射, 透射率)
 vec4 fogAt(vec3 rd,float dist,bool sk,float jit){ float mx=min(dist,260.); vec3 sc=vec3(0.); float tr=1.,pt=0.;
-  for(int i=0;i<uFogN;i++){ float a=(float(i)+jit)/float(uFogN); float t=mx*a*a; float dt=t-pt; pt=t; vec3 q=uCam+rd*t; float de=uFog*(.35+.9*exp(-max(q.y,0.)*.045)); vec3 L=volAt(q)*1.15+uFogCol*.5; for(int k=0;k<min(uSpN,3);k++){ vec3 l=uSpP[k].xyz-q; float d=length(l); l/=d; float cc=dot(-l,uSpD[k].xyz); L+=vec3(.8,.92,1.)*uSpP[k].w*smoothstep(uSpD[k].w,1.,cc)/(d*d+6.)*.35; } float e=exp(-de*dt); sc+=L*tr*(1.-e); tr*=e; }
+  for(int i=0;i<uFogN;i++){ float a=(float(i)+jit)/float(uFogN); float t=mx*a*a; float dt=t-pt; pt=t; vec3 q=uCam+rd*t; float de=uFog*(.35+.9*exp(-max(q.y,0.)*.045))*(q.y<-1.?.45:1.); vec3 L=volAt(q)*1.15+uFogCol*.5; for(int k=0;k<min(uSpN,3);k++){ vec3 l=uSpP[k].xyz-q; float d=length(l); l/=d; float cc=dot(-l,uSpD[k].xyz); L+=vec3(.8,.92,1.)*uSpP[k].w*smoothstep(uSpD[k].w,1.,cc)/(d*d+6.)*.35; } float e=exp(-de*dt); sc+=L*tr*(1.-e); tr*=e; }
   if(dist>260.){ float e=exp(-uFog*.4*(min(dist,900.)-260.)); sc+=uFogCol*tr*(1.-e)*.8; tr*=sk?mix(1.,e,.35):e; } return vec4(sc,tr); }
 `;
 export const FOG_FRAG = COMMON + FOG + /* glsl */ `

@@ -97,7 +97,7 @@ export class Crash {
       for (let s = 0; s < n; s++) {
         V[1] -= 13 * h; for (let i = 0; i < 3; i++) P[i] += V[i] * h; const c = this.S.push(P[0], P[2], 0.25); if (c) { P[0] += c.nx * c.d; P[2] += c.nz * c.d; const vn = V[0] * c.nx + V[2] * c.nz; if (vn < 0) { V[0] -= c.nx * vn * 1.4; V[2] -= c.nz * vn * 1.4; } }
         for (let i = 0; i < 3; i++) { const a = R[i], b = R[3 + i], e = R[6 + i]; R[i] += (W[1] * e - W[2] * b) * h; R[3 + i] += (W[2] * a - W[0] * e) * h; R[6 + i] += (W[0] * b - W[1] * a) * h; } ortho(R);
-        const ext = Math.abs(R[3]) * H[0] + Math.abs(R[4]) * H[1] + Math.abs(R[5]) * H[2], g = groundY(P[0], P[2]) + ext * 0.92;
+        const ext = Math.abs(R[3]) * H[0] + Math.abs(R[4]) * H[1] + Math.abs(R[5]) * H[2], g = groundY(P[0], P[2], Math.abs(P[1]) > 2 || this.pl.on ? P[1] : undefined) + ext * 0.92;
         if (P[1] < g) { P[1] = g; if (V[1] < 0) { if (V[1] < -2.4) this.fx.scrape(P[0], P[1] - ext * 0.8, P[2], V[0], V[2], this.time); V[1] = V[1] < -1.1 ? -V[1] * 0.3 : 0; }
           const f = Math.exp(-h * 3); V[0] *= f; V[2] *= f; const a = d.thin, u = R[3 + a] < 0 ? -1 : 1, k = Math.exp(-h * 5); W[0] = W[0] * k + R[6 + a] * u * -26 * h; W[2] = W[2] * k + R[a] * u * 26 * h; W[1] *= k; } // 最薄的方向轉到朝上，才會躺平
       }

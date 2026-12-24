@@ -1,6 +1,7 @@
 // 介面：行車 HUD、小地圖、任務列、提示、暫停選單（地圖／任務／改裝／設定／操作）、拍照模式、開場畫面。
 // 遊戲邏輯（game）與電台（audio.stations）都是選用的：沒有時相關區塊自動隱藏。
 import * as City from './city.js';
+import { WAYS, BY } from './ways.js';
 import { CAST, CHAPTERS, ENDS } from './story.js';
 import { CARS, STATS, COLORS, PATTERNS, FINISH, PRESETS } from './garage.js';
 const { P, N, RAIL_Z, halfW, districtOf, DISTRICT_NAME } = City;
@@ -101,7 +102,7 @@ export class UI {
   frame(dt) { // 行駛中每幀呼叫；dt 為真實秒數
     const { pl } = this; this.fps = lerp(this.fps || 1 / Math.max(dt, 1e-3), 1 / Math.max(dt, 1e-3), 0.06); this.set('num', String(Math.round(Math.abs(pl.speed) * 3.6))); $('rpm').firstChild.style.width = Math.round(clamp(pl.rpm, 0, 1) * 20) * 5 + '%'; $('nos').firstChild.style.width = pl.boost * 100 + '%'; this.set('gear', pl.speed < -0.5 ? 'R' : String(pl.gear));
     this.t += dt; if (this.t < 0.05) return; this.t = 0;
-    const d = districtOf(pl.x, pl.z); if (d !== this.district) { this.district = d; const n = DISTRICT_NAME[d] || [d, '']; this.set('pz', n[0]); this.set('pe', n[1]); $('place').classList.remove('show'); void $('place').offsetWidth; $('place').classList.add('show'); }
+    const wy = pl.on && Math.abs(pl.y) > 3 ? BY[pl.on.id] : null, d = wy ? wy.id : districtOf(pl.x, pl.z); if (d !== this.district) { this.district = d; const n = wy ? [wy.name, wy.en] : DISTRICT_NAME[d] || [d, '']; this.set('pz', n[0]); this.set('pe', n[1]); $('place').classList.remove('show'); void $('place').offsetWidth; $('place').classList.add('show'); }
     if (this.wp && !this.game && Math.hypot(this.wp.x - pl.x, this.wp.z - pl.z) < 16) { this.wp = null; this.toast('已到達導航點'); }
     this.set('clk', this.clk()); this.set('pos', this.pos()); if (this.perf) this.set('perf', this.perfText('\n')); this.hud(); this.mini();
   }
@@ -125,6 +126,7 @@ export class UI {
   world(g, px, box) { // 以公尺座標畫底圖：道路留黑，建築是細紅框；px = 一個像素幾公尺，box = 可視範圍
     const H = HALF(), see = (a, b, c, d) => !box || (c > box[0] && a < box[2] && d > box[1] && b < box[3]); g.fillStyle = BG; g.fillRect(-H, -H, H * 2, H * 2); if (City.WATER_Z) { g.fillStyle = 'rgba(60,150,220,.17)'; g.fillRect(-H, -H, H * 2, H + City.WATER_Z); } g.fillStyle = 'rgba(255,90,110,.055)'; for (const c of this.cells().cs) if (see(...c)) g.fillRect(c[0], c[1], c[2] - c[0], c[3] - c[1]);
     g.beginPath(); for (const s of this.E.city.solids) if (s.hx >= 1 && see(s.x - s.hx, s.z - s.hz, s.x + s.hx, s.z + s.hz)) g.rect(s.x - s.hx, s.z - s.hz, s.hx * 2, s.hz * 2); g.fillStyle = 'rgba(255,70,95,.08)'; g.fill(); g.strokeStyle = 'rgba(255,92,114,.72)'; g.lineWidth = px; g.stroke();
+    for (const w of WAYS) { g.beginPath(); w.S.forEach((q, i) => (i ? g.lineTo(q.x, q.z) : g.moveTo(q.x, q.z))); g.lineJoin = g.lineCap = 'round'; if (w.up) { g.strokeStyle = 'rgba(8,6,10,.9)'; g.lineWidth = Math.max(16, px * 5); g.stroke(); g.strokeStyle = 'rgba(252,238,10,.62)'; g.lineWidth = Math.max(9, px * 2.4); g.stroke(); } else { g.strokeStyle = 'rgba(5,217,232,.6)'; g.lineWidth = Math.max(7, px * 2); g.lineCap = 'butt'; g.setLineDash([Math.max(18, px * 6), Math.max(10, px * 4)]); g.stroke(); g.setLineDash([]); } } // 高架：黃實線；地下：青虛線
     if (RAIL_Z != null) { g.strokeStyle = 'rgba(241,239,240,.5)'; g.lineWidth = Math.max(1.5, px * 1.5); g.setLineDash([10, 7]); g.beginPath(); g.moveTo(-H, RAIL_Z); g.lineTo(H, RAIL_Z); g.stroke(); g.setLineDash([]); } }
   drawBase() { const H = HALF(), S = Math.min(2400, H * 3), c = document.createElement('canvas'), k = S / (H * 2); c.width = c.height = S; const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, S / 2, S / 2); this.world(g, 1.5 / k); return c; }
   target() { return this.game ? this.game.state.target : this.wp; }

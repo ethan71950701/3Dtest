@@ -1,6 +1,7 @@
 // 路面導航線：把路線貼在地上，顏色提示速度（青 = 照跑，黃 = 收油，紅 = 該煞車）
 import * as THREE from 'three';
 import { groundY } from './vehicles.js';
+import { around, detour } from './ways.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const N = 96, LEN = 170, OFF = 4.2; // 取樣數、可見長度、離中線距離（靠右行駛）
 export const CORNER_V = 15; // 路口建議速度 m/s
@@ -16,18 +17,19 @@ void main(){ float zf=LZ(gl_FragCoord.z),dz=LZ(texelFetch(gDepth,ivec2(gl_FragCo
 
 /** 中線折線（全部沿路網正交）→ 靠右偏移、彎角倒圓。回傳 {pts:[[x,z]…], corners:[沿線距離…], len} */
 export function lanePath(line) {
-  const L = []; for (const p of line) { const n = L.length, a = L[n - 1], b = L[n - 2]; if (a && Math.hypot(a.x - p.x, a.z - p.z) < 1) continue; if (b) { const ux = a.x - b.x, uz = a.z - b.z, vx = p.x - a.x, vz = p.z - a.z; if (Math.abs(ux * vz - uz * vx) < 1e-2 * Math.hypot(ux, uz) * Math.hypot(vx, vz) && ux * vx + uz * vz > 0) { L[n - 1] = p; continue; } } L.push(p); }
+  const L = []; for (const p of line) { const n = L.length, a = L[n - 1], b = L[n - 2]; if (a && Math.hypot(a.x - p.x, a.z - p.z) < 1) continue; if (b) { const ux = a.x - b.x, uz = a.z - b.z, vx = p.x - a.x, vz = p.z - a.z; if (Math.abs(ux * vz - uz * vx) < 1e-2 * Math.hypot(ux, uz) * Math.hypot(vx, vz) && ux * vx + uz * vz > 0 && !p.w && !a.w) { L[n - 1] = p; continue; } } L.push(p); }
   if (L.length < 2) return null; const dir = [], ln = []; for (let i = 1; i < L.length; i++) { const dx = L[i].x - L[i - 1].x, dz = L[i].z - L[i - 1].z, l = Math.hypot(dx, dz); dir.push([dx / l, dz / l]); ln.push(l); }
-  const out = [], turn = [], R = (d) => [-d[1] * OFF, d[0] * OFF], put = (x, z, t) => { out.push([x, z]); turn.push(t); }; { const r = R(dir[0]); put(L[0].x + r[0], L[0].z + r[1], 0); }
+  const out = [], turn = [], R = (d) => [-d[1] * OFF, d[0] * OFF], skip = new Set(L.map((p) => p.w).filter(Boolean)), put = (x, z, t, w) => { if (w) out.push([x, z, w]); else out.push(detour(x, z, skip)); turn.push(t); }; let wid = null; { const r = R(dir[0]); put(L[0].x + r[0], L[0].z + r[1], 0); }
   for (let i = 1; i < L.length - 1; i++) {
+    wid = L[i].w; if (wid && L[i - 1].w && L[i + 1].w) { const a = dir[i - 1], b = dir[i], m = [a[0] + b[0], a[1] + b[1]], l = Math.hypot(...m) || 1; put(L[i].x - m[1] / l * 3, L[i].z + m[0] / l * 3, 0, wid); continue; }
     const a = dir[i - 1], b = dir[i], ra = R(a), rb = R(b), dot = a[0] * b[0] + a[1] * b[1]; if (dot < -0.5) { put(L[i].x + ra[0], L[i].z + ra[1], 1); put(L[i].x + rb[0], L[i].z + rb[1], 0); continue; } // 迴轉
     const right = a[0] * rb[0] + a[1] * rb[1] < 0, r = Math.min(right ? 8 : 12, ln[i - 1] * 0.45, ln[i] * 0.45), x = L[i].x + ra[0] + rb[0], z = L[i].z + ra[1] + rb[1], p = [x - a[0] * r, z - a[1] * r], q = [x + b[0] * r, z + b[1] * r];
-    for (let k = 0; k <= 6; k++) { const t = k / 6, s = 1 - t; put(s * s * p[0] + 2 * s * t * x + t * t * q[0], s * s * p[1] + 2 * s * t * z + t * t * q[1], k === 3 ? 1 : 0); }
+    for (let k = 0; k <= 6; k++) { const t = k / 6, s = 1 - t; put(s * s * p[0] + 2 * s * t * x + t * t * q[0], s * s * p[1] + 2 * s * t * z + t * t * q[1], k === 3 && dot < 0.94 ? 1 : 0, wid); }
   }
   { const d = dir[dir.length - 1], r = R(d), e = L[L.length - 1]; put(e.x + r[0], e.z + r[1], 0); }
   const cum = [0], corners = []; for (let i = 1; i < out.length; i++) cum.push(cum[i - 1] + Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1])); turn.forEach((t, i) => { if (t) corners.push(cum[i]); }); return { pts: out, cum, corners, len: cum[cum.length - 1] };
 }
-const at = (P, s) => { const c = P.cum; let i = 1; while (i < c.length - 1 && c[i] < s) i++; const k = clamp((s - c[i - 1]) / (c[i] - c[i - 1] || 1), 0, 1), a = P.pts[i - 1], b = P.pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, (b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+const at = (P, s) => { const c = P.cum; let i = 1; while (i < c.length - 1 && c[i] < s) i++; const k = clamp((s - c[i - 1]) / (c[i] - c[i - 1] || 1), 0, 1), a = P.pts[i - 1], b = P.pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, (b[0] - a[0]) / l, (b[1] - a[1]) / l, a[2] || b[2]]; };
 /** 車速 v 在離彎 d 公尺處要煞多兇：0 沒事，1 該重煞 */
 export const brakeHint = (v, d) => (d < -6 ? 0 : clamp((v / Math.sqrt(CORNER_V * CORNER_V + 2 * 15 * Math.max(0, d)) - 0.86) / 0.42, 0, 1));
 
@@ -47,7 +49,7 @@ export class NavLine {
       const s = Math.min(P.len, s0 + from + i * step), c = at(P, s), w = 1 - smooth(3, 34, s - s0), x = c[0] + ex * w, z = c[1] + ez * w; let nx = -c[3], nz = c[2]; if (w > 0 && w < 1) { const g = -(6 * ((s - s0 - 3) / 31) * (1 - (s - s0 - 3) / 31)) / 31, tx = c[2] + ex * g, tz = c[3] + ez * g, l = Math.hypot(tx, tz) || 1; nx = -tz / l; nz = tx / l; }
       const hw = 0.95 + 0.5 * smooth(30, 130, s - s0); let near = 1e9, hint = 0; for (const k of P.corners) { const d = k - s; if (d > -8) { near = Math.min(near, Math.abs(d)); if (d > -6) hint = Math.max(hint, brakeHint(v, d)); } else near = Math.min(near, -d * 2.4); }
       let a = this.show * smooth(0, 5, s - s0 - from) * smooth(LEN, LEN * 0.6, s - s0) * smooth(0, 6, P.len - s); if (this.mode === 1) a *= Math.max(smooth(75, 45, near), smooth(0.05, 0.3, hint));
-      for (let e = 0; e < 2; e++) { const k = e ? 1 : -1, j = i * 2 + e, X = x + nx * k * hw, Z = z + nz * k * hw; p[j * 3] = X; p[j * 3 + 1] = groundY(X, Z) + 0.05; p[j * 3 + 2] = Z; q[j * 4] = k; q[j * 4 + 1] = P.len - s; q[j * 4 + 2] = hint; q[j * 4 + 3] = a; }
+      for (let e = 0; e < 2; e++) { const k = e ? 1 : -1, j = i * 2 + e, X = x + nx * k * hw, Z = z + nz * k * hw; p[j * 3] = X; p[j * 3 + 1] = (c[4] ? around(X, Z).find((g) => g.id === c[4])?.h ?? groundY(X, Z) : groundY(X, Z)) + 0.05; p[j * 3 + 2] = Z; q[j * 4] = k; q[j * 4 + 1] = P.len - s; q[j * 4 + 2] = hint; q[j * 4 + 3] = a; }
     }
     this.pos.needsUpdate = this.aux.needsUpdate = true; this.m.visible = end - s0 > from + 1;
   }
