@@ -4,6 +4,7 @@ import { P, N, halfW, rng, RAIL_Z } from './city.js';
 import { Player, Traffic, Agent, Solids, pose, groundY } from './vehicles.js';
 import { TYPES } from './carmesh.js';
 import { Audio } from './audio.js';
+import { Game } from './game.js';
 import { UI } from './ui.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
@@ -11,9 +12,9 @@ const angLerp = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * 
 const isTouch = matchMedia('(pointer:coarse)').matches; if (isTouch) document.body.classList.add('touch');
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* 無痕模式 */ } } };
 const LIVERY = [['警示黃', [1.0, 0.5, 0.0], [1.0, 0.3, 0.02]], ['緋紅', [0.62, 0.012, 0.035], [1, 0.05, 0.2]], ['鉻青', [0.05, 0.36, 0.4], [0.02, 0.9, 0.9]], ['啞黑', [0.012, 0.012, 0.015], [1, 0.02, 0.12]], ['珍珠白', [0.72, 0.72, 0.76], [0.6, 0.15, 1]]];
-const VIEWS = ['最終畫面', '光追：漫射光', '光追：反射', '反照率', '法線'], CAMS = ['追車', '引擎蓋', '環繞', '電影'], WX = [['暴雨', 1, 1, 0.0078], ['雨後', 1, 0, 0.0058], ['乾燥', 0, 0, 0.004]];
+const VIEWS = ['最終畫面', '漫射光', '反射', '反照率', '法線'], CAMS = ['追車', '引擎蓋', '環繞', '電影'], WX = [['暴雨', 1, 1, 0.0078], ['雨後', 1, 0, 0.0058], ['乾燥', 0, 0, 0.004]];
 
-let E, pl, tr, solids, auto = null, autoK = 0, time = 40, playing = false, camMode = 0, liv = 0, wx = 0, orbit = { x: 0.6, y: 0.22, d: 6.2, t: 9 }, last = 0, cinT = 0, cin = null, cut = true, paused = false, game = null, still = 0; const cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), v: 0 };
+let E, pl, tr, solids, auto = null, autoK = 0, time = 40, playing = false, camMode = 0, liv = 0, wx = 0, orbit = { x: 0.6, y: 0.22, d: 6.2, t: 9 }, last = 0, cinT = 0, cin = null, cut = true, paused = false, game = null /* 任務、警方與升級 */, still = 0 /* 選單開著時還要重畫幾幀 */; const cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), v: 0 };
 const audio = new Audio(), keys = {}, touch = { steer: 0, g: 0, r: 0, h: 0, b: 0 };
 const toast = (s, ms) => ui.toast(s, ms);
 
@@ -25,7 +26,7 @@ async function boot() {
     await E.build((p, s) => ui.loading(p, s));
   } catch (e) { console.error(e); ui.failed('無法啟動：' + e.message + '。請用較新的 Chrome、Edge、Firefox 或 Safari，並開啟硬體加速。'); return; }
   solids = new Solids(E.city.solids); pl = new Player(solids); pl.onHit = (k) => audio.crash(k); tr = new Traffic(isTouch ? 26 : 44, solids); setAuto(true, true);
-  ui.attach({ E, pl, tr, game }); requestAnimationFrame(loop); window.__nh = { E, pl, tr, api, ui };
+  game = E.game = new Game({ pl, tr, solids, P, N, store }); ui.attach({ E, pl, tr, game }); requestAnimationFrame(loop); window.__nh = { E, pl, tr, api, ui, game };
 }
 function start(full) { if (playing || !E?.city) return; if (full) fullscreen(true); playing = true; ui.start(); audio.start(); ui.applyVol(); setAuto(false); camMode = 0; cut = true; cam.init = false; }
 function quality(k) { E.setQuality(k); store.set('nh-q', k); slow = 0; fast = 0; }
@@ -33,7 +34,7 @@ function setAuto(on, first) {
   if (!on) { if (auto) { pl.vx = Math.sin(pl.yaw) * auto.v; pl.vz = Math.cos(pl.yaw) * auto.v; } auto = null; return; }
   const a = new Agent(rng((performance.now() | 0) + 3), 0); a.vmax = 17; a.axis = Math.abs(Math.cos(pl.yaw)) > 0.7 ? 0 : 1; const run = a.axis ? pl.x : pl.z, off = a.axis ? pl.z : pl.x; a.k = clamp(Math.round(off / P), -N, N); a.dir = (a.axis ? Math.sin(pl.yaw) : Math.cos(pl.yaw)) > 0 ? 1 : -1; a.i = clamp(a.dir > 0 ? Math.floor(run / P) : Math.ceil(run / P), a.dir > 0 ? -N : -N + 1, a.dir > 0 ? N - 1 : N); a.s = clamp((run - a.i * P) * a.dir, 1, P - 25); a.lane = a.laneX = halfW(a.k) > 10 ? 3 : 4; a.turn = null; a.v = clamp(pl.speed, 0, 17); a.choose(); a.update(); auto = a; autoK = first ? 1 : 0; }
 const api = { loop: (t) => loop(t), setAuto, set: (o) => { if ('cam' in o) camMode = o.cam; if ('liv' in o) liv = o.liv; if ('wx' in o) weather(o.wx); if ('time' in o) time = o.time; if ('playing' in o) playing = o.playing; if ('orbit' in o) Object.assign(orbit, o.orbit, { t: 0 }); cut = true; cam.init = false; }, step: (dt, n) => { for (let i = 0; i < n; i++) sim(dt); }, draw: (dt) => draw(dt), freeCam: (p, l, f) => { freeCam = p ? { p, l, f } : null; } };
-let freeCam = null; api.setGame = (g) => { game = g; ui.bind(g); };
+let freeCam = null;
 const weather = (i) => { wx = i; const [, wet, rain, fog] = WX[i]; E.U.uWet.value = wet; E.U.uRain.value = rain; E.U.uFog.value = fog; };
 
 // ---------- 全螢幕 ----------
@@ -58,7 +59,7 @@ const OPTS = [
   { k: 'm', name: '音樂', list: ONOFF, get: () => +audio.music, set: (i) => { audio.music = !!i; } },
 ];
 const ACT = {
-  h: () => ui.hudHidden(), g: () => { fullscreen(); }, b: () => ui.openPhoto(), e: () => { game?.interact(); },
+  h: () => ui.hudHidden(), g: () => { fullscreen(); }, b: () => ui.openPhoto(), e: () => { if (game?.interact()) { if (auto) setAuto(false); audio.sfx?.('accept'); } },
   n: () => ui.nextStation(),
   x: () => { auto = null; const a = Math.abs(Math.cos(pl.yaw)) > 0.7 ? 0 : 1, k = clamp(Math.round((a ? pl.z : pl.x) / P), -N, N); if (a) { pl.z = k * P + 3; pl.yaw = Math.PI / 2; } else { pl.x = k * P - 3; pl.yaw = 0; } pl.vx = pl.vz = 0; cut = true; cam.init = false; },
 };
@@ -83,22 +84,26 @@ function sim(dt) {
   if (auto) { auto.step(dt, time, tr.cars, null, !playing); autoK = Math.min(1, autoK + dt * 0.8); const k = autoK * autoK * (3 - 2 * autoK), ox = pl.x, oz = pl.z, oy = pl.yaw; pl.x = lerp(pl.x, auto.x, k); pl.z = lerp(pl.z, auto.z, k); pl.yaw = angLerp(pl.yaw, auto.yaw, Math.min(1, k * dt * 14)); if (cut && autoK === 1) pl.yaw = auto.yaw; pl.vx = (pl.x - ox) / dt; pl.vz = (pl.z - oz) / dt; pl.speed = auto.v; pl.steer = clamp(Math.atan2(Math.sin(pl.yaw - oy), Math.cos(pl.yaw - oy)) / dt * 2.8 / Math.max(auto.v, 3), -0.5, 0.5); pl.y = groundY(pl.x, pl.z); pl.pitch *= 0.95; pl.roll *= 0.95; pl.slip = 0; pl.brake = auto.brake; pl.throttle = 0.4; pl.rpm = 0.3 + (pl.speed / 17) * 0.25; pl.gear = 2; pl.boosting = 0; pl.hit = 0; pl.spin += pl.speed / 0.37 * dt; }
   else { const n = Math.max(1, Math.ceil(dt / 0.009)), inp = input(); for (let i = 0; i < n; i++) pl.step(dt / n, inp); tr.collide(pl); }
   tr.step(dt, time, pl);
+  if (playing) game?.update(dt, time);
+  E.fx?.update(dt, time, { pl, tr, game: playing ? game : null });
 }
 // 實例表：前 uRtN 列會進入光追場景
+const COP = TYPES.findIndex((t) => t.name === 'police'), HL = { 1: 2.45, 2: 2.9, 5: 2.55, 6: 3.75 }; // 車頭燈位置
 const cullM = new THREE.Matrix4(), cullV = new THREE.Matrix4(), cullF = new THREE.Frustum(), cullS = new THREE.Sphere(), prev = new Map(), tmp = new Float32Array(12);
 function instances() {
   const d = E.instData, U = E.U, cx = E.cam.position.x, cz = E.cam.position.z, items = []; const L = LIVERY[liv];
   items.push({ k: 'pl', t: 0, x: pl.x, y: pl.y, z: pl.z, yaw: pl.yaw, pitch: pl.pitch, roll: pl.roll, col: L[1], brake: pl.brake, d: -1, fresh: cut });
-  const add = (c, i, pre) => { const x = c.x + (c.ox || 0), z = c.z + (c.oz || 0), dd = Math.hypot(x - cx, z - cz); if (dd > 330) { prev.delete(pre + i); return; } items.push({ k: pre + i, t: c.kind, x, y: c.y ?? groundY(x, z), z, yaw: c.yaw + (c.oy || 0), pitch: 0, roll: c.roll || 0, col: c.col, brake: c.brake || 0, d: dd + (c.kind === 3 ? 25 : 0), fresh: c.fresh }); c.fresh = false; };
-  tr.cars.forEach((c, i) => add(c, i, 'c')); tr.parked.forEach((c, i) => add(c, i, 'p')); tr.avs.forEach((c, i) => add(c, i, 'a')); if (Math.abs(cz - RAIL_Z) < 300) tr.train().forEach((c, i) => items.push({ k: 't' + i, t: 4, x: c.x, y: c.y, z: c.z, yaw: c.yaw, pitch: 0, roll: 0, col: [0.02, 0.8, 0.95], brake: 0, d: Math.hypot(c.x - cx, c.z - cz) - 10, fresh: tr.trainFresh && i === 2 })); tr.trainFresh = false;
-  items.sort((a, b) => a.d - b.d); const cnt = [0, 0, 0, 0, 0, 0], M = E.carMesh; let row = 0, rtN = 0; const put = (m, pm, col, t, br, ex) => { const o = row * 32; d.set(m, o); d.set(pm, o + 12); d[o + 24] = col[0]; d[o + 25] = col[1]; d[o + 26] = col[2]; d[o + 27] = t; d[o + 28] = br; d[o + 29] = ex; return row++; };
+  const add = (c, i, pre) => { const x = c.x + (c.ox || 0), z = c.z + (c.oz || 0), dd = Math.hypot(x - cx, z - cz); if (dd > 330) { prev.delete(pre + i); return; } items.push({ k: pre + i, t: c.kind, x, y: c.y ?? groundY(x, z), z, yaw: c.yaw + (c.oy || 0), pitch: 0, roll: c.roll || 0, col: c.col, brake: (c.brake || 0) + (c.siren ? 10 : 0), d: dd + (c.kind === 3 ? 25 : 0), fresh: c.fresh }); c.fresh = false; };
+  tr.cars.forEach((c, i) => add(c, i, 'c')); tr.parked.forEach((c, i) => add(c, i, 'p')); const cops = (playing && game?.cops) || []; if (playing) game?.rivals.forEach((c, i) => add(c, i, 'v')); cops.forEach((c, i) => { c.kind ??= COP; c.col ??= [0.012, 0.014, 0.02]; add(c, c.id ?? i, 'k'); }); tr.avs.forEach((c, i) => add(c, i, 'a')); if (Math.abs(cz - RAIL_Z) < 300) tr.train().forEach((c, i) => items.push({ k: 't' + i, t: 4, x: c.x, y: c.y, z: c.z, yaw: c.yaw, pitch: 0, roll: 0, col: [0.02, 0.8, 0.95], brake: 0, d: Math.hypot(c.x - cx, c.z - cz) - 10, fresh: tr.trainFresh && i === 2 })); tr.trainFresh = false;
+  items.sort((a, b) => a.d - b.d); const M = E.carMesh, WH = TYPES.length, cnt = new Array(WH + 1).fill(0); let row = 0, rtN = 0; const put = (m, pm, col, t, br, ex) => { const o = row * 32; d.set(m, o); d.set(pm, o + 12); d[o + 24] = col[0]; d[o + 25] = col[1]; d[o + 26] = col[2]; d[o + 27] = t; d[o + 28] = br; d[o + 29] = ex; return row++; };
   const wheels = [], VP = cullM.multiplyMatrices(E.cam.projectionMatrix, cullV.copy(E.cam.matrixWorld).invert()), F = cullF.setFromProjectionMatrix(VP); let seen;
-  for (const it of items) { pose(tmp, it.x, it.y, it.z, it.yaw, it.pitch, it.roll); let pv = prev.get(it.k); if (!pv || it.fresh) { pv = Float32Array.from(tmp); prev.set(it.k, pv); } const R = E.cars.meta[it.t][2]; if (rtN < E.q.cars && it.d < 130) U.uCarS.value[rtN++].set(it.x, it.y + 0.7, it.z, R); cullS.center.set(it.x, it.y + 0.7, it.z); cullS.radius = R + 1.5; seen = F.intersectsSphere(cullS); const r = put(tmp, pv, it.col, it.t, it.brake, it.t === 0 ? 1 : 0); if (seen) M[it.t].id.array[cnt[it.t]++] = r; if (seen && TYPES[it.t].r && it.d < 120) wheels.push([it, Float32Array.from(tmp), Float32Array.from(pv)]); pv.set(tmp); }
+  for (const it of items) { pose(tmp, it.x, it.y, it.z, it.yaw, it.pitch, it.roll); let pv = prev.get(it.k); if (!pv || it.fresh || Math.abs(pv[3] - tmp[3]) + Math.abs(pv[11] - tmp[11]) > 12) { pv = Float32Array.from(tmp); prev.set(it.k, pv); } const R = E.cars.meta[it.t][2]; if (rtN < E.q.cars && it.d < 130) U.uCarS.value[rtN++].set(it.x, it.y + 0.7, it.z, R); cullS.center.set(it.x, it.y + 0.7, it.z); cullS.radius = R + 1.5; seen = F.intersectsSphere(cullS); const r = put(tmp, pv, it.col, it.t, it.brake, it.t === 0 ? 1 : 0); if (seen) M[it.t].id.array[cnt[it.t]++] = r; if (seen && TYPES[it.t].r && it.d < 120) wheels.push([it, Float32Array.from(tmp), Float32Array.from(pv)]); pv.set(tmp); }
   // 光追排序依賴前 rtN 列為最近的車；輪子接在後面
-  const w = new Float32Array(12); for (const [it, m, pm] of wheels) { const T = TYPES[it.t], s = T.r / 0.37; for (let q = 0; q < 4; q++) { if (row >= 639 || cnt[5] >= 480) break; const lx = (q & 1 ? 1 : -1) * T.tx, lz = q < 2 ? T.wf : T.wr, sp = it.t === 0 ? pl.spin : it.brake < 0 ? 0 : (it.x + it.z) / T.r, st = it.t === 0 && q < 2 ? pl.steer : 0; const mk = (B) => { const a = Math.cos(st), b = Math.sin(st), c = Math.cos(sp), e = Math.sin(sp), R = [a * s, b * e * s, b * c * s, 0, c * s, -e * s, -b * s, a * e * s, a * c * s], o = [lx, T.r - it.y * 0, lz]; for (let i = 0; i < 3; i++) { for (let j = 0; j < 3; j++) w[i * 4 + j] = B[i * 4] * R[j] + B[i * 4 + 1] * R[3 + j] + B[i * 4 + 2] * R[6 + j]; w[i * 4 + 3] = B[i * 4] * o[0] + B[i * 4 + 1] * o[1] + B[i * 4 + 2] * o[2] + B[i * 4 + 3]; } return w; }; const cur = Float32Array.from(mk(m)), old = Float32Array.from(mk(pm)); M[5].id.array[cnt[5]++] = put(cur, old, [0.1, 0.1, 0.1], 0, 0, it.t === 0 ? 1 : 0); } }
+  const w = new Float32Array(12); for (const [it, m, pm] of wheels) { const T = TYPES[it.t], s = T.r / 0.37; const nw = 4 + (T.ax ? T.ax.length * 2 : 0); for (let q = 0; q < nw; q++) { if (row >= 639 || cnt[WH] >= 480) break; const lx = (q & 1 ? 1 : -1) * T.tx, lz = q < 2 ? T.wf : q < 4 ? T.wr : T.ax[(q - 4) >> 1], sp = it.t === 0 ? pl.spin : it.brake < 0 ? 0 : (it.x + it.z) / T.r, st = it.t === 0 && q < 2 ? pl.steer : 0; const mk = (B) => { const a = Math.cos(st), b = Math.sin(st), c = Math.cos(sp), e = Math.sin(sp), R = [a * s, b * e * s, b * c * s, 0, c * s, -e * s, -b * s, a * e * s, a * c * s], o = [lx, T.r - it.y * 0, lz]; for (let i = 0; i < 3; i++) { for (let j = 0; j < 3; j++) w[i * 4 + j] = B[i * 4] * R[j] + B[i * 4 + 1] * R[3 + j] + B[i * 4 + 2] * R[6 + j]; w[i * 4 + 3] = B[i * 4] * o[0] + B[i * 4 + 1] * o[1] + B[i * 4 + 2] * o[2] + B[i * 4 + 3]; } return w; }; const cur = Float32Array.from(mk(m)), old = Float32Array.from(mk(pm)); M[WH].id.array[cnt[WH]++] = put(cur, old, [0.1, 0.1, 0.1], 0, 0, it.t === 0 ? 1 : 0); } }
   M.forEach((m, i) => { m.g.instanceCount = cnt[i]; m.m.visible = cnt[i] > 0; m.id.needsUpdate = true; }); E.instTex.needsUpdate = true; U.uRtN.value = rtN;
   // 車頭燈：玩家 + 最近的車流
-  let n = 0; const spot = (x, y, z, yaw, off, pw, pitch = 0) => { const s = Math.sin(yaw), c = Math.cos(yaw); U.uSpP.value[n].set(x + s * off, y + 0.62, z + c * off, pw); const dy = -0.055 - pitch; U.uSpD.value[n].set(s, dy, c, 0.86).normalize(); const q = Math.hypot(s, dy, c); U.uSpD.value[n].set(s / q, dy / q, c / q, 0.87); n++; }; spot(pl.x, pl.y, pl.z, pl.yaw, 2.5, 230, pl.pitch); for (const it of items) { if (n >= 5 || it.d > 90) break; if ((it.t === 1 || it.t === 2) && it.brake >= 0) spot(it.x, it.y, it.z, it.yaw, it.t === 2 ? 2.9 : 2.45, 70); } U.uSpN.value = n; U.uUnder.value.set(pl.x, 0.2, pl.z, 1); U.uUnderC.value.set(...L[2], 0.9);
+  let n = 0; const spot = (x, y, z, yaw, off, pw, pitch = 0) => { const s = Math.sin(yaw), c = Math.cos(yaw); U.uSpP.value[n].set(x + s * off, y + 0.62, z + c * off, pw); const dy = -0.055 - pitch; U.uSpD.value[n].set(s, dy, c, 0.86).normalize(); const q = Math.hypot(s, dy, c); U.uSpD.value[n].set(s / q, dy / q, c / q, 0.87); n++; }; spot(pl.x, pl.y, pl.z, pl.yaw, 2.5, 230, pl.pitch); for (const it of items) { if (n >= 5 || it.d > 90) break; if (HL[it.t] && it.brake >= 0) spot(it.x, it.y, it.z, it.yaw, HL[it.t], 70); } U.uSpN.value = n; U.uUnder.value.set(pl.x, 0.2, pl.z, 1); U.uUnderC.value.set(...L[2], 0.9);
+  { const near = cops.filter((c) => c.siren).map((c) => [Math.hypot(c.x - cx, c.z - cz), c]).sort((a, b) => a[0] - b[0]); for (let i = 0; i < 2; i++) { const c = near[i]?.[1], w = 0.5 + 0.5 * Math.sin(time * 9.4248), r = w * w, b = (1 - w) ** 2; if (c) U.uSir.value[i].set(c.x, (c.y ?? 0) + 1.9, c.z, 1); U.uSirC.value[i].set(0.05 + r, 0.03 + b * 0.16, 0.05 + b, c && near[i][0] < 120 ? 34 : 0); } }
 }
 
 // ---------- 攝影機 ----------
