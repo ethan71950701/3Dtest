@@ -14,9 +14,10 @@ export const RIM = EDGE + 26; // 可行駛範圍的最後防線，比外圈建�
 import { WAYS, HW, hits, at, layout, cutBoxes, coilBoxes } from './ways.js';
 import { buildWays } from './waygeo.js';
 import { ODD, oddBlock } from './oddblocks.js';
+import { makeArch } from './arch.js';
 import { placeHolos } from './holo.js';
 export const MAT = {
-  CONCRETE: 0, RES: 1, GLASS: 2, METAL: 3, MONO: 4, STORE: 5, SIGN: 6, NEON: 7, DARK: 8, WALK: 9, LAMP: 10, CLOTH: 11, SIGNAL: 12, MEGA: 13, FRAME: 14, CONT: 15, ROAD: 16,
+  CONCRETE: 0, RES: 1, GLASS: 2, METAL: 3, MONO: 4, STORE: 5, SIGN: 6, NEON: 7, DARK: 8, WALK: 9, LAMP: 10, CLOTH: 11, SIGNAL: 12, MEGA: 13, FRAME: 14, CONT: 15, ROAD: 16, PORT: 17, FAN: 18,
 };
 
 export function rng(seed) {
@@ -372,6 +373,7 @@ export function buildCity(atlas, seed = 2088) {
   };
 
   // ---- 街區 ----
+  const arch = makeArch({ add, light, cables, steam, MAT, NEON, TILE, flat, blade, storefront, face, dressRoof }), fresh = new Map(); // fresh：改用高密度街屋的街區（天橋只連接這些）
   let redo = null;
   const span = (i) => [i * P + (i <= -N - 1 ? 0 : halfW(i)), (i + 1) * P - (i >= N ? 0 : halfW(i + 1))];
   const deck = (x0, x1, z0, z1) => add((x0 + x1) / 2, -0.1, (z0 + z1) / 2, (x1 - x0) / 2, 0.25, (z1 - z0) / 2, MAT.WALK, { col: [0.09, 0.09, 0.095] });
@@ -387,8 +389,11 @@ export function buildCity(atlas, seed = 2088) {
     block(i, j, outer, D, r, cx, cz); if (redo) { for (const [l, n] of redo) l.length = n; const keep = [R, R2]; R = R2 = rng((i + 20) * 977 + (j + 20) * 31); split(r, D); [R, R2] = keep; }
     else { const Q = rng((i + 40) * 7919 + (j + 40) * 104729); if (sites.length === mark[5][1] && Q.chance(outer ? 0.34 : 0.3)) { // 部分街區換成不方正的建築；原本的先照樣生成再丟掉，其他街區的亂數才不會變
       for (const [l, n] of mark) l.length = n; const keep = [R, R2], dist = districtOf(cx, cz), kinds = dist === 'coast' ? ['ruin', 'ruin', 'cross', 'pile'] : dist === 'harbor' ? ['ruin', 'ruin', 'brace', 'cross', 'pair'] : ODD; R = R2 = Q; const kind = kinds[(((i * 3 + j * 5) % kinds.length) + kinds.length) % kinds.length];
-      solids.push({ x: cx, z: cz, hx: (r.x1 - r.x0) / 2, hz: (r.z1 - r.z0) / 2 }); oddBlock(kind, { add, light, cables, MAT, NEON, TILE, storefront, Q, D: { ...D, dens: 0.8 }, r, cx, cz }); (odd[kind] ||= []).push([cx, cz]); [R, R2] = keep; } }
+      solids.push({ x: cx, z: cz, hx: (r.x1 - r.x0) / 2, hz: (r.z1 - r.z0) / 2 }); oddBlock(kind, { add, light, cables, MAT, NEON, TILE, storefront, Q, D: { ...D, dens: 0.8 }, r, cx, cz }); (odd[kind] ||= []).push([cx, cz]); [R, R2] = keep; }
+      else { const name = districtOf(cx, cz), p = { corp: 0.45, neontown: 0.82, lotus: 0.78, harbor: 0.6, coast: 0 }[name] * (outer ? 0.6 : 1); if (sites.length === mark[5][1] && Q.chance(p)) { for (const [l, n] of mark) l.length = n; const keep = [R, R2]; R = R2 = Q; solids.push({ x: cx, z: cz, hx: (r.x1 - r.x0) / 2, hz: (r.z1 - r.z0) / 2 }); arch.block(Q, outer ? { ...D, dens: D.dens * 0.7 } : D, name, r, outer); fresh.set(`${i},${j}`, r); [R, R2] = keep; } } }
   }
+  for (const [k, r] of fresh) { const [i, j] = k.split(',').map(Number); for (const [di, dj] of [[1, 0], [0, 1]]) { const q = fresh.get(`${i + di},${j + dj}`), S = rng((i + 60) * 6151 + (j + 60) * 3079 + di); if (!q || !S.chance(0.5)) continue; const y = S.range(15, 27), t = S.range(0.15, 0.85), t2 = Math.min(0.9, Math.max(0.1, t + (S.chance(0.5) ? S.range(-0.3, 0.3) : 0))), at = (a, u) => a + u, W = r.z1 - r.z0, L = r.x1 - r.x0;
+    const a = di ? [r.x1 - 3, at(r.z0, t * W)] : [at(r.x0, t * L), r.z1 - 3], b = di ? [q.x0 + 3, at(r.z0, t2 * W)] : [at(r.x0, t2 * L), q.z0 + 3]; if (di && Math.abs((a[1] + b[1]) / 2 - RAIL_Z) < 20 && y < 24) continue; if (!di && a[1] < RAIL_Z && b[1] > RAIL_Z && y < 22) continue; grp++; arch.skyway(S, DISTRICTS[districtOf(a[0], a[1])], a, b, y); } } grp = 0;
   /** 沿著彎街蓋一排跟著路轉向的房子，回傳占地 */
   function frontage(r, D) {
     const obs = []; for (const w of WAYS) if (w.flat) for (const e of [-1, 1]) for (let s = 6; s < w.L - 6;) {
@@ -410,7 +415,8 @@ export function buildCity(atlas, seed = 2088) {
   function split(r, D) {
     const obs = frontage(r, D), n = 5, w = (r.x1 - r.x0) / n, d = (r.z1 - r.z0) / n, box = (a, b, c, e) => ({ x0: r.x0 + a * w, x1: r.x0 + c * w, z0: r.z0 + b * d, z1: r.z0 + e * d }), free = Array.from({ length: n * n }, (_, k) => { const q = box(k % n, k / n | 0, k % n + 1, (k / n | 0) + 1); return !hits(q.x0, q.x1, q.z0, q.z1, 0, 1e9, 2.6) && !obs.some((o) => sat(q, o)); });
     for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { if (!free[b * n + a]) continue; let c = a + 1, e = b + 1; while (c < n && c - a < 3 && free[b * n + c]) c++; const row = (y) => { for (let x = a; x < c; x++) if (!free[y * n + x]) return false; return true; }; while (e < n && e - b < 2 && row(e)) e++; for (let y = b; y < e; y++) for (let x = a; x < c; x++) free[y * n + x] = false;
-      const q = box(a, b, c, e), m = 0.7; q.x0 += m; q.x1 -= m; q.z0 += m; q.z1 -= m; const big = c - a > 1 && e - b > 1; K[big ? R.pick(['tower', 'mid', 'mid']) : 'mid'](q, D, [Math.min(D.h[0], 60), Math.min(D.h[1], big ? 170 : 90)]); solids.push({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, hx: (q.x1 - q.x0) / 2, hz: (q.z1 - q.z0) / 2 }); }
+      const q = box(a, b, c, e), m = 0.7; q.x0 += m; q.x1 -= m; q.z0 += m; q.z1 -= m; const big = c - a > 1 && e - b > 1; if (D !== DISTRICTS.coast && R.chance(0.7)) arch.lot(R, D, districtOf(q.x0, q.z0) === 'coast' ? 'harbor' : districtOf(q.x0, q.z0), q, R.range(Math.min(D.h[0], 50), Math.min(D.h[1], big ? 110 : 70)), [0, 1, 2, 3].filter((f) => [c >= n || !free[b * n + c], a === 0, e >= n, b === 0][f] || R.chance(0.4)));
+      else K[big ? R.pick(['tower', 'mid', 'mid']) : 'mid'](q, D, [Math.min(D.h[0], 60), Math.min(D.h[1], big ? 170 : 90)]); solids.push({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, hx: (q.x1 - q.x0) / 2, hz: (q.z1 - q.z0) / 2 }); }
   }
   function block(i, j, outer, D, r, cx, cz) {
     if (!outer && D.whole && R2.chance(districtOf(cx, cz) === 'coast' || districtOf(cx, cz) === 'harbor' ? 0.42 : 0.24)) { const kind = R2.pick(D.whole); K[kind](r, D, D.h); sites.push({ kind, x: cx, z: cz }); return; }
