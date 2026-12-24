@@ -128,7 +128,7 @@ Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col
     float wx=band(f.x,wa.x,wb.x,fw), wy=band(f.y,wa.y,wb.y,fw), win=wx*wy*(1.-rv)*(1.-slab)*(1.-acv);
     float fr=win*(1.-band(f.x,wa.x+.08,wb.x-.08,fw)*band(f.y,wa.y+.08,wb.y-.08,fw)); float mull=band(f.x,cs.x*.5-.03,cs.x*.5+.03,fw)*win*(std&&hc>.42?1.:0.);
     float lit=step(mix(.47,.77,h11(id.y*3.3+seed*41.)),hh); vec3 tn=tint(h2);
-    vec3 in_=vec3(0.); if(lit>.5){ float dm=.35+1.05*h11(hh*37.); in_=((det&&fw<.22)?room(f,cs,vt,h2,tn,3.+2.5*h2):tn*(.12+.36*smoothstep(.85,2.62,f.y)))*dm; if(h2>.3&&h2<.62){ float bl=band(fract(f.y*9.),.25,1.,fw*9.); in_=mix(tn*.5,in_*.3,det&&fw<.1?1.-bl:.45); } if(h2>.62||h2<.18){ float cu=.12+.34*h11(hh*61.), x=(f.x-wa.x)/(wb.x-wa.x), c0=max(smoothstep(cu+.02,cu-.02,x),smoothstep(cu+.02,cu-.02,1.-x)); in_=mix(in_,tn*(.10+.07*sin(x*95.)*smoothstep(.06,.02,fw))*(.5+.5*f.y/cs.y),c0); } in_*=.7+.45*gr; } else if(hh>.04&&hh<.085) in_=((det&&fw<.22)?room(f,cs,vt,.2,vec3(.2,.38,.9),4.):vec3(.05,.1,.24))*(.3+.4*vn(vec2(uTime*.7+hh*900.,3.))); // 窗簾與玻璃髒污；關了燈的房間偶爾有電視光，緩慢變化
+    vec3 in_=vec3(0.); if(lit>.5){ float dm=.35+1.05*h11(hh*37.); in_=((det&&fw<.22)?room(f,cs,vt,h2,tn,3.+2.5*h2):tn*(.12+.36*smoothstep(.85,2.62,f.y)))*dm; in_*=mix(.14,1.5,pow(h11(hh*53.+seed*7.),2.6)); /* 多數窗戶壓暗，只留少數亮的 */ if(h2>.3&&h2<.62){ float bl=band(fract(f.y*9.),.25,1.,fw*9.); in_=mix(tn*.5,in_*.3,det&&fw<.1?1.-bl:.45); } if(h2>.62||h2<.18){ float cu=.12+.34*h11(hh*61.), x=(f.x-wa.x)/(wb.x-wa.x), c0=max(smoothstep(cu+.02,cu-.02,x),smoothstep(cu+.02,cu-.02,1.-x)); in_=mix(in_,tn*(.10+.07*sin(x*95.)*smoothstep(.06,.02,fw))*(.5+.5*f.y/cs.y),c0); } in_*=.7+.45*gr; } else if(hh>.04&&hh<.085) in_=((det&&fw<.22)?room(f,cs,vt,.2,vec3(.2,.38,.9),4.):vec3(.05,.1,.24))*(.3+.4*vn(vec2(uTime*.7+hh*900.,3.))); // 窗簾與玻璃髒污；關了燈的房間偶爾有電視光，緩慢變化
     float k=win*(1.-fr)*(1.-mull); s.alb=mix(wall*(.45+1.05*gr),vec3(.012),k); s.alb=mix(s.alb,vec3(.03),max(fr,mull));
     float und=(1.-aa(wa.y,f.y,fw+.5))*wx; s.alb*=1.-.35*und*gr; s.rough=mix(.68-.1*gr,.05,k); s.metal=k; s.alb+=vec3(.19,.215,.24)*k; s.emi+=in_*k*1.15; if(rv>.5){ s.alb=wall*(.5+.7*gr); s.emi+=tn*lit*.05*(1.-k); }
     if(slab>.5) s.alb=wall*(.75+.6*gr)*(sd.y>0.?1.25:1.); if(acv>.5){ float gd=length(aq-vec2(.14,0.)), gl=band(fract(aq.y*16.),.2,.7,fw*16.), fc=step(abs(sd.x)+abs(sd.y),.5); s.alb=vec3(.2,.2,.19)*(.55+.7*gr)*mix(1.,.12+.5*gl*smoothstep(.05,.02,fw),fc*(1.-aa(.21,gd,fw))); s.rough=.5; }
@@ -144,7 +144,7 @@ Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col
     float mu=max(rv,max(1.-band(f.x,.05,cs.x-.05,fw),1.-band(f.y,.08,cs.y,fw))), sp=1.-aa(.75,f.y,fw);
     float lit=max(step(.7,fl*.45+oc*.65),step(.94,fl)); /* 偶爾整層亮著 */ vec3 tn=fl>.55?vec3(.7,.86,1.):vec3(1.,.72,.42); if(oc>.965) tn=vec3(1.,.1,.25);
     vec3 in_=vec3(0.); if(lit>.5){ vec2 rc=vec2(cs.x*4.,cs.y); vec2 rf=vec2((id.x-floor(id.x/4.)*4.)*cs.x+f.x,f.y); in_=(det&&fw<.25)?room(rf,rc,vt,oc,tn,6.)*(.6+.5*hh):tn*(.10+.42*f.y/cs.y)*(.55+.7*hh); }
-    s.alb=mix(col*.8,vec3(.03),mu); s.rough=mix(.035,.3,mu); s.metal=mix(.72,.6,mu); s.alb=mix(s.alb+vec3(.27,.30,.33),s.alb,mu); s.emi=in_*(1.-mu)*(1.-.85*sp)*.8;
+    s.alb=mix(col*.8,vec3(.03),mu); s.rough=mix(.035,.3,mu); s.metal=mix(.72,.6,mu); s.alb=mix(s.alb+vec3(.27,.30,.33),s.alb,mu); s.emi=in_*(1.-mu)*(1.-.85*sp)*mix(.16,.85,pow(h11(oc*71.+fl*13.),2.));
     vec2 tl=(h22(id+faceSd)-.5)*.022; nt+=tl*(1.-mu);
   }
   else if(mat==3){ // 工業金屬板
@@ -269,7 +269,7 @@ Surf surfCar(int mat, vec3 col, vec3 n, vec3 pl, float brake, float own, float f
     else { float w=.5+.5*sin(uTime*9.4248+(mat==30?0.:PI)); w=smoothstep(.25,.85,w); vec3 c=mat==30?vec3(1.,.02,.03):vec3(.03,.16,1.); q.emi=c*mix(.35,1.5+15.*w,siren); } // 紅藍 1.5Hz 平滑交替
     return q; }
   Surf s; s.n=n; s.alb=col; s.rough=.5; s.metal=0.; s.emi=vec3(0.);
-  if(mat==20){ s.rough=.05; s.metal=.3; if(mod(floor(own+.5),2.)>.5) livery(s,pl); } else if(mat==21){ s.alb=vec3(.27,.30,.33); s.rough=.012; s.metal=1.; /* 鍍膜玻璃：正面也看得到約三成的倒影，斜看更亮 */ } else if(mat==22){ s.alb=vec3(.014); s.rough=.32; }
+  if(mat==20){ s.rough=.045; s.metal=.58; s.alb*=1.2; if(mod(floor(own+.5),2.)>.5) livery(s,pl); } else if(mat==21){ s.alb=vec3(.27,.30,.33); s.rough=.012; s.metal=1.; /* 鍍膜玻璃：正面也看得到約三成的倒影，斜看更亮 */ } else if(mat==22){ s.alb=vec3(.014); s.rough=.32; }
   else if(mat==23){ s.alb=vec3(.012); s.rough=.75; } else if(mat==24){ s.alb=vec3(.02); s.emi=vec3(.75,.92,1.)*11.; } else if(mat==25){ s.alb=vec3(.02,0.,0.); s.emi=vec3(1.,.012,.03)*(4.+12.*brake); }
   else if(mat==26){ s.alb=vec3(.42,.43,.46); s.rough=.16; s.metal=1.; } else if(mat==27){ s.alb=vec3(.01); s.emi=(mod(floor(own+.5),2.)>.5?max(uLivA.rgb,vec3(.015)):col)*7.; } else if(mat==28){ s.alb=vec3(.01); s.emi=mix(vec3(1.,.6,.3),vec3(.6,.85,1.),step(.5,fract(pl.z*.2)))*1.4; } else if(mat==29){ s.alb=vec3(.02); s.emi=vec3(.1,.55,1.)*9.; }
   return s; }
@@ -283,7 +283,7 @@ vec3 sky(vec3 d){
 
 export const TRACE = /* glsl */ `
 precision highp usampler2D;
-uniform usampler2D tNodes,tMNodes,tGrid; uniform vec4 uGrid; uniform sampler2D tPrims,tMTris,tInst,tSky; uniform vec3 uBO,uBI; uniform vec4 uTyQ[32]; uniform vec4 uCarS[24]; uniform int uNodes; uniform int uRtN; uniform vec4 uType[16]; uniform vec4 uKoi[12];
+uniform usampler2D tNodes,tMNodes,tGrid; uniform vec4 uGrid; uniform sampler2D tPrims,tMTris,tInst,tSky; uniform vec3 uBO,uBI; uniform vec4 uTyQ[32]; uniform vec4 uCarS[24]; uniform int uNodes; uniform int uRtN; uniform vec4 uType[16]; uniform vec4 uKoi[24],uKoiL[8]; uniform int uKoiN;
 vec4 fx(sampler2D t,int i){ return texelFetch(t,ivec2(i&2047,i>>11),0); }
 uvec4 fu(usampler2D t,int i){ return texelFetch(t,ivec2(i&2047,i>>11),0); }
 // 預烤的天空（每幾幀更新）：只給模糊的環境項與漫反射光線用，鏡面反射直接看到的天空仍逐像素計算
@@ -319,7 +319,7 @@ bool traceCars(vec3 ro, vec3 rd, inout Hit h, bool any, int skip){
       if(leaf){ int id=int(u.w&0x7fffffffu); vec4 v0=fx(tMTris,id*3); vec3 e1=fx(tMTris,id*3+1).xyz,e2=fx(tMTris,id*3+2).xyz; vec3 p=cross(d,e2); float det=dot(e1,p); if(abs(det)>1e-9){ float f=1./det; vec3 tv=o-v0.xyz; float uu=dot(tv,p)*f; vec3 qv=cross(tv,e1); float vv=dot(d,qv)*f, t=dot(e2,qv)*f; if(uu>=0.&&vv>=0.&&uu+vv<=1.&&t>t0m&&t<h.t&&(off<2||v0.w<99.5||((off>>(int(v0.w+.5)/100))&1)==0)){ if(any) return true; h.t=t; h.inst=k; h.tri=id; h.prim=-1; vec3 n=normalize(cross(e1,e2)); if(dot(n,d)>0.) n=-n; h.pl=o+d*t; h.n=vec3(dot(m0.xyz,n),dot(m1.xyz,n),dot(m2.xyz,n)); got=true; } } } i++; } }
   return got; }
 
-vec3 koiGlow(vec3 ro, vec3 rd, float tm){ vec3 c=vec3(0.); for(int i=0;i<12;i++){ vec3 o=ro-uKoi[i].xyz; float r=uKoi[i].w, b=dot(o,rd), q=r*r-(dot(o,o)-b*b); if(q>0.&&-b>0.&&-b<tm) c+=(i<6?vec3(.05,.75,1.):vec3(1.,.12,.4))*q/(r*r); } return c*1.6; }
+vec3 koiGlow(vec3 ro, vec3 rd, float tm){ vec3 c=vec3(0.); for(int i=0;i<uKoiN;i++){ vec3 o=ro-uKoi[i].xyz; float r=uKoi[i].w, b=dot(o,rd), q=r*r-(dot(o,o)-b*b); if(q>0.&&-b>0.&&-b<tm){ int g=i/6, j=i-g*6; vec4 kb=uKoiL[g*2+1]; float f=kb.w>.5?step(2.5,float(j)):float(j)*.2; c+=mix(uKoiL[g*2].rgb,kb.rgb,f)*q/(r*r)*(kb.w>.5?1.:.62+.38*sin((o.y-rd.y*b)*2.4))*exp(b*.0022); } } return c*2.4; }
 
 // 對光線命中點著色。allEmi=false 時忽略已列入光源表的發光體（避免與直接光重複計算）
 vec3 shade(vec3 ro, vec3 rd, Hit h, bool a, bool b, bool ground, bool allEmi, bool det, float cone, out float dist){

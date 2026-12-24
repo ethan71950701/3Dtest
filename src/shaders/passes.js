@@ -62,7 +62,7 @@ Surf gunS(int m,vec3 n){ Surf s; s.n=n; s.emi=vec3(0.); s.metal=0.; vec3 c=vCol.
   k+=c1*(al*(1.-.6*s.metal)*(.35+max(dot(N,L1),0.))+f*pow(max(dot(N,normalize(L1+V)),0.),gl)*gl*.09); k+=c2*(al*.5*max(dot(N,L2),0.)+f*pow(max(dot(N,normalize(L2+V)),0.),gl*.5)*gl*.07+mt*fr*.05); k+=c3*(al*.5*max(dot(N,L3),0.)+f*pow(max(dot(N,normalize(L3+V)),0.),gl*.5)*gl*.07+mt*fr*.05);
   if(m!=42&&m!=45&&m!=46) s.emi+=k*.75;
   return s; }
-void main(){ vec3 n=normalize(vN); if(dot(n,uCam-vWp)<0.) n=-n; if(vMat>39.5){ Surf s=gunS(int(vMat+.5),n); put(s,s.n,1.); return; } if(vMat>35.5){ Surf s=cabin(int(vMat+.5),n); put(s,s.n,1.); return; } if(vDm>.02){ vec3 f=normalize(cross(dFdx(vWp),dFdy(vWp))); if(dot(f,n)<0.) f=-f; n=normalize(mix(n,f,min(vDm*1.5,.85))); } int m=int(vMat+.5); Surf s=surfCar(m,vCol.rgb,n,vPl,vEx.x,vEx.y,length(fwidth(vPl))); if(vEx.y>1.5||vDm>0.) wear(s,m,vPl,vEx,vDm); if(m==20||m==21){ vec2 g=vPl.xz*46.+vec2(0.,vPl.y*31.); vec2 q=fract(g)-.5; float d=uRain*step(.86,h21(floor(g)))*smoothstep(.42,.1,length(q)); s.n=normalize(n+vec3(q.x,0.,q.y)*d*.5*smoothstep(9.,3.,length(vWp-uCam))); } put(s,s.n,1.+float(int(vEx.y+.5)&1)); }`;
+void main(){ vec3 n=normalize(vN); if(dot(n,uCam-vWp)<0.) n=-n; if(vMat>39.5){ Surf s=gunS(int(vMat+.5),n); put(s,s.n,1.); return; } if(vMat>35.5){ Surf s=cabin(int(vMat+.5),n); put(s,s.n,1.); return; } if(vDm>.02){ vec3 f=normalize(cross(dFdx(vWp),dFdy(vWp))); if(dot(f,n)<0.) f=-f; n=normalize(mix(n,f,min(vDm*1.5,.85))); } int m=int(vMat+.5); Surf s=surfCar(m,vCol.rgb,n,vPl,vEx.x,vEx.y,length(fwidth(vPl))); if(vEx.y>1.5||vDm>0.) wear(s,m,vPl,vEx,vDm); if(m==20||m==21){ vec2 g=vPl.xz*46.+vec2(0.,vPl.y*31.); vec2 q=fract(g)-.5; float d=uRain*step(.86,h21(floor(g)))*smoothstep(.42,.1,length(q)); s.n=normalize(n+vec3(q.x,0.,q.y)*d*.5*smoothstep(9.,3.,length(vWp-uCam))); } if(m==20||m==21||m==22||m==26){ vec3 V=normalize(uCam-vWp); float k=pow(1.-max(dot(s.n,V),0.),3.2); vec3 e=volAt(vWp+s.n*5.+vec3(0.,1.,0.)); s.emi+=(e*2.4+vec3(.03,.055,.075))*k*(m==22?.35:1.); } /* 四周霓虹在車身邊緣勾出的輪廓光 */ put(s,s.n,1.+float(int(vEx.y+.5)&1)); }`;
 
 // ---------- 一般網格：電纜 ----------
 export const MESH_VERT = /* glsl */ `
@@ -234,11 +234,27 @@ void main(){ ivec2 px=ivec2(gl_FragCoord.xy); float z=texelFetch(gDepth,px,0).r;
   o=vec4(max(c*tr+sc,0.),1.); if(any(isnan(o))) o=vec4(0.,0.,0.,1.); }`;
 
 // ---------- 半透明：全息錦鯉 / 蒸氣 / 雨 ----------
-export const KOI_VERT = /* glsl */ `precision highp float; in vec3 position; in vec3 normal; in float part; uniform mat4 uVPj; uniform float uTime; uniform vec4 uKoiA; uniform vec3 uKoiC; out vec3 vN,vW; out float vS; out float vP;
-void main(){ float s=position.z; float sg=sign(uKoiA.x); float an=uTime*uKoiA.x+uKoiA.y+s/uKoiA.z*sg; float R=uKoiA.z+sin(uTime*2.+s*.55)*1.1*smoothstep(4.,-7.,s); vec3 c=uKoiC+vec3(cos(an)*R,uKoiA.w+sin(an*2.)*2.5,sin(an)*R); vec3 r=vec3(cos(an),0.,sin(an)); vec3 w=c+r*position.x+vec3(0.,1.,0.)*position.y; vec3 f=vec3(-sin(an),0.,cos(an))*sg; vN=r*normal.x+vec3(0.,1.,0.)*normal.y+f*normal.z; vW=w; vS=s; vP=part; gl_Position=uVPj*vec4(w,1.); }`;
-export const KOI_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec3 vN,vW; in float vS,vP; out vec4 o; uniform sampler2D gDepth; uniform vec3 uCam,uCol; uniform float uTime;
+export const KOI_VERT = /* glsl */ `precision highp float; in vec3 position; in vec3 normal; in float part; uniform mat4 uVPj; uniform float uTime; uniform vec4 uKoiA; uniform vec4 uKoiC; out vec3 vN,vW,vK; out float vS; out float vP;
+void main(){ float s=position.z; float sg=sign(uKoiA.x); float an=uTime*uKoiA.x+uKoiA.y+s/uKoiA.z*sg; float R=uKoiA.z+sin(uTime*2.+s*.55)*1.1*smoothstep(4.,-7.,s); vec3 c=vec3(cos(an)*R,uKoiA.w+sin(an*2.)*2.5,sin(an)*R); vec3 r=vec3(cos(an),0.,sin(an)); vec3 w=c+r*position.x+vec3(0.,1.,0.)*position.y; vec3 f=vec3(-sin(an),0.,cos(an))*sg; vN=r*normal.x+vec3(0.,1.,0.)*normal.y+f*normal.z; vK=w; w=uKoiC.xyz+w*uKoiC.w; vW=w; vS=s; vP=part; gl_Position=uVPj*vec4(w,1.); }`;
+export const KOI_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec3 vN,vW,vK; in float vS,vP; out vec4 o; uniform sampler2D gDepth; uniform vec3 uCam,uCol; uniform float uTime;
 float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); } float vn(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
-void main(){ if(gl_FragCoord.z>texelFetch(gDepth,ivec2(gl_FragCoord.xy),0).r) discard; vec3 v=normalize(uCam-vW); float fr=pow(1.-abs(dot(normalize(vN),v)),1.6); float sl=.55+.45*sin(vW.y*14.-uTime*7.); float sp=smoothstep(.52,.6,vn(vec2(vS*.55,vN.y*1.4+vN.x*.4)+4.)); vec2 sc=vec2(vS*1.9,atan(vN.y,vN.x)*4.); sc.x+=mod(floor(sc.y),2.)*.5; float scale=smoothstep(.32,.5,length(fract(sc)-.5)); vec3 c=mix(uCol,vec3(1.,.92,.85),sp*.75); float gl=.65+.35*step(.03,h(vec2(floor(vW.y*3.),floor(uTime*5.)))); float a=(.10+fr*.95+scale*.16*(1.-vP)+sp*.12)*sl*gl; if(vP>.5) a*=.7+.5*sin(vS*9.); o=vec4(c*a*2.6,1.); }`;
+void main(){ if(gl_FragCoord.z>texelFetch(gDepth,ivec2(gl_FragCoord.xy),0).r) discard; vec3 v=normalize(uCam-vW); float fr=pow(1.-abs(dot(normalize(vN),v)),1.6); float sl=.55+.45*sin(vK.y*14.-uTime*7.)*smoothstep(.45,.12,fwidth(vK.y)*2.2); float sp=smoothstep(.52,.6,vn(vec2(vS*.55,vN.y*1.4+vN.x*.4)+4.)); vec2 sc=vec2(vS*1.9,atan(vN.y,vN.x)*4.); sc.x+=mod(floor(sc.y),2.)*.5; float scale=smoothstep(.32,.5,length(fract(sc)-.5)); vec3 c=mix(uCol,vec3(1.,.92,.85),sp*.75); float gl=.65+.35*step(.03,h(vec2(floor(vK.y*3.),floor(uTime*5.)))); float a=(.05+fr*1.05+scale*.16*(1.-vP)+sp*.12)*sl*gl; if(vP>.5) a*=.7+.5*sin(vS*9.); o=vec4(c*a*2.3*exp(-max(length(uCam-vW)-60.,0.)*.0022),1.); }`;
+
+// 全息舞者。part：0 身體、1 彩帶、2 光束、3 環繞字幕
+export const HOLO_VERT = /* glsl */ `precision highp float; in vec3 position; in vec3 normal; in float part; uniform mat4 uVPj; uniform float uTime,uHs; uniform vec4 uHo; out vec3 vN,vW,vL; out float vP;
+float h1(float p){ p=fract(p*.1031); p*=p+33.33; p*=p+p; return fract(p); }
+void main(){ vec3 q=position,n=normal; float t=uTime+uHs*9.; vP=part; vL=q; if(part>2.5){ float a=t*.22,c=cos(a),s=sin(a); q.xz=mat2(c,s,-s,c)*q.xz; q.y+=.012*sin(t*.8); vL=vec3(normal.xy,0.); n=normalize(vec3(q.x,0.,q.z)); }
+  else if(part<1.5){ float y=q.y; if(part>.5) q+=n*.035*sin(t*1.7+y*9.)+vec3(0.,.03*sin(t*1.3+q.x*6.),0.); float a=t*.16+.2*sin(t*.9)*(y-.95); q.x+=.045*sin(t*.9+.6)*(y-.95)*(y-.95); q.y+=.018*sin(t*1.1); float arm=smoothstep(.16,.6,abs(q.x))*step(1.1,y); q.y+=arm*.07*sin(t*1.1+sign(q.x)); float c=cos(a),s=sin(a); q.xz=mat2(c,-s,s,c)*q.xz; n.xz=mat2(c,-s,s,c)*n.xz; float k=floor(y*22.),g=floor(t*9.); q.x+=(h1(k+g*17.)-.5)*.16*step(.965,h1(k*3.1+floor(t*1.3)*7.))*step(.55,h1(floor(t*.5)+uHs*5.)); }
+  vN=n; vW=uHo.xyz+q*uHo.w; gl_Position=uVPj*vec4(vW,1.); }`;
+export const HOLO_FRAG = DEFS + /* glsl */ `precision highp float; precision highp sampler2D; in vec3 vN,vW,vL; in float vP; out vec4 o; uniform sampler2D gDepth,tAtlas; uniform vec4 uTiles[44]; uniform vec3 uCam,uCa,uCb; uniform float uTime,uHs; uniform int uTi;
+void main(){ if(gl_FragCoord.z>texelFetch(gDepth,ivec2(gl_FragCoord.xy),0).r) discard; vec3 V=normalize(uCam-vW),n=normalize(vN); float nv=dot(n,V),d=length(uCam-vW),fade=exp(-max(d-70.,0.)*.0021); vec3 c; float a;
+  if(vP>2.5){ vec2 f=vec2(fract(vL.x),1.-vL.y); vec4 r=uTiles[uTi]; vec3 t=textureLod(tAtlas,vec2(mix(r.x,r.z,f.x),mix(r.y,r.w,f.y)),clamp(log2(fwidth(vL.x)*512.),0.,4.)).rgb; a=(nv<0.?.9:.16)*(gl_FrontFacing?1.:1.); a=nv>0.?1.:.14; float edge=smoothstep(.06,.0,min(vL.y,1.-vL.y)); o=vec4((t*t*2.2+mix(uCb,vec3(1.),.2)*edge*1.2)*a*fade,1.); return; }
+  if(vP>1.5){ float v=n.y; a=pow(clamp(v,0.,1.),1.6)*.34*pow(abs(dot(normalize(vec3(vN.x,0.,vN.z)),normalize(vec3(V.x,.001,V.z)))),1.5); o=vec4(uCb*a*fade,1.); return; }
+  if(vP<.5&&nv<-.05) discard; nv=abs(nv); float fr=pow(1.-nv,2.2), w=fwidth(vL.y), ln=.5+.5*sin(vL.y*330.-uTime*5.), sl=mix(.62,ln,.75*smoothstep(.012,.004,w)); // 遠看時掃描線併成平均亮度，不會閃
+  c=mix(uCa,uCb,smoothstep(.45,1.55,vL.y+.12*sin(uTime*.7))); if(vP>.5){ a=.32+.5*fr; c=mix(uCb,vec3(1.),.12); }
+  else { float ct=abs(fract(vL.y*18.)-.5), cl=smoothstep(.07+w*18.,.0,ct)*smoothstep(.05,.015,w); a=.13+1.25*fr+.22*cl; float sw=fract(uTime*.13+uHs); a+=.9*exp(-abs(vL.y-sw*2.6+.3)*34.); // 往上掃的亮線
+    float vis=smoothstep(.013,.006,abs(vL.y-1.652))*step(.045,vL.z)*step(abs(vL.x-.01),.07); a+=vis*2.4; c=mix(c,vec3(1.),clamp(fr*fr*.45+vis*.5,0.,.8)); } // 面部只有一道護目鏡光條
+  o=vec4(c*a*sl*4.2*fade,1.); }`;
 
 export const STEAM_VERT = DEFS + /* glsl */ `precision highp float; precision highp sampler3D; in vec3 position; in vec4 iS; in float iR; uniform mat4 uVPj; uniform vec3 uCam; uniform float uTime; uniform sampler3D tVol; out vec2 vU; out float vA; out vec3 vL; out float vR;
 void main(){ float t=fract(uTime*(.10+iR*.05)+iR*7.); vec3 c=iS.xyz+vec3(sin(iR*40.+t*3.)*.5*t*iS.w,t*iS.w*4.2,cos(iR*31.+t*2.)*.4*t*iS.w); float sz=iS.w*(.35+t*1.5); vec3 f=normalize(uCam-c),r=normalize(cross(vec3(0.,1.,0.),f)),u=cross(f,r); float d=length(uCam-c); vU=position.xy; vA=smoothstep(0.,.15,t)*(1.-t)*(1.-t)*smoothstep(1.,4.,d)*smoothstep(160.,90.,d); vR=iR; vec3 q=vec3(c.x/VSIZE+.5,sqrt(clamp(c.y+1.,0.,239.)/240.),c.z/VSIZE+.5); vL=textureLod(tVol,q,0.).rgb; gl_Position=uVPj*vec4(c+(r*position.x+u*position.y)*sz,1.); if(vA<.002) gl_Position=vec4(2.,2.,2.,1.); }`;
@@ -249,6 +265,25 @@ void main(){ float d=L(texelFetch(gDepth,ivec2(gl_FragCoord.xy),0).r)-L(gl_FragC
 export const RAIN_VERT = DEFS + /* glsl */ `precision highp float; precision highp sampler3D; in vec3 position; in vec4 iS; uniform mat4 uVP; uniform vec3 uCam,uCamV; uniform float uTime; uniform sampler3D tVol; out vec2 vU; out vec3 vL; out float vA;
 void main(){ vec3 B=vec3(44.,26.,44.); vec3 vel=vec3(1.6,-21.-iS.w*7.,.8); vec3 b=iS.xyz*B+vel*uTime; vec3 c=uCam+mod(b-uCam,B)-B*.5; vec3 rel=vel-uCamV; vec3 ax=normalize(rel); float len=clamp(length(rel)*.016,.25,1.3); vec3 f=normalize(uCam-c),r=normalize(cross(ax,f)); float d=length(c-uCam); vec3 p=c+ax*position.y*len+r*position.x*(.0035+d*.00055); vU=position.xy; vA=smoothstep(1.,3.5,d)*smoothstep(24.,12.,d)*step(0.,c.y); vec3 q=vec3(c.x/VSIZE+.5,sqrt(clamp(c.y,0.,239.)/240.),c.z/VSIZE+.5); vL=textureLod(tVol,q,0.).rgb; gl_Position=uVP*vec4(p,1.); }`;
 export const RAIN_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vU; in vec3 vL; in float vA; out vec4 o; uniform sampler2D gDepth; uniform vec2 uGSize,uOut; void main(){ if(gl_FragCoord.z>texelFetch(gDepth,ivec2(gl_FragCoord.xy*uGSize/uOut),0).r) discard; float a=(1.-abs(vU.x))*(1.-vU.y*vU.y)*vA; o=vec4((vL*.55+vec3(.03,.035,.05))*a,1.); }`;
+
+// 暴雨打在地面的水花。每顆水花固定在世界座標，落點高度由深度緩衝讀回：路面、人行道、車頂、高架橋面都會有，牆面與水面以下不會
+// iS.w < .4 是攤平在地上的漣漪，其餘是立起來的水冠
+export const SPLASH_VERT = DEFS + /* glsl */ `precision highp float; precision highp sampler3D; precision highp sampler2D; in vec3 position; in vec4 iS; uniform mat4 uVP,uInvVP; uniform vec3 uCam; uniform float uTime,uRain,uGy; uniform sampler3D tVol; uniform sampler2D gDepth,g1; out vec2 vU; out vec3 vL; out float vA,vT,vR; flat out int vK;
+vec2 h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
+void main(){ gl_Position=vec4(2.,2.,2.,1.); vK=iS.w<.4?0:1; float life=vK==0?.42:.26, tt=uTime/life+iS.z*7., cy=floor(tt); vT=tt-cy; vR=iS.y; vU=position.xy; vA=0.; vL=vec3(0.);
+  float B=mix(16.,46.,iS.x*iS.x); vec2 h=h2(vec2(iS.x*913.+mod(cy,977.),iS.y*771.+iS.z*331.)); vec2 b=uCam.xz+mod(h*B-uCam.xz,B)-B*.5; // 落在鏡頭四周，近處較密
+  vec3 p=vec3(b.x,uGy,b.y); vec4 q=uVP*vec4(p,1.); if(q.w<.6) return; vec2 s=q.xy/q.w*.5+.5; if(s.x<0.||s.x>1.||s.y<0.||s.y>1.) return;
+  float z=textureLod(gDepth,s,0.).r; vec4 w=uInvVP*vec4(vec3(s,z)*2.-1.,1.); vec3 g=w.xyz/w.w; if(z>=1.||abs(g.y-uGy)>1.7||distance(g.xz,p.xz)>5.) return; vec2 e=textureLod(g1,s,0.).xy; vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.y=(1.-abs(e.x))*sign(e.y); if(n.y/length(vec3(n.xz,n.y))<.75) return;
+  float d=length(g-uCam); vA=smoothstep(.45,.95,uRain)*smoothstep(24.,9.,d)*smoothstep(.8,2.2,d); if(vA<.01) return; vL=textureLod(tVol,vec3(g.x/VSIZE+.5,sqrt(clamp(g.y+.6,0.,239.)/240.),g.z/VSIZE+.5),0.).rgb;
+  float sz=(.06+.075*h.y*h.y)*(1.+d*.05); if(vK==0){ sz*=1.7; g+=vec3(position.x*sz,.012,position.y*sz); } else { vec3 f=normalize(vec3(uCam.x-g.x,0.,uCam.z-g.z)); g+=vec3(f.z,0.,-f.x)*position.x*sz+vec3(0.,(position.y*.5+.5)*sz*1.5,0.); }
+  gl_Position=uVP*vec4(g,1.); gl_Position.z-=.0004*gl_Position.w; }`;
+export const SPLASH_FRAG = /* glsl */ `precision highp float; in vec2 vU; in vec3 vL; in float vA,vT,vR; flat in int vK; out vec4 o;
+void main(){ float a=0.; if(vK==0){ float r=length(vU), R=.15+.75*vT; a=smoothstep(.16,.0,abs(r-R))*(1.-vT)*.19; }
+  else { vec2 p=vec2(vU.x,(vU.y*.5+.5)); float up=4.*vT*(1.-vT); // 水冠：兩側弧形水壁＋中間水柱＋飛散水珠
+    float w=.2+.55*vT, x0=vU.x/w, rim=.42*up*(.55+.45*x0*x0), y=p.y; a=smoothstep(rim+.1,rim*.35,y)*smoothstep(1.25,.75,abs(x0))*(.22+.5*x0*x0)*smoothstep(0.,.05,y+.02)*(1.-vT)*1.1; // 半透明水冠，邊緣較亮
+    a+=exp(-dot(vec2(vU.x*3.2,p.y*5.),vec2(vU.x*3.2,p.y*5.)))*.55*(1.-vT)*(1.-vT); // 落點的水霧
+    for(int i=0;i<6;i++){ float k=float(i),s=fract(vR*(17.+k*9.)+k*.37),x=(s*2.-1.)*(.15+.8*vT),yy=(.3+.65*fract(s*7.3))*up; vec2 e=vec2(vU.x-x,(p.y-yy)*1.3); a+=exp(-dot(e,e)*(420.+500.*fract(s*3.7)))*.95; } a*=(1.-vT*vT)*smoothstep(0.,.22,p.y)*smoothstep(1.,.7,abs(vU.x)); }
+  a=min(a,1.2)*vA; o=vec4((vL*1.5+vec3(.085,.095,.12))*a,1.); }`;
 
 // ---------- TAA ----------
 export const TAA_FRAG = /* glsl */ `precision highp float; precision highp int; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tC,tH,g3,gDepth; uniform vec2 uGSize,uOut,uJit; uniform float uReset,uKern; uniform mat4 uInvVPn,uPVP;
@@ -294,7 +329,8 @@ void main(){ vec2 d=vUv-.5; float r2=dot(d,d); vec2 ca=d*r2*(.0012+.05*uHit),uv=
   vec3 c=vec3(texture(tC,uv-ca).r,texture(tC,uv).g,texture(tC,uv+ca).b);
   if(uView==0){ vec2 e=1./uOut; vec3 N1=texture(tC,vUv+vec2(e.x,0.)).rgb,N2=texture(tC,vUv-vec2(e.x,0.)).rgb,N3=texture(tC,vUv+vec2(0.,e.y)).rgb,N4=texture(tC,vUv-vec2(0.,e.y)).rgb; // 對比自適應銳化，結果夾在鄰域範圍內避免白邊
     vec3 lo=min(c,min(min(N1,N2),min(N3,N4))),hi=max(c,max(max(N1,N2),max(N3,N4))); c=clamp(c+(c-(N1+N2+N3+N4)*.25)*.85,lo*.8,hi*1.12);
-    vec3 b=texture(tB,vUv).rgb; c=mix(c,b,.06)+b*.05; c*=uExp*(1.-r2*.62); c=aces(c); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.12); c=mix(c,c*vec3(.95,1.,1.07),(1.-l)*.45); }
+    vec3 b=texture(tB,vUv).rgb; c=mix(c,b,.07)+b*.2+b*b/(b+1.)*.22; c*=uExp*(1.-r2*.7); c=aces(c); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.2); // 霓虹光暈
+    c*=mix(vec3(.80,1.01,1.13),vec3(1.05,1.,.95),smoothstep(.0,.42,l)); c=max(c-.0006,0.); c=sqrt(c); c=mix(c,c*c*(3.-2.*c),.2); c*=c; } // 暗部偏青、亮部偏暖，黑的更黑
   else if(uView==4||uView==3) c=c; else c=aces(c*uExp);
   { float ed=smoothstep(.08,.52,r2),k=ed*clamp(gl*.8+uHurt.y*(.5+.12*sin(uTime*5.5)),0.,.9); c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.5,.12,.17)+vec3(.09,0.,.008),k); c*=1.-.22*gl*step(.5,fract(gl_FragCoord.y*.25)); }
   c=pow(max(c,0.),vec3(1./2.2)); c+=(h(gl_FragCoord.xy+fract(uTime)*311.)-.5)*.022; o=vec4(c,1.); }`;
