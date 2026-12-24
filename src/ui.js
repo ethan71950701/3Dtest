@@ -11,7 +11,7 @@ const num = (v) => Math.round(v || 0).toLocaleString('en-US'), cash = (v) => '$'
 const clock = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(1).padStart(4, '0')}`; };
 const metres = (d) => (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m');
 const css = (c) => (Array.isArray(c) ? `rgb(${c.map((v) => Math.round(clamp(v, 0, 1) * 255)).join(',')})` : typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c || Y);
-const KEYS = [['W A S D', '駕駛（方向鍵亦可）'], ['空白鍵', '手煞車甩尾'], ['Shift', '氮氣加速'], ['E', '接受任務／互動'], ['Tab', '選單與地圖（或 Esc）'], ['G', '全螢幕'], ['C', '切換視角，拖曳環視'], ['F', '自動駕駛'], ['X', '回到路上'], ['N', '下一個電台'], ['M', '音樂開關'], ['B', '拍照模式'], ['P', '換塗裝'], ['R', '換天氣'], ['T', '光追開關'], ['V', '光追分層檢視'], ['Q', '光追品質'], ['H', '隱藏介面']];
+const KEYS = [['W A S D', '駕駛（方向鍵亦可）'], ['空白鍵', '手煞車甩尾'], ['Shift', '氮氣加速'], ['E', '接受任務／互動'], ['Tab', '選單與地圖'], ['G', '全螢幕'], ['C', '切換視角，拖曳環視'], ['F', '自動駕駛'], ['X', '回到路上'], ['N', '下一個電台'], ['M', '音樂開關'], ['B', '拍照模式'], ['P', '換塗裝'], ['R', '換天氣'], ['T', '光追開關'], ['V', '光追分層檢視'], ['Q', '光追品質'], ['H', '隱藏介面']];
 const PAD = [['左搖桿', '轉向'], ['RT／LT', '油門／煞車'], ['A', '手煞車'], ['X', '氮氣'], ['B', '接受任務／互動'], ['Y', '切換視角'], ['十字鍵上', '下一個電台'], ['Start', '選單，LB／RB 換頁']];
 const TOUCH = [['左下滑桿', '轉向'], ['右下按鈕', '油門、煞車、甩尾、氮氣'], ['右上按鈕', '全螢幕、選單'], ['拖曳畫面', '環視車輛'], ['任務提示', '點一下接受任務']];
 const PARTS = [['map', '小地圖'], ['speed', '時速'], ['mission', '任務列'], ['pop', '彈出提示']];
@@ -20,9 +20,10 @@ export class UI {
   /** h：main.js 的掛鉤 { touch, store, audio, opts, act(k), start(full), fullscreen(), release(), wake(), free(cam|null), capture(cb), time() } */
   constructor(h) {
     this.h = h; this.game = this.E = this.pl = this.tr = this.wp = this.view = this.cash = null; this.mode = 'intro'; this.tab = 'map'; this.t = this.fps = 0; this.pad = {}; this.txt = new Map(); this.perf = h.store.get('nh-perf') === '1';
-    const load = (k, d) => { try { return { ...d, ...JSON.parse(h.store.get(k) || '{}') }; } catch { return d; } }; this.vol = load('nh-vol', { master: 1, music: 1, sfx: 1 }); this.parts = load('nh-hud', { map: 1, speed: 1, mission: 1, pop: 1 }); this.applyParts();
+    const load = (k, d) => { try { return { ...d, ...JSON.parse(h.store.get(k) || '{}') }; } catch { return d; } }; this.wait = null; this.dl = null; try { Promise.resolve(window.claude?.use?.('downloads')).then((d) => { this.dl = d || null; }, () => {}); } catch { /* 一般網頁沒有這項能力 */ }
+    this.vol = load('nh-vol', { master: 0.8, music: 0.8, sfx: 0.8, ...h.audio?.vol }); this.parts = load('nh-hud', { map: 1, speed: 1, mission: 1, pop: 1 }); this.applyParts();
     $('go').onclick = () => h.start(false); $('gofs').onclick = () => h.start(true); $('fs').onclick = () => { h.fullscreen(); $('fs').blur(); }; $('gear2').onclick = () => this.openMenu(); $('near').onclick = () => { $('near').blur(); this.game?.interact(); }; $('card').onclick = () => this.hideCard();
-    $('perf').hidden = !this.perf; this.buildMenu(); this.buildPhoto(); this.skyline(); addEventListener('resize', () => { if (this.frozen) h.wake(); if (this.mode === 'menu' && this.tab === 'map') this.drawBig(); });
+    $('perf').hidden = !this.perf; this.buildMenu(); this.buildPhoto(); this.buildMusic(); this.skyline(); addEventListener('resize', () => { if (this.frozen) h.wake(); if (this.mode === 'menu' && this.tab === 'map') this.drawBig(); });
   }
 
   // ---------- 開場 ----------
@@ -37,7 +38,7 @@ export class UI {
     this.E = E; this.pl = pl; this.tr = tr; this.base = this.drawBase(); this.applyVol();
     const q = this.h.opts.find((o) => o.k === 'q'); $('qual').insertAdjacentHTML('beforeend', q.list().map((n, i) => `<label class="k"><input type="radio" name="q" value="${i}" ${i === q.get() ? 'checked' : ''}>${n}</label>`).join('')); $('qual').addEventListener('change', (e) => q.set(+e.target.value));
     $('keys').innerHTML = KEYS.slice(0, 6).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
-    if (game) this.bind(game); $('load').hidden = true; $('menu').hidden = false; $('sky').classList.add('off'); if (!this.h.touch) $('go').focus({ preventScroll: true });
+    if (game) this.bind(game); $('load').hidden = true; $('menu').hidden = false; $('sky').classList.add('off');
   }
   bind(game) { this.game = game; game.onEvent = (t, d) => this.event(t, d); const s = game.state; this.cash = s.money; if (s.rep > 0 || s.money > 0) { $('save').hidden = false; $('save').textContent = `上次進度　${cash(s.money)}　聲望等級 ${s.level ?? 1}`; } }
   start() { this.mode = 'drive'; $('intro').classList.add('off'); setTimeout(() => { $('intro').hidden = true; $('sky').remove(); }, 500); $('hud').hidden = $('tools').hidden = false; $('touch').hidden = !this.h.touch; document.activeElement?.blur(); }
@@ -93,7 +94,7 @@ export class UI {
     return (this._c = { cs, lab: Object.entries(lab).map(([d, l]) => ({ n: DISTRICT_NAME[d] || [d, ''], x: l[0] / l[2], z: l[1] / l[2] })) }); }
   world(g, px, box) { // 以公尺座標畫底圖：道路留黑，建築是細紅框；px = 一個像素幾公尺，box = 可視範圍
     const H = HALF(), see = (a, b, c, d) => !box || (c > box[0] && a < box[2] && d > box[1] && b < box[3]); g.fillStyle = BG; g.fillRect(-H, -H, H * 2, H * 2); g.fillStyle = 'rgba(255,90,110,.055)'; for (const c of this.cells().cs) if (see(...c)) g.fillRect(c[0], c[1], c[2] - c[0], c[3] - c[1]);
-    g.beginPath(); for (const s of this.E.city.solids) if (s.hx >= 1 && see(s.x - s.hx, s.z - s.hz, s.x + s.hx, s.z + s.hz)) g.rect(s.x - s.hx, s.z - s.hz, s.hx * 2, s.hz * 2); g.fillStyle = 'rgba(255,70,95,.12)'; g.fill(); g.strokeStyle = 'rgba(255,92,114,.72)'; g.lineWidth = px; g.stroke();
+    g.beginPath(); for (const s of this.E.city.solids) if (s.hx >= 1 && see(s.x - s.hx, s.z - s.hz, s.x + s.hx, s.z + s.hz)) g.rect(s.x - s.hx, s.z - s.hz, s.hx * 2, s.hz * 2); g.fillStyle = 'rgba(255,70,95,.08)'; g.fill(); g.strokeStyle = 'rgba(255,92,114,.72)'; g.lineWidth = px; g.stroke();
     if (RAIL_Z != null) { g.strokeStyle = 'rgba(241,239,240,.5)'; g.lineWidth = Math.max(1.5, px * 1.5); g.setLineDash([10, 7]); g.beginPath(); g.moveTo(-H, RAIL_Z); g.lineTo(H, RAIL_Z); g.stroke(); g.setLineDash([]); } }
   drawBase() { const H = HALF(), S = Math.min(2400, H * 3), c = document.createElement('canvas'), k = S / (H * 2); c.width = c.height = S; const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, S / 2, S / 2); this.world(g, 1.5 / k); return c; }
   target() { return this.game ? this.game.state.target : this.wp; }
@@ -117,20 +118,20 @@ export class UI {
 
   // ---------- 暫停選單 ----------
   buildMenu() {
-    this.tabs = { map: '地圖', jobs: '任務', shop: '改裝', set: '設定', help: '操作' }; $('pm').innerHTML = '<header><nav role="tablist" aria-label="選單分頁"></nav><button id="pmx" class="k pri">繼續駕駛</button></header><div id="pmt"></div><div id="pmb"></div><footer><span id="pmh"></span><span id="pmp"></span></footer>'; $('pmx').onclick = () => this.closeMenu(); this.nav = $('pm').querySelector('nav');
+    this.tabs = { map: '地圖', jobs: '任務', shop: '改裝', radio: '電台', set: '設定', help: '操作' }; $('pm').innerHTML = '<header><nav role="tablist" aria-label="選單分頁"></nav><button id="pmx" class="k pri">繼續駕駛</button></header><div id="pmt"></div><div id="pmb"></div><footer><span id="pmh"></span><span id="pmp"></span><claude-share></claude-share></footer>'; $('pmx').onclick = () => this.closeMenu(); this.nav = $('pm').querySelector('nav');
     this.nav.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) this.setTab(b.dataset.t); }); $('pmb').addEventListener('click', (e) => this.click(e));
     $('pmb').addEventListener('input', (e) => { const v = e.target.dataset.vol; if (!v) return; this.vol[v] = +e.target.value; e.target.style.setProperty('--v', this.vol[v] * 100 + '%'); e.target.nextElementSibling.textContent = Math.round(this.vol[v] * 100); this.applyVol(); this.h.store.set('nh-vol', JSON.stringify(this.vol)); });
   }
   applyVol() { const a = this.h.audio; if (a?.setVolume) for (const k in this.vol) a.setVolume(k, this.vol[k]); }
-  tabList() { return Object.keys(this.tabs).filter((t) => this.game || (t !== 'jobs' && t !== 'shop')); }
+  tabList() { return Object.keys(this.tabs).filter((t) => (t === 'radio' ? !!this.h.audio?.stations?.length : this.game || (t !== 'jobs' && t !== 'shop'))); }
   openMenu(tab = this.tab) { if (this.mode !== 'drive') return; this.h.release(); this.h.wake(); this.mode = 'menu'; this.view = null; this.cross = false; $('pm').hidden = false; document.body.classList.add('paused'); this.setTab(this.tabList().includes(tab) ? tab : 'map'); }
   closeMenu() { if (this.mode !== 'menu') return; this.mode = 'drive'; $('pm').hidden = true; document.body.classList.remove('paused'); document.activeElement?.blur(); }
   setTab(t) { this.tab = t; const L = this.tabList(); this.nav.innerHTML = (this.h.touch ? '' : '<kbd>Q</kbd>') + L.map((k) => `<button role="tab" data-t="${k}" aria-selected="${k === t}">${this.tabs[k]}</button>`).join('') + (this.h.touch ? '' : '<kbd>E</kbd>'); this.renderTab(true); this.nav.querySelector('[aria-selected=true]').focus({ preventScroll: true }); }
   renderTab(fresh) {
     const b = $('pmb'), s = this.game?.state, all = () => [...b.querySelectorAll('button,input')], keep = !fresh ? all().indexOf(document.activeElement) : -1, top = b.querySelector('.scroll')?.scrollTop || 0, t = this.tab, D = DISTRICT_NAME[districtOf(this.pl.x, this.pl.z)] || ['', ''];
-    $('pmt').innerHTML = `<small>${pad(this.tabList().indexOf(t) + 1)}</small><h2>${this.tabs[t]}</h2><i></i>${s ? `<b>${cash(s.money)}</b><span>聲望等級 ${s.level ?? 1}</span>` : ''}`; b.className = 'p-' + t; b.innerHTML = { map: () => this.tMap(), jobs: () => this.tJobs(), shop: () => this.tShop(), set: () => this.tSet(), help: () => this.tHelp() }[t]();
+    $('pmt').innerHTML = `<small>${pad(this.tabList().indexOf(t) + 1)}</small><h2>${this.tabs[t]}</h2><i></i>${s ? `<b>${cash(s.money)}</b><span>聲望等級 ${s.level ?? 1}</span>` : ''}`; b.className = 'p-' + t; b.innerHTML = { map: () => this.tMap(), jobs: () => this.tJobs(), shop: () => this.tShop(), radio: () => this.tRadio(), set: () => this.tSet(), help: () => this.tHelp() }[t]();
     $('pmh').textContent = this.h.touch ? (t === 'map' ? '點地圖設定導航，雙指縮放' : '') : t === 'map' ? '點地圖設定導航　滾輪縮放　WASD 移動　Esc 繼續' : '方向鍵選擇　Enter 確定　Esc 繼續'; $('pmp').textContent = t === 'set' ? this.perfText('　') : `${D[0]} ${D[1]}　${this.pos()}　${this.clk()}`;
-    if (t === 'map') this.initBig(); const sc = b.querySelector('.scroll'); if (sc && !fresh) sc.scrollTop = top; if (keep >= 0) all()[keep]?.focus({ preventScroll: true });
+    if (t === 'map') this.initBig(); if (t === 'radio') this.fillTracks(); const sc = b.querySelector('.scroll'); if (sc && !fresh) sc.scrollTop = top; if (keep >= 0) all()[keep]?.focus({ preventScroll: true });
   }
   sorted() { const p = this.pl; return (this.game?.missions || []).map((m) => ({ ...m, d: Math.hypot(m.x - p.x, m.z - p.z) })).sort((a, b) => a.d - b.d); }
   best(m) { return m.best ? `最佳 ${m.type === 'drift' ? num(m.best) + ' 分' : clock(m.best)}` : ''; }
@@ -143,15 +144,16 @@ export class UI {
   tSet() {
     const key = (k) => (k && !this.h.touch ? `<kbd>${k.toUpperCase()}</kbd>` : ''), seg = (n, list, cur, attr, k) => `<div class="opt"><span>${n}${key(k)}</span><div class="seg" role="radiogroup" aria-label="${n}">${list.map((v, i) => `<button class="k" role="radio" aria-checked="${i === cur}" ${attr}="${i}">${esc(v)}</button>`).join('')}</div></div>`, a = this.h.audio, opt = (k) => { const o = this.h.opts.find((x) => x.k === k); return o ? seg(o.name, o.list(), o.get(), `data-o="${k}" data-i`, k) : ''; };
     const vol = a?.setVolume ? [['master', '主音量'], ['music', '音樂音量'], ['sfx', '音效音量']].map(([k, n]) => `<div class="opt"><span>${n}</span><div class="rng"><input type="range" min="0" max="1" step="0.05" value="${this.vol[k]}" data-vol="${k}" aria-label="${n}" style="--v:${this.vol[k] * 100}%"><output>${Math.round(this.vol[k] * 100)}</output></div></div>`).join('') : '';
-    return `<div class="scroll"><div class="acts"><button class="k" data-a="b">拍照模式${key('b')}</button><button class="k" data-a="g">全螢幕${key('g')}</button><button class="k" data-a="x">回到路上${key('x')}</button></div><div class="cols"><section><h3>畫面</h3>${opt('q')}${opt('t')}${opt('v')}${opt('r')}<h3>介面</h3>${seg('行車介面', ['隱藏', '顯示'], +!document.body.classList.contains('nohud'), 'data-hud', 'h')}<div class="opt"><span>顯示項目</span><div class="seg">${PARTS.map(([k, n]) => `<button class="k" role="switch" aria-checked="${!!this.parts[k]}" data-part="${k}">${n}</button>`).join('')}</div></div>${seg('效能資訊', ['關', '開'], +this.perf, 'data-perf')}</section><section><h3>駕駛</h3>${opt('c')}${opt('f')}${opt('p')}<h3>聲音</h3>${opt('m')}${a?.stations?.length ? seg('電台', a.stations.map((s) => s.name), a.station, 'data-st', 'n') : ''}${vol}</section></div></div>`; }
+    return `<div class="scroll"><div class="acts"><button class="k" data-a="b">拍照模式${key('b')}</button><button class="k" data-a="g">全螢幕${key('g')}</button><button class="k" data-a="x">回到路上${key('x')}</button></div><div class="cols"><section><h3>畫面</h3>${opt('q')}${opt('t')}${opt('v')}${opt('r')}<h3>介面</h3>${seg('行車介面', ['隱藏', '顯示'], +!document.body.classList.contains('nohud'), 'data-hud', 'h')}<div class="opt"><span>顯示項目</span><div class="seg">${PARTS.map(([k, n]) => `<button class="k" role="switch" aria-checked="${!!this.parts[k]}" data-part="${k}">${n}</button>`).join('')}</div></div>${seg('效能資訊', ['關', '開'], +this.perf, 'data-perf')}</section><section><h3>駕駛</h3>${opt('c')}${opt('f')}${opt('p')}<h3>聲音</h3>${opt('m')}${vol}</section></div></div>`; }
   tHelp() { const L = (t, r) => `<section><h3>${t}</h3><dl class="ks">${r.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></section>`; return `<div class="scroll"><div class="cols">${this.h.touch ? L('觸控', TOUCH) + L('手把', PAD) : L('鍵盤', KEYS) + L('手把', PAD)}</div></div>`; }
   click(e) {
-    const b = e.target.closest('button'); if (!b) return; const d = b.dataset, g = this.game; this.h.wake();
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset, g = this.game, A = this.h.audio; this.h.wake(); if (b.getAttribute('aria-disabled') !== 'true') A?.sfx?.('ui');
     if (d.go) { const m = g.missions.find((q) => String(q.id) === d.go); this.mark(m.x, m.z); this.toast('導航：' + m.name); if (this.tab === 'map') { this.view.x = m.x; this.view.z = m.z; this.renderTab(); } else this.closeMenu(); }
     else if (d.clear) { if (g) g.clearWaypoint(); else this.wp = null; this.renderTab(); } else if (d.abort) { g.abort(); this.closeMenu(); }
     else if (d.buy) { const i = g.shop.find((q) => String(q.id) === d.buy), full = i.level >= i.max, short = i.price - g.state.money, ok = !full && g.buy(i.id); this.cash = g.state.money; this.toast(ok ? '已安裝：' + i.name : full ? '已經滿級了' : `還差 ${cash(short)}`); this.renderTab(); }
     else if (d.o) { this.h.opts.find((q) => q.k === d.o).set(+d.i); this.renderTab(); } else if (d.perf) { this.perf = d.perf === '1'; $('perf').hidden = !this.perf; this.h.store.set('nh-perf', d.perf); this.renderTab(); } else if (d.hud) { this.hudHidden(d.hud === '0'); this.renderTab(); }
-    else if (d.part) { this.parts[d.part] = this.parts[d.part] ? 0 : 1; this.applyParts(); this.h.store.set('nh-hud', JSON.stringify(this.parts)); this.renderTab(); } else if (d.st) { this.h.audio.setStation(+d.st); this.renderTab(); }
+    else if (d.part) { this.parts[d.part] = this.parts[d.part] ? 0 : 1; this.applyParts(); this.h.store.set('nh-hud', JSON.stringify(this.parts)); this.renderTab(); } else if (d.st) { this.station(+d.st); this.renderTab(); }
+    else if (d.tr) { A.playTrack(+d.tr); this.renderTab(); } else if (d.rm) { A.removeTrack(+d.rm); this.renderTab(); } else if (d.nx) { A.nextTrack(+d.nx); this.renderTab(); } else if (d.m === 'pick') $('files').click(); else if (d.m === 'shuffle') { A.shuffle = !A.shuffle; this.renderTab(); } else if (d.m === 'clear') { A.clearTracks(); this.renderTab(); }
     else if (d.a === 'b') this.openPhoto(); else if (d.a === 'x') { this.closeMenu(); this.h.act('x'); } else if (d.a) this.h.act(d.a); else if (d.z) this.zoom(+d.z); else if (d.c) { this.view.x = this.pl.x; this.view.z = this.pl.z; this.drawBig(); }
   }
   mark(x, z) { const H = HALF(); x = clamp(x, -H, H); z = clamp(z, -H, H); if (this.game) this.game.setWaypoint(x, z); else this.wp = { x, z }; }
@@ -180,9 +182,32 @@ export class UI {
     if (this.cross) { g.strokeStyle = C; g.lineWidth = 1.5; g.beginPath(); g.moveTo(w / 2 - 14, h / 2); g.lineTo(w / 2 + 14, h / 2); g.moveTo(w / 2, h / 2 - 14); g.lineTo(w / 2, h / 2 + 14); g.stroke(); }
   }
 
+  // ---------- 電台與自己的音樂 ----------
+  buildMusic() {
+    const a = this.h.audio, f = $('files'); if (!a?.addFiles) return; f.onchange = () => { this.addFiles([...f.files]); f.value = ''; };
+    a.onTracks = () => { const n = a.now?.name; if (n && n !== this.playing) this.toast('正在播放：' + this.short(n), 2400); this.playing = n; if (this.mode === 'menu' && this.tab === 'radio') this.renderTab(); };
+    const has = (e) => [...(e.dataTransfer?.types || [])].includes('Files'); let off; addEventListener('dragover', (e) => { if (!has(e)) return; e.preventDefault(); $('drop').hidden = false; clearTimeout(off); off = setTimeout(() => { $('drop').hidden = true; }, 250); }); addEventListener('drop', (e) => { if (!has(e)) return; e.preventDefault(); $('drop').hidden = true; this.addFiles([...e.dataTransfer.files]); });
+  }
+  short(s, n = 36) { return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  async addFiles(list) {
+    if (!list.length) return; const a = this.h.audio, first = !a.tracks.length; this.toast('讀取音訊檔…', 20000); let r; try { r = await a.addFiles(list); } catch { r = { added: 0, failed: list.map((f) => f.name) }; } const bad = r.failed.length;
+    if (r.added && (first || this.wait)) { this.wait = null; a.playTrack(a.tracks.length - r.added); } this.playing = a.now?.name; this.toast(bad ? `${r.added ? `加入 ${r.added} 首；` : ''}無法播放：${r.failed.slice(0, 2).map((n) => this.short(n, 24)).join('、')}${bad > 2 ? ` 等 ${bad} 個檔案` : ''}` : `已加入 ${r.added} 首`, bad ? 4500 : 2200); if (this.mode === 'menu' && this.tab === 'radio') this.renderTab();
+  }
+  station(i) { const a = this.h.audio; if (a.stations[i].local && !a.tracks?.length) { this.wait = 1; $('files').click(); return; } a.setStation(i); }
+  /** N 鍵：沒有加入檔案時跳過「我的音樂」 */
+  nextStation() { const a = this.h.audio, n = a?.stations?.length; if (!n) return; let i = (a.station + 1) % n; if (a.stations[i].local && !a.tracks?.length) i = (i + 1) % n; a.setStation(i); this.toast('電台：' + a.stations[i].name); }
+  tRadio() {
+    const a = this.h.audio, n = a.tracks?.length || 0; return `<div class="scroll"><div class="cols"><section><h3>電台${this.h.touch ? '' : '<kbd>N</kbd>'}</h3>${a.stations.map((s, i) => `<button class="job st" role="radio" aria-checked="${i === a.station}" data-st="${i}"><i class="dot"></i><span><b>${esc(s.name)}</b><small>${esc(s.desc)}</small></span></button>`).join('')}</section>
+    ${a.addFiles ? `<section><h3>我的音樂</h3><div class="acts"><button class="k pri" data-m="pick">選擇音訊檔</button>${n ? `<button class="k" data-nx="-1">上一首</button><button class="k" data-nx="1">下一首</button><button class="k" role="switch" aria-checked="${!!a.shuffle}" data-m="shuffle">隨機</button>` : ''}</div><p class="note">${this.h.touch ? '' : '也可以把檔案直接拖進畫面。'}檔案只留在這台裝置，不會上傳。</p>${n ? `<div id="now" hidden><span></span><div><i></i></div></div><ul id="trk"></ul><button class="k" data-m="clear">全部移除</button>` : ''}</section>` : ''}</div></div>`; }
+  fillTracks() { // 檔名只用 textContent 寫入
+    const u = $('trk'), a = this.h.audio; if (!u) return; const mk = (tag, cls, text, data = {}) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; Object.assign(e.dataset, data); return e; };
+    u.replaceChildren(...a.tracks.map((t, i) => { const li = document.createElement('li'), b = mk('button', 'job', '', { tr: i }), x = mk('button', 'rm', '×', { rm: i }), d = Math.round(t.dur || 0); b.append(mk('span', '', t.name), mk('em', '', `${Math.floor(d / 60)}:${pad(d % 60)}`)); b.setAttribute('aria-current', !!a.now && i === a.track); x.setAttribute('aria-label', '移除'); li.append(b, x); return li; })); this.nowBar();
+  }
+  nowBar() { const e = $('now'), n = this.h.audio.now; if (!e) return; e.hidden = !n; if (n) { e.firstChild.textContent = n.name; e.querySelector('i').style.width = (n.dur ? clamp(n.time / n.dur, 0, 1) * 100 : 0) + '%'; } }
+
   // ---------- 拍照模式 ----------
   buildPhoto() {
-    $('photo').innerHTML = `<div id="phv"></div><div id="phb"><label>視野<input id="phf" type="range" min="18" max="100" step="1" value="50" aria-label="視野角度"></label><button class="k" data-a="r">天氣</button><button class="k" data-a="p">塗裝</button><button id="phx" class="k">離開</button><button id="phs" class="k pri">存成圖片</button></div><p id="phh">${this.h.touch ? '單指環繞，雙指縮放與平移' : '拖曳環繞　滾輪遠近　右鍵拖曳平移　WASD 移動　Q／E 升降　Enter 存圖　H 隱藏這一列　Esc 離開'}</p><figure id="pho" class="k" hidden><img alt="剛拍的照片"><figcaption>${this.h.touch ? '沒有自動下載時，長按圖片儲存' : '沒有自動下載時，在圖片上按右鍵另存'}</figcaption></figure>`;
+    $('photo').innerHTML = `<div id="phv"></div><div id="phb"><label>視野<input id="phf" type="range" min="18" max="100" step="1" value="50" aria-label="視野角度"></label><button class="k" data-a="r">天氣</button><button class="k" data-a="p">塗裝</button><button id="phx" class="k">離開</button><button id="phs" class="k pri">存成圖片</button></div><p id="phh">${this.h.touch ? '單指環繞，雙指縮放與平移' : '拖曳環繞　滾輪遠近　右鍵拖曳平移　WASD 移動　Q／E 升降　Enter 存圖　H 隱藏這一列　Esc 離開'}</p><figure id="pho" class="k" hidden><img alt="剛拍的照片"><figcaption></figcaption></figure>`;
     const v = $('phv'), pt = new Map(); let pinch = 0; v.oncontextmenu = (e) => e.preventDefault(); v.onpointerdown = (e) => { v.setPointerCapture(e.pointerId); pt.set(e.pointerId, [e.clientX, e.clientY, e.button]); pinch = 0; $('pho').hidden = true; };
     v.onpointermove = (e) => { const o = pt.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0], dy = e.clientY - o[1], c = this.pc; pt.set(e.pointerId, [e.clientX, e.clientY, o[2]]); if (pt.size === 2) { const [a, b] = [...pt.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) c.d = clamp(c.d * pinch / d, 1.5, 90); pinch = d; this.pan(-dx * 0.5, dy * 0.5); } else if (o[2] === 2 || e.shiftKey) this.pan(-dx, dy); else { c.a -= dx * 0.006; c.e = clamp(c.e + dy * 0.004, -0.3, 1.45); } this.aim(); };
     v.onpointerup = v.onpointercancel = (e) => { pt.delete(e.pointerId); pinch = 0; }; v.onwheel = (e) => { e.preventDefault(); this.pc.d = clamp(this.pc.d * Math.exp(e.deltaY * 0.001), 1.5, 90); this.aim(); };
@@ -193,7 +218,12 @@ export class UI {
   closePhoto() { if (this.mode !== 'photo') return; this.mode = 'drive'; this.E.dyn = this.dyn; $('photo').hidden = true; document.body.classList.remove('photo'); this.h.free(null); document.activeElement?.blur(); }
   pan(right, up, fwd = 0) { const c = this.pc, k = c.d * Math.tan(c.f * Math.PI / 360) * 2 / innerHeight, s = Math.sin(c.a), o = Math.cos(c.a), M = 60; c.x += (o * right - s * fwd) * k; c.z -= (s * right + o * fwd) * k; c.y = clamp(c.y + up * k, 0.2, 120); const D = Math.hypot(c.x - this.pl.x, c.z - this.pl.z); if (D > M) { c.x = this.pl.x + (c.x - this.pl.x) * M / D; c.z = this.pl.z + (c.z - this.pl.z) * M / D; } }
   aim() { const c = this.pc, ce = Math.cos(c.e); this.h.free({ p: [c.x + Math.sin(c.a) * ce * c.d, Math.max(0.25, c.y + Math.sin(c.e) * c.d), c.z + Math.cos(c.a) * ce * c.d], l: [c.x, c.y, c.z], f: c.f }); }
-  shoot() { this.h.capture((blob) => { if (!blob) { this.toast('存圖失敗'); return; } URL.revokeObjectURL(this.url); this.url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = this.url; a.download = `neon-harbor-${Date.now()}.png`; a.click(); $('pho').querySelector('img').src = this.url; $('pho').hidden = false; }); }
+  shoot() { this.h.capture((blob) => { if (!blob) { this.toast('擷取失敗'); return; } this.savePhoto(blob); }); }
+  async savePhoto(blob) { // 只有確定存好才說已儲存
+    const name = `neon-harbor-${Date.now()}.png`, img = $('pho').querySelector('img'), say = (s) => { $('pho').querySelector('figcaption').textContent = s; }, hand = this.h.touch ? '長按圖片，選「儲存圖片」' : '在圖片上按右鍵，選「另存圖片」'; URL.revokeObjectURL(this.url); this.url = URL.createObjectURL(blob);
+    img.onerror = () => { img.onerror = null; const r = new FileReader(); r.onload = () => { img.src = r.result; }; r.readAsDataURL(blob); }; img.src = this.url; $('pho').hidden = false; this.h.audio?.sfx?.('ui');
+    if (this.dl) { say('等待確認儲存…'); try { await this.dl.save({ filename: name, data: blob }); say('已儲存'); } catch { say('沒有儲存。' + hand); } } else if (window.self === window.top) { const a = document.createElement('a'); a.href = this.url; a.download = name; a.click(); say('已交給瀏覽器下載。沒有出現時，' + hand); } else say(hand);
+  }
 
   // ---------- 鍵盤與手把 ----------
   /** main.js 在處理行駛按鍵之前呼叫；回傳 true 代表介面已處理 */
@@ -213,8 +243,9 @@ export class UI {
     const all = [...$('pm').querySelectorAll('button,input')].filter((b) => b.offsetParent), cur = all.includes(document.activeElement) ? document.activeElement : all[0], a = cur.getBoundingClientRect(), h = dir === 'left' || dir === 'right', s = dir === 'right' || dir === 'down' ? 1 : -1; let best = null, bd = 1e9;
     for (const b of all) { if (b === cur) continue; const r = b.getBoundingClientRect(), dx = r.left + r.width / 2 - a.left - a.width / 2, dy = r.top + r.height / 2 - a.top - a.height / 2, m = (h ? dx : dy) * s, o = h ? Math.max(0, r.top - a.bottom + 4, a.top - r.bottom + 4) : Math.max(0, r.left - a.right, a.left - r.right); if (m < 6) continue; const d = m + o * (h ? 6 : 1.6) + (h ? 0 : Math.abs(dx) * 0.05); if (d < bd) { bd = d; best = b; } }
     if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest' }); } }
-  /** 每幀呼叫（含暫停時）：手把的選單、互動與視角按鍵 */
-  gamepad() {
+  /** 每幀呼叫（含暫停時）：手把的選單、互動與視角按鍵，以及播放進度 */
+  poll() {
+    if (this.mode === 'menu' && this.tab === 'radio') this.nowBar();
     const g = [...(navigator.getGamepads?.() || [])].find((q) => q?.connected); if (!g || this.mode === 'intro') return; const ev = {}, was = this.pad, b = (i) => !!g.buttons[i]?.pressed, ax = (i) => (Math.abs(g.axes[i] || 0) > 0.18 ? g.axes[i] : 0); this.pad = {}; for (let i = 0; i < 16; i++) { this.pad[i] = b(i); ev[i] = b(i) && !was[i]; }
     if (this.mode === 'drive') { if (ev[9]) this.openMenu(); else if (ev[8]) this.openMenu('map'); else if (ev[1]) this.h.act('e'); else if (ev[3]) this.h.act('c'); else if (ev[12]) this.h.act('n'); return; }
     if (this.mode === 'photo') { const c = this.pc, zm = (g.buttons[6]?.value || 0) - (g.buttons[7]?.value || 0); if (ev[1] || ev[9]) return this.closePhoto(); if (ev[0]) this.shoot(); if (ax(0) || ax(1) || ax(2) || ax(3) || zm) { this.pan(ax(0) * 9, 0, -ax(1) * 9); c.a -= ax(2) * 0.04; c.e = clamp(c.e + ax(3) * 0.03, -0.3, 1.45); c.d = clamp(c.d * (1 + zm * 0.03), 1.5, 90); this.aim(); } return; }

@@ -59,7 +59,7 @@ const OPTS = [
 ];
 const ACT = {
   h: () => ui.hudHidden(), g: () => { fullscreen(); }, b: () => ui.openPhoto(), e: () => { game?.interact(); },
-  n: () => { const n = audio.stations?.length; if (n) { audio.setStation((audio.station + 1) % n); toast('電台：' + audio.stations[audio.station].name); } },
+  n: () => ui.nextStation(),
   x: () => { auto = null; const a = Math.abs(Math.cos(pl.yaw)) > 0.7 ? 0 : 1, k = clamp(Math.round((a ? pl.z : pl.x) / P), -N, N); if (a) { pl.z = k * P + 3; pl.yaw = Math.PI / 2; } else { pl.x = k * P - 3; pl.yaw = 0; } pl.vx = pl.vz = 0; cut = true; cam.init = false; },
 };
 for (const o of OPTS) ACT[o.k] = () => { const l = o.list(); o.set((o.get() + 1) % l.length); toast(`${o.name}：${l[o.get()]}`); };
@@ -128,7 +128,7 @@ function adapt(ms, tq = E.tq) {
 }
 api.adapt = adapt;
 function draw(dt) { E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); E.U.uSpeed.value = playing && camMode < 2 && !ui.photo ? pl.boosting : 0; E.U.uHit.value = pl.hit; E.render({ time, dt, cut: c0 || cut }); cut = false; }
-function loop(t) { requestAnimationFrame(loop); if (paused || api.manual) return; const raw = last ? t - last : 16; last = t; const dt = clamp(raw / 1000, 0.001, 0.05); ui.gamepad();
+function loop(t) { requestAnimationFrame(loop); if (paused || api.manual) return; const raw = last ? t - last : 16; last = t; const dt = clamp(raw / 1000, 0.001, 0.05); ui.poll();
   if (ui.frozen) { if (ui.photo || still-- > 0) draw(dt); audio.update(Object.assign(Object.create(pl), { speed: 0, slip: 0, throttle: 0, rpm: 0, boosting: 0 }), E.U.uRain.value, false); return; } // 選單與拍照時世界暫停；選單只重畫幾十幀讓畫面收斂
   sim(dt); draw(dt); if (playing) { ui.frame(raw / 1000); audio.update(pl, E.U.uRain.value, !auto); } adapt(raw); }
 $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); paused = true; toast('顯示卡中斷了連線，請重新整理頁面並改用較低品質', 1e9); });
