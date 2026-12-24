@@ -54,7 +54,7 @@ void main(){ vec3 n,m; vec3 w=pose(uTime,n), q=pose(uTime-uDt,m); vN=n; float pa
 // ---------- 光線追蹤主 pass ----------
 export const RT_FRAG = COMMON + TRACE + /* glsl */ `
 layout(location=0) out vec4 oD; layout(location=1) out vec4 oS;
-uniform sampler2D g0,g1,gDepth,tLights,tCells; uniform mat4 uInvVP; uniform vec3 uCam; uniform vec2 uGSize,uRJ; uniform float uRatio; uniform int uFrame,uRis,uSteps,uGI; uniform float uRT; uniform vec4 uSpP[8],uSpD[8]; uniform int uSpN; uniform vec4 uUnder,uUnderC; uniform vec2 uPix;
+uniform sampler2D g0,g1,gDepth,tLights,tCells; uniform mat4 uInvVP; uniform vec3 uCam; uniform vec2 uGSize,uRJ; uniform float uRatio; uniform int uFrame,uRis,uSteps,uGI; uniform float uRT; uniform vec4 uSpP[8],uSpD[8]; uniform int uSpN; uniform vec4 uUnder,uUnderC,uSir[2],uSirC[2]; uniform vec2 uPix;
 uint sd; float rnd(){ sd=sd*747796405u+2891336453u; uint w=((sd>>((sd>>28u)+4u))^sd)*277803737u; w=(w>>22u)^w; return float(w>>8u)/16777216.; }
 void basis(vec3 n,out vec3 t,out vec3 b){ float s=n.z>=0.?1.:-1.,a=-1./(s+n.z),c=n.x*n.y*a; t=vec3(1.+s*n.x*n.x*a,s*c,-s*n.x); b=vec3(c,s+n.y*n.y*a,-n.y); }
 vec3 ggx(vec3 v,vec3 n,float a){ vec3 t,b; basis(n,t,b); vec3 w=vec3(dot(v,t),dot(v,b),dot(v,n)); vec3 s=normalize(vec3(a*w.xy,w.z)); float ph=2.*PI*rnd(), z=(1.-rnd()*.92)*(1.+s.z)-s.z, st=sqrt(clamp(1.-z*z,0.,1.)); vec3 h=vec3(st*cos(ph),st*sin(ph),z)+s; h=normalize(vec3(a*h.xy,max(h.z,1e-4))); return normalize(t*h.x+b*h.y+n*h.z); }
@@ -74,9 +74,13 @@ void main(){
     vec3 nn=cross(u.xyz,w.xyz); float ar=length(nn); nn/=ar; vec3 q=a.xyz+u.xyz*r1+w.xyz*r2; if(a.w>.5){ if(dot(nn,p-q)<0.) nn=-nn; q+=nn*u.w; } vec3 dl=q-p; float d2=dot(dl,dl),d=sqrt(d2); dl/=d; float g=max(dot(n,dl),0.)*max(-dot(nn,dl),0.)*ar*4./(PI*(d2+.15)); vec3 e=c.rgb*g; float ph=lum(e), wt=ph/(pdf*float(uRis)); wS+=wt; if(rnd()*wS<wt){ pB=ph; cB=e; dB=dl; tB=d; } }
   for(int i=0;i<uSpN;i++){ vec3 L; float d; float s=spot(p,i,L,d)*max(dot(n,L),0.); if(s<1e-4) continue; vec3 e=vec3(.8,.92,1.)*s; float ph=lum(e); wS+=ph; if(rnd()*wS<ph){ pB=ph; cB=e; dB=L; tB=d; } }
   if(uUnderC.w>0.){ vec3 L=uUnder.xyz-p; L.y=.22-p.y; float d2=dot(L,L); if(d2<36.) D+=uUnderC.rgb*max(n.y,.15)*exp(-d2*.32)*uUnderC.w; }
+  for(int i=0;i<2;i++) if(uSirC[i].w>0.){ vec3 L=uSir[i].xyz-p; float d2=dot(L,L); if(d2<1200.) D+=uSirC[i].rgb*uSirC[i].w*(max(dot(n,L)/sqrt(d2),0.)*.9+.1)/(d2+5.)*(1.-d2/1200.); } // 警燈照亮周圍（無陰影，只取最近兩輛）
   // --- 三條光線共用一個迴圈（陰影 / GI / 反射）：只展開一次走訪程式碼，編譯快很多 ---
-  vec3 S=vec3(0.); float hT=60.; bool mir=rough<.5; if(uGI<1) D+=volAt(p+n*2.)*.35; if(!mir) S=volAt(p+reflect(-v,n)*8.);
-  for(int k=pB>1e-5?0:1;k<3;k++){ if(k==1&&uGI<1) continue; if(k==2&&!mir) break; vec3 d; float tm; int ms=uSteps;
+  vec3 S=vec3(0.); float hT=60.; bool mir=rough<.5, gi=uGI>0, sh=pB>1e-5; if(sh&&uGI==1){ // 省光線：只跳過貢獻低於可見程度的（極致品質 uGI=2 全部照射）
+    if(wS*lum(G0.rgb*G0.rgb)*(1.-G0.a)<4e-4&&rough>.3) sh=false; if(dist>150.) gi=false;
+    if(rough>.25&&G0.a<.1&&dot(n,v)>.45) mir=false; }
+  if(!gi) D+=volAt(p+n*2.)*.35; if(!mir) S=volAt(p+reflect(-v,n)*8.);
+  for(int k=sh?0:1;k<3;k++){ if(k==1&&!gi) continue; if(k==2&&!mir) break; vec3 d; float tm; int ms=uSteps;
     if(k==0){ d=dB; tm=tB-.08; } else if(k==1){ vec3 t,b; basis(n,t,b); float r=sqrt(rnd()),ph=6.2831853*rnd(); d=normalize(t*r*cos(ph)+b*r*sin(ph)+n*(sqrt(max(1.-r*r,0.))+1e-3)); tm=220.; } else { vec3 h=rough<.03?n:ggx(v,n,max(rough*rough,.0004)); d=reflect(-v,h); if(dot(d,n)<=0.) d=normalize(d-n*(dot(d,n)-.02)); tm=600.; ms+=ms/2; }
     Hit h; h.t=tm; h.prim=-1; h.inst=-1; h.tri=-1; h.n=vec3(0.,1.,0.); h.pl=vec3(0.); bool gr=false; if(k>0&&d.y<-1e-4){ float t=groundT(o,d); if(t>1e-3&&t<h.t){ h.t=t; gr=true; } }
     bool a=traceCity(o,d,h,k==0,ms), c=(k==0&&a)?false:traceCars(o,d,h,k==0,-1); if(k==0){ if(!a&&!c) D+=min(cB/pB*wS,vec3(24.)); continue; } if(a||c) gr=false;
