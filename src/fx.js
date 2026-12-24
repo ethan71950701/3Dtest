@@ -46,15 +46,15 @@ const MARK_VERT = /* glsl */ `precision highp float; in vec3 position; in float 
 void main(){ float k=iM.w; bool way=k>2.5; float R=way?min(iM.z,.55):iM.z, H=way?46.:(k>1.5?22.:(k>.5?9.:7.)); vP=position; vPt=part; vM=iM; vC=iMC.rgb; vH=H; vec3 p=part<.5?vec3(position.x*R,position.y*H,position.z*R):vec3(position.x*iM.z*1.5,.05,position.z*iM.z*1.5); p+=vec3(iM.x,iMC.w,iM.y); vW=p; gl_Position=uVPj*vec4(p,1.); }`;
 const MARK_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec3 vP,vW; flat in vec4 vM; flat in vec3 vC; flat in float vPt,vH; out vec4 o; uniform sampler2D gDepth; uniform vec3 uCam; uniform float uNear,uFar,uTime; ${LIN}
 float ln(float x,float c,float w,float f){ return smoothstep(w+f,w,abs(x-c)); }
-void main(){ float zf=LZ(gl_FragCoord.z),dz=LZ(texelFetch(gDepth,ivec2(gl_FragCoord.xy),0).r)-zf; float k=vM.w,R=vM.z; vec3 V=uCam-vW; float d=length(V),fog=exp(-d*.0045);
-  if(vPt>.5){ if(dz<-.03-zf*.008) discard; float r=length(vP.xz)*1.5; if(r>1.5) discard; float an=atan(vP.z,vP.x)/6.2831853, fw=fwidth(r)+1e-4; float a=smoothstep(1.5,.95,r)*smoothstep(.2,1.,r)*.16; float w=.035/max(R,1.)*2.; a+=ln(r,1.,w,fw)*1.1; if(k<2.5){ float s=abs(fract(an*(k<.5?3.:8.)+uTime*.05)-.5); a+=ln(r,.86,w*1.6,fw)*smoothstep(.30,.27,s)*.7; } o=vec4(vC*a*fog*1.5,0.); return; }
+void main(){ float zf=LZ(gl_FragCoord.z),dz=LZ(texelFetch(gDepth,ivec2(gl_FragCoord.xy),0).r)-zf; float k=vM.w,R=vM.z; vec3 V=uCam-vW; float d=length(V),fog=exp(-d*.0045),nr=smoothstep(1.2,3.4,length(uCam.xz-vM.xy)/max(R,1.)); // nr：鏡頭進到圈內就淡掉，不蓋住畫面
+  if(vPt>.5){ if(dz<-.03-zf*.008) discard; float r=length(vP.xz)*1.5; if(r>1.5) discard; float an=atan(vP.z,vP.x)/6.2831853, fw=fwidth(r)+1e-4; float a=smoothstep(1.5,.95,r)*smoothstep(.2,1.,r)*.16; float w=.035/max(R,1.)*2.; a+=ln(r,1.,w,fw)*1.1; if(k<2.5){ float s=abs(fract(an*(k<.5?3.:8.)+uTime*.05)-.5); a+=ln(r,.86,w*1.6,fw)*smoothstep(.30,.27,s)*.7; } o=vec4(vC*a*fog*1.5*mix(.28,1.,nr),0.); return; }
   if(dz<=0.) discard; vec3 n=normalize(vec3(vP.x,0.,vP.z)); float y=vP.y, m=y*vH, an=atan(vP.z,vP.x)/6.2831853, fy=fwidth(m)+1e-4; float side=1.-abs(dot(n,normalize(vec3(V.x,0.,V.z)))); float a;
   if(k>2.5){ a=(1.-side)*(1.-side)*.55*(1.-y)*(.8+.2*sin(m*.9-uTime*2.)); a*=mix(.35,1.,smoothstep(8.,40.,d)); }
   else { a=(.10+.5*side*side)*pow(1.-y,2.6)*.8; a+=ln(m,.12,.03,fy)*.9; float ga=an*(k>1.5?24.:16.);
     if(k>1.5){ vec2 c=vec2(ga,(m-1.5)/.42); float ck=mod(floor(c.x)+floor(c.y),2.); a+=ck*step(0.,c.y)*step(c.y,2.)*.55; }
     else if(k>.5){ float t=m-1.6-abs(fract(ga*.5)-.5)*1.1; for(int i=0;i<3;i++) a+=ln(t,float(i)*.55,.10,fy)*(.5-.12*float(i))*(.6+.4*sin(uTime*2.2-float(i)*1.1)); }
     else a+=ln(m,1.7,.05,fy)*smoothstep(.36,.32,abs(fract(ga*.25+uTime*.06)-.5))*.8; }
-  a*=smoothstep(.4,3.5,d)*clamp(dz*2.,0.,1.); o=vec4(vC*a*fog*1.35,a*.06); }`;
+  a*=smoothstep(.4,3.5,d)*clamp(dz*2.,0.,1.); if(k<2.5) a*=mix(.05,1.,nr); o=vec4(vC*a*fog*1.35,a*.06); }`;
 
 export class FX {
   constructor(E, mat) {
