@@ -49,6 +49,7 @@ async function boot() {
 }
 /** 換上目前選的車；換車時車況維持不變，但外觀損傷與零件跟著舊車留下 */
 function useCar() { const c = gar.spec, was = pl.kind; if (foot?.own) { const o = foot.own; if (o.kind !== c.kind) { crash.hurt.delete(o); o.dmg = null; o.kind = c.kind; } return; } /* 自己的車停在別處 */ pl.kind = c.kind; pl.base = c.mul; game?.applyUpgrades(); if (was !== c.kind) { crash?.repair(); prev.delete('pl'); } }
+pad.mode = saved('nh-trig', 0);
 function start(full) { if (playing || !E?.city) return; if (full) fullscreen(true); playing = true; calib = 70; ui.start(); audio.start(); ui.applyVol(); setAuto(false); camMode = CAMI[saved('nh-cam', 0)] ?? 0; cut = true; cam.init = false; if (E.gpu.soft) ui.toast('沒有用到顯示卡，會非常慢。請開啟瀏覽器的「硬體加速」', 9000); }
 // ---------- 幀數上限 ----------
 // 只提供螢幕更新率的整數分之一（60Hz → 30／60，120Hz → 30／40／60／120），每幀停留時間一致才不會一頓一頓
@@ -144,6 +145,7 @@ const OPTS = [
   { k: 'v', name: '光追分層', list: () => VIEWS, get: () => E.view, set: (i) => { E.view = i; } },
   { k: 'c', name: '視角', list: () => CAMS, get: () => Math.max(0, CAMI.indexOf(camMode)), set: (i) => { camMode = CAMI[i]; store.set('nh-cam', i); cut = true; cam.init = false; look.reset(); } },
   { k: 'lk', name: '視角回正', list: () => ['手動', '自動'], get: () => +!free, set: (i) => { free = !i; store.set('nh-free', free ? 1 : 0); if (!free) recenter(); } },
+  { k: 'tg', name: '手把扳機', list: () => ['自動' + (pad.g ? (pad.mode ? '' : pad.linear() ? '（線性）' : '（微動）') : ''), '線性', '微動'], get: () => pad.mode, set: (i) => { pad.mode = i; store.set('nh-trig', i); } },
   { k: 'l', name: '路面導航', list: () => ['關', '彎前', '全程'], get: () => nav, set: (i) => { nav = i; store.set('nh-nav', i); if (E?.fx) E.fx.navMode = i; } },
   { k: 'j', name: '駕駛輔助', list: ONOFF, get: () => +assist, set: (i) => { assist = !!i; store.set('nh-assist', i); if (pl) pl.assist = assist; } },
   ...(isTouch ? [{ k: 'u', name: '自動油門', list: ONOFF, get: () => +autoGas, set: (i) => { autoGas = !!i; store.set('nh-gas', i); } }] : []),
@@ -166,7 +168,7 @@ for (const o of OPTS) ACT[o.k] = () => { const l = o.list(); o.set((o.get() + 1)
 const release = () => { mouse = aim = false; foot?.unlock(); dragEnd(); for (const k in keys) keys[k] = false; for (const k in touch) touch[k] = 0; };
 /** 換裝置：放掉上一種裝置殘留的輸入 */
 function device(d) { for (const k in touch) touch[k] = 0; if (d !== 'kb') { mouse = false; foot?.unlock(); } if (foot) { foot.touch = d === 'touch'; foot.tn = null; } if (arms) { arms.touch = d === 'touch'; arms.assist = d !== 'kb'; if (d !== 'touch') { arms.auto = false; $('ta').classList.remove('on'); } } if (look.pad) { look.pad = look.held = false; look.ta = look.te = 0; } }
-const ui = new UI({ device, gar, useCar, touch: isTouch, store, audio, bench, limit, opts: OPTS, act: (k) => ACT[k]?.(), start, fullscreen, release, wake: () => { still = 40; }, time: () => time, free: (c) => { freeCam = c; if (!c) { cut = true; cam.init = false; } }, capture: (cb) => { draw(1 / 60); $('gl').toBlob(cb, 'image/png'); } }); // 繪圖緩衝不保留，畫完要馬上擷取
+const ui = new UI({ device, gar, useCar, touch: isTouch, store, audio, bench, limit, opts: OPTS, act: (k) => ACT[k]?.(), start, fullscreen, release, manual: () => { if (auto) setAuto(false); }, wake: () => { still = 40; }, time: () => time, free: (c) => { freeCam = c; if (!c) { cut = true; cam.init = false; } }, capture: (cb) => { draw(1 / 60); $('gl').toBlob(cb, 'image/png'); } }); // 繪圖緩衝不保留，畫完要馬上擷取
 { // 自動偵測目前使用的裝置；手把由 ui.poll 偵測
   let far = 0, at = 0; const wake = () => { if (audio.c?.state === 'suspended') audio.c.resume().catch(() => {}); };
   addEventListener('keydown', () => { wake(); if (!pad.now.some(Boolean)) ui.setDev('kb'); }, true); addEventListener('pointerdown', (e) => { wake(); ui.setDev(e.pointerType === 'touch' ? 'touch' : 'kb'); }, true);
@@ -222,9 +224,9 @@ function walk(dt) { // 步行輸入：s 為正 = 左
   if (pad.g) { const [x, y, m] = pad.stick(0), [u, v, q] = pad.stick(1); f -= y; s -= x; if (pad.hit(B.L3)) sprint = !sprint; if (m < 0.2) sprint = false; run ||= sprint || m > 0.97; jump ||= pad.b(B.A); if (q) foot.look(u * q * dt * 3.4, v * q * dt * 2.4, 1); }
   return { f, s, run, jump };
 }
-function input() { // 轉向為正 = 左轉（yaw 增加）
+function input(dt) { // 轉向為正 = 左轉（yaw 增加）
   let st = (keys.a || keys.arrowleft ? 1 : 0) - (keys.d || keys.arrowright ? 1 : 0) + touch.steer, th = (keys.w || keys.arrowup || touch.g || touch.b ? 1 : 0) - (keys.s || keys.arrowdown || touch.r ? 1 : 0), hand = keys[' '] || touch.h, boost = keys.shift || touch.b; if (autoGas && ui.touch && !th && !keys.s) th = 1;
-  if (pad.g) { const ax = pad.g.axes[0] || 0; if (Math.abs(ax) > 0.1) st -= Math.sign(ax) * Math.pow((Math.abs(ax) - 0.1) / 0.9, 1.5); th += pad.v(B.RT) - pad.v(B.LT); hand ||= pad.b(B.A); boost ||= pad.b(B.LB); }
+  if (pad.g) { const ax = pad.g.axes[0] || 0; if (Math.abs(ax) > 0.1) st -= Math.sign(ax) * Math.pow((Math.abs(ax) - 0.1) / 0.9, 1.5); th += pad.trig(B.RT, dt) - pad.trig(B.LT, dt); hand ||= pad.b(B.A); boost ||= pad.b(B.LB); }
   return { steer: clamp(st, -1, 1), throttle: clamp(th, -1, 1), hand, boost, wet: E.U.uWet.value };
 }
 
@@ -233,7 +235,7 @@ function sim(dt) {
   time += dt;
   if (pl.foot) foot.step(dt, foot.busy ? { f: 0, s: 0 } : walk(dt));
   else if (auto) { auto.step(dt, time, tr.cars, null, !playing); autoK = Math.min(1, autoK + dt * 0.8); const k = autoK * autoK * (3 - 2 * autoK), ox = pl.x, oz = pl.z, oy = pl.yaw; pl.x = lerp(pl.x, auto.x, k); pl.z = lerp(pl.z, auto.z, k); pl.yaw = angLerp(pl.yaw, auto.yaw, Math.min(1, k * dt * 14)); if (cut && autoK === 1) pl.yaw = auto.yaw; pl.vx = (pl.x - ox) / dt; pl.vz = (pl.z - oz) / dt; pl.speed = auto.v; pl.steer = clamp(Math.atan2(Math.sin(pl.yaw - oy), Math.cos(pl.yaw - oy)) / dt * 2.8 / Math.max(auto.v, 3), -0.5, 0.5); pl.y = lerp(pl.y, auto.y ?? groundY(pl.x, pl.z), auto.on || pl.on ? k : 1); pl.on = auto.on ? { ...auto.on } : null; pl.vy = 0; pl.pitch = lerp(pl.pitch, auto.pitch || 0, 0.08); pl.roll *= 0.95; pl.slip = 0; pl.brake = auto.brake; pl.throttle = 0.4; pl.rpm = 0.3 + (pl.speed / 17) * 0.25; pl.gear = 2; pl.boosting = 0; pl.hit = 0; pl.spin += pl.speed / 0.37 * dt; }
-  else { const n = Math.max(1, Math.ceil(dt / 0.009)), inp = input(); if (foot?.busy) { inp.steer = inp.throttle = 0; inp.hand = inp.boost = false; } else if (foot?.stopping(dt)) { inp.throttle = 0; inp.hand = inp.boost = false; } if (!pl.foot) for (let i = 0; i < n; i++) pl.step(dt / n, inp); if (!pl.foot) tr.collide(pl); }
+  else { const n = Math.max(1, Math.ceil(dt / 0.009)), inp = input(dt); if (foot?.busy) { inp.steer = inp.throttle = 0; inp.hand = inp.boost = false; } else if (foot?.stopping(dt)) { inp.throttle = 0; inp.hand = inp.boost = false; } if (!pl.foot) for (let i = 0; i < n; i++) pl.step(dt / n, inp); if (!pl.foot) tr.collide(pl); }
   if (playing) foot?.world(dt, time); tr.step(dt, time, pl);
   if (playing) { game?.update(dt, time); arms?.step(dt, time, trigger()); crash?.update(dt, time); }
   E.fx?.update(dt, time, { pl, tr, game: playing ? game : null });

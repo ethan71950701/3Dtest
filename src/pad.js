@@ -10,7 +10,14 @@ export const pad = {
     this.id = g.index; this.ps = /playstation|dualsense|dualshock|054c|wireless controller/i.test(g.id) && !/xbox/i.test(g.id);
     for (let i = 0; i < 16; i++) { const p = !!g.buttons[i]?.pressed || (g.buttons[i]?.value || 0) > 0.5; if (!p) this.mask[i] = false; this.now[i] = p && !this.mask[i]; } this.t = t; return busy(g);
   },
-  b(i) { return !!this.now[i]; }, hit(i) { return !!this.now[i] && !this.was[i]; }, v(i) { return this.g?.buttons[i]?.value || 0; },
+  b(i) { return !!this.now[i]; }, hit(i) { return !!this.now[i] && !this.was[i]; }, v(i) { const q = this.g?.buttons[i]; return q ? q.value || +q.pressed : 0; },
+  /** 扳機行程 0..1。線性扳機（霍爾、電位器）直接用輕重；微動扳機只有開關，改成按住漸強、放開快收。mode：0 自動、1 線性、2 微動 */
+  mode: 0, ana: {}, tv: {},
+  linear() { return this.mode ? this.mode === 1 : !!this.ana[this.g?.id]; },
+  trig(i, dt) {
+    const raw = this.v(i), g = this.g; if (g && raw > 0.06 && raw < 0.94) this.ana[g.id] = true; const lin = Math.pow(Math.min(1, Math.max(0, (raw - 0.05) / 0.89)), 1.25); // 看過中間值就知道是線性
+    if (this.linear()) return (this.tv[i] = lin); const on = raw > 0.5, v = this.tv[i] || 0; return (this.tv[i] = on ? Math.min(1, Math.max(v, 0.35) + dt * 2.6) : Math.max(0, v - dt * 9));
+  },
   /** 搖桿向量：圓形死區，超出死區後從 0 開始 */
   stick(k) { const x = this.g?.axes[k * 2] || 0, y = this.g?.axes[k * 2 + 1] || 0, m = Math.hypot(x, y); if (m < DEAD) return [0, 0, 0]; const q = Math.min(1, (m - DEAD) / (0.96 - DEAD)); return [x / m * q, y / m * q, q]; },
   /** 換畫面時呼叫：還按著的鍵要先放開才算數，確定鍵不會變成手煞車 */

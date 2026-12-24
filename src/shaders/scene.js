@@ -25,7 +25,7 @@ vec4 dent(vec3 p,int ty,vec4 e){ if(e.z+e.w<.5) return vec4(0.); vec2 hs=CHS[ty]
 export const COMMON = DEFS + /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
 #define PI 3.14159265
-uniform float uTime, uWet, uRain;
+uniform float uTime, uWet, uRain, uWall; // uWall：外牆立體細節（低畫質為 0）
 uniform vec3 uFogCol;
 uniform sampler2D tAtlas; uniform sampler3D tVol;
 uniform vec4 uTiles[44];
@@ -73,6 +73,8 @@ vec3 shop(vec2 f, vec2 cs, vec3 d, float h, vec3 tn){
   else { vec2 w=t==tm.z?q.xy:vec2(q.z+7.,q.y); vec2 g=w*vec2(4.6,2.1); vec2 id=floor(g), e=g-id; float r=h21(id+h*57.); float it=step(.16,r)*step(.1,e.x)*step(e.x,.9)*step(.1,e.y)*step(e.y,.45+.45*r)*step(w.y,2.6)*step(.25,w.y); vec3 pc=mix(tint(fract(r*13.7)),vec3(.8),.12)*(.10+.42*fract(r*7.3))*(.65+.5*h21(id*3.7+h))*(1.-.7*smoothstep(.45,.95,e.y))*(.7+.3*step(.3,abs(e.y-.35)*2.)); c=mix(tn*.07,pc,it); c+=tn*.5*step(e.y,.07)*step(w.y,2.7); if(w.y>2.75) c=tn*(h>.5?.32:.12)*(.5+.5*step(.4,h21(vec2(floor(w.x*3.),h*9.)))); }
   float cn=step(abs(q.z-1.5),.35)*step(q.y,1.05); return c*(.45+.6*q.y/cs.y)*(1.-.35*q.z/dep)*(1.-.7*cn); }
 
+// 內凹的開口（解析求交，不用逐步推進）：f 落在 a..b 內就沿視線走到深度 dep；先碰到側邊則回傳側邊法線 sd。回傳走到的深度比例，-1 = 不在開口內
+float inset(inout vec2 f,vec2 a,vec2 b,vec3 d,float dep,out vec2 sd){ sd=vec2(0.); if(f.x<a.x||f.y<a.y||f.x>b.x||f.y>b.y) return -1.; vec2 e=d.xy+vec2(equal(d.xy,vec2(0.)))*1e-5, tm=(mix(a,b,step(0.,e))-f)/e; float t=dep/d.z, m=min(tm.x,tm.y); if(t<=m){ f+=d.xy*t; return 1.; } f+=d.xy*m; sd=tm.x<tm.y?vec2(-sign(e.x),0.):vec2(0.,-sign(e.y)); return m/t; }
 // 故障燈：只有極少數，平常恆亮，每隔幾秒才短暫抖動一下
 float fault(float seed,float lim){ if(seed<lim) return 1.; float k=floor(uTime/7.+seed*50.), t=fract(uTime/7.+seed*50.)*7.; if(t>.45||h11(k+seed*31.)<.5) return 1.; return .45+.55*step(.45,h11(floor(uTime*9.)+seed*99.)); }
 // 立面主函式。pl/nl/vl 皆為圖元局部座標；fw = 像素在世界中的大小（公尺），用來做解析抗鋸齒
@@ -108,30 +110,39 @@ Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col
   if(mat==11){ s.rough=.75; s.alb*=.7+.5*band(fract(u*1.4),.0,.5,fw*1.4); return s; }
 
   vec2 nt=vec2(0.); float gr=det&&fw<.6?fbm(vec2(u*.9+seed*40.,v*.16)):.5; float faceSd=cyl?seed*61.:seed*61.+floor(nl.x*3.+nl.z*7.+.5);
-  vec3 vt=vec3(dot(vl,T),vl.y,max(-dot(vl,nl),.02));
+  vec3 vt=vec3(dot(vl,T),vl.y,max(-dot(vl,nl),.02)); float rl=det&&!cyl?uWall*smoothstep(.14,.07,fw):0., rv=0., ao=1.; vec2 sd=vec2(0.); // rl 凹凸強度、rv 是否打到窗洞側面
 
   if(mat==0){ vec2 g=vec2(u,v)/vec2(3.2,2.4); vec2 f=(fract(g)-.5)*vec2(3.2,2.4); float e=max(aa(1.57,abs(f.x),fw),aa(1.17,abs(f.y),fw)); s.alb=col*(.55+.9*gr)*(1.-.6*e); s.rough=.62; if(det&&fw<.2){ vec2 th=abs(f)-vec2(1.,.75); s.alb*=1.-.6*(1.-aa(.035,length(th),fw))*smoothstep(.1,.02,fw); s.alb*=1.-.55*smoothstep(.3,.55,vn(vec2(u*4.+seed*70.,v*.22))*vn(vec2(u*.8,seed*31.))*1.4); } }
   else if(mat==1||mat==13){ // 住宅／巨型大樓
     bool mg=mat==13; vec2 cw=mg?vec2(2.9,3.2):vec2(2.8+seed*1.1,3.2); vec2 cnt=max(floor(vec2(L,H)/cw),1.), cs=vec2(L,H)/cnt, g=vec2(u,v)/cs, id=floor(g), f=(g-id)*cs;
-    float hh=h21(id+floor(faceSd*17.)), h2=h11(hh*91.7+seed); vec3 wall=col; float recess=1.;
+    // 樓板線凸出 A、窗洞再內凹 B：先走到牆面，再決定是哪一格
+    float A=.32*rl, slab=0.; if(rl>0.){ if(f.y<.17){ slab=1.; } else { float tw=A/vt.z, te=((vt.y>0.?cs.y:.17)-f.y)/(abs(vt.y)<1e-5?1e-5:vt.y), t=min(tw,te); if(te<tw){ sd=vec2(0.,-sign(vt.y)); slab=1.; ao*=vt.y>0.?.35:1.; } u=clamp(u+vt.x*t,.01,L-.01); f.y+=vt.y*t; id.x=floor(u/cs.x); f.x=u-id.x*cs.x; } }
+    float hh=h21(id+floor(faceSd*17.)), h2=h11(hh*91.7+seed); vec3 wall=col;
     if(mg){ vec2 mid=floor(id/vec2(4.,3.)); float mh=h21(mid+faceSd); if(mh>.8) wall=mix(col,mh>.93?vec3(.02,.13,.15):vec3(.26,.075,.015),.8); vec2 mf=(id-mid*vec2(4.,3.))*cs+f; vec2 ms=cs*vec2(4.,3.);
       float edge=max(max(1.-aa(.45,mf.x,fw),aa(ms.x-.45,mf.x,fw)),max(1.-aa(.4,mf.y,fw),0.)); wall=mix(wall,vec3(.05,.05,.055),edge*.8); float st=band(mf.y,ms.y-.24,ms.y-.12,fw)*step(.45,h11(mid.y*3.1+seed*9.)); s.emi+=st*vec3(1.,.55,.22)*3.; }
-    float wx=band(f.x,.38,cs.x-.38,fw), wy=band(f.y,.85,2.62,fw), win=wx*wy;
-    float fr=win*(1.-band(f.x,.46,cs.x-.46,fw)*band(f.y,.93,2.54,fw)); float mull=band(f.x,cs.x*.5-.03,cs.x*.5+.03,fw)*win;
-    float lit=step(.62,hh); vec3 tn=tint(h2);
-    vec3 in_=vec3(0.); if(lit>.5){ float dm=.35+1.05*h11(hh*37.); in_=((det&&fw<.22)?room(f,cs,vt,h2,tn,3.+2.5*h2):tn*(.12+.36*smoothstep(.85,2.62,f.y)))*dm; if(h2>.3&&h2<.62){ float bl=band(fract(f.y*9.),.25,1.,fw*9.); in_=mix(tn*.5,in_*.3,det&&fw<.1?1.-bl:.45); } if(h2>.62||h2<.18){ float cu=.12+.34*h11(hh*61.), x=(f.x-.38)/(cs.x-.76), c0=max(smoothstep(cu+.02,cu-.02,x),smoothstep(cu+.02,cu-.02,1.-x)); in_=mix(in_,tn*(.10+.07*sin(x*95.)*smoothstep(.06,.02,fw))*(.5+.5*f.y/cs.y),c0); } in_*=.7+.45*gr; } // 窗簾與玻璃髒污
+    // 窗型：同一直排相同——小氣窗、落地窗、偏一側的窄窗、一般窗
+    float hc=mg?h21(floor(id/vec2(4.,3.))+seed*9.):h11(id.x*1.73+seed*23.+faceSd); vec2 wa=vec2(.38,.85), wb=vec2(cs.x-.38,2.62); bool std=true; if(hc<.11){ wa=vec2(cs.x*.5-.46,1.45); wb=vec2(cs.x*.5+.46,2.4); std=false; } else if(hc<.3){ wa=vec2(.26,.3); wb=vec2(cs.x-.26,2.74); std=false; } else if(hc<.42) wb.x=cs.x*.62;
+    float acv=0.; vec2 aq=vec2(0.); if(rl>0.&&slab<.5){ if(std&&h11(hh*13.7+seed)>.55){ // 冷氣室外機是真的凸出來的盒子
+        vec2 c0=vec2(cs.x*.5-.1,.45), p0=f-vt.xy*(A/vt.z)-c0, hb=vec2(.46,.27), dd=vt.xy+vec2(equal(vt.xy,vec2(0.)))*1e-5, t1=(-sign(dd)*hb-p0)/dd, t2=(sign(dd)*hb-p0)/dd; float te=max(t1.x,t1.y); if(te<min(t2.x,t2.y)&&te<A/vt.z&&min(t2.x,t2.y)>0.){ acv=1.; aq=p0+dd*max(te,0.); if(te>0.) sd=t1.x>t1.y?vec2(-sign(dd.x),0.):vec2(0.,-sign(dd.y)); } else ao*=1.-.55*smoothstep(.3,.0,length(max(abs(f-c0+vec2(0.,.12))-hb,0.))); }
+      if(acv<.5){ float q=inset(f,wa,wb,vt,.36*rl,sd); if(q>=0.&&q<1.){ rv=1.; ao*=mix(.9,.45,q); } if(q==1.) ao*=.55+.45*smoothstep(0.,.35,min(wb.y-f.y,min(f.x-wa.x,wb.x-f.x)+.12)); else ao*=mix(.5,1.,smoothstep(0.,.55,cs.y-f.y)); } }
+    float wx=band(f.x,wa.x,wb.x,fw), wy=band(f.y,wa.y,wb.y,fw), win=wx*wy*(1.-rv)*(1.-slab)*(1.-acv);
+    float fr=win*(1.-band(f.x,wa.x+.08,wb.x-.08,fw)*band(f.y,wa.y+.08,wb.y-.08,fw)); float mull=band(f.x,cs.x*.5-.03,cs.x*.5+.03,fw)*win*(std&&hc>.42?1.:0.);
+    float lit=step(mix(.47,.77,h11(id.y*3.3+seed*41.)),hh); vec3 tn=tint(h2);
+    vec3 in_=vec3(0.); if(lit>.5){ float dm=.35+1.05*h11(hh*37.); in_=((det&&fw<.22)?room(f,cs,vt,h2,tn,3.+2.5*h2):tn*(.12+.36*smoothstep(.85,2.62,f.y)))*dm; if(h2>.3&&h2<.62){ float bl=band(fract(f.y*9.),.25,1.,fw*9.); in_=mix(tn*.5,in_*.3,det&&fw<.1?1.-bl:.45); } if(h2>.62||h2<.18){ float cu=.12+.34*h11(hh*61.), x=(f.x-wa.x)/(wb.x-wa.x), c0=max(smoothstep(cu+.02,cu-.02,x),smoothstep(cu+.02,cu-.02,1.-x)); in_=mix(in_,tn*(.10+.07*sin(x*95.)*smoothstep(.06,.02,fw))*(.5+.5*f.y/cs.y),c0); } in_*=.7+.45*gr; } else if(hh>.04&&hh<.085) in_=((det&&fw<.22)?room(f,cs,vt,.2,vec3(.2,.38,.9),4.):vec3(.05,.1,.24))*(.3+.4*vn(vec2(uTime*.7+hh*900.,3.))); // 窗簾與玻璃髒污；關了燈的房間偶爾有電視光，緩慢變化
     float k=win*(1.-fr)*(1.-mull); s.alb=mix(wall*(.45+1.05*gr),vec3(.012),k); s.alb=mix(s.alb,vec3(.03),max(fr,mull));
-    float und=(1.-aa(.85,f.y,fw+.5))*wx; s.alb*=1.-.35*und*gr; s.rough=mix(.68-.1*gr,.05,k); s.metal=k; s.alb+=vec3(.19,.215,.24)*k; s.emi+=in_*k*1.15;
+    float und=(1.-aa(wa.y,f.y,fw+.5))*wx; s.alb*=1.-.35*und*gr; s.rough=mix(.68-.1*gr,.05,k); s.metal=k; s.alb+=vec3(.19,.215,.24)*k; s.emi+=in_*k*1.15; if(rv>.5){ s.alb=wall*(.5+.7*gr); s.emi+=tn*lit*.05*(1.-k); }
+    if(slab>.5) s.alb=wall*(.75+.6*gr)*(sd.y>0.?1.25:1.); if(acv>.5){ float gd=length(aq-vec2(.14,0.)), gl=band(fract(aq.y*16.),.2,.7,fw*16.), fc=step(abs(sd.x)+abs(sd.y),.5); s.alb=vec3(.2,.2,.19)*(.55+.7*gr)*mix(1.,.12+.5*gl*smoothstep(.05,.02,fw),fc*(1.-aa(.21,gd,fw))); s.rough=.5; }
     if(det&&fw<.25){ float kf=smoothstep(.25,.06,fw); s.alb*=1.-.45*kf*band(f.y,-.1,.05,fw)-.3*kf*(1.-aa(.03,min(f.x,cs.x-f.x),fw)); // 樓板線與板縫
       float st=vn(vec2(u*5.+seed*90.,v*.35))*vn(vec2(u*1.3,seed*50.)); s.alb*=1.-.75*kf*smoothstep(.28,.55,st)*(1.-k)*smoothstep(3.2,.4,f.y+.6); // 窗台往下流的水漬
-      if(h11(hh*13.7+seed)>.55){ vec2 a=f-vec2(cs.x*.5-.1,.42); float b=band(a.x,-.46,.46,fw)*band(a.y,-.3,.3,fw), gd=length(a-vec2(.14,0.)), gl=band(fract(a.y*16.),.2,.7,fw*16.); vec3 ac=vec3(.17,.17,.16)*(.6+.6*gr); ac=mix(ac,vec3(.02)+.07*gl*smoothstep(.05,.02,fw),1.-aa(.23,gd,fw)); s.alb=mix(s.alb,ac,b*kf); s.alb*=1.-.6*kf*band(a.x,-.46,.46,fw)*band(a.y,-.42,-.3,fw); s.alb=mix(s.alb,vec3(.07,.03,.015),kf*.6*band(a.x,-.4,-.32,fw)*(1.-aa(-.3,a.y,fw))*gr); nt.y+=(band(a.y,.24,.3,fw)-band(a.y,-.3,-.24,fw))*b*.8; nt.x+=(band(a.x,.4,.46,fw)-band(a.x,-.46,-.4,fw))*b*.8; } } // 冷氣室外機
-    nt.x+=(band(f.x,.33,.42,fw)-band(f.x,cs.x-.42,cs.x-.33,fw))*wy*.6; nt.y+=(band(f.y,.78,.9,fw)-band(f.y,2.58,2.7,fw))*wx*.6;
+      if(rl<=0.&&std&&h11(hh*13.7+seed)>.55){ vec2 a=f-vec2(cs.x*.5-.1,.42); float b=band(a.x,-.46,.46,fw)*band(a.y,-.3,.3,fw), gd=length(a-vec2(.14,0.)), gl=band(fract(a.y*16.),.2,.7,fw*16.); vec3 ac=vec3(.17,.17,.16)*(.6+.6*gr); ac=mix(ac,vec3(.02)+.07*gl*smoothstep(.05,.02,fw),1.-aa(.23,gd,fw)); s.alb=mix(s.alb,ac,b*kf); s.alb*=1.-.6*kf*band(a.x,-.46,.46,fw)*band(a.y,-.42,-.3,fw); s.alb=mix(s.alb,vec3(.07,.03,.015),kf*.6*band(a.x,-.4,-.32,fw)*(1.-aa(-.3,a.y,fw))*gr); nt.y+=(band(a.y,.24,.3,fw)-band(a.y,-.3,-.24,fw))*b*.8; nt.x+=(band(a.x,.4,.46,fw)-band(a.x,-.46,-.4,fw))*b*.8; } } // 冷氣室外機
+    float fl_=.6*(1.-rl); nt.x+=(band(f.x,wa.x-.05,wa.x+.04,fw)-band(f.x,wb.x-.04,wb.x+.05,fw))*wy*fl_; nt.y+=(band(f.y,wa.y-.07,wa.y+.05,fw)-band(f.y,wb.y-.04,wb.y+.08,fw))*wx*fl_;
   }
   else if(mat==2){ // 玻璃帷幕
     vec2 cw=vec2(1.55,3.8), cnt=max(floor(vec2(L,H)/cw),1.), cs=vec2(L,H)/cnt, g=vec2(u,v)/cs, id=floor(g), f=(g-id)*cs;
     float hh=h21(id+floor(faceSd*13.)), fl=h11(id.y*1.37+seed*50.), oc=h21(vec2(floor(id.x/4.),id.y)+faceSd);
-    float mu=max(1.-band(f.x,.05,cs.x-.05,fw),1.-band(f.y,.08,cs.y,fw)), sp=1.-aa(.75,f.y,fw);
-    float lit=step(.7,fl*.45+oc*.65); vec3 tn=fl>.55?vec3(.7,.86,1.):vec3(1.,.72,.42); if(oc>.965) tn=vec3(1.,.1,.25);
+    if(rl>0.){ float q=inset(f,vec2(.05,.08),vec2(cs.x-.05,cs.y),vt,.2*rl,sd); if(q>=0.&&q<1.) rv=1.; else if(q==1.) ao*=.6+.4*smoothstep(0.,.25,min(cs.y-f.y,min(f.x,cs.x-f.x))); } // 直橫料凸出玻璃
+    float mu=max(rv,max(1.-band(f.x,.05,cs.x-.05,fw),1.-band(f.y,.08,cs.y,fw))), sp=1.-aa(.75,f.y,fw);
+    float lit=max(step(.7,fl*.45+oc*.65),step(.94,fl)); /* 偶爾整層亮著 */ vec3 tn=fl>.55?vec3(.7,.86,1.):vec3(1.,.72,.42); if(oc>.965) tn=vec3(1.,.1,.25);
     vec3 in_=vec3(0.); if(lit>.5){ vec2 rc=vec2(cs.x*4.,cs.y); vec2 rf=vec2((id.x-floor(id.x/4.)*4.)*cs.x+f.x,f.y); in_=(det&&fw<.25)?room(rf,rc,vt,oc,tn,6.)*(.6+.5*hh):tn*(.10+.42*f.y/cs.y)*(.55+.7*hh); }
     s.alb=mix(col*.8,vec3(.03),mu); s.rough=mix(.035,.3,mu); s.metal=mix(.72,.6,mu); s.alb=mix(s.alb+vec3(.27,.30,.33),s.alb,mu); s.emi=in_*(1.-mu)*(1.-.85*sp)*.8;
     vec2 tl=(h22(id+faceSd)-.5)*.022; nt+=tl*(1.-mu);
@@ -148,7 +159,8 @@ Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col
     s.alb=vec3(.018)*(1.+hh); s.rough=mix(.1+.12*hh,.5,e); s.metal=.35; float ln=mod(id.x,3.)<.5?1.:0.; float seg=step(.3,h21(vec2(id.x,floor(id.y/5.))+seed*5.)); s.emi=col*band(f.x,2.14,2.26,fw)*ln*seg*9.; nt+=(h22(id+faceSd)-.5)*.014; }
   else if(mat==5){ // 店面
     vec2 cnt=max(floor(vec2(L/5.2,1.)),1.), cs=vec2(L/cnt.x,H); float ix=floor(u/cs.x), fx=u-ix*cs.x, hh=h11(ix*7.3+faceSd*3.1), h2=h11(hh*53.); float base=min(v,5.5); float bandY=band(v,3.95,4.5,fw);
-    s.alb=col*(.5+.9*gr); s.rough=.6; if(det&&fw<.15){ float kf=smoothstep(.15,.04,fw); vec2 tg=vec2(u/.3+.5*mod(floor(v/.15),2.),v/.15), te=fract(tg); float jt=max(1.-band(te.x,.03,.97,fw*3.3),1.-band(te.y,.06,.94,fw*6.7)); s.alb*=1.+kf*((.35*h21(floor(tg))-.18)-.55*jt); s.rough=mix(s.rough,.28+.3*gr,kf*(1.-jt)); s.alb*=1.-.6*kf*smoothstep(.9,.05,v+.5*gr); } float ow=band(fx,.35,cs.x-.35,fw)*band(v,.3,3.7,fw);
+    if(rl>0.){ vec2 q2=vec2(fx,v); float q=inset(q2,vec2(.35,.3),vec2(cs.x-.35,3.7),vt,.45*rl,sd); if(q>=0.){ fx=q2.x; v=q2.y; u=ix*cs.x+fx; if(q<1.){ rv=1.; ao*=mix(.95,.5,q); } } } // 櫥窗內縮
+    s.alb=col*(.5+.9*gr); s.rough=.6; if(det&&fw<.15){ float kf=smoothstep(.15,.04,fw); vec2 tg=vec2(u/.3+.5*mod(floor(v/.15),2.),v/.15), te=fract(tg); float jt=max(1.-band(te.x,.03,.97,fw*3.3),1.-band(te.y,.06,.94,fw*6.7)); s.alb*=1.+kf*((.35*h21(floor(tg))-.18)-.55*jt); s.rough=mix(s.rough,.28+.3*gr,kf*(1.-jt)); s.alb*=1.-.6*kf*smoothstep(.9,.05,v+.5*gr); } float ow=band(fx,.35,cs.x-.35,fw)*band(v,.3,3.7,fw)*(1.-rv);
     if(hh<.36){ float r=band(fract(v*5.),.0,.5,fw*5.); s.alb=mix(s.alb,vec3(.11,.115,.12)*(.6+.5*r),ow); nt.y+=ow*(r-.5)*.6*step(fw,.12); s.rough=mix(s.rough,.4,ow); s.metal=.4*ow;
       if(det&&fw<.12){ vec2 q=vec2(fx,v)*1.3+hh*40.; float gf=smoothstep(.5,.56,fbm(q*1.2))*smoothstep(.72,.6,fbm(q*2.3+9.)); s.alb=mix(s.alb,tint(.7+.3*h2)*.35,gf*ow*.8); } }
     else { vec3 tn=tint(h2); float fr=ow*(1.-band(fx,.45,cs.x-.45,fw)*band(v,.42,3.6,fw)); float mu=ow*band(abs(fx-cs.x*.5),-.1,.035,fw); vec3 in_=(det&&fw<.25)?shop(vec2(fx,v),vec2(cs.x,3.9),vt,h2,mix(tn,vec3(1.,.8,.6),.3))*1.5:tn*.3;
@@ -165,6 +177,13 @@ Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col
     s.alb=vec3(.085,.085,.09)*(.6+.5*nz+.25*hh*smoothstep(1.,.2,fw))*(1.-.5*e); s.alb=mix(s.alb,vec3(.2),1.-aa(.3,d,fw)); float tac=band(d,1.6,2.,fw); vec2 dt=fract(q*6.)-.5; s.alb=mix(s.alb,vec3(.42,.3,.03)*(fw<.05?.7+.6*(1.-aa(.28,length(dt),fw*6.)):1.),tac);
     float pd=smoothstep(.56,.66,nz)*uWet; if(det&&fw<.05){ float gm=h21(floor(q*3.1)); s.alb*=1.-.6*step(.86,gm)*(1.-aa(.05+.03*gm,length(fract(q*3.1)-.5)/3.1,fw)); } s.rough=mix(mix(mix(.55,.3+.14*hh,uWet),.09+.05*hh+.05*e,uRain),.05,pd); s.alb*=mix(1.,.45,uWet*.6+max(pd,uRain*.8)*.4);
     return s; }
+  if(det&&(mat==0||mat==1||mat==13||mat==3||mat==5)){ // 外牆共通：表面顆粒、霓虹染色、雨水
+    float wl=1.-smoothstep(.1,.3,s.metal*step(s.rough,.1)); // 玻璃不算牆
+    if(wl>.5){ float kb=smoothstep(.045,.012,fw); s.alb=s.alb*1.45+.008; if(kb>0.&&mat!=3){ vec2 q=vec2(u*15.,v*11.)+seed*30.; float a0=vn(q), b0=a0+.5*vn(q*2.7), e=.12; nt+=vec2(a0-vn(q+vec2(e,0.)),a0-vn(q+vec2(0.,e)))*3.4*kb; s.alb*=1.-.2*kb*smoothstep(.9,.2,b0)-.25*kb*smoothstep(.55,.8,vn(vec2(u*1.1,v*.7)+seed*60.)); }
+      float W=max(uWet*.4,uRain); if(W>.01){ float c0=vn(vec2(u*2.1+seed*40.,v*.09)), c1=vn(vec2(u*7.+seed*13.,v*.2+3.)), sk=smoothstep(.5,.72,c0*.6+c1*.55)*smoothstep(.3,.08,fw); s.alb*=1.-W*(.22+.33*sk); { float rw=mix(s.rough,mix(.52,.2,sk),W*.85); s.rough=uRain>.3?rw:max(rw,min(s.rough,.52)); } /* 沒下大雨就不讓牆面觸發反射光線，省效能 */ // 整面變深、水痕發亮
+        if(uRain>.3&&fw<.03){ float x=u*7.,ci=floor(x),r=h11(ci+seed*77.),dx=fract(x)-.5-.22*(vn(vec2(v*1.6,ci))-.5); float y=fract(v*.22+uTime*(.18+.25*r)+r*9.), tr=step(.45,r)*smoothstep(.0,.25,y)*smoothstep(.3,.0,y-.0)+step(.45,r)*smoothstep(.16,.0,y); float d=smoothstep(.16,.03,abs(dx))*min(tr,1.)*smoothstep(.03,.012,fw)*uRain; s.rough=mix(s.rough,.07,d); nt.x+=sign(dx)*d*.5; s.alb*=1.-.4*d; } } // 往下流的水
+      vec3 na=volAt(wp-vec3(0.,2.5,0.)),nc=volAt(wp+vec3(0.,2.5,0.)),nb=(na+nc)*.5; float l=lum(nb),gy=clamp((lum(na)-lum(nc))/(l+.02)*1.5+.35,-1.,1.); /* 光多半從街上往上打：樓板底面與窗楣較亮 */ s.emi+=(s.alb+.012)*nb*smoothstep(.015,.2,l)*7.5/(1.+l*2.)*(1.-.6*s.metal)*ao*clamp(1.-(sd.y+nt.y*.6)*gy+(sd.x+nt.x*.8)*.35,.25,2.); } } // 只有靠近招牌的牆會被染亮，其他地方維持暗
+  s.alb*=ao; if(rl>0.) nt=nt*(1.-.6*rv)+sd*1.05; // 側面法線保留一部分朝外，反射與陰影射線才不會鑽進牆裡
   s.n=normalize(nl+T*nt.x+vec3(0.,nt.y,0.));
   if(uWet>0.){ s.rough=mix(s.rough,s.rough*.72,uWet*.6); }
   return s;

@@ -1,6 +1,8 @@
 // 主線：開車時的來電、限時回應、訊息紀錄與三個結局。只處理流程，不碰 DOM；畫面端讀 view、接 onUi。
 // 台詞寫法：'說話者:內容'；{ c: [[選項, 旗標, 回應]…], d: [沉默時的旗標, 回應] }；函式會收到旗標 f，回傳台詞陣列。
+import { CLIENTS, SIDE } from './side.js';
 export const CAST = {
+  ...CLIENTS,
   mai: { name: '麥姨', role: '中間人', col: '#fcee0a', look: 0 }, ye: { name: '夜鶯', role: '車載語音', col: '#25e6f0', look: -1 }, hua: { name: '阿樺', role: '改裝師', col: '#ff9a3c', look: 1 },
   fox: { name: '緋狐', role: '街頭車手', col: '#ff4d6a', look: 2 }, holt: { name: '霍蘭', role: 'VANTA 資產回收部', col: '#c9d3dd', look: 3 }, log: { name: '五號測試道', role: '行車紀錄', col: '#8f88a0', look: -1 },
 };
@@ -79,8 +81,19 @@ export class Story {
   say(x, r) { this.q.push(...LINES(x, this.s.f, r)); }
   clear() { this.q = []; this.line = this.choice = this.after = null; this.left = 0; this.ring = 0; this.onUi('quiet'); }
   unlock(quiet) { const m = this.step, g = this.g; if (!m || g.missions.includes(m)) return; g.missions.unshift(m); if (!g.cur && !g.way) g.setWaypoint(m.x, m.z); if (!quiet) this.onUi('unlock', m); }
+  /** 打斷目前的對話；上一個任務的收尾（簡訊、結局）照樣送達 */
+  cut() { const f = this.after, call = this.calling; this.calling = false; this.clear(); if (f && !call) f(); }
+  /** 支線：接案來電、途中對話、結尾與訊息。看過結尾之後重玩就不再重播 */
+  side(type, d, t) {
+    const F = this.s.f, k = 'x_' + d.id, old = F[k]; if (type === 'accept') { this.cut(); this.seen = new Set(); this.say(old ? [`${this.lead(t)}:又是你。老規矩，路線一樣。`] : t.call); }
+    else if (type === 'drop') this.cut(); else if (type === 'fail') { this.cut(); this.say(t.fail || [`${this.lead(t)}:沒關係，再來一次。`]); } else if (old && type !== 'complete') return;
+    else if (type === 'start') this.say(t.start); else if (type === 'checkpoint') { const x = t.cp?.[d.i]; if (x) { this.q = this.q.filter((q) => q.c); this.say(x); } }
+    else if (type === 'complete') { this.cut(); if (old) return; this.say(t.done, { pos: d.pos, late: d.late }); F[k] = 1; this.wait = Math.max(this.wait, 9); if (t.sms) this.after = () => { const [a, b] = split(typeof t.sms === 'function' ? t.sms(F) : t.sms); this.put(a, b, 'sms'); this.save(); this.onUi('sms', { who: a, text: b }); }; this.save(); }
+  }
+  lead(t) { return split(LINES(t.call, this.s.f).find((x) => typeof x === 'string'))[0]; }
   /** 遊戲事件（由 Game.emit 轉來） */
   on(type, d) {
+    const sid = type === 'checkpoint' ? this.g.cur?.m.id : type === 'drop' ? this.sid : d.id; if (['accept', 'start', 'checkpoint', 'fail', 'complete', 'drop'].includes(type) && SIDE[sid]) { this.sid = sid; this.side(type, { ...d, id: sid }, SIDE[sid]); return; }
     const m = this.step; if (!m || d.id !== m.id && !(type === 'checkpoint' && this.g.cur?.m === m)) return;
     if (type === 'start') { this.clear(); this.seen = new Set(); this.say(m.start); }
     else if (type === 'checkpoint') this.say((this.g.cur.way || m).cp?.[d.i]);
@@ -97,12 +110,12 @@ export class Story {
   aim(i) { const c = this.g.cur; if (!c?.open?.[i]) return; c.aim = i; this.g.rt = this.g.mt = 0; this.g.publish(); }
   skip() { if (this.ring > 0) this.ring = 0.01; else if (this.line) this.left = 0; else return false; return true; }
   update(dt) {
-    const g = this.g, m = this.step, c = g.cur; if (c?.m === m && m?.when) for (const t in m.when) if (c.t > t && !this.seen.has(t)) { this.seen.add(t); this.say(m.when[t]); }
+    const g = this.g, m = this.step, c = g.cur, w = c && (c.m === m ? m.when : !this.s.f['x_' + c.m.id] && SIDE[c.m.id]?.when); if (w) for (const t in w) if (c.t > t && !this.seen?.has(t)) { (this.seen ||= new Set()).add(t); this.say(w[t]); }
     if (this.choice) { if (this.choice.nav) { if (!c?.open) { this.choice = null; this.onUi('quiet'); } } else if ((this.left -= dt) <= 0) this.answer(null); return; }
-    if (this.ring > 0) { if ((this.ring -= dt) <= 0) { this.say(m.call); this.after = () => { this.s.called = true; this.unlock(); this.save(); }; this.next(); } return; }
+    if (this.ring > 0) { if ((this.ring -= dt) <= 0) { this.say(m.call); this.calling = true; this.after = () => { this.calling = false; this.s.called = true; this.unlock(); this.save(); }; this.next(); } return; }
     if (this.line && (this.left -= dt) > 0) return; if (this.line || this.q.length) { this.next(); return; }
     if (this.after) { const f = this.after; this.after = null; f(); return; }
-    if (!m || this.s.called || c || g.heatP >= 1 || g.dead > 0) return; if ((this.wait -= dt) > 0) return; this.ring = 2.6; this.onUi('ring', split(LINES(m.call, this.s.f)[0])[0]);
+    if (!m || this.s.called || c || g.book || g.heatP >= 1 || g.dead > 0) return; if ((this.wait -= dt) > 0) return; this.ring = 2.6; this.onUi('ring', split(LINES(m.call, this.s.f)[0])[0]);
   }
   next() {
     this.line = null; const x = this.q.shift(); if (x === undefined) { this.onUi('quiet'); if (this.s.log.length) this.save(); return; }
