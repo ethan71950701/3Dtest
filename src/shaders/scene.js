@@ -163,18 +163,25 @@ vec3 sky(vec3 d){
 `;
 
 export const TRACE = /* glsl */ `
-uniform sampler2D tNodes,tPrims,tMNodes,tMTris,tInst; uniform int uNodes; uniform int uRtN; uniform vec4 uType[6]; uniform vec4 uKoi[12];
+precision highp usampler2D;
+uniform usampler2D tNodes,tMNodes,tGrid; uniform vec4 uGrid; uniform sampler2D tPrims,tMTris,tInst,tSky; uniform vec3 uBO,uBI; uniform vec4 uTyQ[12]; uniform vec4 uCarS[24]; uniform int uNodes; uniform int uRtN; uniform vec4 uType[6]; uniform vec4 uKoi[12];
 vec4 fx(sampler2D t,int i){ return texelFetch(t,ivec2(i&2047,i>>11),0); }
+uvec4 fu(usampler2D t,int i){ return texelFetch(t,ivec2(i&2047,i>>11),0); }
+// 預烤的天空（每幾幀更新）：只給模糊的環境項與漫反射光線用，鏡面反射直接看到的天空仍逐像素計算
+vec3 skyE(vec3 d){ return textureLod(tSky,vec2(atan(d.z,d.x)*.15915494+.5,sqrt(max(d.y,0.))),0.).rgb; }
 struct Hit{ float t; int prim; int inst; int tri; vec3 n; vec3 pl; };
 
-// 城市 BVH：無堆疊，8 個方向各有一份近似由近到遠的走訪順序
+// 城市：xz 平面 30 公尺格子 + 每格一棵無堆疊 BVH（8 個方向各有一份近似由近到遠的順序）。
+// 換格與走訪節點共用同一個迴圈，相鄰像素才不會互相等待
 bool traceCity(vec3 ro, vec3 rd, inout Hit h, bool any, int maxS){
-  vec3 inv=1./(rd+vec3(equal(rd,vec3(0.)))*1e-7); int base=((rd.x<0.?1:0)+(rd.y<0.?2:0)+(rd.z<0.?4:0))*uNodes; int i=0; bool got=false;
-  for(int s=0;s<maxS;s++){ if(i>=uNodes) break;
-    vec4 a=fx(tNodes,(base+i)*2), b=fx(tNodes,(base+i)*2+1); vec3 t0=(a.xyz-ro)*inv,t1=(b.xyz-ro)*inv, mn=min(t0,t1), mx=max(t0,t1);
+  vec3 inv=1./(rd+vec3(equal(rd,vec3(0.)))*1e-7); int base=((rd.x<0.?1:0)+(rd.y<0.?2:0)+(rd.z<0.?4:0))*uNodes; int i=0,en=0; bool got=false; vec3 qo=(ro-uBO)*uBI, qi=inv/uBI; // 光線轉進量化格座標，節點不必解碼回世界座標
+  vec2 g=(ro.xz-uBO.xz)/uGrid.z; ivec2 c=ivec2(floor(g)), sg=ivec2(inv.x<0.?-1:1,inv.z<0.?-1:1), dim=ivec2(uGrid.xy); vec2 nx=(vec2(c+max(sg,0))-g)*uGrid.z*inv.xz, dl=abs(uGrid.z*inv.xz); float te=0.;
+  for(int s=0;s<maxS;s++){
+    if(i>=en){ if(te>=h.t||c.x<0||c.y<0||c.x>=dim.x||c.y>=dim.y) break; uvec4 k=texelFetch(tGrid,c,0); float tx=min(nx.x,nx.y); if(min(ro.y+rd.y*te,ro.y+rd.y*min(tx,h.t))<=uintBitsToFloat(k.z)){ i=int(k.x); en=int(k.y); } te=tx; if(nx.x<nx.y){ c.x+=sg.x; nx.x+=dl.x; } else { c.y+=sg.y; nx.y+=dl.y; } continue; }
+    uvec4 w=fu(tNodes,base+i); bool leaf=w.w>=0x80000000u; vec3 t0=(vec3(w.xyz&65535u)-qo)*qi,t1=(vec3(w.xyz>>16u)-qo)*qi, mn=min(t0,t1), mx=max(t0,t1);
     float tn=max(max(mn.x,mn.y),max(mn.z,0.)), tf=min(min(mx.x,mx.y),min(mx.z,h.t));
-    if(tn>tf){ i=int(a.w); continue; }
-    if(b.w>=0.){ int id=int(b.w); vec4 c=fx(tPrims,id*4), e=fx(tPrims,id*4+1), r=fx(tPrims,id*4+2); vec3 o=ro-c.xyz, d=rd; o.xz=vec2(r.x*o.x-r.y*o.z,r.y*o.x+r.x*o.z); d.xz=vec2(r.x*d.x-r.y*d.z,r.y*d.x+r.x*d.z);
+    if(tn>tf){ i=leaf?i+1:int(w.w); continue; }
+    if(leaf){ int id=int(w.w&0x7fffffffu); vec4 pc=fx(tPrims,id*4), e=fx(tPrims,id*4+1), r=fx(tPrims,id*4+2); vec3 o=ro-pc.xyz, d=rd; o.xz=vec2(r.x*o.x-r.y*o.z,r.y*o.x+r.x*o.z); d.xz=vec2(r.x*d.x-r.y*d.z,r.y*d.x+r.x*d.z);
       if(r.z<.5){ vec3 iv=1./(d+vec3(equal(d,vec3(0.)))*1e-7), n0=-iv*o, k=abs(iv)*e.xyz, x1=n0-k, x2=n0+k; float ta=max(max(x1.x,x1.y),x1.z), tb=min(min(x2.x,x2.y),x2.z);
         if(ta<tb&&ta>1e-3&&ta<h.t){ if(any) return true; h.t=ta; h.prim=id; h.n=-sign(d)*vec3(ta==x1.x,ta==x1.y&&ta!=x1.x,ta==x1.z&&ta!=x1.x&&ta!=x1.y); h.pl=o+d*ta; got=true; } }
       else { float A=dot(d.xz,d.xz),B=dot(o.xz,d.xz),C=dot(o.xz,o.xz)-e.x*e.x,D=B*B-A*C; float iy=1./(abs(d.y)<1e-7?1e-7:d.y); float y1=(-sign(iy)*e.y-o.y)*iy,y2=(sign(iy)*e.y-o.y)*iy;
@@ -185,11 +192,12 @@ bool traceCity(vec3 ro, vec3 rd, inout Hit h, bool any, int maxS){
 // 車輛：每輛是剛體實例，光線轉進局部空間後走三角形 BVH
 bool traceCars(vec3 ro, vec3 rd, inout Hit h, bool any, int skip){
   bool got=false;
-  for(int k=0;k<uRtN;k++){ if(k==skip) continue; vec4 m0=texelFetch(tInst,ivec2(0,k),0),m1=texelFetch(tInst,ivec2(1,k),0),m2=texelFetch(tInst,ivec2(2,k),0); vec4 q=texelFetch(tInst,ivec2(6,k),0); vec4 ty=uType[int(q.w+.5)];
-    vec3 w=ro-vec3(m0.w,m1.w,m2.w); vec3 ce=w-vec3(0.,.7,0.); float b=dot(ce,rd), c=dot(ce,ce)-ty.z*ty.z; if(b*b<c||(b>0.&&c>0.)||(-b-ty.z>h.t)) continue;
-    vec3 o=w.x*m0.xyz+w.y*m1.xyz+w.z*m2.xyz, d=rd.x*m0.xyz+rd.y*m1.xyz+rd.z*m2.xyz; vec3 inv=1./(d+vec3(equal(d,vec3(0.)))*1e-7); int base=int(ty.x), cnt=int(ty.y), i=0;
-    for(int s=0;s<400;s++){ if(i>=cnt) break; vec4 a=fx(tMNodes,(base+i)*2), e=fx(tMNodes,(base+i)*2+1); vec3 t0=(a.xyz-o)*inv,t1=(e.xyz-o)*inv,mn=min(t0,t1),mx=max(t0,t1); float tn=max(max(mn.x,mn.y),max(mn.z,0.)),tf=min(min(mx.x,mx.y),min(mx.z,h.t)); if(tn>tf){ i=int(a.w); continue; }
-      if(e.w>=0.){ int id=int(e.w); vec4 v0=fx(tMTris,id*3); vec3 e1=fx(tMTris,id*3+1).xyz,e2=fx(tMTris,id*3+2).xyz; vec3 p=cross(d,e2); float det=dot(e1,p); if(abs(det)>1e-9){ float f=1./det; vec3 tv=o-v0.xyz; float uu=dot(tv,p)*f; vec3 qv=cross(tv,e1); float vv=dot(d,qv)*f, t=dot(e2,qv)*f; if(uu>=0.&&vv>=0.&&uu+vv<=1.&&t>1e-3&&t<h.t){ if(any) return true; h.t=t; h.inst=k; h.tri=id; h.prim=-1; vec3 n=normalize(cross(e1,e2)); if(dot(n,d)>0.) n=-n; h.pl=o+d*t; h.n=vec3(dot(m0.xyz,n),dot(m1.xyz,n),dot(m2.xyz,n)); got=true; } } } i++; } }
+  for(int k=0;k<uRtN;k++){ if(k==skip) continue; vec4 sp=uCarS[k]; vec3 ce=ro-sp.xyz; float b=dot(ce,rd), c=dot(ce,ce)-sp.w*sp.w; if(b*b<c||(b>0.&&c>0.)||(-b-sp.w>h.t)) continue; // 包圍球放在 uniform：沒碰到的車不必讀貼圖
+    vec4 m0=texelFetch(tInst,ivec2(0,k),0),m1=texelFetch(tInst,ivec2(1,k),0),m2=texelFetch(tInst,ivec2(2,k),0); vec4 q=texelFetch(tInst,ivec2(6,k),0); vec4 ty=uType[int(q.w+.5)];
+    vec3 w=ro-vec3(m0.w,m1.w,m2.w);
+    vec3 o=w.x*m0.xyz+w.y*m1.xyz+w.z*m2.xyz, d=rd.x*m0.xyz+rd.y*m1.xyz+rd.z*m2.xyz; vec3 inv=1./(d+vec3(equal(d,vec3(0.)))*1e-7); int base=int(ty.x), cnt=int(ty.y), i=0; int tq=int(q.w+.5)*2; vec3 qb=uTyQ[tq+1].xyz, qo=(o-uTyQ[tq].xyz)*qb, qi=inv/qb;
+    for(int s=0;s<400;s++){ if(i>=cnt) break; uvec4 u=fu(tMNodes,base+i); bool leaf=u.w>=0x80000000u; vec3 t0=(vec3(u.xyz&65535u)-qo)*qi,t1=(vec3(u.xyz>>16u)-qo)*qi,mn=min(t0,t1),mx=max(t0,t1); float tn=max(max(mn.x,mn.y),max(mn.z,0.)),tf=min(min(mx.x,mx.y),min(mx.z,h.t)); if(tn>tf){ i=leaf?i+1:int(u.w); continue; }
+      if(leaf){ int id=int(u.w&0x7fffffffu); vec4 v0=fx(tMTris,id*3); vec3 e1=fx(tMTris,id*3+1).xyz,e2=fx(tMTris,id*3+2).xyz; vec3 p=cross(d,e2); float det=dot(e1,p); if(abs(det)>1e-9){ float f=1./det; vec3 tv=o-v0.xyz; float uu=dot(tv,p)*f; vec3 qv=cross(tv,e1); float vv=dot(d,qv)*f, t=dot(e2,qv)*f; if(uu>=0.&&vv>=0.&&uu+vv<=1.&&t>1e-3&&t<h.t){ if(any) return true; h.t=t; h.inst=k; h.tri=id; h.prim=-1; vec3 n=normalize(cross(e1,e2)); if(dot(n,d)>0.) n=-n; h.pl=o+d*t; h.n=vec3(dot(m0.xyz,n),dot(m1.xyz,n),dot(m2.xyz,n)); got=true; } } } i++; } }
   return got; }
 
 vec3 koiGlow(vec3 ro, vec3 rd, float tm){ vec3 c=vec3(0.); for(int i=0;i<12;i++){ vec3 o=ro-uKoi[i].xyz; float r=uKoi[i].w, b=dot(o,rd), q=r*r-(dot(o,o)-b*b); if(q>0.&&-b>0.&&-b<tm) c+=(i<6?vec3(.05,.75,1.):vec3(1.,.12,.4))*q/(r*r); } return c*1.6; }
@@ -197,12 +205,12 @@ vec3 koiGlow(vec3 ro, vec3 rd, float tm){ vec3 c=vec3(0.); for(int i=0;i<12;i++)
 // 對光線命中點著色。allEmi=false 時忽略已列入光源表的發光體（避免與直接光重複計算）
 vec3 shade(vec3 ro, vec3 rd, Hit h, bool a, bool b, bool ground, bool allEmi, bool det, float cone, out float dist){
   vec3 kg=allEmi?koiGlow(ro,rd,h.t):vec3(0.);
-  if(!a&&!b&&!ground){ dist=400.; return sky(rd)+kg; }
+  if(!a&&!b&&!ground){ dist=400.; return (allEmi?sky(rd):skyE(rd))+kg; }
   dist=h.t; vec3 p=ro+rd*h.t, n=h.n; float fw=h.t*cone+.002; Surf s;
   if(ground) s=surfGround(p.xz,fw,det);
   else if(b){ vec4 q=texelFetch(tInst,ivec2(6,h.inst),0), q2=texelFetch(tInst,ivec2(7,h.inst),0); s=surfCar(int(fx(tMTris,h.tri*3).w+.5),q.rgb,h.n,h.pl,q2.x); if(!allEmi) s.emi*=.3; }
   else { vec4 c=fx(tPrims,h.prim*4),e=fx(tPrims,h.prim*4+1),r=fx(tPrims,h.prim*4+2),k=fx(tPrims,h.prim*4+3); vec3 vl=rd; vl.xz=vec2(r.x*rd.x-r.y*rd.z,r.y*rd.x+r.x*rd.z); int m=int(c.w+.5); s=surfPrim(m,h.pl,h.n,e.xyz,e.w,r.w,k.rgb,k.w,p,vl,fw,det,r.z>.5); vec3 q=s.n; n=vec3(r.x*q.x+r.y*q.z,q.y,-r.y*q.x+r.x*q.z); if(!allEmi&&(m==6||m==7||m==10)) s.emi=vec3(0.); }
   vec3 E=volAt(p+n*2.5); vec3 L=s.emi+s.alb*(1.-s.metal)*E*1.15; 
-  vec3 r=reflect(rd,n); float fr=pow(1.-clamp(-dot(rd,n),0.,1.),5.); L+=(mix(vec3(.04),s.alb,s.metal)+fr*(1.-s.rough)*.6)*mix(volAt(p+r*14.),sky(vec3(r.x,abs(r.y),r.z)),.35)*.8;
+  vec3 r=reflect(rd,n); float fr=pow(1.-clamp(-dot(rd,n),0.,1.),5.); L+=(mix(vec3(.04),s.alb,s.metal)+fr*(1.-s.rough)*.6)*mix(volAt(p+r*14.),skyE(vec3(r.x,abs(r.y),r.z)),.35)*.8;
   float f=exp(-h.t*.0032); return L*f+uFogCol*(1.-f)*.6+kg; }
 `;

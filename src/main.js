@@ -78,15 +78,15 @@ function sim(dt) {
   tr.step(dt, time, pl);
 }
 // 實例表：前 uRtN 列會進入光追場景
-const prev = new Map(), tmp = new Float32Array(12);
+const cullM = new THREE.Matrix4(), cullV = new THREE.Matrix4(), cullF = new THREE.Frustum(), cullS = new THREE.Sphere(), prev = new Map(), tmp = new Float32Array(12);
 function instances() {
   const d = E.instData, U = E.U, cx = E.cam.position.x, cz = E.cam.position.z, items = []; const L = LIVERY[liv];
   items.push({ k: 'pl', t: 0, x: pl.x, y: pl.y, z: pl.z, yaw: pl.yaw, pitch: pl.pitch, roll: pl.roll, col: L[1], brake: pl.brake, d: -1, fresh: cut });
   const add = (c, i, pre) => { const x = c.x + (c.ox || 0), z = c.z + (c.oz || 0), dd = Math.hypot(x - cx, z - cz); if (dd > 330) { prev.delete(pre + i); return; } items.push({ k: pre + i, t: c.kind, x, y: c.y ?? groundY(x, z), z, yaw: c.yaw + (c.oy || 0), pitch: 0, roll: c.roll || 0, col: c.col, brake: c.brake || 0, d: dd + (c.kind === 3 ? 25 : 0), fresh: c.fresh }); c.fresh = false; };
   tr.cars.forEach((c, i) => add(c, i, 'c')); tr.parked.forEach((c, i) => add(c, i, 'p')); tr.avs.forEach((c, i) => add(c, i, 'a')); if (Math.abs(cz - RAIL_Z) < 300) tr.train().forEach((c, i) => items.push({ k: 't' + i, t: 4, x: c.x, y: c.y, z: c.z, yaw: c.yaw, pitch: 0, roll: 0, col: [0.02, 0.8, 0.95], brake: 0, d: Math.hypot(c.x - cx, c.z - cz) - 10, fresh: tr.trainFresh && i === 2 })); tr.trainFresh = false;
   items.sort((a, b) => a.d - b.d); const cnt = [0, 0, 0, 0, 0, 0], M = E.carMesh; let row = 0, rtN = 0; const put = (m, pm, col, t, br, ex) => { const o = row * 32; d.set(m, o); d.set(pm, o + 12); d[o + 24] = col[0]; d[o + 25] = col[1]; d[o + 26] = col[2]; d[o + 27] = t; d[o + 28] = br; d[o + 29] = ex; return row++; };
-  const wheels = [];
-  for (const it of items) { pose(tmp, it.x, it.y, it.z, it.yaw, it.pitch, it.roll); let pv = prev.get(it.k); if (!pv || it.fresh) { pv = Float32Array.from(tmp); prev.set(it.k, pv); } if (rtN < E.q.cars && it.d < 130) rtN++; const r = put(tmp, pv, it.col, it.t, it.brake, it.t === 0 ? 1 : 0); M[it.t].id.array[cnt[it.t]++] = r; if (TYPES[it.t].r && it.d < 120) wheels.push([it, Float32Array.from(tmp), Float32Array.from(pv)]); pv.set(tmp); }
+  const wheels = [], VP = cullM.multiplyMatrices(E.cam.projectionMatrix, cullV.copy(E.cam.matrixWorld).invert()), F = cullF.setFromProjectionMatrix(VP); let seen;
+  for (const it of items) { pose(tmp, it.x, it.y, it.z, it.yaw, it.pitch, it.roll); let pv = prev.get(it.k); if (!pv || it.fresh) { pv = Float32Array.from(tmp); prev.set(it.k, pv); } const R = E.cars.meta[it.t][2]; if (rtN < E.q.cars && it.d < 130) U.uCarS.value[rtN++].set(it.x, it.y + 0.7, it.z, R); cullS.center.set(it.x, it.y + 0.7, it.z); cullS.radius = R + 1.5; seen = F.intersectsSphere(cullS); const r = put(tmp, pv, it.col, it.t, it.brake, it.t === 0 ? 1 : 0); if (seen) M[it.t].id.array[cnt[it.t]++] = r; if (seen && TYPES[it.t].r && it.d < 120) wheels.push([it, Float32Array.from(tmp), Float32Array.from(pv)]); pv.set(tmp); }
   // 光追排序依賴前 rtN 列為最近的車；輪子接在後面
   const w = new Float32Array(12); for (const [it, m, pm] of wheels) { const T = TYPES[it.t], s = T.r / 0.37; for (let q = 0; q < 4; q++) { if (row >= 639 || cnt[5] >= 480) break; const lx = (q & 1 ? 1 : -1) * T.tx, lz = q < 2 ? T.wf : T.wr, sp = it.t === 0 ? pl.spin : it.brake < 0 ? 0 : (it.x + it.z) / T.r, st = it.t === 0 && q < 2 ? pl.steer : 0; const mk = (B) => { const a = Math.cos(st), b = Math.sin(st), c = Math.cos(sp), e = Math.sin(sp), R = [a * s, b * e * s, b * c * s, 0, c * s, -e * s, -b * s, a * e * s, a * c * s], o = [lx, T.r - it.y * 0, lz]; for (let i = 0; i < 3; i++) { for (let j = 0; j < 3; j++) w[i * 4 + j] = B[i * 4] * R[j] + B[i * 4 + 1] * R[3 + j] + B[i * 4 + 2] * R[6 + j]; w[i * 4 + 3] = B[i * 4] * o[0] + B[i * 4 + 1] * o[1] + B[i * 4 + 2] * o[2] + B[i * 4 + 3]; } return w; }; const cur = Float32Array.from(mk(m)), old = Float32Array.from(mk(pm)); M[5].id.array[cnt[5]++] = put(cur, old, [0.1, 0.1, 0.1], 0, 0, it.t === 0 ? 1 : 0); } }
   M.forEach((m, i) => { m.g.instanceCount = cnt[i]; m.m.visible = cnt[i] > 0; m.id.needsUpdate = true; }); E.instTex.needsUpdate = true; U.uRtN.value = rtN;
@@ -114,14 +114,22 @@ function drawMap() { const S = 1200, c = document.createElement('canvas'); c.wid
 let hudT = 0, fps = 0, dist = '';
 function hud(dt) {
   fps = lerp(fps, 1 / Math.max(dt, 1e-3), 0.06); $('num').textContent = Math.round(Math.abs(pl.speed) * 3.6); $('rpm').style.clipPath = `inset(0 ${100 - pl.rpm * 100}% 0 0)`; $('nos').firstChild.style.width = pl.boost * 100 + '%'; $('gear').textContent = pl.speed < -0.5 ? 'R' : pl.gear; hudT += dt; if (hudT < 0.05) return; hudT = 0;
-  const d = districtOf(pl.x, pl.z); if (d !== dist) { dist = d; [$('pz').textContent, $('pe').textContent] = DISTRICT_NAME[d]; $('place').classList.remove('show'); void $('place').offsetWidth; $('place').classList.add('show'); } if (open) $('tag').textContent = `${Math.round(fps)} FPS\n輸出 ${E.ow}×${E.oh}\n渲染 ${E.w}×${E.h}\n光追 ${E.rw}×${E.rh}`;
+  const d = districtOf(pl.x, pl.z); if (d !== dist) { dist = d; [$('pz').textContent, $('pe').textContent] = DISTRICT_NAME[d]; $('place').classList.remove('show'); void $('place').offsetWidth; $('place').classList.add('show'); } if (open) $('tag').textContent = `${Math.round(fps)} FPS${E.tq?.ms ? `（顯卡 ${E.tq.ms.toFixed(1)} ms）` : ''}\n輸出 ${E.ow}×${E.oh}\n渲染 ${E.w}×${E.h}\n光追 ${E.rw}×${E.rh}`;
   const g = $('mm').getContext('2d'), z = 1.55; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 360, 360); g.translate(180, 216); g.scale(z, z); g.rotate(pl.yaw + Math.PI); g.translate(-pl.x, -pl.z); g.drawImage(mapCv, -600, -600); g.fillStyle = '#ffd9df'; for (const c of tr.cars) if (Math.hypot(c.x - pl.x, c.z - pl.z) < 170) { g.beginPath(); g.arc(c.x, c.z, 2.4, 0, 7); g.fill(); } g.setTransform(1, 0, 0, 1, 180, 216); g.fillStyle = '#fcee0a'; g.beginPath(); g.moveTo(0, -15); g.lineTo(11, 12); g.lineTo(0, 6); g.lineTo(-11, 12); g.fill();
 }
 
 // ---------- 主迴圈與動態解析度 ----------
-let slow = 0, fast = 0, warm = 0; const acc = [];
-function adapt(ms) { if (++warm < 40 || ms > 400) return; acc.push(ms); if (acc.length < 24) return; acc.sort((a, b) => a - b); const m = acc[12]; acc.length = 0; if (m > 23) { fast = 0; if (++slow >= 2 && E.dyn > 0.45) { E.dyn = Math.max(0.45, E.dyn - (m > 40 ? 0.2 : 0.1)); slow = 0; warm = 0; } } else if (m < 13.5) { slow = 0; if (++fast >= 8 && E.dyn < 1) { E.dyn = Math.min(1, E.dyn + 0.1); fast = 0; warm = 20; } } else slow = fast = 0; }
-function draw(dt) { E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); instances(); E.U.uSpeed.value = playing && camMode < 2 ? pl.boosting : 0; E.U.uHit.value = pl.hit; E.render({ time, dt, cut: c0 || cut }); cut = false; }
+// 有顯卡計時就看顯卡耗時（60Hz 螢幕的幀間隔永遠 ≥16.7ms，看不出有沒有餘裕）；沒有就看幀間隔並試探性調高，失敗則加長等待
+let slow = 0, fast = 0, warm = 0, need = 5, since = 99, tqN = 0; const acc = [], accG = [];
+function adapt(ms, tq = E.tq) {
+  if (++warm < 30 || ms > 400) return; acc.push(ms); if (tq?.n && tq.n !== tqN) { tqN = tq.n; accG.push(tq.ms); }
+  if (acc.length < (ms > 45 ? 8 : 24)) return; const med = (l) => l.sort((x, y) => x - y)[l.length >> 1], m = med(acc), g = accG.length ? med(accG) : 0; acc.length = accG.length = 0; since++;
+  const busy = m > 21.5 && (!g || g > 17), idle = g ? g < 11 && m < 25 : m < 18, set = (v) => { E.dyn = clamp(Math.round(v * 100) / 100, 0.45, 1); slow = fast = 0; warm = 10; };
+  if (busy) { fast = 0; if (++slow >= 2 && E.dyn > 0.45) { if (since < 8) need = Math.min(60, need * 2); const over = (g || m) / 16.7; set(E.dyn - (over > 2 ? 0.25 : over > 1.5 ? 0.15 : 0.1)); since = 99; } }
+  else if (idle) { slow = 0; if (++fast >= (g ? need : need * 2) && E.dyn < 1) { set(E.dyn + 0.1); since = 0; } } else slow = fast = 0;
+}
+api.adapt = adapt;
+function draw(dt) { E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); E.U.uSpeed.value = playing && camMode < 2 ? pl.boosting : 0; E.U.uHit.value = pl.hit; E.render({ time, dt, cut: c0 || cut }); cut = false; }
 function loop(t) { requestAnimationFrame(loop); if (paused || api.manual) return; const raw = last ? t - last : 16; last = t; const dt = clamp(raw / 1000, 0.001, 0.05); sim(dt); draw(dt); if (playing) { hud(raw / 1000); audio.update(pl, E.U.uRain.value, !auto); } adapt(raw); }
 $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); paused = true; toast('顯示卡中斷了連線，請重新整理頁面並改用較低品質'); $('toast').style.opacity = 1; });
 boot();

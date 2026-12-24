@@ -96,19 +96,19 @@ function smoothNormals(p, crease = 0.82) {
 const pack = (S) => { const pos = new Float32Array(S.p), normal = smoothNormals(pos), mat = new Float32Array(S.m.length * 3); S.m.forEach((m, i) => mat.fill(m, i * 3, i * 3 + 3)); return { pos, normal, mat }; };
 
 export function buildCars() {
-  const raster = [], nodes = [], tris = [], meta = []; let nb = 0, tb = 0;
+  const raster = [], nodes = [], tris = [], meta = [], quant = []; let nb = 0, tb = 0;
   for (const T of TYPES) {
     const H = new Soup(); builders[T.name](H, true); raster.push(pack(H));
     const S = new Soup(); builders[T.name](S, false); if (T.r) for (const z of [T.wf, T.wr]) for (const s of [-1, 1]) S.cylX(s * T.tx, T.r, z, T.r, T.tw, 10, M.RUBBER, M.BLACK);
     const n = S.m.length, b = new Float32Array(n * 6); let rad = 0; for (let i = 0; i < n; i++) { const o = i * 9; for (let a = 0; a < 3; a++) { b[i * 6 + a] = Math.min(S.p[o + a], S.p[o + 3 + a], S.p[o + 6 + a]) - 1e-4; b[i * 6 + 3 + a] = Math.max(S.p[o + a], S.p[o + 3 + a], S.p[o + 6 + a]) + 1e-4; } for (let v = 0; v < 3; v++) rad = Math.max(rad, Math.hypot(S.p[o + v * 3], S.p[o + v * 3 + 1] - 0.7, S.p[o + v * 3 + 2])); }
-    const { data, nodeCount } = buildBVH(b, n, 1); for (let i = 0; i < nodeCount; i++) if (data[i * 8 + 7] >= 0) data[i * 8 + 7] += tb; nodes.push(data); meta.push([nb, nodeCount, rad + 0.05, 0]); nb += nodeCount;
+    const { data, nodeCount, org, inv } = buildBVH(b, n, 1, null, tb); nodes.push(data); meta.push([nb, nodeCount, rad + 0.05, 0]); quant.push([...org, 0], [...inv, 0]); nb += nodeCount;
     const t = new Float32Array(n * 12); for (let i = 0; i < n; i++) { const p = S.p, o = i * 9; t.set([p[o], p[o + 1], p[o + 2], S.m[i], p[o + 3] - p[o], p[o + 4] - p[o + 1], p[o + 5] - p[o + 2], 0, p[o + 6] - p[o], p[o + 7] - p[o + 1], p[o + 8] - p[o + 2], 0], i * 12); } tris.push(t); tb += n;
   }
-  const cat = (arr) => { const o = new Float32Array(arr.reduce((s, a) => s + a.length, 0)); let k = 0; for (const a of arr) { o.set(a, k); k += a.length; } return o; };
+  const cat = (arr) => { const o = new arr[0].constructor(arr.reduce((s, a) => s + a.length, 0)); let k = 0; for (const a of arr) { o.set(a, k); k += a.length; } return o; };
   // 輪子（只供光柵化；光追低模已內含簡化輪子）
   const W = new Soup(), n = 40, prof = [[-1, 0.7], [-1, 0.93], [-0.82, 1], [0.82, 1], [1, 0.93], [1, 0.7]];
   for (let i = 0; i < n; i++) { const a = i / n * 6.28319, b = (i + 1) / n * 6.28319; for (let k = 0; k < prof.length - 1; k++) { const v = (q, t) => [prof[q][0] * 0.15, Math.sin(t) * prof[q][1] * 0.37, Math.cos(t) * prof[q][1] * 0.37]; W.quad(v(k, a), v(k + 1, a), v(k + 1, b), v(k, b), M.RUBBER); } }
   for (const s of [-1, 1]) { for (let i = 0; i < n; i++) { const a = i / n * 6.28319, b = (i + 1) / n * 6.28319, v = (x, r, t) => [x, Math.sin(t) * r, Math.cos(t) * r]; W.quad(v(s * 0.148, 0.268, a), v(s * 0.148, 0.268, b), v(s * 0.13, 0.245, b), v(s * 0.13, 0.245, a), M.RIM); W.tri([s * 0.06, 0, 0], v(s * 0.06, 0.25, a), v(s * 0.06, 0.25, b), M.BLACK); W.quad(v(s * 0.13, 0.245, a), v(s * 0.13, 0.245, b), v(s * 0.06, 0.25, b), v(s * 0.06, 0.25, a), M.BLACK); }
     for (let i = 0; i < 5; i++) for (const e of [-0.13, 0.13]) { const a = i / 5 * 6.28319 + e, c = Math.cos(a), q = Math.sin(a), p = [-q, c], w = 0.017, P = (r, k, x) => [x, q * r + p[1] * k * w, c * r + p[0] * k * w]; W.quad(P(0.03, -1, s * 0.125), P(0.03, 1, s * 0.125), P(0.255, 1, s * 0.142), P(0.255, -1, s * 0.142), M.RIM); W.quad(P(0.03, 1, s * 0.125), P(0.03, 1, s * 0.08), P(0.255, 1, s * 0.1), P(0.255, 1, s * 0.142), M.RIM); W.quad(P(0.03, -1, s * 0.125), P(0.03, -1, s * 0.08), P(0.255, -1, s * 0.1), P(0.255, -1, s * 0.142), M.RIM); } W.cylX(s * 0.11, 0, 0, 0.045, 0.025, 10, M.BLACK); }
-  return { raster, wheel: pack(W), nodes: cat(nodes), tris: cat(tris), meta };
+  return { raster, wheel: pack(W), nodes: cat(nodes), tris: cat(tris), meta, quant };
 }

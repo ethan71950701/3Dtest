@@ -12,9 +12,12 @@ void put(Surf s, vec3 n, float dyn){ o0=vec4(sqrt(clamp(s.alb,0.,1.)),s.metal); 
 export const PRIM_VERT = /* glsl */ `
 precision highp float;
 in vec3 position; in vec3 normal; in vec4 iA; in vec4 iB; in vec4 iC; in vec4 iD;
-uniform mat4 uVPj, uVP, uPVP;
+uniform mat4 uVPj, uVP, uPVP; uniform vec3 uCam;
 out vec3 vPl; out vec3 vWp; flat out vec4 fA; flat out vec4 fB; flat out vec4 fC; flat out vec4 fD; out vec3 vNl; out vec4 vCur, vPrev;
-void main(){ vec3 l=position*iB.xyz; vPl=l; vNl=normal; fA=iA; fB=iB; fC=iC; fD=iD; vec3 w=vec3(iC.x*l.x+iC.y*l.z,l.y,-iC.y*l.x+iC.x*l.z)+iA.xyz; vWp=w; vCur=uVP*vec4(w,1.); vPrev=uPVP*vec4(w,1.); gl_Position=uVPj*vec4(w,1.); }`;
+void main(){ vec3 ps=position,nr=normal; bool hide=false;
+  if(iC.z<.5){ // 盒子只有三個面的幾何：依攝影機方位翻到看得見的那一側；翻面時連同一條面內軸一起翻，維持環繞方向
+    vec3 c=uCam-iA.xyz; c.xz=vec2(iC.x*c.x-iC.y*c.z,iC.y*c.x+iC.x*c.z); hide=dot(normal,abs(c)-iB.xyz)<=0.; if(dot(normal,c)<0.){ nr=-normal; ps*=1.-2.*(normal+normal.zxy); } }
+  vec3 l=ps*iB.xyz; vPl=l; vNl=nr; fA=iA; fB=iB; fC=iC; fD=iD; vec3 w=vec3(iC.x*l.x+iC.y*l.z,l.y,-iC.y*l.x+iC.x*l.z)+iA.xyz; vWp=w; vCur=uVP*vec4(w,1.); vPrev=uPVP*vec4(w,1.); gl_Position=hide?vec4(2.,2.,2.,1.):uVPj*vec4(w,1.); }`;
 export const PRIM_FRAG = COMMON + GB_OUT + /* glsl */ `
 in vec3 vPl; in vec3 vWp; in vec3 vNl; flat in vec4 fA; flat in vec4 fB; flat in vec4 fC; flat in vec4 fD; uniform vec3 uCam; uniform float uLod;
 void main(){ vec3 nl=fC.z>.5&&abs(vNl.y)<.5?normalize(vec3(vNl.x,0.,vNl.z)):vNl; vec3 v=normalize(vWp-uCam); vec3 vl=vec3(fC.x*v.x-fC.y*v.z,v.y,fC.y*v.x+fC.x*v.z);
@@ -115,18 +118,31 @@ void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec4 G=texelFetch(tG,q,0),D=texelFe
   oD=vec4(aD.rgb/aD.a,D.a); oS=vec4(aS.rgb/aS.a,S.a); }`;
 
 // ---------- 合成 + 體積霧 ----------
-export const COMPOSITE_FRAG = COMMON + /* glsl */ `
-out vec4 o; in vec2 vUv; uniform sampler2D g0,g1,g2,gDepth,tD,tS,tG; uniform mat4 uInvVP; uniform vec3 uCam; uniform vec2 uGSize,uRSize; uniform float uRatio,uNear,uFar,uFog; uniform int uFrame,uView,uFogN; uniform vec4 uSpP[8],uSpD[8]; uniform int uSpN;
+const FOG = /* glsl */ `
+uniform vec3 uCam; uniform float uFog; uniform int uFogN,uFrame,uSpN; uniform vec4 uSpP[8],uSpD[8];
+// 沿視線取樣城市輻照體積，霓虹光暈會真的染到空氣上。回傳 (散射, 透射率)
+vec4 fogAt(vec3 rd,float dist,bool sk,float jit){ float mx=min(dist,260.); vec3 sc=vec3(0.); float tr=1.,pt=0.;
+  for(int i=0;i<uFogN;i++){ float a=(float(i)+jit)/float(uFogN); float t=mx*a*a; float dt=t-pt; pt=t; vec3 q=uCam+rd*t; float de=uFog*(.35+.9*exp(-max(q.y,0.)*.045)); vec3 L=volAt(q)*1.15+uFogCol*.5; for(int k=0;k<min(uSpN,3);k++){ vec3 l=uSpP[k].xyz-q; float d=length(l); l/=d; float cc=dot(-l,uSpD[k].xyz); L+=vec3(.8,.92,1.)*uSpP[k].w*smoothstep(uSpD[k].w,1.,cc)/(d*d+6.)*.35; } float e=exp(-de*dt); sc+=L*tr*(1.-e); tr*=e; }
+  if(dist>260.){ float e=exp(-uFog*.4*(min(dist,900.)-260.)); sc+=uFogCol*tr*(1.-e)*.8; tr*=sk?mix(1.,e,.35):e; } return vec4(sc,tr); }
+`;
+export const FOG_FRAG = COMMON + FOG + /* glsl */ `
+out vec4 o; uniform sampler2D gDepth; uniform mat4 uInvVP; uniform vec2 uGSize,uRJ; uniform float uRatio;
+void main(){ ivec2 px=ivec2(min((floor(gl_FragCoord.xy)+uRJ)*uRatio,uGSize-1.)); float z=texelFetch(gDepth,px,0).r; vec4 w=uInvVP*vec4((vec2(px)+.5)/uGSize*2.-1.,min(z,.999999)*2.-1.,1.); vec3 d=w.xyz/w.w-uCam; float l=length(d); o=fogAt(d/l,z>=1.?900.:l,z>=1.,fract(52.9829189*fract(dot(gl_FragCoord.xy+float(uFrame&63)*5.588238,vec2(.06711056,.00583715))))); }`;
+export const SKY_FRAG = COMMON + /* glsl */ `out vec4 o; in vec2 vUv; void main(){ float y=vUv.y*vUv.y, a=(vUv.x-.5)*2.*PI, c=sqrt(max(1.-y*y,0.)); o=vec4(sky(vec3(cos(a)*c,y,sin(a)*c)),1.); }`;
+export const COPY_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; out vec4 o; uniform sampler2D tC; void main(){ o=texelFetch(tC,ivec2(gl_FragCoord.xy),0); }`;
+
+export const COMPOSITE_FRAG = COMMON + FOG + /* glsl */ `
+out vec4 o; in vec2 vUv; uniform sampler2D g0,g1,g2,gDepth,tD,tS,tG,tF; uniform mat4 uInvVP; uniform vec2 uGSize,uRSize; uniform float uRatio,uNear,uFar; uniform int uView;
 vec3 envF(vec3 f0,float r,float nv){ vec4 q=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float a=min(q.x*q.x,exp2(-9.28*nv))*q.x+q.y; vec2 b=vec2(-1.04,1.04)*a+q.zw; return f0*b.x+b.y; }
 void main(){ ivec2 px=ivec2(gl_FragCoord.xy); float z=texelFetch(gDepth,px,0).r; vec4 w=uInvVP*vec4(vUv*2.-1.,min(z,.999999)*2.-1.,1.); vec3 p=w.xyz/w.w,rd=normalize(p-uCam); float dist=z>=1.?900.:length(p-uCam); vec3 c; vec3 Dd=vec3(0.),Ss=vec3(0.),alb=vec3(0.),nn=vec3(0.);
   if(z>=1.) c=sky(rd); else { vec4 G0=texelFetch(g0,px,0),G1=texelFetch(g1,px,0); alb=G0.rgb*G0.rgb; vec3 n=octD(G1.xy); nn=n; float lin=2.*uNear*uFar/(uFar+uNear-(z*2.-1.)*(uFar-uNear)); vec3 D=vec3(0.),S=vec3(0.);
     if(uRatio<1.01){ D=texelFetch(tD,px,0).rgb; S=texelFetch(tS,px,0).rgb; } else { vec2 q=gl_FragCoord.xy/uRatio-.5, f=fract(q); ivec2 b=ivec2(floor(q)); float W=0.; for(int k=0;k<4;k++){ ivec2 e=ivec2(k&1,k>>1),t=clamp(b+e,ivec2(0),ivec2(uRSize)-1); vec4 g=texelFetch(tG,t,0); float k2=(e.x==1?f.x:1.-f.x)*(e.y==1?f.y:1.-f.y)+.01; k2*=exp(-abs(g.z-lin)/(lin*.02+.03))*pow(max(dot(octD(g.xy),n),0.),8.)+1e-4; D+=texelFetch(tD,t,0).rgb*k2; S+=texelFetch(tS,t,0).rgb*k2; W+=k2; } D/=W; S/=W; }
     float nv=clamp(-dot(n,rd),0.,1.); vec3 f0=mix(vec3(.045),alb,G0.a); vec3 F=envF(f0,G1.z,nv); Dd=D; Ss=S; c=alb*(1.-G0.a)*D*(1.-F)+S*F+texelFetch(g2,px,0).rgb; }
   if(uView==1){ o=vec4(Dd*.5,1.); return; } if(uView==2){ o=vec4(Ss,1.); return; } if(uView==3){ o=vec4(alb*2.,1.); return; } if(uView==4){ o=vec4(z>=1.?vec3(0.):nn*.5+.5,1.); return; }
-  // 體積霧：沿視線取樣城市輻照體積，霓虹光暈會真的染到空氣上
-  float mx=min(dist,260.); float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy+float(uFrame&63)*5.588238,vec2(.06711056,.00583715)))); vec3 sc=vec3(0.); float tr=1.; float pt=0.;
-  for(int i=0;i<uFogN;i++){ float a=(float(i)+jit)/float(uFogN); float t=mx*a*a; float dt=t-pt; pt=t; vec3 q=uCam+rd*t; float de=uFog*(.35+.9*exp(-max(q.y,0.)*.045)); vec3 L=volAt(q)*1.15+uFogCol*.5; for(int k=0;k<min(uSpN,3);k++){ vec3 l=uSpP[k].xyz-q; float d=length(l); l/=d; float cc=dot(-l,uSpD[k].xyz); L+=vec3(.8,.92,1.)*uSpP[k].w*smoothstep(uSpD[k].w,1.,cc)/(d*d+6.)*.35; } float e=exp(-de*dt); sc+=L*tr*(1.-e); tr*=e; }
-  if(dist>260.){ float e=exp(-uFog*.4*(min(dist,900.)-260.)); sc+=uFogCol*tr*(1.-e)*.8; tr*=z>=1.?mix(1.,e,.35):e; }
+  // 體積霧：以光追解析度算好後依深度上採樣；找不到同深度鄰居（細桿、邊緣）的像素才就地重算
+  vec4 fg=vec4(0.); float fw=0.; if(uRatio>1.01){ vec2 q=gl_FragCoord.xy/uRatio-.5, f=fract(q); ivec2 b=ivec2(floor(q)); float l0=z>=1.?900.:min(2.*uNear*uFar/(uFar+uNear-(z*2.-1.)*(uFar-uNear)),900.); for(int k=0;k<4;k++){ ivec2 e=ivec2(k&1,k>>1),t=clamp(b+e,ivec2(0),ivec2(uRSize)-1); float g=min(texelFetch(tG,t,0).z,900.); float k2=((e.x==1?f.x:1.-f.x)*(e.y==1?f.y:1.-f.y)+.01)*max(0.,1.-abs(g-l0)/(l0*.08+.6)); fg+=texelFetch(tF,t,0)*k2; fw+=k2; } }
+  if(fw>.04) fg/=fw; else fg=fogAt(rd,dist,z>=1.,fract(52.9829189*fract(dot(gl_FragCoord.xy+float(uFrame&63)*5.588238,vec2(.06711056,.00583715)))));
+  vec3 sc=fg.rgb; float tr=fg.a;
   o=vec4(max(c*tr+sc,0.),1.); if(any(isnan(o))) o=vec4(0.,0.,0.,1.); }`;
 
 // ---------- 半透明：全息錦鯉 / 蒸氣 / 雨 ----------
