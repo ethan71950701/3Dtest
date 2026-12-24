@@ -70,7 +70,7 @@ const OPTS = [
   { k: 'q', name: '光追品質', list: () => PK.map((k) => PRESETS[k].name), get: () => PK.indexOf(E.preset), set: (i) => quality(PK[i]) },
   { k: 'i', name: '幀數上限', list: () => caps().map((f, i, l) => (i === l.length - 1 ? `${f}（螢幕上限）` : `${f}`)), get: () => caps().indexOf(cap()), set: (i) => { fps = caps()[i]; store.set('nh-fps', fps); retune(); } },
   { k: 't', name: '光線追蹤', list: ONOFF, get: () => +E.rt, set: (i) => { E.rt = !!i; E.reset = 1; } },
-  { k: 'y', name: '動態模糊', list: () => ['關', '標準', '強'], get: () => blur, set: (i) => { blur = i; store.set('nh-blur', i); } },
+  { k: 'y', name: '動態模糊', list: ONOFF, get: () => +!!blur, set: (i) => { blur = i; store.set('nh-blur', i); } },
   { k: 'v', name: '光追分層', list: () => VIEWS, get: () => E.view, set: (i) => { E.view = i; } },
   { k: 'c', name: '視角', list: () => CAMS, get: () => camMode, set: (i) => { camMode = i; cut = true; cam.init = false; look.reset(); } },
   { k: 'l', name: '路面導航', list: () => ['關', '彎前', '全程'], get: () => nav, set: (i) => { nav = i; store.set('nh-nav', i); if (E?.fx) E.fx.navMode = i; } },
@@ -174,7 +174,7 @@ function adapt(ms, tq = E.tq) {
 }
 api.adapt = adapt;
 /** 動態模糊強度：約 50 km/h 開始出現、130 km/h 全開，氮氣再加強；選單、拍照與停車時完全不做 */
-function blurK() { if (!playing || ui.frozen || freeCam || !blur) return 0; const k = clamp((Math.abs(pl.speed) - 14) / 22, 0, 1); return k * k * (3 - 2 * k) * (blur === 1 ? 0.8 : 1.5) * (1 + 0.45 * pl.boosting); }
+function blurK() { if (!playing || ui.frozen || freeCam || !blur) return 0; const k = clamp((Math.abs(pl.speed) - 14) / 22, 0, 1); return k * k * (3 - 2 * k) * 1.7 * (1 + 0.45 * pl.boosting); }
 function draw(dt) { E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); E.U.uHit.value = pl.hit; E.render({ time, dt, cut: c0 || cut, blur: blurK() }); cut = false; }
 function loop(t) { requestAnimationFrame(loop); if (paused || api.manual) return;
   const gap = t - lastRaf; lastRaf = t; if (gap > 2 && gap < 700 / hz) { if (++fastRaf > 30) { hz = snapHz(gap); fastRaf = 0; } } else fastRaf = 0; // 開機時量到的更新率偏低就修正

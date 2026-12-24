@@ -185,7 +185,7 @@ export const MB_FRAG = VEL + /* glsl */ `
 void main(){ vec3 c=textureLod(tC,vUv,0.).rgb; o=vec4(c,1.); float n=fract(52.9829189*fract(dot(gl_FragCoord.xy+float(uFrame&63)*5.588238,vec2(.06711056,.00583715)))), n2=fract(n*7.13+.37);
   vec2 vm=texelFetch(tMb,clamp(ivec2(vUv*uMbT+(vec2(n,n2)-.5)*.5),ivec2(0),ivec2(uMbT)-1),0).xy; float lm=length(vm); if(lm*uOut.y<.6) return; // 磚塊邊界用抖動打散
   vec4 X=texelFetch(tMv,ivec2(vUv*uGSize),0); if(X.w>.5) return;
-  vec2 asp=vec2(uOut.y/uOut.x,1.), vx=X.xy; float lx=max(length(vx),.35/uOut.y), zx=X.z, W=.6/(lx*uOut.y+1.)+.04; vec3 S=c*W; int N=lm*uOut.y<5.?5:9;
+  vec2 asp=vec2(uOut.y/uOut.x,1.), vx=X.xy; float lx=max(length(vx),.35/uOut.y), zx=X.z, W=.6/(lx*uOut.y+1.)+.04; vec3 S=c*W; int N=lm*uOut.y<5.?5:lm*uOut.y<16.?9:13;
   for(int i=0;i<N;i++){ float t=(float(i)+n)/float(N)*2.-1.; vec2 dv=((i&1)==0||dot(vx,vx)<1e-8)?vm:mix(vm,vx,.5+.5*step(.25*lm,lx)); vec2 uv=vUv+dv*t*asp; if(any(lessThan(uv,vec2(0.)))||any(greaterThanEqual(uv,vec2(1.)))) continue; vec4 G=texelFetch(tMv,ivec2(uv*uGSize),0);
     if(G.w>.5) continue; // 不把自己的車抹到背景上
     float ly=max(length(G.xy),.35/uOut.y), zy=G.z, d=length(dv*t), f=clamp(1.+(zx-zy)/(.04*min(zx,zy)+.05),0.,1.), b=clamp(1.+(zy-zx)/(.04*min(zx,zy)+.05),0.,1.);
