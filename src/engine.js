@@ -145,7 +145,7 @@ export class Engine {
     if (!this.G || !this.frame) return null; const U = this.U, t = this.PK ||= new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }), b = new Uint8Array(4); U.gDepth.value = this.G.depthTexture; U.uGSize.value.set(this.w, this.h); U.uPx.value.set(x, y); this.pass(this.M.pick, t); this.r.readRenderTargetPixels(t, 0, 0, 1, 1, b);
     const z = (b[0] + b[1] * 256 + b[2] * 65536) / 16777215; if (z >= 0.999999) return null; const v = new THREE.Vector4(x * 2 - 1, y * 2 - 1, z * 2 - 1, 1).applyMatrix4(U.uInvVP.value); return [v.x / v.w, v.y / v.w, v.z / v.w];
   }
-  rainDraw(st) { const U = this.U; this.rs.children[0].geometry.instanceCount = Math.round(5200 * U.uRain.value); { const m = this.rs.children[1]; m.visible = U.uRain.value > 0.5; m.geometry.instanceCount = this.q.flex ? 1300 : 3600; U.uGy.value = st.gy || 0; } }
+  rainDraw(st) { const U = this.U; this.rs.children[0].geometry.instanceCount = Math.round(5200 * U.uRain.value); { const m = this.rs.children[1]; m.visible = U.uRain.value > 0.5; m.geometry.instanceCount = this.q.flex ? 1000 : 2600; U.uGy.value = st.gy || 0; } }
   bloom(out) { const U = this.U;
       U.tC.value = out; for (let i = 0; i < this.BL.length; i++) { const s = i ? this.BL[i - 1][0] : { width: this.ow, height: this.oh }; U.uPx.value.set(1 / s.width, 1 / s.height); U.uFirst.value = i ? 0 : 1; this.pass(this.M.down, this.BL[i][0]); U.tC.value = this.BL[i][0].texture; }
       for (let i = this.BL.length - 2; i >= 0; i--) { const s = this.BL[i + 1][0]; U.uPx.value.set(1 / s.width, 1 / s.height); U.tB.value = this.BL[i][0].texture; U.uMix.value = 0.62; this.pass(this.M.up, this.BL[i][1]); U.tC.value = this.BL[i][1].texture; } U.tB.value = this.BL[0][1].texture;

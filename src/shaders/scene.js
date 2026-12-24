@@ -264,7 +264,7 @@ Surf surfGround(vec2 q, float fw, bool det){
     vec2 g=vec2(vn(q*41.),vn(q*41.+17.))-.5; float f=smoothstep(.05,.008,fw)*(1.-pd); s.n.xz+=g*.16*f*(1.-.75*uRain);
 #endif
 
-    if(wp_>.01&&uRain>0.){ vec2 rn=vec2(0.); for(int i=0;i<2;i++){ vec2 g2=q*(1.7+float(i)*.9)+float(i)*5.3; vec2 c=floor(g2); vec2 r=h22(c); float t=fract(uTime*(1.1+r.x*.5)+r.y); vec2 o=fract(g2)-(.25+.5*r); float dd=length(o)+1e-4; float wv=sin((dd-t*.45)*48.)*smoothstep(.09,.0,abs(dd-t*.45))*(1.-t); rn+=o/dd*wv; } s.n.xz+=rn*.10*wp_*uRain*smoothstep(.05,.015,fw); } s.n=normalize(s.n); }
+    if(wp_>.01&&uRain>0.){ vec2 rn=vec2(0.); for(int i=0;i<2;i++){ vec2 g2=q*(1.7+float(i)*.9)+float(i)*5.3; vec2 c=floor(g2); vec2 r=h22(c); float t=fract(uTime*(1.1+r.x*.5)+r.y); vec2 o=fract(g2)-(.25+.5*r); float dd=length(o)+1e-4; float wv=sin((dd-t*.45)*48.)*smoothstep(.09,.0,abs(dd-t*.45))*(1.-t); rn+=o/dd*wv*step(.45,h21(c+7.3)); } s.n.xz+=rn*.032*wp_*uRain*smoothstep(.05,.015,fw); } s.n=normalize(s.n); }
   if(det&&wp_>.01){ float t=uTime*.5; s.n.xz+=((vec2(vn(q*1.7+t),vn(q*1.7+vec2(5.-t,3.)))-.5)*.014+(vec2(vn(q*7.+vec2(t*2.,1.)),vn(q*7.+vec2(3.,-t*2.)))-.5)*.010*smoothstep(.08,.02,fw))*wp_*(.45+.55*uRain); s.n=normalize(s.n); } // 風吹的微波
   return s;
 }

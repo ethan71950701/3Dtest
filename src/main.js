@@ -47,6 +47,7 @@ async function boot() {
   solids = new Solids(E.city.solids); pl = new Player(solids); pl.assist = assist; useCar(); E.fx.navMode = nav; pl.onHit = (k) => audio.crash(k); tr = new Traffic(isTouch ? 26 : 44, solids); if (!cars) tr.setTraffic(false, pl); pl.x = -243; pl.z = -185; pl.yaw = 0; /* 開場正對大道盡頭的全息舞者 */ cin = { t: 'rel', a: [3.2, 0.95, -8.2], b: [2, 1.5, -6.6], l: [innerHeight < 520 ? 24 : 7, innerHeight > innerWidth ? -1 : 5.5, 30], f: 60, len: 8.5 }; setAuto(true, true);
   game = E.game = new Game({ pl, tr, solids, P, N, store }); useCar(); gar.ends = () => game.data.story.ends; ui.attach({ E, pl, tr, game }); crash = new Crash({ E, pl, tr, solids, game, audio }); crash.on = dmgOn; pl.onDent = (...a) => { if (playing && !auto) crash.bump(...a); };
   foot = ui.foot = new Foot({ E, pl, tr, solids, game, crash, audio, gar, toast, touch: ui.touch, kbd: (k) => ui.kbd(k), auto: () => auto, view: () => camMode, cut: (soft) => { if (!soft) cut = true; cam.init = false; look.reset(); prev.delete('pl'); } });
+  foot.breach = (o) => ui.breach(o); foot.play = !!saved('nh-hg', 1);
   arms = new Arms({ E, pl, tr, solids, game, crash, audio, foot, toast, touch: ui.touch });
   { const f = game.onEvent; game.onEvent = (t, d) => { if (t === 'repaired') { crash.repair(); foot.home(); } f(t, d); if (t === 'wrecked' && dmgOn) crash.explode(pl); }; } master = new Master({ E, touch: isTouch, draw: () => draw(1 / 60), cam: () => [freeCam, wx, gar.car, gar.c, gar.a, gar.p, gar.f, gar.preset], say: (s, k) => ui.photoSay(s, k) }); requestAnimationFrame(loop); window.__nh = { E, pl, tr, api, ui, game, crash, foot, arms, master };
 }
@@ -168,6 +169,7 @@ const OPTS = [
   { k: 'o', name: '車輛損毀', list: ONOFF, get: () => +dmgOn, set: (i) => { dmgOn = !!i; store.set('nh-dmg', i); if (crash) { crash.on = dmgOn; if (!dmgOn) crash.clear(); } } },
   { k: 'bolt', name: '閃電', list: ONOFF, get: () => saved('nh-bolt', 1), set: (i) => { store.set('nh-bolt', i); if (storm) storm.bolt = i; } },
   { k: 'lens', name: '鏡頭雨滴', list: ONOFF, get: () => saved('nh-lens', 1), set: (i) => { store.set('nh-lens', i); if (storm) storm.lens = i; } },
+  { k: 'hg', name: '駭入小遊戲', list: ONOFF, get: () => saved('nh-hg', 1), set: (i) => { store.set('nh-hg', i); if (foot) foot.play = !!i; } },
   { k: 'gl', name: '介面故障', list: ONOFF, get: () => saved('nh-gl', 1), set: (i) => { store.set('nh-gl', i); ui.glOn = !!i; } },
   { k: 'fly', name: '開場運鏡', list: ONOFF, get: () => +!!flyOn, set: (i) => { flyOn = i; store.set('nh-fly', i); } },
   { k: 'cars', name: '路上車輛', list: () => ['正常', '無（純兜風）'], get: () => +!cars, set: (i) => { cars = !i; store.set('nh-cars', cars ? 1 : 0); tr?.setTraffic(cars, pl); } },

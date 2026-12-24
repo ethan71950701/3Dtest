@@ -106,7 +106,7 @@ export class Foot {
     c.vox *= k; c.voz *= k; c.voy *= k; if (hyp(c.vox, c.voz) < 0.03) c.vox = c.voz = 0; if (Math.abs(c.voy) < 0.02) c.voy = 0;
   }
   // ---------- 駭入 ----------
-  can(c) { return !c.own && !c.wreck && !c.open; }
+  can(c) { return !c.own && !c.wreck && !c.open && !(c.wait > this.time); }
   hack(c) { if (!this.on || this.job || !this.can(c)) return; this.target = c; this.job = { c, t: 0 }; this.audio.sfx('hack'); }
   blocked(c, d) { const p = this.pl, n = Math.ceil(d / 2), y = Math.abs(p.y) > 2 || Math.abs(c.y || 0) > 2; if (y) return p.on?.id !== (c.on || this.way(c))?.id; for (let i = 1; i < n; i++) { const x = p.x + (c.x - p.x) * i / n, z = p.z + (c.z - p.z) * i / n; for (const s of this.solids.near(x, z)) { if (s.hx < 1.4 || s.hz < 1.4) continue; const dx = x - s.x, dz = z - s.z, a = s.yaw || 0; if (Math.abs(Math.cos(a) * dx - Math.sin(a) * dz) < s.hx && Math.abs(Math.sin(a) * dx + Math.cos(a) * dz) < s.hz) return true; } } return false; }
   scan() {
@@ -124,7 +124,7 @@ export class Foot {
     this.time = time; const p = this.pl, L = this.tr.loose;
     this.reel(dt); for (const c of L) { if (c.drv) this.chauffeur(c, dt); else this.physics(c, dt); if (c.on) c.side = false; else { const f = (v) => { const k = clamp(Math.round(v / P), -N, N); return Math.abs(v - k * P) > (halfW(k) > 10 ? 10.5 : 5.9); }; c.side = f(c.x) && f(c.z); } }
     for (const c of [...L]) if (!c.own && (hyp(c.x - p.x, c.z - p.z) > 260 || (c.wreck && time - c.wreck > 30 && hyp(c.x - p.x, c.z - p.z) > 90) || (L.length > 16 && hyp(c.x - p.x, c.z - p.z) > 90))) { this.crash.hurt.delete(c); this.drop(c); }
-    const J = this.job; if (J) { if (!this.on || J.c.wreck || hyp(J.c.x - p.x, J.c.z - p.z) > REACH + 8) this.job = null; else if ((J.t += dt) >= UNLOCK) { this.job = null; J.c.open = true; this.target = null; this.audio.sfx('accept'); this.toast('車門已解鎖'); } }
+    const J = this.job; if (J) { if (!this.on || J.c.wreck || hyp(J.c.x - p.x, J.c.z - p.z) > REACH + 8) this.job = null; else if ((J.t += dt) >= UNLOCK) { this.job = null; const c = J.c, ok = () => { c.open = true; this.target = null; this.audio.sfx('accept'); this.toast('車門已解鎖'); }; if (!this.breach || !this.play) ok(); else this.breach({ title: NAME[c.kind] || '車輛', level: [8, 11, 7].includes(c.kind) ? 2 : 1, done: (y) => { if (y) return ok(); c.wait = this.time + 8; this.game.crime(0.3); this.toast('觸發防盜警報，8 秒後才能再試'); } }); } }
   }
   look(dx, dy, k = 0.0026) { k *= this.zoom ?? 1; /* 開瞄具時轉得慢 */ this.pl.yaw = wrap(this.pl.yaw - dx * k); this.e = clamp(this.e - dy * k, -1.35, 1.35); }
   step(dt, i) { // i：{ f 前後, s 左正右負, run, jump }

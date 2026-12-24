@@ -1,0 +1,52 @@
+// 駭入小遊戲：碼鏈、接線、鎖頻三種輪流出現，單局約二十秒。世界不暫停，所以附近有威脅時要快。
+// 鍵盤、滑鼠、觸控、手把都靠一般按鈕操作；由 ui.js 的 breach() 開啟。
+const pick = (a) => a[Math.floor(Math.random() * a.length)], shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const CODES = ['K7', '3F', 'X0', '9D', 'V2', 'E5'], TIME = { chain: [24, 28, 32], wire: [26, 32, 38], ring: [18, 20, 22] }, NAME = { chain: '碼鏈', wire: '接線', ring: '鎖頻' };
+const HELP = { chain: '依序選出上方的代碼。第一碼選最上面一列，之後行、列輪流', wire: '轉動線路，把訊號從左邊接到右邊', ring: '指針進到亮區時按下' };
+
+export class Breach {
+  /** o：{ sfx(name), hint(k), closed() } */
+  constructor(o) { this.o = o; this.bag = []; this.on = false; const e = this.el = document.createElement('section'); e.id = 'brk'; e.hidden = true; e.setAttribute('aria-label', '駭入小遊戲'); e.innerHTML = '<div class="bx"><header><b></b><small></small><em></em></header><i class="tm"><s></s></i><div class="bd"></div><footer><span></span><button class="k" data-x>中斷</button></footer></div>'; document.body.append(e);
+    e.addEventListener('click', (v) => { const b = v.target.closest('button'); if (!b || !this.on || this.end) return; if ('x' in b.dataset) return this.finish(false, '已中斷'); this.hit(+b.dataset.i); }); }
+  open({ title = '電子鎖', level = 1, done, kind }) {
+    if (!this.bag.length) this.bag = shuffle(['chain', 'wire', 'ring']); this.kind = kind || this.bag.pop(); this.lv = Math.min(3, Math.max(1, level)); this.done = done; this.on = true; this.end = 0; this.T = this.t = TIME[this.kind][this.lv - 1]; const q = (s) => this.el.querySelector(s);
+    q('header b').textContent = title; q('header small').textContent = NAME[this.kind]; q('footer span').textContent = HELP[this.kind]; this.bd = q('.bd'); this.bd.className = 'bd ' + this.kind; this.el.hidden = false; this.el.classList.remove('ok', 'no'); this[this.kind](); this.last = performance.now(); this.focus(); this.o.sfx('hack'); const go = () => { if (!this.on) return; this.tick(); requestAnimationFrame(go); }; requestAnimationFrame(go);
+  }
+  focus() { this.bd.querySelector('button:not(:disabled)')?.focus({ preventScroll: true }); }
+  tick() {
+    const n = performance.now(), dt = Math.min(0.1, (n - this.last) / 1000); this.last = n; if (this.end) { if (n > this.end) this.close(); return; } this.t -= dt; const k = Math.max(0, this.t / this.T); this.el.querySelector('.tm s').style.transform = `scaleX(${k})`; this.el.querySelector('header em').textContent = Math.max(0, this.t).toFixed(1); this.el.classList.toggle('low', k < 0.3);
+    if (this.kind === 'ring') this.spin(dt); if (this.t <= 0) this.finish(false, '逾時');
+  }
+  finish(ok, s) { if (this.end) return; this.ok = ok; this.end = performance.now() + (ok ? 550 : 800); this.el.classList.add(ok ? 'ok' : 'no'); this.el.querySelector('footer span').textContent = ok ? '已取得權限' : `入侵失敗：${s}`; this.o.sfx(ok ? 'accept' : 'fail'); }
+  close() { if (!this.on) return; this.on = false; this.el.hidden = true; const f = this.done, ok = !!this.ok && !!this.end; this.done = null; this.ok = false; this.o.closed(); f?.(ok); }
+  hit(i) { if (this.kind === 'chain') this.take(i); else if (this.kind === 'wire') this.turn(i); else this.press(); }
+  /** 測試用：直接解開 */
+  solve() { if (this.on) this.finish(true); }
+
+  // ---------- 碼鏈：先走出一條合法路徑，再從路徑抄出目標，所以一定有解 ----------
+  chain() {
+    const n = this.n = this.lv > 1 ? 5 : 4, len = this.lv + 2; this.cells = Array.from({ length: n * n }, () => pick(CODES)); let at = Math.floor(Math.random() * n), path = [at]; for (let i = 1; i < len; i++) { const c = at % n, r = (at - c) / n, opt = Array.from({ length: n }, (_, k) => (i & 1 ? k * n + c : r * n + k)).filter((q) => !path.includes(q)); at = pick(opt); path.push(at); }
+    this.path = path; this.goal = path.map((q) => this.cells[q]); this.buf = []; this.used = new Set(); this.max = len + 2; this.bd.innerHTML = `<div class="gl"></div><div class="bf"></div><div class="gd" style="--n:${n}">${this.cells.map((c, i) => `<button data-i="${i}">${c}</button>`).join('')}</div>`; this.at = null; this.show();
+  }
+  got() { for (let k = Math.min(this.goal.length, this.buf.length); k > 0; k--) if (this.goal.slice(0, k).every((v, i) => this.buf[this.buf.length - k + i] === v)) return k; return 0; } // 目前已接上幾碼
+  show() { const n = this.n, g = this.got(), ok = (i) => { const c = i % n, r = (i - c) / n; return !this.used.has(i) && (this.at === null ? r === 0 : this.buf.length & 1 ? c === this.at % n : r === Math.floor(this.at / n)); }; this.bd.querySelector('.gl').innerHTML = '目標 ' + this.goal.map((v, i) => `<b class="${i < g ? 'y' : ''}">${v}</b>`).join(''); this.bd.querySelector('.bf').innerHTML = '緩衝 ' + Array.from({ length: this.max }, (_, i) => `<b>${this.buf[i] || ''}</b>`).join(''); [...this.bd.querySelectorAll('.gd button')].forEach((b, i) => { b.disabled = !ok(i); b.classList.toggle('u', this.used.has(i)); b.classList.toggle('w', !b.disabled && this.cells[i] === this.goal[g]); }); }
+  take(i) { this.used.add(i); this.buf.push(this.cells[i]); this.at = i; this.o.sfx('ui'); this.show(); if (this.got() === this.goal.length) return this.finish(true); if (this.buf.length >= this.max || !this.bd.querySelector('.gd button:not(:disabled)')) return this.finish(false, '緩衝已滿'); this.focus(); }
+
+  // ---------- 接線：tile = 開口位元（上1 右2 下4 左8），點一下順時針轉 90 度 ----------
+  wire() {
+    const w = this.w = this.lv > 1 ? 5 : 4, h = this.hh = this.lv > 2 ? 5 : 4, D = [[0, -1, 1, 4], [1, 0, 2, 8], [0, 1, 4, 1], [-1, 0, 8, 2]]; let P; do { let x = 0, y = this.y0 = Math.floor(Math.random() * h); const seen = new Set([y * w]); P = [[x, y]]; while (x < w - 1 || P.length < w + this.lv) { const o = D.filter(([a, b]) => x + a >= 0 && x + a < w && y + b >= 0 && y + b < h && !seen.has((y + b) * w + x + a)); if (!o.length) { P = null; break; } const d = pick(o); x += d[0]; y += d[1]; seen.add(y * w + x); P.push([x, y]); if (x === w - 1 && P.length >= w + this.lv) break; } this.y1 = y; } while (!P);
+    const t = this.tile = Array.from({ length: w * h }, () => pick([5, 3, 3, 7])), bit = (a, b) => D.find(([p, q]) => p === b[0] - a[0] && q === b[1] - a[1])[2]; P.forEach((p, i) => { t[p[1] * w + p[0]] = (i ? bit(p, P[i - 1]) : 8) | (i < P.length - 1 ? bit(p, P[i + 1]) : 2); }); this.rot = t.map(() => 0); do t.forEach((v, i) => { for (let k = Math.floor(Math.random() * 4); k--;) t[i] = this.cw(t[i]); }); while (this.live().win);
+    this.bd.innerHTML = `<div class="gd" style="--n:${w}">${t.map((v, i) => `<button data-i="${i}" aria-label="線路 ${i % w + 1},${Math.floor(i / w) + 1}"><svg viewBox="0 0 40 40"><path d="${[[1, 'M20 20V0'], [2, 'M20 20H40'], [4, 'M20 20V40'], [8, 'M20 20H0']].filter(([b]) => v & b).map((q) => q[1]).join('')}"/><circle cx="20" cy="20" r="4"/></svg></button>`).join('')}</div>`; this.glow();
+  }
+  cw(v) { return ((v << 1) | (v >> 3)) & 15; }
+  /** 從左側入口開始，找出通電的格子 */
+  live() { const { w, hh: h, tile: t } = this, S = new Set(), Q = []; if (t[this.y0 * w] & 8) { S.add(this.y0 * w); Q.push(this.y0 * w); } while (Q.length) { const i = Q.pop(), x = i % w, y = (i - x) / w; for (const [a, b, o, e] of [[0, -1, 1, 4], [1, 0, 2, 8], [0, 1, 4, 1], [-1, 0, 8, 2]]) { const X = x + a, Y = y + b, j = Y * w + X; if (t[i] & o && X >= 0 && X < w && Y >= 0 && Y < h && t[j] & e && !S.has(j)) { S.add(j); Q.push(j); } } } const z = this.y1 * w + w - 1; return { S, win: S.has(z) && !!(t[z] & 2) }; }
+  glow() { const { S, win } = this.live(); [...this.bd.querySelectorAll('button')].forEach((b, i) => { b.classList.toggle('y', S.has(i)); b.classList.toggle('in', i === this.y0 * this.w); b.classList.toggle('out', i === this.y1 * this.w + this.w - 1); }); if (win) this.finish(true); }
+  turn(i) { this.tile[i] = this.cw(this.tile[i]); this.rot[i] += 90; this.bd.querySelectorAll('svg')[i].style.transform = `rotate(${this.rot[i]}deg)`; this.o.sfx('ui'); this.glow(); }
+
+  // ---------- 鎖頻：指針轉圈，在亮區內按下；失手扣 2.5 秒 ----------
+  ring() { this.need = this.lv + 2; this.n = 0; this.a = 0; this.v = 2.3 + this.lv * 0.35; this.bd.innerHTML = '<button class="rg" data-i="0" aria-label="鎖定"><svg viewBox="-60 -60 120 120"><circle class="b" r="46"/><path class="z"/><path class="n" d="M0-34V-56"/><text y="8"></text></svg></button>'; this.zone(); }
+  zone() { const w = this.half = 0.42 - this.n * 0.035 - this.lv * 0.02, c = this.c = (this.a + Math.sign(this.v) * (1.6 + Math.random() * 2.6)) % 6.2832, p = (a) => `${(Math.sin(a) * 46).toFixed(2)} ${(-Math.cos(a) * 46).toFixed(2)}`; this.bd.querySelector('.z').setAttribute('d', `M${p(c - w)}A46 46 0 0 1 ${p(c + w)}`); this.bd.querySelector('text').textContent = `${this.n}/${this.need}`; }
+  spin(dt) { this.a += this.v * dt; this.bd.querySelector('.n').style.transform = `rotate(${this.a}rad)`; }
+  press() { const d = Math.abs(((this.a - this.c) % 6.2832 + 9.4248) % 6.2832 - 3.1416), b = this.bd.querySelector('.rg'); b.classList.remove('miss'); if (d > this.half + 0.06) { this.t -= 2.5; void b.offsetWidth; b.classList.add('miss'); this.o.sfx('fail'); return; } this.n++; this.v = -this.v * 1.1; this.o.sfx('ui'); this.zone(); if (this.n >= this.need) this.finish(true); }
+}

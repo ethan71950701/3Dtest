@@ -288,7 +288,7 @@ void main(){ gl_Position=vec4(2.,2.,2.,1.); vK=iS.w<.4?0:1; float life=vK==0?.42
   float sz=(.06+.075*h.y*h.y)*(1.+d*.05); if(vK==0){ sz*=1.7; g+=vec3(position.x*sz,.012,position.y*sz); } else { vec3 f=normalize(vec3(uCam.x-g.x,0.,uCam.z-g.z)); g+=vec3(f.z,0.,-f.x)*position.x*sz+vec3(0.,(position.y*.5+.5)*sz*1.5,0.); }
   gl_Position=uVP*vec4(g,1.); gl_Position.z-=.0004*gl_Position.w; }`;
 export const SPLASH_FRAG = /* glsl */ `precision highp float; in vec2 vU; in vec3 vL; in float vA,vT,vR; flat in int vK; out vec4 o;
-void main(){ float a=0.; if(vK==0){ float r=length(vU), R=.15+.75*vT; a=smoothstep(.16,.0,abs(r-R))*(1.-vT)*.19; }
+void main(){ float a=0.; if(vK==0){ float r=length(vU), R=.15+.75*vT; a=smoothstep(.16,.0,abs(r-R))*(1.-vT)*.055; }
   else { vec2 p=vec2(vU.x,(vU.y*.5+.5)); float up=4.*vT*(1.-vT); // 水冠：兩側弧形水壁＋中間水柱＋飛散水珠
     float w=.2+.55*vT, x0=vU.x/w, rim=.42*up*(.55+.45*x0*x0), y=p.y; a=smoothstep(rim+.1,rim*.35,y)*smoothstep(1.25,.75,abs(x0))*(.22+.5*x0*x0)*smoothstep(0.,.05,y+.02)*(1.-vT)*1.1; // 半透明水冠，邊緣較亮
     a+=exp(-dot(vec2(vU.x*3.2,p.y*5.),vec2(vU.x*3.2,p.y*5.)))*.55*(1.-vT)*(1.-vT); // 落點的水霧
@@ -337,7 +337,8 @@ void main(){ vec3 c=textureLod(tC,vUv,0.).rgb; o=vec4(c,1.); float n=fract(52.98
     float w=f*clamp(1.-d/ly,0.,1.)+b*clamp(1.-d/lx,0.,1.)+2.*(1.-smoothstep(.95*ly,1.05*ly,d))*(1.-smoothstep(.95*lx,1.05*lx,d)); w/=lm*uOut.y; vec3 a=textureLod(tC,uv,0.).rgb; S+=a*w; W+=w; }
   o=vec4(S/W,1.); }`;
 
-export const DOWN_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tC; uniform vec2 uPx; uniform float uFirst; vec3 S(vec2 d){ vec3 c=textureLod(tC,vUv+d*uPx,0.).rgb; return uFirst>.5?c/(1.+max(c.r,max(c.g,c.b))*.06):c; }
+export const DOWN_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tC; uniform vec2 uPx; uniform float uFirst; vec3 S(vec2 d){ vec3 c=textureLod(tC,vUv+d*uPx,0.).rgb; if(uFirst<.5) return c; float b=max(c.r,max(c.g,c.b)),k=clamp(b-.35,0.,1.1); return c*max(k*k*.4545,b-.9)/max(b,1e-4)/(1.+b*.06); } // 柔和門檻：只有真正的光源會暈開，牆面與櫥窗反光不會糊成一片
+
 void main(){ vec3 a=S(vec2(-2,2)),b=S(vec2(0,2)),c=S(vec2(2,2)),d=S(vec2(-2,0)),e=S(vec2(0)),f=S(vec2(2,0)),g=S(vec2(-2,-2)),h=S(vec2(0,-2)),i=S(vec2(2,-2)),j=S(vec2(-1,1)),k=S(vec2(1,1)),l=S(vec2(-1,-1)),m=S(vec2(1,-1)); o=vec4(e*.125+(a+c+g+i)*.03125+(b+d+f+h)*.0625+(j+k+l+m)*.125,1.); }`;
 export const UP_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tC,tB; uniform vec2 uPx; uniform float uMix; vec3 S(vec2 d){ return textureLod(tC,vUv+d*uPx,0.).rgb; } void main(){ vec3 c=S(vec2(0))*4.+(S(vec2(-1,0))+S(vec2(1,0))+S(vec2(0,1))+S(vec2(0,-1)))*2.+S(vec2(-1,-1))+S(vec2(1,-1))+S(vec2(-1,1))+S(vec2(1,1)); o=vec4(mix(textureLod(tB,vUv,0.).rgb,c/16.,uMix),1.); }`;
 
@@ -368,8 +369,8 @@ void main(){ vec2 d=vUv-.5; float r2=dot(d,d); vec2 ca=d*r2*(.0012+.05*uHit),uv=
   vec3 c=vec3(texture(tC,uv-ca).r,texture(tC,uv).g,texture(tC,uv+ca).b);
   if(uView==0){ vec2 e=1./uOut; if(Ln.z<.01){ vec3 N1=texture(tC,vUv+vec2(e.x,0.)).rgb,N2=texture(tC,vUv-vec2(e.x,0.)).rgb,N3=texture(tC,vUv+vec2(0.,e.y)).rgb,N4=texture(tC,vUv-vec2(0.,e.y)).rgb; // 對比自適應銳化，結果夾在鄰域範圍內避免白邊
     vec3 lo=min(c,min(min(N1,N2),min(N3,N4))),hi=max(c,max(max(N1,N2),max(N3,N4))); c=clamp(c+(c-(N1+N2+N3+N4)*.25)*.85,lo*.8,hi*1.12); } else c=mix(texture(tC,vUv).rgb,c*1.12+.004,Ln.z); c*=1.-.93*Ln.w;
-    vec3 b=texture(tB,vUv).rgb; c=mix(c,b,.07)+b*.2+b*b/(b+1.)*.22; c*=uExp*(1.-r2*.7); c=aces(c); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.2); // 霓虹光暈
-    c*=mix(vec3(.80,1.01,1.13),vec3(1.05,1.,.95),smoothstep(.0,.42,l)); c=max(c-.0006,0.); c=sqrt(c); c=mix(c,c*c*(3.-2.*c),.2); c*=c; } // 暗部偏青、亮部偏暖，黑的更黑
+    vec3 b=texture(tB,vUv).rgb; c+=b*.24+b*b/(b+1.)*.2; c*=uExp*(1.-r2*.7); c=aces(c); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.2); // 霓虹光暈
+    c*=mix(vec3(.80,1.01,1.13),vec3(1.05,1.,.95),smoothstep(.0,.42,l)); c=max(c-.0014,0.); c=sqrt(c); c=mix(c,c*c*(3.-2.*c),.3); c*=c; } // 暗部偏青、亮部偏暖，黑的更黑
   else if(uView==4||uView==3) c=c; else c=aces(c*uExp);
   { float ed=smoothstep(.08,.52,r2),k=ed*clamp(uHurt.x*.8+uHurt.y*(.5+.12*sin(uTime*5.5)),0.,.9); c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.5,.12,.17)+vec3(.09,0.,.008),k); c*=1.-.22*gl*step(.5,fract(gl_FragCoord.y*.25)); }
   c=pow(max(c,0.),vec3(1./2.2)); c+=(h(gl_FragCoord.xy+fract(uTime)*311.)-.5)*.022; o=vec4(c,1.); }`;
