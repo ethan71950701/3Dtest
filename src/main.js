@@ -1,39 +1,35 @@
 import * as THREE from 'three';
 import { Engine, PRESETS } from './engine.js';
-import { P, N, halfW, rng, districtOf, DISTRICT_NAME, RAIL_Z } from './city.js';
+import { P, N, halfW, rng, RAIL_Z } from './city.js';
 import { Player, Traffic, Agent, Solids, pose, groundY } from './vehicles.js';
 import { TYPES } from './carmesh.js';
 import { Audio } from './audio.js';
 import { Game } from './game.js';
+import { UI } from './ui.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const angLerp = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches; if (isTouch) document.body.classList.add('touch');
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* 無痕模式 */ } } };
 const LIVERY = [['警示黃', [1.0, 0.5, 0.0], [1.0, 0.3, 0.02]], ['緋紅', [0.62, 0.012, 0.035], [1, 0.05, 0.2]], ['鉻青', [0.05, 0.36, 0.4], [0.02, 0.9, 0.9]], ['啞黑', [0.012, 0.012, 0.015], [1, 0.02, 0.12]], ['珍珠白', [0.72, 0.72, 0.76], [0.6, 0.15, 1]]];
-const VIEWS = ['最終畫面', '光追：漫射光', '光追：反射', '反照率', '法線'], CAMS = ['追車', '引擎蓋', '環繞', '電影'], WX = [['暴雨', 1, 1, 0.0078], ['雨後', 1, 0, 0.0058], ['乾燥', 0, 0, 0.004]];
+const VIEWS = ['最終畫面', '漫射光', '反射', '反照率', '法線'], CAMS = ['追車', '引擎蓋', '環繞', '電影'], WX = [['暴雨', 1, 1, 0.0078], ['雨後', 1, 0, 0.0058], ['乾燥', 0, 0, 0.004]];
 
-let E, pl, tr, solids, auto = null, autoK = 0, time = 40, playing = false, camMode = 0, liv = 0, wx = 0, orbit = { x: 0.6, y: 0.22, d: 6.2, t: 9 }, last = 0, cinT = 0, cin = null, cut = true, paused = false, mapCv; const cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), v: 0 };
+let E, pl, tr, solids, auto = null, autoK = 0, time = 40, playing = false, camMode = 0, liv = 0, wx = 0, orbit = { x: 0.6, y: 0.22, d: 6.2, t: 9 }, last = 0, cinT = 0, cin = null, cut = true, paused = false, game = null /* 任務、警方與升級 */, still = 0 /* 選單開著時還要重畫幾幀 */; const cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), v: 0 };
 const audio = new Audio(), keys = {}, touch = { steer: 0, g: 0, r: 0, h: 0, b: 0 };
-let toastT; const toast = (s) => { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 1500); };
-
-let game = null; // 任務、警方與升級（src/game.js）
+const toast = (s, ms) => ui.toast(s, ms);
 
 // ---------- 啟動 ----------
 async function boot() {
   try {
     E = new Engine($('gl')); const saved = store.get('nh-q'); E.setQuality(PRESETS[saved] ? saved : isTouch ? 'low' : 'medium');
     if (document.fonts) await Promise.race([Promise.all(['700 80px "Chakra Petch"', '900 80px "Noto Sans TC"'].map((f) => document.fonts.load(f, '霓虹 NEON'))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
-    await E.build((p, s) => { $('bar').firstChild.style.width = p * 100 + '%'; $('msg').textContent = s; });
-  } catch (e) { console.error(e); $('msg').textContent = '無法啟動：' + e.message + '。請用較新的 Chrome、Edge、Firefox 或 Safari，並開啟硬體加速。'; $('bar').firstChild.style.background = 'var(--r)'; return; }
-  solids = new Solids(E.city.solids); pl = new Player(solids); pl.onHit = (k) => audio.crash(k); tr = new Traffic(isTouch ? 26 : 44, solids); mapCv = drawMap(); setAuto(true, true);
-  $('qual').insertAdjacentHTML('beforeend', Object.entries(PRESETS).map(([k, v]) => `<label><input type="radio" name="q" value="${k}" ${k === E.preset ? 'checked' : ''}>${v.name}</label>`).join('')); $('qual').addEventListener('change', (e) => quality(e.target.value));
-  game = new Game({ pl, tr, solids, P, N, store }); game.onEvent = (type, d) => { if (d.text && type !== 'money') toast(d.text); };
-  $('load').hidden = true; $('menu').hidden = false; $('go').onclick = start; $('gofs').onclick = () => { fullscreen(true); start(); }; tools(); requestAnimationFrame(loop); window.__nh = { E, pl, tr, api };
-  window.__nh.game = E.game = game;
+    await E.build((p, s) => ui.loading(p, s));
+  } catch (e) { console.error(e); ui.failed('無法啟動：' + e.message + '。請用較新的 Chrome、Edge、Firefox 或 Safari，並開啟硬體加速。'); return; }
+  solids = new Solids(E.city.solids); pl = new Player(solids); pl.onHit = (k) => audio.crash(k); tr = new Traffic(isTouch ? 26 : 44, solids); setAuto(true, true);
+  game = E.game = new Game({ pl, tr, solids, P, N, store }); ui.attach({ E, pl, tr, game }); requestAnimationFrame(loop); window.__nh = { E, pl, tr, api, ui, game };
 }
-function start() { if (playing) return; playing = true; $('intro').classList.add('off'); setTimeout(() => { $('intro').hidden = true; }, 700); $('hud').hidden = $('tools').hidden = false; if (isTouch) $('touch').hidden = false; audio.start(); setAuto(false); camMode = 0; cut = true; cam.init = false; document.activeElement?.blur(); tools(); }
-function quality(k) { E.setQuality(k); store.set('nh-q', k); slow = 0; fast = 0; tools(); }
+function start(full) { if (playing || !E?.city) return; if (full) fullscreen(true); playing = true; ui.start(); audio.start(); ui.applyVol(); setAuto(false); camMode = 0; cut = true; cam.init = false; }
+function quality(k) { E.setQuality(k); store.set('nh-q', k); slow = 0; fast = 0; }
 function setAuto(on, first) {
   if (!on) { if (auto) { pl.vx = Math.sin(pl.yaw) * auto.v; pl.vz = Math.cos(pl.yaw) * auto.v; } auto = null; return; }
   const a = new Agent(rng((performance.now() | 0) + 3), 0); a.vmax = 17; a.axis = Math.abs(Math.cos(pl.yaw)) > 0.7 ? 0 : 1; const run = a.axis ? pl.x : pl.z, off = a.axis ? pl.z : pl.x; a.k = clamp(Math.round(off / P), -N, N); a.dir = (a.axis ? Math.sin(pl.yaw) : Math.cos(pl.yaw)) > 0 ? 1 : -1; a.i = clamp(a.dir > 0 ? Math.floor(run / P) : Math.ceil(run / P), a.dir > 0 ? -N : -N + 1, a.dir > 0 ? N - 1 : N); a.s = clamp((run - a.i * P) * a.dir, 1, P - 25); a.lane = a.laneX = halfW(a.k) > 10 ? 3 : 4; a.turn = null; a.v = clamp(pl.speed, 0, 17); a.choose(); a.update(); auto = a; autoK = first ? 1 : 0; }
@@ -50,26 +46,32 @@ async function fullscreen(on = !fsEl()) { // 必須由點擊或按鍵觸發；iP
 }
 
 // ---------- 控制 ----------
+const PK = Object.keys(PRESETS), ONOFF = () => ['關', '開'];
+// 可調選項：快捷鍵循環、設定頁直接選
+const OPTS = [
+  { k: 'q', name: '光追品質', list: () => PK.map((k) => PRESETS[k].name), get: () => PK.indexOf(E.preset), set: (i) => quality(PK[i]) },
+  { k: 't', name: '光線追蹤', list: ONOFF, get: () => +E.rt, set: (i) => { E.rt = !!i; E.reset = 1; } },
+  { k: 'v', name: '光追分層', list: () => VIEWS, get: () => E.view, set: (i) => { E.view = i; } },
+  { k: 'c', name: '視角', list: () => CAMS, get: () => camMode, set: (i) => { camMode = i; cut = true; cam.init = false; orbit.t = 9; } },
+  { k: 'f', name: '自動駕駛', list: ONOFF, get: () => +!!auto, set: (i) => { if (!!auto !== !!i) setAuto(!!i); } },
+  { k: 'p', name: '塗裝', list: () => LIVERY.map((l) => l[0]), get: () => liv, set: (i) => { liv = i; } },
+  { k: 'r', name: '天氣', list: () => WX.map((w) => w[0]), get: () => wx, set: (i) => weather(i) },
+  { k: 'm', name: '音樂', list: ONOFF, get: () => +audio.music, set: (i) => { audio.music = !!i; } },
+];
 const ACT = {
-  t: () => { E.rt = !E.rt; E.reset = 1; toast(E.rt ? '光線追蹤：開' : '光線追蹤：關'); }, c: () => { camMode = (camMode + 1) % 4; cut = true; cam.init = false; orbit.t = 9; toast('視角：' + CAMS[camMode]); }, f: () => { setAuto(!auto); toast(auto ? '自動駕駛：開' : '自動駕駛：關'); }, v: () => { E.view = (E.view + 1) % 5; toast(VIEWS[E.view]); },
-  r: () => { weather((wx + 1) % 3); toast('天氣：' + WX[wx][0]); }, p: () => { liv = (liv + 1) % LIVERY.length; toast('塗裝：' + LIVERY[liv][0]); }, q: () => { const k = Object.keys(PRESETS); quality(k[(k.indexOf(E.preset) + 1) % 4]); toast('光追品質：' + E.q.name); }, m: () => { audio.music = !audio.music; toast(audio.music ? '音樂：開' : '音樂：關'); }, h: () => { $('hud').hidden = !$('hud').hidden; $('tools').style.visibility = $('hud').hidden ? 'hidden' : ''; },
-  g: () => { fullscreen(); },
+  h: () => ui.hudHidden(), g: () => { fullscreen(); }, b: () => ui.openPhoto(), e: () => { if (game?.interact()) { if (auto) setAuto(false); audio.sfx?.('accept'); } },
+  n: () => ui.nextStation(),
   x: () => { auto = null; const a = Math.abs(Math.cos(pl.yaw)) > 0.7 ? 0 : 1, k = clamp(Math.round((a ? pl.z : pl.x) / P), -N, N); if (a) { pl.z = k * P + 3; pl.yaw = Math.PI / 2; } else { pl.x = k * P - 3; pl.yaw = 0; } pl.vx = pl.vz = 0; cut = true; cam.init = false; },
 };
-ACT.e = () => { if (game?.interact() && auto) setAuto(false); };
-const BTN = [['t', '光追', () => (E.rt ? '開' : '關')], ['q', '品質', () => E.q.name], ['c', '視角', () => CAMS[camMode]], ['r', '天氣', () => WX[wx][0]], ['p', '塗裝', () => LIVERY[liv][0]], ['v', '光追分層', () => (E.view ? VIEWS[E.view].replace('光追：', '') : '關')], ['f', '自動駕駛', () => (auto ? '開' : '關')], ['m', '音樂', () => (audio.music ? '開' : '關')]];
-let open = false;
-function panel(v) { open = v; $('tools').classList.toggle('open', open); $('gear2').setAttribute('aria-expanded', open); }
-function tools() { const list = isTouch ? BTN.slice(0, 7).concat([BTN[7]]) : BTN; $('list').innerHTML = list.map(([k, n, f]) => `<button data-k="${k}"><kbd>${k.toUpperCase()}</kbd>${n}<b>${f()}</b></button>`).join(''); }
-$('fs').onclick = () => { fullscreen(); $('fs').blur(); };
-$('gear2').onclick = () => { panel(!open); $('gear2').blur(); };
-$('list').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { ACT[b.dataset.k](); tools(); b.blur(); } });
-addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase(); if (playing && (k === 'tab' || k === 'escape')) { e.preventDefault(); if (!e.repeat) panel(k === 'tab' ? !open : false); return; } if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k) && playing) e.preventDefault(); if (!playing) { if (k === 'enter' && !$('menu').hidden) start(); return; } if (auto && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { setAuto(false); toast('手動接管'); tools(); } keys[k] = true; if (!e.repeat && ACT[k]) { ACT[k](); tools(); } });
-addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+for (const o of OPTS) ACT[o.k] = () => { const l = o.list(); o.set((o.get() + 1) % l.length); toast(`${o.name}：${l[o.get()]}`); };
+const release = () => { for (const k in keys) keys[k] = false; for (const k in touch) touch[k] = 0; };
+const ui = new UI({ touch: isTouch, store, audio, opts: OPTS, act: (k) => ACT[k]?.(), start, fullscreen, release, wake: () => { still = 40; }, time: () => time, free: (c) => { freeCam = c; if (!c) { cut = true; cam.init = false; } }, capture: (cb) => { draw(1 / 60); $('gl').toBlob(cb, 'image/png'); } }); // 繪圖緩衝不保留，畫完要馬上擷取
+addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (!playing) { if (k === 'enter' && !$('menu').hidden && !document.activeElement?.closest('button')) start(); return; } if (ui.key(e, k)) return; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); if (auto && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { setAuto(false); toast('手動接管'); } keys[k] = true; if (!e.repeat && ACT[k]) ACT[k](); });
+addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur', release);
 document.addEventListener('visibilitychange', () => { paused = document.hidden; audio.mute(paused); last = 0; });
-const drag = {}; $('gl').addEventListener('pointerdown', (e) => { drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; }); addEventListener('pointermove', (e) => { if (drag.id !== e.pointerId) return; orbit.x -= (e.clientX - drag.x) * 0.006; orbit.y = clamp(orbit.y + (e.clientY - drag.y) * 0.004, -0.05, 1.3); drag.x = e.clientX; drag.y = e.clientY; orbit.t = 0; }); addEventListener('pointerup', (e) => { if (drag.id === e.pointerId) drag.id = null; }); addEventListener('wheel', (e) => { orbit.d = clamp(orbit.d * (1 + e.deltaY * 0.001), 3.4, 26); }, { passive: true });
-for (const [id, k] of [['tg', 'g'], ['tr', 'r'], ['th', 'h'], ['tb', 'b']]) { const b = $(id), s = (v) => (e) => { e.preventDefault(); touch[k] = v; b.classList.toggle('on', !!v); if (v && auto) { setAuto(false); tools(); } }; b.addEventListener('pointerdown', s(1)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, s(0)); }
-{ const p = $('pad'), i = p.firstChild; const mv = (e) => { const r = p.getBoundingClientRect(), v = clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1); touch.steer = -v; i.style.transform = `translateX(${v * 60}px)`; }; p.addEventListener('pointerdown', (e) => { p.setPointerCapture(e.pointerId); mv(e); if (auto) { setAuto(false); tools(); } }); p.addEventListener('pointermove', (e) => { if (p.hasPointerCapture(e.pointerId)) mv(e); }); for (const n of ['pointerup', 'pointercancel']) p.addEventListener(n, () => { touch.steer = 0; i.style.transform = ''; }); }
+const drag = {}; $('gl').addEventListener('pointerdown', (e) => { drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; }); addEventListener('pointermove', (e) => { if (drag.id !== e.pointerId) return; orbit.x -= (e.clientX - drag.x) * 0.006; orbit.y = clamp(orbit.y + (e.clientY - drag.y) * 0.004, -0.05, 1.3); drag.x = e.clientX; drag.y = e.clientY; orbit.t = 0; }); addEventListener('pointerup', (e) => { if (drag.id === e.pointerId) drag.id = null; }); addEventListener('wheel', (e) => { if (!ui.frozen) orbit.d = clamp(orbit.d * (1 + e.deltaY * 0.001), 3.4, 26); }, { passive: true });
+for (const [id, k] of [['tg', 'g'], ['tr', 'r'], ['th', 'h'], ['tb', 'b']]) { const b = $(id), s = (v) => (e) => { e.preventDefault(); touch[k] = v; b.classList.toggle('on', !!v); if (v && auto) setAuto(false); }; b.addEventListener('pointerdown', s(1)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, s(0)); }
+{ const p = $('pad'), i = p.firstChild; const mv = (e) => { const r = p.getBoundingClientRect(), v = clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1); touch.steer = -v; i.style.transform = `translateX(${v * 60}px)`; }; p.addEventListener('pointerdown', (e) => { p.setPointerCapture(e.pointerId); mv(e); if (auto) setAuto(false); }); p.addEventListener('pointermove', (e) => { if (p.hasPointerCapture(e.pointerId)) mv(e); }); for (const n of ['pointerup', 'pointercancel']) p.addEventListener(n, () => { touch.steer = 0; i.style.transform = ''; }); }
 function input() { // 轉向為正 = 左轉（yaw 增加）
   let st = (keys.a || keys.arrowleft ? 1 : 0) - (keys.d || keys.arrowright ? 1 : 0) + touch.steer, th = (keys.w || keys.arrowup || touch.g || touch.b ? 1 : 0) - (keys.s || keys.arrowdown || touch.r ? 1 : 0), hand = keys[' '] || touch.h, boost = keys.shift || touch.b;
   const gp = navigator.getGamepads?.().find?.((g) => g && g.connected); if (gp) { const ax = gp.axes[0] || 0; if (Math.abs(ax) > 0.12) st -= ax; th += (gp.buttons[7]?.value || 0) - (gp.buttons[6]?.value || 0); hand ||= gp.buttons[0]?.pressed; boost ||= gp.buttons[2]?.pressed; if (auto && playing && Math.abs(th) > 0.3) setAuto(false); }
@@ -119,15 +121,6 @@ function camera(dt) {
 const clip = (p) => { const h = solids.push(p.x, p.z, 0.5); if (h && p.y < 40) { p.x = h.x; p.z = h.z; } };
 const shake = (C, sp) => { const a = sp * sp * 2.2e-6 + pl.hit * 0.07 + pl.boosting * 0.004; C.position.x += Math.sin(time * 61) * a; C.position.y += Math.sin(time * 73 + 1) * a; };
 
-// ---------- HUD ----------
-function drawMap() { const S = 1200, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); g.translate(S / 2, S / 2); g.fillStyle = 'rgba(255,51,80,.16)'; g.fillRect(-S / 2, -S / 2, S, S); for (const s of E.city.solids) { if (s.hx < 1) continue; g.fillStyle = 'rgba(90,18,34,.92)'; g.strokeStyle = 'rgba(255,51,80,.75)'; g.lineWidth = 2; g.fillRect(s.x - s.hx, s.z - s.hz, s.hx * 2, s.hz * 2); g.strokeRect(s.x - s.hx, s.z - s.hz, s.hx * 2, s.hz * 2); } g.strokeStyle = 'rgba(37,230,240,.7)'; g.lineWidth = 4; g.beginPath(); g.moveTo(-600, RAIL_Z); g.lineTo(600, RAIL_Z); g.stroke(); g.strokeStyle = '#25e6f0'; g.beginPath(); g.arc(60, 60, 13, 0, 7); g.stroke(); return c; }
-let hudT = 0, fps = 0, dist = '';
-function hud(dt) {
-  fps = lerp(fps, 1 / Math.max(dt, 1e-3), 0.06); $('num').textContent = Math.round(Math.abs(pl.speed) * 3.6); $('rpm').style.clipPath = `inset(0 ${100 - pl.rpm * 100}% 0 0)`; $('nos').firstChild.style.width = pl.boost * 100 + '%'; $('gear').textContent = pl.speed < -0.5 ? 'R' : pl.gear; hudT += dt; if (hudT < 0.05) return; hudT = 0;
-  const d = districtOf(pl.x, pl.z); if (d !== dist) { dist = d; [$('pz').textContent, $('pe').textContent] = DISTRICT_NAME[d]; $('place').classList.remove('show'); void $('place').offsetWidth; $('place').classList.add('show'); } if (open) $('tag').textContent = `${Math.round(fps)} FPS${E.tq?.ms ? `（顯卡 ${E.tq.ms.toFixed(1)} ms）` : ''}\n輸出 ${E.ow}×${E.oh}\n渲染 ${E.w}×${E.h}\n光追 ${E.rw}×${E.rh}`;
-  const g = $('mm').getContext('2d'), z = 1.55; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 360, 360); g.translate(180, 216); g.scale(z, z); g.rotate(pl.yaw + Math.PI); g.translate(-pl.x, -pl.z); g.drawImage(mapCv, -600, -600); g.fillStyle = '#ffd9df'; for (const c of tr.cars) if (Math.hypot(c.x - pl.x, c.z - pl.z) < 170) { g.beginPath(); g.arc(c.x, c.z, 2.4, 0, 7); g.fill(); } g.setTransform(1, 0, 0, 1, 180, 216); g.fillStyle = '#fcee0a'; g.beginPath(); g.moveTo(0, -15); g.lineTo(11, 12); g.lineTo(0, 6); g.lineTo(-11, 12); g.fill();
-}
-
 // ---------- 主迴圈與動態解析度 ----------
 // 有顯卡計時就看顯卡耗時（60Hz 螢幕的幀間隔永遠 ≥16.7ms，看不出有沒有餘裕）；沒有就看幀間隔並試探性調高，失敗則加長等待
 let slow = 0, fast = 0, warm = 0, need = 5, since = 99, tqN = 0; const acc = [], accG = [];
@@ -139,7 +132,9 @@ function adapt(ms, tq = E.tq) {
   else if (idle) { slow = 0; if (++fast >= (g ? need : need * 2) && E.dyn < 1) { set(E.dyn + 0.1); since = 0; } } else slow = fast = 0;
 }
 api.adapt = adapt;
-function draw(dt) { E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); E.U.uSpeed.value = playing && camMode < 2 ? pl.boosting : 0; E.U.uHit.value = pl.hit; E.render({ time, dt, cut: c0 || cut }); cut = false; }
-function loop(t) { requestAnimationFrame(loop); if (paused || api.manual) return; const raw = last ? t - last : 16; last = t; const dt = clamp(raw / 1000, 0.001, 0.05); sim(dt); draw(dt); if (playing) { hud(raw / 1000); audio.update(pl, E.U.uRain.value, !auto); } adapt(raw); }
-$('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); paused = true; toast('顯示卡中斷了連線，請重新整理頁面並改用較低品質'); $('toast').style.opacity = 1; });
+function draw(dt) { E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); E.U.uSpeed.value = playing && camMode < 2 && !ui.photo ? pl.boosting : 0; E.U.uHit.value = pl.hit; E.render({ time, dt, cut: c0 || cut }); cut = false; }
+function loop(t) { requestAnimationFrame(loop); if (paused || api.manual) return; const raw = last ? t - last : 16; last = t; const dt = clamp(raw / 1000, 0.001, 0.05); ui.poll();
+  if (ui.frozen) { if (ui.photo || still-- > 0) draw(dt); audio.update(Object.assign(Object.create(pl), { speed: 0, slip: 0, throttle: 0, rpm: 0, boosting: 0 }), E.U.uRain.value, false); return; } // 選單與拍照時世界暫停；選單只重畫幾十幀讓畫面收斂
+  sim(dt); draw(dt); if (playing) { ui.frame(raw / 1000); audio.update(pl, E.U.uRain.value, !auto); } adapt(raw); }
+$('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); paused = true; toast('顯示卡中斷了連線，請重新整理頁面並改用較低品質', 1e9); });
 boot();

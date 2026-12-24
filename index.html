@@ -3,31 +3,48 @@
 <head>
 <meta charset="utf-8">
 <title>霓港 2088</title>
-<meta name="claude:search" content="Drivable cyberpunk city in the browser: a rain-soaked neon night city with real-time ray-traced reflections, shadows and global illumination. The visitor drives a wedge-shaped sports car through traffic, switches cameras, toggles ray tracing and weather. Dark street racing look with neon signs, koi holograms and a Chinese HUD. 賽博朋克 開車 光線追蹤 夜城.">
+<meta name="claude:search" content="在瀏覽器裡開車的賽博朋克夜城遊戲。玩家駕駛楔形跑車穿過雨中的霓虹街道，接競速、送貨、甩尾與躲避警車的任務，也能看地圖設定導航、改裝車輛、聽電台或播放自己的音樂、用拍照模式取景。畫面偏暗、高對比，濕路面有即時光線追蹤的倒影、陰影與反彈光。類型是開放城市的街頭賽車，支援鍵盤、觸控與手把。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Noto+Sans+TC:wght@500;900&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;500;600;700&family=Noto+Sans+TC:wght@500;900&display=swap">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
 <canvas id="gl"></canvas>
+<canvas id="sky" aria-hidden="true"></canvas>
 <div id="hud" hidden>
   <div id="place"><b id="pz"></b><span id="pe"></span></div>
-  <div id="map"><canvas id="mm" width="360" height="360"></canvas></div>
-  <div id="speedo"><div id="rpm"></div><div id="num">0</div><div id="unit">km/h</div><div id="gear">1</div><div id="nos"><i></i></div></div>
+  <div id="side">
+    <div id="map"><canvas id="mm" width="360" height="360" aria-label="小地圖"></canvas></div>
+    <div id="info"><b id="clk"></b><span id="pos"></span></div>
+    <div id="heat" role="img" hidden></div>
+    <section id="mission" aria-label="目前任務" hidden><div class="h"><i></i><b id="mt"></b><span id="mc"></span></div><p id="mo"></p><div id="mp"></div><div id="wb" hidden><span id="wt"></span><div><i></i></div></div></section>
+  </div>
+  <pre id="perf" hidden></pre>
+  <div id="cash" role="status"></div>
+  <div id="combo" role="status"></div>
+  <div id="count" role="status"></div>
+  <button id="near" hidden></button>
+  <div id="speedo"><div id="num">0</div><div id="su"><span>km/h</span><b id="gear">1</b></div><div id="rpm"><i></i></div><div id="nos"><i></i></div><div id="hp" hidden><i></i></div></div>
 </div>
-<div id="tools" hidden><div id="icons"><button id="fs" aria-label="全螢幕（G）" title="全螢幕（G）"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg></button><button id="gear2" aria-label="設定（Tab）" aria-expanded="false" title="設定（Tab）"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 5h8M14 5h4M2 10h2M8 10h10M2 15h9M15 15h3"/><circle cx="12" cy="5" r="2"/><circle cx="6" cy="10" r="2"/><circle cx="13" cy="15" r="2"/></svg></button></div><div id="panel"><div id="list"></div><div id="tag"></div></div></div>
+<div id="tools" hidden><button id="gear2" aria-label="選單（Tab）" title="選單（Tab）"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 5h16M2 10h16M2 15h10"/></svg></button><button id="fs" aria-label="全螢幕（G）" title="全螢幕（G）"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg></button></div>
 <div id="touch" hidden><div id="pad"><i></i></div><button id="tb" aria-label="氮氣">氮氣</button><button id="th" aria-label="手煞車">甩尾</button><button id="tr" aria-label="煞車">煞車</button><button id="tg" aria-label="油門">油門</button></div>
+<div id="card" role="status" hidden></div>
+<section id="pm" role="dialog" aria-modal="true" aria-label="選單" hidden></section>
+<section id="photo" aria-label="拍照模式" hidden></section>
+<input id="files" type="file" accept="audio/*" multiple hidden>
+<div id="drop" hidden><b>放開以加入我的音樂</b></div>
 <div id="toast" role="status"></div>
 <main id="intro">
   <div class="box">
     <h1>霓港 2088</h1>
     <p id="lede">雨夜、霓虹、一台不屬於你的 VANTA R。整座城市的倒影、陰影與反彈光，都在你的 GPU 上即時追蹤。</p>
-    <div id="load"><div id="bar"><i></i></div><span id="msg">載入中</span></div>
+    <div id="load"><div id="bar"><i></i></div><div id="lr"><span id="msg">載入中</span><b id="pct">000</b></div></div>
     <div id="menu" hidden>
-      <div id="starts"><button id="go">開始駕駛</button><button id="gofs">全螢幕開始</button></div>
+      <div id="starts"><button id="go" class="k pri">開始駕駛</button><button id="gofs" class="k">全螢幕開始</button></div>
+      <p id="save" hidden></p>
       <fieldset id="qual"><legend>光追品質</legend></fieldset>
-      <dl id="keys"><div><dt>W A S D</dt><dd>駕駛</dd></div><div><dt>空白鍵</dt><dd>手煞車甩尾</dd></div><div><dt>Shift</dt><dd>氮氣加速</dd></div><div><dt>C</dt><dd>切換視角，拖曳環視</dd></div><div><dt>T</dt><dd>光追開／關對比</dd></div><div><dt>G</dt><dd>全螢幕</dd></div><div><dt>Tab</dt><dd>設定選單</dd></div></dl>
+      <dl id="keys" class="ks"></dl>
     </div>
   </div>
 </main>
