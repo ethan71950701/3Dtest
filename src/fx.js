@@ -1,0 +1,103 @@
+// 粒子與標記特效：輪胎煙、水花、碰撞火花、氮氣尾焰、胎痕、全息任務標記。
+// CPU 只負責「出生」，之後的運動全在頂點著色器；都畫在半透明場景，和 G-buffer 深度比對。
+import * as THREE from 'three';
+import { groundY } from './vehicles.js';
+
+const NP = 1024, NS = 384, NM = 16; // 粒子、胎痕、標記上限
+const SMOKE = 0, SPRAY = 1, SPARK = 2;
+const LIN = /* glsl */ `float LZ(float z){ return 2.*uNear*uFar/(uFar+uNear-(z*2.-1.)*(uFar-uNear)); }`;
+const NOISE = /* glsl */ `float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); } float vn(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }`;
+const VOL = /* glsl */ `vec3 vol(vec3 c){ return textureLod(tVol,vec3((c.x-uVolO.x)*uVolO.z+.5,sqrt(clamp(c.y+.6,0.,239.)/240.),(c.z-uVolO.y)*uVolO.z+.5),0.).rgb; }`;
+
+// iA = 出生位置, 出生時間；iB = 速度, 壽命；iC = 種類, 大小, 亂數, 濃度
+const PART_VERT = /* glsl */ `precision highp float; precision highp sampler3D;
+in vec3 position; in vec4 iA,iB,iC; uniform mat4 uVPj; uniform vec3 uCam,uVolO; uniform float uTime; uniform sampler3D tVol; uniform vec4 uTail; out vec2 vU; out vec4 vC; out vec3 vL; flat out int vK;
+${VOL}
+void main(){ float t=uTime-iA.w; vU=position.xy; vK=int(iC.x+.5); gl_Position=vec4(2.,2.,2.,1.); vC=vec4(0.); vL=vec3(0.); if(t<0.||t>=iB.w) return; float a=t/iB.w;
+  float k=vK==0?1.7:(vK==1?2.6:.9), g=vK==0?.55:(vK==1?-4.2:-9.8); float e=(1.-exp(-k*t))/k; vec3 p=iA.xyz+iB.xyz*e+vec3(0.,.5*g*t*t,0.); p.y=max(p.y,vK==2?.02:.06); vec3 vel=iB.xyz*exp(-k*t)+vec3(0.,g*t,0.);
+  vec3 f=normalize(uCam-p); float d=length(uCam-p);
+  if(vK==2){ vec3 ax=normalize(vel+vec3(1e-4)); vec3 r=normalize(cross(ax,f)); float len=.03+length(vel)*.016; p+=ax*position.y*len+r*position.x*(.006+d*.0007); vC=vec4(mix(vec3(1.,.62,.22),vec3(1.,.16,.02),a)*18.*(1.-a)*iC.w,0.); }
+  else { vec3 r=normalize(cross(vec3(0.,1.,0.),f)),u=cross(f,r); float sz=iC.y*(vK==0?.35+sqrt(a)*1.9:.45+a*2.); p+=(r*position.x+u*position.y*(vK==0?.85:.7))*sz; float fade=smoothstep(0.,vK==0?.12:.06,a)*(1.-a)*(1.-a)*smoothstep(1.2,4.2,d)*smoothstep(150.,90.,d); vC=vec4(vec3(iC.z),fade*iC.w);
+    vec3 q=p-uTail.xyz; vL=vol(p)*2.3+.016+vec3(1.,.03,.05)*uTail.w*(vK==0?.8:.22)/(1.+dot(q,q)*2.2); vL=mix(vL,vec3(dot(vL,vec3(.3,.55,.15))),vK==0?.35:.7)*(vK==0?vec3(1.):vec3(.86,1.,1.2)); if(fade<.003) return; }
+  gl_Position=uVPj*vec4(p,1.); }`;
+const PART_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vU; in vec4 vC; in vec3 vL; flat in int vK; out vec4 o; uniform sampler2D gDepth; uniform float uNear,uFar,uTime; ${LIN} ${NOISE}
+void main(){ float dz=LZ(texelFetch(gDepth,ivec2(gl_FragCoord.xy),0).r)-LZ(gl_FragCoord.z); if(dz<=0.) discard;
+  if(vK==2){ float a=(1.-vU.x*vU.x)*(1.-vU.y*vU.y); o=vec4(vC.rgb*a,0.); return; }
+  float s=vC.x*60.,l=length(vU); float n=vK==0?vn(vU*1.9+s+uTime*.25)*.6+vn(vU*4.3-s-uTime*.35)*.4:vn(vU*3.6+s)*.45+vn(vU*9.-s)*.55; float a=smoothstep(1.,.15,l+.7*(n-.5))*vC.a*smoothstep(0.,vK==0?.7:.35,dz)*(vK==0?.55+.6*n:smoothstep(-.1,.95,n)*.8); a=clamp(a,0.,1.);
+  o=vec4((vL*(vK==0?.9:1.35)+(vK==0?vec3(.006):vec3(.014,.017,.022)))*a,a*(vK==0?.9:.6)); }`;
+
+// 氮氣尾焰：貼在車尾排氣口，沿車身後方拉長的十字面片
+const JET_VERT = /* glsl */ `precision highp float; in vec3 position; in vec3 iJ; uniform mat4 uVPj; uniform vec4 uJ0,uJ1,uJ2; uniform vec3 uCam; uniform float uJet; out vec2 vU; out float vR;
+void main(){ vU=vec2(position.x,position.y*.5+.5); vR=iJ.z; float len=(.55+1.25*uJet)*uJet; vec3 b=vec3(iJ.x,iJ.y,-2.42), tip=vec3(iJ.x,iJ.y,-2.42-len); vec3 B=vec3(dot(uJ0,vec4(b,1.)),dot(uJ1,vec4(b,1.)),dot(uJ2,vec4(b,1.))),T=vec3(dot(uJ0,vec4(tip,1.)),dot(uJ1,vec4(tip,1.)),dot(uJ2,vec4(tip,1.))); vec3 ax=normalize(T-B+vec3(1e-5)),c=mix(B,T,vU.y); vec3 r=normalize(cross(ax,normalize(uCam-c))); vec3 u=cross(ax,r); float w=.15; gl_Position=uVPj*vec4(iJ.z<.5?c+r*position.x*w:B+ax*.02+(r*position.x+u*position.y)*(.1+.1*uJet),1.); if(uJet<.02) gl_Position=vec4(2.,2.,2.,1.); }`;
+const JET_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vU; in float vR; out vec4 o; uniform sampler2D gDepth; uniform float uTime,uJet; ${NOISE}
+void main(){ if(gl_FragCoord.z>texelFetch(gDepth,ivec2(gl_FragCoord.xy),0).r) discard; float x=abs(vU.x),y=vU.y;
+  if(vR>.5){ float l=length(vec2(vU.x,y*2.-1.)); o=vec4(vec3(.25,.55,1.)*exp(-l*l*5.)*smoothstep(1.,.7,l)*5.*uJet,0.); return; }
+  float n=vn(vec2(vU.x*2.5,y*5.-uTime*16.)); float w=mix(.52,.06,pow(y,.7))*(1.+.35*(n-.5)); float c=smoothstep(w,w*.15,x),h2=smoothstep(w*1.9,0.,x); float dm=.75+.25*cos(y*22.); // 馬赫環（固定位置）
+  vec3 col=vec3(.75,.9,1.)*c*c*9.*dm+mix(vec3(.1,.4,1.),vec3(.95,.12,.75),smoothstep(.15,.85,y))*h2*3.4; o=vec4(col*(1.-smoothstep(.55,1.,y+.2*(n-.5)))*smoothstep(0.,.04,y)*uJet,0.); }`;
+
+// 胎痕：iA = 起點 xz, 終點 xz；iB = 高度, 出生時間, 濃度, 寬
+const SKID_VERT = /* glsl */ `precision highp float; in vec3 position; in vec4 iA,iB; uniform mat4 uVPj; uniform vec3 uCam; uniform float uTime; out vec2 vU; out float vA;
+void main(){ float t=uTime-iB.y; vU=position.xy; vA=iB.z*smoothstep(22.,12.,t)*step(0.,t); vec2 d=iA.zw-iA.xy; vec2 n=normalize(vec2(-d.y,d.x)+1e-6); vec2 p=mix(iA.xy,iA.zw,position.y*.5+.5)+n*position.x*iB.w; vA*=smoothstep(110.,60.,length(vec3(p.x,iB.x,p.y)-uCam)); gl_Position=vA<.004?vec4(2.,2.,2.,1.):uVPj*vec4(p.x,iB.x,p.y,1.); }`;
+const SKID_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vU; in float vA; out vec4 o; uniform sampler2D gDepth; uniform float uNear,uFar; ${LIN}
+void main(){ float z=LZ(gl_FragCoord.z); if(abs(z-LZ(texelFetch(gDepth,ivec2(gl_FragCoord.xy),0).r))>.02+z*.012) discard; o=vec4(0.,0.,0.,vA*smoothstep(1.,.55,abs(vU.x))*(.8+.2*cos(vU.x*14.))); }`;
+
+// 標記：iM = x, z, 半徑, 種類(0 起點 1 檢查點 2 終點 3 導航)；iMC = rgb, 地面高
+const MARK_VERT = /* glsl */ `precision highp float; in vec3 position; in float part; in vec4 iM,iMC; uniform mat4 uVPj; uniform vec3 uCam; out vec3 vP; out vec3 vW; flat out vec4 vM; flat out vec3 vC; flat out float vPt; flat out float vH;
+void main(){ float k=iM.w; bool way=k>2.5; float R=way?min(iM.z,.55):iM.z, H=way?46.:(k>1.5?22.:(k>.5?9.:7.)); vP=position; vPt=part; vM=iM; vC=iMC.rgb; vH=H; vec3 p=part<.5?vec3(position.x*R,position.y*H,position.z*R):vec3(position.x*iM.z*1.5,.05,position.z*iM.z*1.5); p+=vec3(iM.x,iMC.w,iM.y); vW=p; gl_Position=uVPj*vec4(p,1.); }`;
+const MARK_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec3 vP,vW; flat in vec4 vM; flat in vec3 vC; flat in float vPt,vH; out vec4 o; uniform sampler2D gDepth; uniform vec3 uCam; uniform float uNear,uFar,uTime; ${LIN}
+float ln(float x,float c,float w,float f){ return smoothstep(w+f,w,abs(x-c)); }
+void main(){ float zf=LZ(gl_FragCoord.z),dz=LZ(texelFetch(gDepth,ivec2(gl_FragCoord.xy),0).r)-zf; float k=vM.w,R=vM.z; vec3 V=uCam-vW; float d=length(V),fog=exp(-d*.0045);
+  if(vPt>.5){ if(dz<-.03-zf*.008) discard; float r=length(vP.xz)*1.5; if(r>1.5) discard; float an=atan(vP.z,vP.x)/6.2831853, fw=fwidth(r)+1e-4; float a=smoothstep(1.5,.95,r)*smoothstep(.2,1.,r)*.16; float w=.035/max(R,1.)*2.; a+=ln(r,1.,w,fw)*1.1; if(k<2.5){ float s=abs(fract(an*(k<.5?3.:8.)+uTime*.05)-.5); a+=ln(r,.86,w*1.6,fw)*smoothstep(.30,.27,s)*.7; } o=vec4(vC*a*fog*1.5,0.); return; }
+  if(dz<=0.) discard; vec3 n=normalize(vec3(vP.x,0.,vP.z)); float y=vP.y, m=y*vH, an=atan(vP.z,vP.x)/6.2831853, fy=fwidth(m)+1e-4; float side=1.-abs(dot(n,normalize(vec3(V.x,0.,V.z)))); float a;
+  if(k>2.5){ a=(1.-side)*(1.-side)*.55*(1.-y)*(.8+.2*sin(m*.9-uTime*2.)); a*=mix(.35,1.,smoothstep(8.,40.,d)); }
+  else { a=(.10+.5*side*side)*pow(1.-y,2.6)*.8; a+=ln(m,.12,.03,fy)*.9; float ga=an*(k>1.5?24.:16.);
+    if(k>1.5){ vec2 c=vec2(ga,(m-1.5)/.42); float ck=mod(floor(c.x)+floor(c.y),2.); a+=ck*step(0.,c.y)*step(c.y,2.)*.55; }
+    else if(k>.5){ float t=m-1.6-abs(fract(ga*.5)-.5)*1.1; for(int i=0;i<3;i++) a+=ln(t,float(i)*.55,.10,fy)*(.5-.12*float(i))*(.6+.4*sin(uTime*2.2-float(i)*1.1)); }
+    else a+=ln(m,1.7,.05,fy)*smoothstep(.36,.32,abs(fract(ga*.25+uTime*.06)-.5))*.8; }
+  a*=smoothstep(.4,3.5,d)*clamp(dz*2.,0.,1.); o=vec4(vC*a*fog*1.35,a*.06); }`;
+
+export class FX {
+  constructor(E, mat) {
+    this.E = E; const add = { depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
+    const v4 = () => ({ value: new THREE.Vector4() }), quad = new THREE.PlaneGeometry(2, 2); this.u = { uTail: v4(), uJ0: v4(), uJ1: v4(), uJ2: v4(), uJet: { value: 0 }, uVolO: { value: new THREE.Vector3(0, 0, 1 / 1240) } }; // uVolO：輻照體積中心 xz 與 1/邊長
+    const mesh = (n, attrs, vs, fs, uni, order, base = quad) => {
+      const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k of Object.keys(base.attributes)) if (k !== 'uv' && k !== 'normal') g.setAttribute(k, base.attributes[k]); const at = {};
+      for (const [k, s] of Object.entries(attrs)) { const a = at[k] = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); } g.instanceCount = n;
+      const m = new THREE.Mesh(g, mat(vs, fs, add, Object.fromEntries(uni.map((k) => [k, this.u[k]])))); m.frustumCulled = false; m.visible = false; m.renderOrder = order; E.ts.add(m); return { m, g, at, n, head: 0, lo: 0, cnt: 0, end: -1e9 };
+    };
+    this.sk = mesh(NS, { iA: 4, iB: 4 }, SKID_VERT, SKID_FRAG, [], -5); this.pt = mesh(NP, { iA: 4, iB: 4, iC: 4 }, PART_VERT, PART_FRAG, ['uTail', 'uVolO'], 5); this.jt = mesh(4, { iJ: 3 }, JET_VERT, JET_FRAG, ['uJ0', 'uJ1', 'uJ2', 'uJet'], 6); this.jt.at.iJ.array.set([-0.27, 0.5, 0, 0.27, 0.5, 0, -0.27, 0.5, 1, 0.27, 0.5, 1]);
+    const p = [], q = [], S = 48; for (let i = 0; i < S; i++) { const a = i / S * 6.28319, b = (i + 1) / S * 6.28319, A = [Math.cos(a), Math.sin(a)], B = [Math.cos(b), Math.sin(b)]; for (const [c, y] of [[A, 0], [B, 0], [B, 1], [A, 0], [B, 1], [A, 1]]) { p.push(c[0], y, c[1]); q.push(0); } } for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { p.push(x, 0, z); q.push(1); }
+    const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); mg.setAttribute('part', new THREE.Float32BufferAttribute(q, 1)); this.mk = mesh(NM, { iM: 4, iMC: 4 }, MARK_VERT, MARK_FRAG, [], 3, mg);
+    this.debt = {}; this.hit = 0; this.v = [0, 0]; this.last = null;
+  }
+  // 地圖尺寸改變時呼叫：輻照體積涵蓋的邊長（公尺）與中心
+  setVolume(size, cx = 0, cz = 0) { this.u.uVolO.value.set(cx, cz, 1 / size); }
+  push(b, rows, end) { const i = b.head; let k = 0; for (const a of Object.values(b.at)) a.array.set(rows[k++], i * a.itemSize); b.head = (i + 1) % b.n; b.cnt++; b.end = Math.max(b.end, end); }
+  flush(b, time) { b.m.visible = time < b.end; if (!b.cnt) return; const n = Math.min(b.cnt, b.n), s = (b.head - n + b.n) % b.n; for (const a of Object.values(b.at)) { a.clearUpdateRanges(); if (s + n <= b.n) a.addUpdateRange(s * a.itemSize, n * a.itemSize); else { a.addUpdateRange(s * a.itemSize, (b.n - s) * a.itemSize); a.addUpdateRange(0, (s + n - b.n) * a.itemSize); } a.needsUpdate = true; } b.cnt = 0; }
+  part(k, t, x, y, z, vx, vy, vz, life, size, den) { this.push(this.pt, [[x, y, z, t], [vx, vy, vz, life], [k, size, Math.random(), den]], t + life); }
+  rate(key, perSec, dt) { const d = (this.debt[key] || 0) + perSec * dt, n = Math.floor(d); this.debt[key] = d - n; return Math.min(n, 12); }
+
+  update(dt, time, { pl, tr, game } = {}) {
+    if (!pl) return; const R = (a, b) => a + Math.random() * (b - a), s = Math.sin(pl.yaw), c = Math.cos(pl.yaw), at = (x, z) => [pl.x + c * x + s * z, pl.z - s * x + c * z], sp = Math.abs(pl.speed), wet = this.E.U.uWet.value, U = this.u;
+    // 尾燈照亮後方的煙與水霧
+    { const [x, z] = at(0, -2.45); U.uTail.value.set(x, pl.y + 0.72, z, 0.35 + 1.1 * Math.max(0, pl.brake)); }
+    // 打滑：煙 + 胎痕
+    const sl = Math.min(1, Math.max(0, (pl.slip - 2.6) / 6)), wheels = [at(-0.84, -1.38), at(0.84, -1.38)];
+    if (sl > 0 && sp > 2) for (let i = this.rate('smoke', 70 * sl * (1 - 0.55 * wet), dt); i-- > 0;) { const w = wheels[i & 1]; this.part(SMOKE, time - Math.random() * dt, w[0] + R(-0.15, 0.15), pl.y + 0.12, w[1] + R(-0.15, 0.15), pl.vx * 0.22 + R(-0.7, 0.7), R(0.2, 0.9), pl.vz * 0.22 + R(-0.7, 0.7), R(1.1, 2.1), R(0.8, 1.25), 0.42 * (0.4 + 0.6 * sl)); }
+    if (sl > 0.05 && sp > 2) { if (!this.last) this.last = wheels; else if (Math.hypot(wheels[0][0] - this.last[0][0], wheels[0][1] - this.last[0][1]) > 0.45) { wheels.forEach((w, i) => { const q = this.last[i]; if (Math.hypot(w[0] - q[0], w[1] - q[1]) < 4) this.push(this.sk, [[...q, ...w], [groundY(w[0], w[1]) + 0.012, time, (0.75 - 0.35 * wet) * Math.min(1, 0.35 + sl), 0.13]], time + 22); }); this.last = wheels; } } else this.last = null;
+    // 濕地水花：自己 + 附近的車
+    if (wet > 0.3) {
+      const spray = (key, x, z, vx, vz, sy, cy, v, hw, zr, k) => { for (let i = this.rate(key, k * Math.min(1, (v - 7) / 26) * wet, dt); i-- > 0;) { const e = i & 1 || Math.random() < 0.3 ? 1 : -1, sx = e * hw, j = Math.random() * dt, px = x + cy * sx + sy * zr - vx * j, pz = z - sy * sx + cy * zr - vz * j, o = e * R(0.3, 1.5) * (0.4 + v * 0.03); this.part(SPRAY, time - j, px, 0.14, pz, vx * R(0.25, 0.6) + cy * o, R(0.9, 2.1) * (0.5 + v * 0.025), vz * R(0.25, 0.6) - sy * o, R(0.45, 0.85), R(0.6, 0.95) * (0.75 + v * 0.012), 0.62); } };
+      if (sp > 9) spray('me', pl.x, pl.z, pl.vx, pl.vz, s, c, sp, 0.86, -1.5, 95);
+      const near = (l, tag) => l?.forEach((a, i) => { const v = Math.abs(a.v ?? a.speed ?? 0); if (v < 8 || Math.abs(a.x - pl.x) + Math.abs(a.z - pl.z) > 85) return; const y = a.yaw, sy = Math.sin(y), cy = Math.cos(y); spray(tag + i, a.x + (a.ox || 0), a.z + (a.oz || 0), sy * v, cy * v, sy, cy, v, 0.8, a.kind === 6 ? -3.1 : -1.6, 46); }); near(tr?.cars, 'c'); near(game?.cops, 'k');
+    }
+    // 碰撞火花：hit 上升沿
+    if (pl.hit > this.hit + 0.04) { const l = Math.hypot(...this.v) || 1, dx = this.v[0] / l, dz = this.v[1] / l, n = Math.round(18 + 55 * pl.hit), x = pl.x + dx * 1.9, z = pl.z + dz * 1.9; for (let i = 0; i < n; i++) { const a = R(0, 6.283), v = R(1.5, 9) * (0.5 + pl.hit); this.part(SPARK, time, x + R(-0.4, 0.4), pl.y + R(0.25, 0.8), z + R(-0.4, 0.4), Math.cos(a) * v + pl.vx * 0.6, R(0.5, 5.5), Math.sin(a) * v + pl.vz * 0.6, R(0.35, 1.0), 1, R(0.5, 1)); } }
+    this.hit = pl.hit; this.v = [pl.vx, pl.vz];
+    // 氮氣尾焰
+    const m = this.jt.m; m.visible = pl.boosting > 0.02; if (m.visible) { const cp = Math.cos(pl.pitch), q = Math.sin(pl.pitch), cr = Math.cos(pl.roll), r = Math.sin(pl.roll); U.uJ0.value.set(c * cr + s * q * r, -c * r + s * q * cr, s * cp, pl.x); U.uJ1.value.set(cp * r, cp * cr, -q, pl.y); U.uJ2.value.set(-s * cr + c * q * r, s * r + c * q * cr, c * cp, pl.z); U.uJet.value = pl.boosting; if (!this.jetUp) { this.jetUp = true; this.jt.at.iJ.needsUpdate = true; } }
+    // 任務標記
+    const M = game?.markers, k = Math.min(NM, M?.length || 0), b = this.mk; b.m.visible = k > 0; if (k) { const K = { start: 0, check: 1, goal: 2, way: 3 }; for (let i = 0; i < k; i++) { const o = M[i]; b.at.iM.array.set([o.x, o.z, o.r || 4, K[o.kind] ?? 1], i * 4); b.at.iMC.array.set([...(o.col || [0.1, 0.9, 1]), o.y ?? groundY(o.x, o.z)], i * 4); } b.g.instanceCount = k; b.at.iM.needsUpdate = b.at.iMC.needsUpdate = true; }
+    this.flush(this.pt, time); this.flush(this.sk, time);
+  }
+}

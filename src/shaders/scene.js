@@ -151,6 +151,12 @@ Surf surfGround(vec2 q, float fw, bool det){
 }
 
 Surf surfCar(int mat, vec3 col, vec3 n, vec3 pl, float brake){
+  float siren=step(5.,brake); brake-=siren*10.; // 警笛開啟時實例的煞車值 +10
+  if(mat>=30){ Surf q; q.n=n; q.metal=0.; q.emi=vec3(0.); q.rough=.3; q.alb=vec3(.02);
+    if(mat==32){ q.alb=vec3(.46,.47,.5); q.rough=.12; q.metal=.05; } else if(mat==34){ q.emi=vec3(1.,.3,.02)*3.2; }
+    else if(mat==33){ vec2 g=vec2(pl.x*32.,pl.y*24.); vec2 f=fract(g)-.5; float k=step(.32,h21(floor(g*vec2(1.,2.))+3.))*step(abs(f.x),.34)*step(abs(pl.x),.13); q.alb=mix(vec3(.5,.46,.3),vec3(.03),k); q.emi=q.alb*.35; }
+    else { float w=.5+.5*sin(uTime*9.4248+(mat==30?0.:PI)); w=smoothstep(.25,.85,w); vec3 c=mat==30?vec3(1.,.02,.03):vec3(.03,.16,1.); q.emi=c*mix(.35,1.5+15.*w,siren); } // 紅藍 1.5Hz 平滑交替
+    return q; }
   Surf s; s.n=n; s.alb=col; s.rough=.5; s.metal=0.; s.emi=vec3(0.);
   if(mat==20){ s.rough=.05; s.metal=.3; } else if(mat==21){ s.alb=vec3(.008); s.rough=.015; s.metal=.06; } else if(mat==22){ s.alb=vec3(.014); s.rough=.32; }
   else if(mat==23){ s.alb=vec3(.012); s.rough=.75; } else if(mat==24){ s.alb=vec3(.02); s.emi=vec3(.75,.92,1.)*11.; } else if(mat==25){ s.alb=vec3(.02,0.,0.); s.emi=vec3(1.,.012,.03)*(4.+12.*brake); }
@@ -166,7 +172,7 @@ vec3 sky(vec3 d){
 
 export const TRACE = /* glsl */ `
 precision highp usampler2D;
-uniform usampler2D tNodes,tMNodes,tGrid; uniform vec4 uGrid; uniform sampler2D tPrims,tMTris,tInst,tSky; uniform vec3 uBO,uBI; uniform vec4 uTyQ[12]; uniform vec4 uCarS[24]; uniform int uNodes; uniform int uRtN; uniform vec4 uType[6]; uniform vec4 uKoi[12];
+uniform usampler2D tNodes,tMNodes,tGrid; uniform vec4 uGrid; uniform sampler2D tPrims,tMTris,tInst,tSky; uniform vec3 uBO,uBI; uniform vec4 uTyQ[16]; uniform vec4 uCarS[24]; uniform int uNodes; uniform int uRtN; uniform vec4 uType[8]; uniform vec4 uKoi[12];
 vec4 fx(sampler2D t,int i){ return texelFetch(t,ivec2(i&2047,i>>11),0); }
 uvec4 fu(usampler2D t,int i){ return texelFetch(t,ivec2(i&2047,i>>11),0); }
 // 預烤的天空（每幾幀更新）：只給模糊的環境項與漫反射光線用，鏡面反射直接看到的天空仍逐像素計算
