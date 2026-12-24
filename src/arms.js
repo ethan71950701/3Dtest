@@ -56,11 +56,11 @@ export class Arms {
     this.time = time; const p = this.pl; this.cd -= dt; this.rk = Math.max(0, this.rk - dt); this.kick = Math.max(0, this.kick - dt * 9); this.shown = Math.max(0, this.shown - dt); this.heat = Math.max(0, this.heat - dt * (this.jam ? 0.42 : i.fire ? 0.06 : 0.35)); if (this.jam && this.heat < 0.05) this.jam = false;
     if ((this.lt -= dt) <= 0 || this.target?.wreck) { this.lt = 0.12; this.lock(); } const t = this.target, on = !!p.foot, show = !on && (this.hot || this.shown > 0); this.up = clamp(this.up + (show ? dt : -dt) * 4, 0, 1);
     const want = t ? Math.atan2(t.x - p.x, t.z - p.z) : p.yaw; this.yaw = on ? p.yaw : wrap(this.yaw + clamp(wrap(want - this.yaw), -dt * 11, dt * 11)); const ok = on || !t || Math.abs(wrap(want - this.yaw)) < 0.22;
-    if ((i.fire || (this.auto && t)) && ok && !p.hold && !this.jam && this.cd <= 0 && !(this.game.dead > 0) && !(on && this.foot.job)) this.shoot(); if (i.rocket) this.launch(); this.missiles(dt); this.police(dt);
+    if ((i.fire || (this.auto && t)) && ok && !p.hold && !this.jam && this.cd <= 0 && !(this.game.dead > 0) && !(on && this.foot.job) && !this.foot.busy) this.shoot(); if (i.rocket) this.launch(); this.missiles(dt); this.police(dt);
   }
   /** 給實例表：砲塔與手槍 */
   items() {
-    const p = this.pl, out = []; if (p.foot) { if (this.hot || this.shown > 0) { const C = this.E.cam, e = C.matrixWorld.elements, k = this.kick; this.v.set(0.17, -0.17, -0.42 + 0.05 * k).applyQuaternion(C.quaternion).add(C.position); out.push({ k: 'gun', t: PISTOL, x: this.v.x, y: this.v.y, z: this.v.z, R: [-e[0], e[4], -e[8], -e[1], e[5], -e[9], -e[2], e[6], -e[10]], yaw: 0, col: [0.02, 0.7, 0.85], brake: 0, d: -0.5 }); } }
+    const p = this.pl, out = []; if (p.foot) { if (!this.foot.film && (this.hot || this.shown > 0)) { const C = this.E.cam, e = C.matrixWorld.elements, k = this.kick; this.v.set(0.17, -0.17, -0.42 + 0.05 * k).applyQuaternion(C.quaternion).add(C.position); out.push({ k: 'gun', t: PISTOL, x: this.v.x, y: this.v.y, z: this.v.z, R: [-e[0], e[4], -e[8], -e[1], e[5], -e[9], -e[2], e[6], -e[10]], yaw: 0, col: [0.02, 0.7, 0.85], brake: 0, d: -0.5 }); } }
     else if (this.up > 0.02) { const [h, z] = this.mount(p.kind), s = Math.sin(p.yaw), c = Math.cos(p.yaw), l = h - 0.3 * (1 - this.up); out.push({ k: 'tur', t: TURRET, x: p.x + s * z * Math.cos(p.pitch) + s * h * p.pitch, y: p.y + l - z * Math.sin(p.pitch), z: p.z + c * z * Math.cos(p.pitch) + c * h * p.pitch, yaw: this.yaw, pitch: 0, roll: 0, col: [0.9, 0.02, 0.05], brake: 0, d: -0.5 }); }
     return out;
   }
