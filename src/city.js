@@ -11,7 +11,7 @@ export const WATER_Z = -(EDGE + 70), WATER_Y = -1.8, SEA_Z = -1500; // 北側碼
 export const RAIL_Z = 240, RAIL_Y = 13;
 export const halfW = (k) => (Math.abs(k) % 2 === 0 ? 12 : 8);
 export const RIM = EDGE + 26; // 可行駛範圍的最後防線，比外圈建築立面再外面一點
-import { hits, cutBoxes } from './ways.js';
+import { WAYS, HW, hits, at, layout, cutBoxes, coilBoxes } from './ways.js';
 import { buildWays } from './waygeo.js';
 export const MAT = {
   CONCRETE: 0, RES: 1, GLASS: 2, METAL: 3, MONO: 4, STORE: 5, SIGN: 6, NEON: 7, DARK: 8, WALK: 9, LAMP: 10, CLOTH: 11, SIGNAL: 12, MEGA: 13, FRAME: 14, CONT: 15, ROAD: 16,
@@ -49,6 +49,10 @@ export function districtOf(x, z) {
 export const DISTRICT_NAME = { corp: ['天際中樞', 'SPIRE CORE'], neontown: ['霓虹町', 'NEONTOWN'], harbor: ['鏽港', 'RUSTHARBOR'], lotus: ['紅蓮區', 'RED LOTUS'], coast: ['擱淺灣', 'STRANDLINE'] };
 export const PLAZAS = [{ x: 60, z: 60, r0: 24, r1: 41, n: 70 }, { x: 418, z: 418, r0: 20, r1: 36, n: 60 }]; // 錦鯉廣場、蓮塔廣場
 
+const corners = (o) => { const c = Math.cos(o.yaw), s = Math.sin(o.yaw); return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, b]) => [o.x + c * a * o.hx + s * b * o.hz, o.z - s * a * o.hx + c * b * o.hz]); };
+const apart = (A, B, ax) => { const f = (p) => p[0] * ax[0] + p[1] * ax[1], a = A.map(f), b = B.map(f); return Math.max(...a) < Math.min(...b) || Math.max(...b) < Math.min(...a); };
+const sat = (q, o) => { const A = q.x0 === undefined ? corners(q) : [[q.x0, q.z0], [q.x1, q.z0], [q.x1, q.z1], [q.x0, q.z1]], B = corners(o), e = (l) => [[l[1][0] - l[0][0], l[1][1] - l[0][1]], [l[2][0] - l[1][0], l[2][1] - l[1][1]]]; return ![...e(A), ...e(B)].some((ax) => apart(A, B, ax)); };
+layout(P, N, halfW);
 export function buildCity(atlas, seed = 2088) {
   let R = rng(seed);
   const prims = [], lights = [], solids = [], cables = [], steam = [], sites = []; // sites：特殊街區與地標的位置
@@ -379,9 +383,26 @@ export function buildCity(atlas, seed = 2088) {
     if (hits(r.x0, r.x1, r.z0, r.z1, 0, 1e9, 4)) redo = [prims, lights, solids, cables, steam, sites].map((l) => [l, l.length]); else redo = null; // 先照原樣生成（維持亂數順序，其他街區才不會跟著變），再換成避開路線的小地塊
     block(i, j, outer, D, r, cx, cz); if (redo) { for (const [l, n] of redo) l.length = n; const keep = [R, R2]; R = R2 = rng((i + 20) * 977 + (j + 20) * 31); split(r, D); [R, R2] = keep; }
   }
+  /** 沿著彎街蓋一排跟著路轉向的房子，回傳占地 */
+  function frontage(r, D) {
+    const obs = []; for (const w of WAYS) if (w.flat) for (const e of [-1, 1]) for (let s = 6; s < w.L - 6;) {
+      const width = R.range(10, 17), dep = R.range(9, 13), q = at(w.id, s + width / 2, e * (HW + 3.3 + dep / 2)); if (q.x < r.x0 || q.x > r.x1 || q.z < r.z0 || q.z > r.z1) { s += 4; continue; }
+      const o = { x: q.x, z: q.z, hx: width / 2 - 0.15, hz: dep / 2, yaw: Math.atan2(-e * q.tz, e * q.tx) }, cs = corners(o); if (cs.some(([x, z]) => x < r.x0 || x > r.x1 || z < r.z0 || z > r.z1 || hits(x, x, z, z, 0, 1e9, 2)) || hits(o.x, o.x, o.z, o.z, 0, 1e9, 3) || obs.some((b) => sat(o, b))) { s += 2.5; continue; }
+      obs.push(o); row(o, D); s += width;
+    } return obs;
+  }
+  function row(o, D) { // 區域座標：+z 朝街
+    const { x, z, yaw, hx, hz } = o, c = Math.cos(yaw), n = Math.sin(yaw), pt = (a, b) => [x + c * a + n * b, z - n * a + c * b], put = (a, y, b, ha, hy, hb, mat, q) => { const p = pt(a, b); return add(p[0], y, p[1], ha, hy, hb, mat, { ...q, yaw }); }, T = [c, 0, -n], F = [n, 0, c], col = wallCol(), h = R.range(Math.max(14, D.h[0] * 0.5), Math.min(64, D.h[1] * 0.75)), nc = NEON[R.pick(D.neon)];
+    put(0, 2.75, 0, hx, 2.75, hz, MAT.STORE, { col: wallCol() }); put(0, 5.62, 0, hx + 0.15, 0.14, hz + 0.15, MAT.CONCRETE, { col: [0.05, 0.05, 0.055] }); put(0, 5.5 + (h - 5.5) / 2, -0.3, hx - 0.25, (h - 5.5) / 2, hz - 0.5, R.pick([MAT.RES, MAT.RES, MAT.RES, MAT.METAL, MAT.GLASS]), { col }); put(0, h + 0.45, -0.3, hx - 0.1, 0.45, hz - 0.35, MAT.CONCRETE, { col: [0.06, 0.06, 0.065] }); put(R.range(-0.4, 0.4) * hx, h + 1.9, -1, 1.6, 1.3, 1.3, MAT.METAL, { col: [0.12, 0.12, 0.13] });
+    solids.push({ x, z, hx, hz, yaw }); const em = 5, sign = (a, y, b, w, hh, tile, k) => { put(a, y, b, w / 2 + 0.15, hh / 2 + 0.15, 0.1, MAT.FRAME, { col: [0.03, 0.03, 0.035] }); put(a, y, b + 0.2, w / 2, hh / 2, 0.14, MAT.SIGN, { prm: tile, em: k, col: [1, 1, 1] }); const p = pt(a, b + 0.38), v = atlas.avg[tile % 100]; light([p[0], y, p[1]], [T[0] * w / 2, 0, T[2] * w / 2], [0, hh / 2, 0], v.map((q) => q * k * 1.15)); };
+    if (R.chance(0.35 + 0.5 * D.dens)) sign(R.range(-0.2, 0.2) * hx, 4.75, hz + 0.12, 4.6, 1.15, Hh(), em); if (h > 26 && R.chance(0.4 * D.dens)) { const w = Math.min(hx * 1.3, 8); sign(0, R.range(9 + w, h - w - 1), hz - 0.65, w, w * 2, Pp() + 100, 3.6); }
+    for (const e of [-1, 1]) if (R.chance(0.55 * D.dens)) { const w = R.range(1.3, 2), hh = w * 4, y = 6.6 + hh / 2, a = e * (hx - 0.9), b = hz + 0.3 + w / 2, tile = V(); if (y + hh / 2 < h) { put(a, y, b, 0.16, hh / 2, w / 2, MAT.SIGN, { prm: tile, em: 9, col: [1, 1, 1] }); const p = pt(a, b); light([p[0], y, p[1]], [F[0] * w / 2, 0, F[2] * w / 2], [0, hh / 2, 0], atlas.avg[tile % 100].map((q) => q * 9.9), { two: true, off: 0.2 }); } }
+    if (R.chance(0.6)) { put(0, h - 0.2, hz - 0.72, hx - 0.3, 0.1, 0.06, MAT.NEON, { col: nc, em: 8 }); if (R.chance(0.5)) put(hx - 0.2, 5.8 + (h - 6) / 2, hz - 0.75, 0.09, (h - 6) / 2, 0.09, MAT.NEON, { col: nc, em: 7 }); } for (let y = 9; y < Math.min(h - 2, 24); y += 3.2) if (R.chance(0.45)) put(R.range(-0.6, 0.6) * hx, y, hz - 0.5, 0.5, 0.36, 0.3, MAT.FRAME, { col: [0.2, 0.2, 0.2], rt: false });
+    if (R.chance(0.5)) put(R.range(-0.4, 0.4) * hx, 3.55, hz + 0.8, 2.2, 0.07, 0.8, MAT.CLOTH, { col: nc.map((v) => v * 0.22) });
+  }
   // 路線穿過的街廓：切成小格，留下沒被碰到的格子蓋窄樓
   function split(r, D) {
-    const n = 5, w = (r.x1 - r.x0) / n, d = (r.z1 - r.z0) / n, box = (a, b, c, e) => ({ x0: r.x0 + a * w, x1: r.x0 + c * w, z0: r.z0 + b * d, z1: r.z0 + e * d }), free = Array.from({ length: n * n }, (_, k) => { const q = box(k % n, k / n | 0, k % n + 1, (k / n | 0) + 1); return !hits(q.x0, q.x1, q.z0, q.z1, 0, 1e9, 2.6); });
+    const obs = frontage(r, D), n = 5, w = (r.x1 - r.x0) / n, d = (r.z1 - r.z0) / n, box = (a, b, c, e) => ({ x0: r.x0 + a * w, x1: r.x0 + c * w, z0: r.z0 + b * d, z1: r.z0 + e * d }), free = Array.from({ length: n * n }, (_, k) => { const q = box(k % n, k / n | 0, k % n + 1, (k / n | 0) + 1); return !hits(q.x0, q.x1, q.z0, q.z1, 0, 1e9, 2.6) && !obs.some((o) => sat(q, o)); });
     for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { if (!free[b * n + a]) continue; let c = a + 1, e = b + 1; while (c < n && c - a < 3 && free[b * n + c]) c++; const row = (y) => { for (let x = a; x < c; x++) if (!free[y * n + x]) return false; return true; }; while (e < n && e - b < 2 && row(e)) e++; for (let y = b; y < e; y++) for (let x = a; x < c; x++) free[y * n + x] = false;
       const q = box(a, b, c, e), m = 0.7; q.x0 += m; q.x1 -= m; q.z0 += m; q.z1 -= m; const big = c - a > 1 && e - b > 1; K[big ? R.pick(['tower', 'mid', 'mid']) : 'mid'](q, D, [Math.min(D.h[0], 60), Math.min(D.h[1], big ? 170 : 90)]); solids.push({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, hx: (q.x1 - q.x0) / 2, hz: (q.z1 - q.z0) / 2 }); }
   }
@@ -557,8 +578,9 @@ export function buildCity(atlas, seed = 2088) {
   }
   // ---- 高架軌道 ----
   grp = -1;
-  add(0, RAIL_Y - 0.9, RAIL_Z, HALF, 0.55, 1.9, MAT.CONCRETE, { col: [0.1, 0.1, 0.11] }); for (const s of [-1, 1]) { add(0, RAIL_Y - 0.15, RAIL_Z + s * 1.8, HALF, 0.22, 0.12, MAT.DARK); add(0, RAIL_Y - 1.5, RAIL_Z + s * 1.5, HALF, 0.06, 0.06, MAT.NEON, { col: NEON.cyan, em: 7 }); }
-  for (let x = -HALF + 15; x < HALF; x += 30) { if (Math.abs(((x + 60) % P + P) % P - 60) < 22) continue; add(x, 5.6, RAIL_Z, 0.9, 5.7, 0.9, MAT.CONCRETE, { col: [0.11, 0.11, 0.12] }); add(x, 11.1, RAIL_Z, 1.1, 0.5, 2.7, MAT.CONCRETE, { col: [0.09, 0.09, 0.1] }); solids.push({ x, z: RAIL_Z, hx: 1, hz: 1 }); add(x, 2.2, RAIL_Z, 0.95, 0.09, 0.95, MAT.NEON, { col: NEON.yellow, em: 5 }); light([x, RAIL_Y - 1.7, RAIL_Z], [8, 0, 0], [0, 0, 0.3], NEON.cyan.map((v) => v * 6)); }
+  const rail = (x, y, z, hx, hy, hz, mat, o = {}) => { const n = Math.ceil(hx / 30), l = hx / n, seed = R(); for (let i = 0; i < n; i++) add(x - hx + l * (2 * i + 1), y, z, l, hy, hz, mat, { ...o, seed }); }; // 超長的方塊深度誤差大、會透出來，切成 60 公尺一段
+  rail(0, RAIL_Y - 0.9, RAIL_Z, HALF, 0.55, 1.9, MAT.CONCRETE, { col: [0.1, 0.1, 0.11] }); for (const s of [-1, 1]) { rail(0, RAIL_Y - 0.15, RAIL_Z + s * 1.8, HALF, 0.22, 0.12, MAT.DARK); rail(0, RAIL_Y - 1.5, RAIL_Z + s * 1.5, HALF, 0.06, 0.06, MAT.NEON, { col: NEON.cyan, em: 7 }); }
+  for (let x = -HALF + 15; x < HALF; x += 30) { if (Math.abs(((x + 60) % P + P) % P - 60) < 22 || hits(x - 1, x + 1, RAIL_Z - 1, RAIL_Z + 1, 0, 4, 1)) continue; add(x, 5.6, RAIL_Z, 0.9, 5.7, 0.9, MAT.CONCRETE, { col: [0.11, 0.11, 0.12] }); add(x, 11.1, RAIL_Z, 1.1, 0.5, 2.7, MAT.CONCRETE, { col: [0.09, 0.09, 0.1] }); solids.push({ x, z: RAIL_Z, hx: 1, hz: 1 }); add(x, 2.2, RAIL_Z, 0.95, 0.09, 0.95, MAT.NEON, { col: NEON.yellow, em: 5 }); light([x, RAIL_Y - 1.7, RAIL_Z], [8, 0, 0], [0, 0, 0.3], NEON.cyan.map((v) => v * 6)); }
 
   sites.push({ kind: 'koi', x: 60, z: 60 }, { kind: 'tower', x: 418, z: 418 }, { kind: 'wheel', x: -420, z: WATER_Z + 20 }, { kind: 'port', x: 300, z: WATER_Z + 27 }, { kind: 'pier', x: -588, z: WATER_Z + 6 }); for (const b of bridges) { const [ax, k, j] = b.split(',').map(Number), s = j * P + halfW(j) + 9 + (P - halfW(j) - halfW(j + 1) - 18) * 0.315; if (!(ax && k * P === RAIL_Z)) sites.push({ kind: 'bridge', x: ax ? s : k * P, z: ax ? k * P : s, ax }); }
   // 讓路給高架與引道
@@ -568,6 +590,6 @@ export function buildCity(atlas, seed = 2088) {
   const cut = (l, f) => { let n = 0; for (const q of l) if (q.grp > 0 ? !bad.has(q.grp) && !(l === cables && line(q)) : q.grp < 0 || !f(q)) l[n++] = q; l.length = n; };
   cut(prims, box); cut(lights, (q) => hits(q.c[0], q.c[0], q.c[2], q.c[2], q.c[1] - 0.3, q.c[1] + 0.3, 0.5)); cut(cables, line); cut(solids, () => false); cut(steam, (q) => hits(q[0], q[0], q[2], q[2], 0, 0.5, 0.5));
   for (let i = sites.length; i--;) if (sites[i].kind === 'bridge' && hits(sites[i].x - 1, sites[i].x + 1, sites[i].z - 1, sites[i].z + 1, 5, 9, 1)) sites.splice(i, 1);
-  grp = -1; buildWays({ add, light, solids, MAT, NEON, R: R2, tiles: { h: Hh }, halfW, P, N, RAIL_Z, lamp: (x, z) => DISTRICTS[districtOf(x, z)].lamp }); solids.push(...cutBoxes());
+  grp = -1; buildWays({ add, light, solids, MAT, NEON, R: R2, tiles: { h: Hh }, halfW, P, N, RAIL_Z, lamp: (x, z) => DISTRICTS[districtOf(x, z)].lamp }); solids.push(...cutBoxes(), ...coilBoxes());
   return { prims, lights, solids, cables, steam, sites };
 }

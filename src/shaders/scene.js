@@ -85,7 +85,7 @@ Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col
   float u=cyl?(atan(pl.x,pl.z)+PI)*h.x:dot(pl,T)+L*.5; float v=pl.y+h.y;
   if(mat==16&&nl.y>.5){ // 高架與隧道路面：標線跟著路線走；地底是乾的
     float x=pl.x, S=prm+pl.z, ax=abs(x), nz=det?fbm(wp.xz*.4):.5, n2=det?fbm(wp.xz*3.1):.5, wet=wp.y<-1.?0.:uWet, e=h.x-.4, aa=fw+.01; s.alb=vec3(.036,.036,.04)*(.7+.6*n2)*(.82+.36*nz); s.alb*=1.-.22*smoothstep(1.1,.2,abs(ax-3.)); // 車輪磨痕
-    float ln=band(ax,.1,.24,aa)*.9+band(ax,min(e,6.)-.62,min(e,6.)-.46,aa); if(e>7.) ln+=step(6.,ax)*band(abs(fract(S/2.9)-.5)*2.9,-1.,.06,aa)*step(ax,e-1.)*step(e-6.5,6.); ln*=.55+.45*smoothstep(.25,.6,n2); s.alb=mix(s.alb,ax<.5?vec3(.42,.27,.03):vec3(.4),clamp(ln,0.,1.));
+    float ln=band(ax,.1,.24,aa)*.9+band(ax,min(e,6.)-.62,min(e,6.)-.46,aa); if(e>7.) ln+=step(6.,ax)*band(abs(fract(S/2.9)-.5)*2.9,-1.,.06,aa)*step(ax,e-1.)*step(e-6.5,6.); ln*=.55+.45*smoothstep(.25,.6,n2); if(prm<0.) ln=0.; s.alb=mix(s.alb,ax<.5?vec3(.42,.27,.03):vec3(.4),clamp(ln,0.,1.));
     float j=abs(fract(S/27.)-.5)*27.; if(wp.y>1.) s.alb*=1.-.7*band(j,-1.,.09,aa); float pd=smoothstep(.5,.68,nz)*wet; s.rough=mix(wet>.0?mix(.62,.3,wet):.68,.05,pd); s.alb*=1.-.45*pd; return s; }
   if(mat==16){ float n2=det?fbm(vec2(u*.5,v*2.)):.5; s.alb=vec3(.075,.075,.08)*(.6+.7*n2); s.rough=.75; return s; }
   if(top&&mat!=9){ // 屋頂：積水的防水層
@@ -179,7 +179,7 @@ Surf surfWater(vec2 q, float fw, bool det){
   s.n=normalize(vec3(g.x,1.,g.y)); s.rough=mix(.17,.035,max(k*.75,k2)); return s; }
 // 光線與地面的距離：陸地在 y=0，岸線以北是較低的海面
 // 引道開口：地面在這幾塊長方形裡是空的
-bool hole(vec2 q){ return ${HOLES.map((h) => `(q.x>${h[0].toFixed(2)}&&q.x<${h[2].toFixed(2)}&&q.y>${h[1].toFixed(2)}&&q.y<${h[3].toFixed(2)})`).join('||')}; }
+bool hole(vec2 q){ return ${HOLES.map((h) => h[4] ? `(length(q-vec2(${((h[0] + h[2]) / 2).toFixed(2)},${((h[1] + h[3]) / 2).toFixed(2)}))<${h[4].toFixed(2)})` : `(q.x>${h[0].toFixed(2)}&&q.x<${h[2].toFixed(2)}&&q.y>${h[1].toFixed(2)}&&q.y<${h[3].toFixed(2)})`).join('||')}; }
 float groundT(vec3 o, vec3 d){ float t=-o.y/d.y; if(t>1e-3){ vec2 q=o.xz+d.xz*t; if(q.y>=WATER_Z&&!hole(q)) return t; } t=(WATER_Y-o.y)/d.y; return t>1e-3&&o.z+d.z*t<WATER_Z?t:1e9; }
 Surf surfGround(vec2 q, float fw, bool det){
   if(q.y<WATER_Z) return surfWater(q,fw,det);
