@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>霓港 2088</title>
+<meta name="claude:search" content="Drivable cyberpunk city in the browser: a rain-soaked neon night city with real-time ray-traced reflections, shadows and global illumination. The visitor drives a wedge-shaped sports car through traffic, switches cameras, toggles ray tracing and weather. Dark street racing look with neon signs, koi holograms and a Chinese HUD. 賽博朋克 開車 光線追蹤 夜城.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Noto+Sans+TC:wght@500;900&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hud" hidden>
+  <div id="place"><b id="pz"></b><span id="pe"></span></div>
+  <div id="map"><canvas id="mm" width="360" height="360"></canvas></div>
+  <div id="speedo"><div id="rpm"></div><div id="num">0</div><div id="unit">km/h</div><div id="gear">1</div><div id="nos"><i></i></div></div>
+  <div id="tag"></div>
+</div>
+<div id="tools" hidden></div>
+<div id="touch" hidden><div id="pad"><i></i></div><button id="tb" aria-label="氮氣">氮氣</button><button id="th" aria-label="手煞車">甩尾</button><button id="tr" aria-label="煞車">煞車</button><button id="tg" aria-label="油門">油門</button></div>
+<div id="toast" role="status"></div>
+<main id="intro">
+  <div class="box">
+    <h1>霓港 2088</h1>
+    <p id="lede">雨夜、霓虹、一台不屬於你的 VANTA R。整座城市的倒影、陰影與反彈光，都在你的 GPU 上即時追蹤。</p>
+    <div id="load"><div id="bar"><i></i></div><span id="msg">載入中</span></div>
+    <div id="menu" hidden>
+      <button id="go">開始駕駛</button>
+      <fieldset id="qual"><legend>光追品質</legend></fieldset>
+      <dl id="keys"><div><dt>W A S D</dt><dd>駕駛</dd></div><div><dt>空白鍵</dt><dd>手煞車甩尾</dd></div><div><dt>Shift</dt><dd>氮氣加速</dd></div><div><dt>C</dt><dd>切換視角，拖曳環視</dd></div><div><dt>T</dt><dd>光追開／關對比</dd></div><div><dt>F</dt><dd>自動駕駛</dd></div></dl>
+    </div>
+  </div>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

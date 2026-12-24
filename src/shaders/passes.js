@@ -1,0 +1,170 @@
+import { COMMON, TRACE } from './scene.js';
+
+export const FS_VERT = /* glsl */ `in vec3 position; out vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
+
+const GB_OUT = /* glsl */ `
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
+in vec4 vCur, vPrev;
+void put(Surf s, vec3 n, float dyn){ o0=vec4(sqrt(clamp(s.alb,0.,1.)),s.metal); o1=vec4(octE(normalize(n)),s.rough,dyn); o2=vec4(min(s.emi,vec3(200.)),1.); vec2 v=(vCur.xy/vCur.w-vPrev.xy/vPrev.w)*.5; o3=vec4(v,vPrev.w,1.); }
+`;
+
+// ---------- 城市圖元（instanced） ----------
+export const PRIM_VERT = /* glsl */ `
+precision highp float;
+in vec3 position; in vec3 normal; in vec4 iA; in vec4 iB; in vec4 iC; in vec4 iD;
+uniform mat4 uVPj, uVP, uPVP;
+out vec3 vPl; out vec3 vWp; flat out vec4 fA; flat out vec4 fB; flat out vec4 fC; flat out vec4 fD; out vec3 vNl; out vec4 vCur, vPrev;
+void main(){ vec3 l=position*iB.xyz; vPl=l; vNl=normal; fA=iA; fB=iB; fC=iC; fD=iD; vec3 w=vec3(iC.x*l.x+iC.y*l.z,l.y,-iC.y*l.x+iC.x*l.z)+iA.xyz; vWp=w; vCur=uVP*vec4(w,1.); vPrev=uPVP*vec4(w,1.); gl_Position=uVPj*vec4(w,1.); }`;
+export const PRIM_FRAG = COMMON + GB_OUT + /* glsl */ `
+in vec3 vPl; in vec3 vWp; in vec3 vNl; flat in vec4 fA; flat in vec4 fB; flat in vec4 fC; flat in vec4 fD; uniform vec3 uCam;
+void main(){ vec3 nl=fC.z>.5&&abs(vNl.y)<.5?normalize(vec3(vNl.x,0.,vNl.z)):vNl; vec3 v=normalize(vWp-uCam); vec3 vl=vec3(fC.x*v.x-fC.y*v.z,v.y,fC.y*v.x+fC.x*v.z);
+  vec3 dx=dFdx(vWp),dy=dFdy(vWp); float fw=clamp(sqrt(length(dx)*length(dy)),.0005,8.);
+  Surf s=surfPrim(int(fA.w+.5),vPl,nl,fB.xyz,fB.w,fC.w,fD.rgb,fD.w,vWp,vl,fw,true,fC.z>.5); vec3 q=s.n; put(s,vec3(fC.x*q.x+fC.y*q.z,q.y,-fC.y*q.x+fC.x*q.z),0.); }`;
+
+export const GROUND_VERT = /* glsl */ `precision highp float; in vec3 position; uniform mat4 uVPj,uVP,uPVP; out vec3 vWp; out vec4 vCur,vPrev; void main(){ vWp=position; vCur=uVP*vec4(position,1.); vPrev=uPVP*vec4(position,1.); gl_Position=uVPj*vec4(position,1.); }`;
+export const GROUND_FRAG = COMMON + GB_OUT + /* glsl */ `in vec3 vWp; void main(){ vec3 dx=dFdx(vWp),dy=dFdy(vWp); float fw=clamp(sqrt(length(dx)*length(dy)),.0005,8.); Surf s=surfGround(vWp.xz,fw,true); put(s,s.n,0.); }`;
+
+// ---------- 車輛（實例矩陣存在 tInst） ----------
+export const CAR_VERT = /* glsl */ `
+precision highp float; precision highp sampler2D;
+in vec3 position; in vec3 normal; in float mat; in float iId; uniform sampler2D tInst; uniform mat4 uVPj,uVP,uPVP;
+flat out float vMat; out vec3 vN; out vec3 vPl; out vec3 vWp; flat out vec4 vCol; flat out vec4 vEx; out vec4 vCur,vPrev;
+void main(){ int k=int(iId+.5); vec4 a[8]; for(int i=0;i<8;i++) a[i]=texelFetch(tInst,ivec2(i,k),0); vec4 p=vec4(position,1.); vec3 w=vec3(dot(a[0],p),dot(a[1],p),dot(a[2],p)), q=vec3(dot(a[3],p),dot(a[4],p),dot(a[5],p));
+  vN=vec3(dot(a[0].xyz,normal),dot(a[1].xyz,normal),dot(a[2].xyz,normal)); vMat=mat; vPl=position; vWp=w; vCol=a[6]; vEx=a[7]; vCur=uVP*vec4(w,1.); vPrev=uPVP*vec4(q,1.); gl_Position=uVPj*vec4(w,1.); }`;
+export const CAR_FRAG = COMMON + GB_OUT + /* glsl */ `flat in float vMat; in vec3 vN,vPl,vWp; flat in vec4 vCol; flat in vec4 vEx; uniform vec3 uCam;
+void main(){ vec3 n=normalize(vN); if(dot(n,uCam-vWp)<0.) n=-n; int m=int(vMat+.5); Surf s=surfCar(m,vCol.rgb,n,vPl,vEx.x); if(m==20||m==21){ vec2 g=vPl.xz*46.+vec2(0.,vPl.y*31.); vec2 q=fract(g)-.5; float d=uRain*step(.86,h21(floor(g)))*smoothstep(.42,.1,length(q)); s.n=normalize(n+vec3(q.x,0.,q.y)*d*.5*smoothstep(9.,3.,length(vWp-uCam))); } put(s,s.n,1.+vEx.y); }`;
+
+// ---------- 一般網格：電纜、行人 ----------
+export const MESH_VERT = /* glsl */ `
+precision highp float; in vec3 position; in vec3 normal; in vec4 color; uniform mat4 uVPj,uVP,uPVP; out vec4 vC; out vec3 vN; out vec3 vWp; out vec4 vCur,vPrev;
+void main(){ vC=color; vN=normal; vWp=position; vCur=uVP*vec4(position,1.); vPrev=uPVP*vec4(position,1.); gl_Position=uVPj*vec4(position,1.); }`;
+export const MESH_FRAG = COMMON + GB_OUT + /* glsl */ `in vec4 vC; in vec3 vN,vWp; void main(){ Surf s; s.alb=vC.rgb*.6+.004; s.metal=0.; s.rough=.55; s.emi=vC.rgb*vC.a; s.n=normalize(vN); put(s,s.n,0.); }`;
+export const PED_VERT = /* glsl */ `
+precision highp float; in vec3 position; in vec3 normal; in vec4 color; in vec4 iP; in vec4 iQ; uniform mat4 uVPj,uVP,uPVP; uniform float uTime,uDt; out vec4 vC; out vec3 vN; out vec3 vWp; out vec4 vCur,vPrev;
+vec3 pose(float t,out vec3 n){ // iP: 起點 xz, 方向 xz ; iQ: 長度, 速度, 相位, 色
+  float s=mod(t*iQ.y+iQ.z*iQ.x*2.,iQ.x*2.); float d=s<iQ.x?1.:-1.; float x=s<iQ.x?s:iQ.x*2.-s; vec2 f=iP.zw*d; float ph=t*iQ.y*4.4+iQ.z*40.; vec3 p=position; float part=color.a; 
+  if(part>2.5&&part<4.5){ float a=sin(ph+(part>3.5?3.1416:0.))*.55; float y=p.y-.86; p.z+=y*sin(a); p.y=.86+y*cos(a); } p.y+=abs(sin(ph))*.03; p.xz*=mix(.92,1.1,fract(iQ.w*7.)); p.y*=mix(.93,1.07,fract(iQ.w*13.)); vec2 r=vec2(f.y,-f.x); n=vec3(normal.x*r.x+normal.z*f.x,normal.y,normal.x*r.y+normal.z*f.y); return vec3(iP.x+iP.z*x+p.x*r.x+p.z*f.x,p.y+.15,iP.y+iP.w*x+p.x*r.y+p.z*f.y); }
+vec3 pal(float h){ return h<.3?vec3(.03,.03,.035):h<.5?vec3(.12,.02,.03):h<.65?vec3(.02,.08,.1):h<.8?vec3(.16,.13,.02):vec3(.11,.11,.12); }
+void main(){ vec3 n,m; vec3 w=pose(uTime,n), q=pose(uTime-uDt,m); vN=n; float part=color.a; vec3 c=color.rgb; if(part<1.5||part>5.5) c=pal(fract(iQ.w*(part<1.5?5.3:3.1))); float e=0.; if(part>4.5&&part<5.5){ float h=fract(iQ.w*9.7); c=h<.4?vec3(.02,.8,.95):h<.7?vec3(1.,.05,.3):vec3(1.,.7,.05); e=7.; }
+  if(part>5.5&&fract(iQ.w*3.7)>.62){ w.y=-9.; q=w; } vC=vec4(c,e); vWp=w; vCur=uVP*vec4(w,1.); vPrev=uPVP*vec4(q,1.); gl_Position=uVPj*vec4(w,1.); }`;
+
+// ---------- 光線追蹤主 pass ----------
+export const RT_FRAG = COMMON + TRACE + /* glsl */ `
+layout(location=0) out vec4 oD; layout(location=1) out vec4 oS;
+uniform sampler2D g0,g1,gDepth,tLights,tCells; uniform mat4 uInvVP; uniform vec3 uCam; uniform vec2 uGSize,uRJ; uniform float uRatio; uniform int uFrame,uRis,uSteps,uGI; uniform float uRT; uniform vec4 uSpP[8],uSpD[8]; uniform int uSpN; uniform vec4 uUnder,uUnderC; uniform vec2 uPix;
+uint sd; float rnd(){ sd=sd*747796405u+2891336453u; uint w=((sd>>((sd>>28u)+4u))^sd)*277803737u; w=(w>>22u)^w; return float(w>>8u)/16777216.; }
+void basis(vec3 n,out vec3 t,out vec3 b){ float s=n.z>=0.?1.:-1.,a=-1./(s+n.z),c=n.x*n.y*a; t=vec3(1.+s*n.x*n.x*a,s*c,-s*n.x); b=vec3(c,s+n.y*n.y*a,-n.y); }
+vec3 ggx(vec3 v,vec3 n,float a){ vec3 t,b; basis(n,t,b); vec3 w=vec3(dot(v,t),dot(v,b),dot(v,n)); vec3 s=normalize(vec3(a*w.xy,w.z)); float ph=2.*PI*rnd(), z=(1.-rnd()*.92)*(1.+s.z)-s.z, st=sqrt(clamp(1.-z*z,0.,1.)); vec3 h=vec3(st*cos(ph),st*sin(ph),z)+s; h=normalize(vec3(a*h.xy,max(h.z,1e-4))); return normalize(t*h.x+b*h.y+n*h.z); }
+float spot(vec3 p,int i,out vec3 L,out float d){ L=uSpP[i].xyz-p; d=length(L); L/=d; float c=dot(-L,uSpD[i].xyz); float k=smoothstep(uSpD[i].w,mix(uSpD[i].w,1.,.55),c); vec3 q=-L; float cut=smoothstep(.10,-.02,q.y-uSpD[i].y); return uSpP[i].w*k*(.25+.75*cut)/(d*d+2.); }
+void main(){
+  ivec2 px=ivec2(min((floor(gl_FragCoord.xy)+uRJ)*uRatio,uGSize-1.)); float z=texelFetch(gDepth,px,0).r; if(z>=1.){ oD=vec4(0.); oS=vec4(0.,0.,0.,400.); return; }
+  vec2 uv=(vec2(px)+.5)/uGSize; vec4 wp=uInvVP*vec4(uv*2.-1.,z*2.-1.,1.); vec3 p=wp.xyz/wp.w; vec4 G1=texelFetch(g1,px,0),G0=texelFetch(g0,px,0); vec3 n=octD(G1.xy); float rough=G1.z;
+  vec3 v=normalize(uCam-p); float dist=length(uCam-p); if(dot(n,v)<.02) n=normalize(n+v*(.03-dot(n,v)));
+  sd=uint(px.x)*1973u+uint(px.y)*9277u+uint(uFrame&1023)*26699u; rnd(); sd^=uint(px.x)<<16u; rnd();
+  vec3 o=p+n*(.012+dist*.0006+(G1.w>.5?.035:0.));
+  if(uRT<.5){ // 對照組：關閉光追，只剩預計算環境光
+    vec3 L; float d; oD=vec4(volAt(p+n*1.5)*.9,1.); for(int i=0;i<uSpN;i++){ float s=spot(p,i,L,d); oD.rgb+=vec3(.8,.92,1.)*s*max(dot(n,L),0.); } vec3 r=reflect(-v,n); oS=vec4(mix(volAt(p+r*10.),sky(vec3(r.x,abs(r.y)+.02,r.z)),.5),50.); return; }
+  vec3 D=vec3(0.);
+  // --- 直接光：每像素從該格的重要光源中做 RIS 重取樣，只對勝出者射一條陰影光線 ---
+  ivec3 ce=ivec3(clamp((p.xz+n.xz*1.+620.)/16.,0.,77.),p.y<9.?0:(p.y<24.?1:(p.y<55.?2:3))); int cell=(ce.z*78+ce.y)*78+ce.x; float wS=0.,pB=0.; vec3 cB=vec3(0.),dB=vec3(0.); float tB=0.;
+  for(int m=0;m<uRis;m++){ float x=rnd(); x*=x; int k=min(int(x*16.),15); float pdf=(sqrt(float(k+1)/16.)-sqrt(float(k)/16.)); float li=fx(tCells,cell*4+(k>>2))[k&3]; float r1=rnd()*2.-1.,r2=rnd()*2.-1.,r3=rnd(); if(li<0.) continue; int l=int(li)*4; vec4 a=fx(tLights,l),u=fx(tLights,l+1),w=fx(tLights,l+2),c=fx(tLights,l+3);
+    vec3 nn=cross(u.xyz,w.xyz); float ar=length(nn); nn/=ar; vec3 q=a.xyz+u.xyz*r1+w.xyz*r2; if(a.w>.5){ if(dot(nn,p-q)<0.) nn=-nn; q+=nn*u.w; } vec3 dl=q-p; float d2=dot(dl,dl),d=sqrt(d2); dl/=d; float g=max(dot(n,dl),0.)*max(-dot(nn,dl),0.)*ar*4./(PI*(d2+.15)); vec3 e=c.rgb*g; float ph=lum(e), wt=ph/(pdf*float(uRis)); wS+=wt; if(rnd()*wS<wt){ pB=ph; cB=e; dB=dl; tB=d; } }
+  for(int i=0;i<uSpN;i++){ vec3 L; float d; float s=spot(p,i,L,d)*max(dot(n,L),0.); if(s<1e-4) continue; vec3 e=vec3(.8,.92,1.)*s; float ph=lum(e); wS+=ph; if(rnd()*wS<ph){ pB=ph; cB=e; dB=L; tB=d; } }
+  if(uUnderC.w>0.){ vec3 L=uUnder.xyz-p; L.y=.22-p.y; float d2=dot(L,L); if(d2<36.) D+=uUnderC.rgb*max(n.y,.15)*exp(-d2*.32)*uUnderC.w; }
+  // --- 三條光線共用一個迴圈（陰影 / GI / 反射）：只展開一次走訪程式碼，編譯快很多 ---
+  vec3 S=vec3(0.); float hT=60.; bool mir=rough<.5; if(uGI<1) D+=volAt(p+n*2.)*.35; if(!mir) S=volAt(p+reflect(-v,n)*8.);
+  for(int k=pB>1e-5?0:1;k<3;k++){ if(k==1&&uGI<1) continue; if(k==2&&!mir) break; vec3 d; float tm; int ms=uSteps;
+    if(k==0){ d=dB; tm=tB-.08; } else if(k==1){ vec3 t,b; basis(n,t,b); float r=sqrt(rnd()),ph=6.2831853*rnd(); d=normalize(t*r*cos(ph)+b*r*sin(ph)+n*(sqrt(max(1.-r*r,0.))+1e-3)); tm=220.; } else { vec3 h=rough<.03?n:ggx(v,n,max(rough*rough,.0004)); d=reflect(-v,h); if(dot(d,n)<=0.) d=normalize(d-n*(dot(d,n)-.02)); tm=600.; ms+=ms/2; }
+    Hit h; h.t=tm; h.prim=-1; h.inst=-1; h.tri=-1; h.n=vec3(0.,1.,0.); h.pl=vec3(0.); bool gr=false; if(k>0&&d.y<-1e-4){ float t=-o.y/d.y; if(t>1e-3&&t<h.t){ h.t=t; gr=true; } }
+    bool a=traceCity(o,d,h,k==0,ms), c=(k==0&&a)?false:traceCars(o,d,h,k==0,-1); if(k==0){ if(!a&&!c) D+=min(cB/pB*wS,vec3(24.)); continue; } if(a||c) gr=false;
+    float hd; vec3 L=shade(o,d,h,a,c,gr,k==2,k==2&&rough<.3,k==1?.03:uPix.x+rough*rough*.5,hd); if(k==1) D+=min(L,vec3(6.)); else { S=L*min(1.,18./max(lum(L),1e-3)); hT=hd; } }
+  if(any(isnan(D))||any(isinf(D))) D=vec3(0.); if(any(isnan(S))||any(isinf(S))) S=vec3(0.);
+  D*=min(1.,24./max(lum(D),1e-3)); oD=vec4(D,1.); oS=vec4(S,min(hT,400.)); }`;
+
+// ---------- 時間累積 ----------
+export const TEMPORAL_FRAG = /* glsl */ `
+precision highp float; precision highp int; precision highp sampler2D;
+layout(location=0) out vec4 oD; layout(location=1) out vec4 oS; layout(location=2) out vec4 oG;
+uniform sampler2D tD,tS,hD,hS,hG,g1,g3,gDepth; uniform mat4 uInvVP,uPVP; uniform vec3 uCam; uniform vec2 uGSize,uSize,uRJ; uniform float uRatio,uReset,uMaxD,uMaxS,uNear,uFar;
+float lum(vec3 c){ return dot(c,vec3(.2126,.7152,.0722)); }
+vec3 octD(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.); return normalize(n); }
+void main(){ ivec2 q=ivec2(gl_FragCoord.xy); ivec2 px=ivec2(min((floor(gl_FragCoord.xy)+uRJ)*uRatio,uGSize-1.)); float z=texelFetch(gDepth,px,0).r; vec4 D=texelFetch(tD,q,0),S=texelFetch(tS,q,0);
+  if(z>=1.){ oD=vec4(0.); oS=S; oG=vec4(0.,0.,1e4,0.); return; }
+  vec2 uv=(vec2(px)+.5)/uGSize; vec4 w=uInvVP*vec4(uv*2.-1.,z*2.-1.,1.); vec3 p=w.xyz/w.w; vec4 G1=texelFetch(g1,px,0),V=texelFetch(g3,px,0); float lin=2.*uNear*uFar/(uFar+uNear-(z*2.-1.)*(uFar-uNear)); vec3 n=octD(G1.xy); oG=vec4(G1.xy,lin,G1.z);
+  vec3 m1=vec3(0.),m2=vec3(0.),s1=vec3(0.),s2=vec3(0.); for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ ivec2 c=clamp(q+ivec2(i,j),ivec2(0),ivec2(uSize)-1); vec3 a=texelFetch(tD,c,0).rgb,b=texelFetch(tS,c,0).rgb; m1+=a; m2+=a*a; s1+=b; s2+=b*b; } m1/=9.; s1/=9.; vec3 sd=sqrt(max(m2/9.-m1*m1,0.)),ss=sqrt(max(s2/9.-s1*s1,0.));
+  vec2 pu=uv-V.xy; bool ok=all(greaterThan(pu,vec2(0.)))&&all(lessThan(pu,vec2(1.)))&&uReset<.5; vec4 hg=texture(hG,pu); vec4 HD=vec4(0.); float N=0.;
+  if(ok){ vec3 hn=octD(hg.xy); float rel=abs(hg.z-V.z)/max(V.z,.1); float vz=max(abs(dot(n,normalize(uCam-p))),.08); if(rel<.02+.012/vz&&(dot(hn,n)>.82)){ HD=texture(hD,pu); N=HD.a; } }
+  N=min(N+1.,uMaxD); vec3 cd=clamp(HD.rgb,m1-sd*3.-.02,m1+sd*3.+.02); vec3 hd=mix(HD.rgb,cd,.5); oD=vec4(mix(hd,D.rgb,1./N),N);
+  // 反射：用「鏡中虛像點」重投影，路面倒影才不會糊
+  float dyn=step(.5,G1.w); vec3 dir=normalize(p-uCam); vec2 su=pu; if(dyn<.5&&G1.z<.45){ vec3 vp=p+dir*S.a*(1.-smoothstep(.2,.45,G1.z)); vec4 c=uPVP*vec4(vp,1.); su=c.xy/c.w*.5+.5; }
+  bool so=all(greaterThan(su,vec2(0.)))&&all(lessThan(su,vec2(1.)))&&uReset<.5; float NS=0.; vec4 HS=vec4(0.); if(so){ vec4 g=texture(hG,su); if(dot(octD(g.xy),n)>.9&&abs(g.w-G1.z)<.2&&abs(g.z-lin)<lin*.35+2.){ HS=texture(hS,su); NS=min(N,uMaxS); } }
+  if(NS<1.) NS=1.; float k=mix(1.5,3.,smoothstep(.05,.3,G1.z)); vec3 cs=clamp(HS.rgb,s1-ss*k-.01,s1+ss*k+.01); float al=1./NS; if(dyn>.5) al=max(al,.14); oS=vec4(mix(mix(HS.rgb,cs,.75),S.rgb,al),S.a);
+}`;
+
+// ---------- À-trous 邊緣感知降噪 ----------
+export const ATROUS_FRAG = /* glsl */ `
+precision highp float; precision highp int; precision highp sampler2D;
+layout(location=0) out vec4 oD; layout(location=1) out vec4 oS; uniform sampler2D tD,tS,tG; uniform int uStep; uniform vec2 uSize;
+float lum(vec3 c){ return dot(c,vec3(.2126,.7152,.0722)); }
+vec3 octD(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.); return normalize(n); }
+void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec4 G=texelFetch(tG,q,0),D=texelFetch(tD,q,0),S=texelFetch(tS,q,0); if(G.z>9e3){ oD=D; oS=S; return; }
+  vec3 n=octD(G.xy); float ld=lum(D.rgb),ls=lum(S.rgb); vec4 aD=vec4(D.rgb,1.)*.36; vec4 aS=vec4(S.rgb,1.)*.36; float r=G.w; float sr=smoothstep(.02,.34,r)*float(uStep<5); float young=1.+4./max(D.a,1.); vec2 dg=vec2(texelFetch(tG,min(q+ivec2(1,0),ivec2(uSize)-1),0).z-texelFetch(tG,max(q-ivec2(1,0),ivec2(0)),0).z, texelFetch(tG,min(q+ivec2(0,1),ivec2(uSize)-1),0).z-texelFetch(tG,max(q-ivec2(0,1),ivec2(0)),0).z)*.5; dg=clamp(dg,-G.z*.05,G.z*.05);
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ if(i==0&&j==0) continue; ivec2 o=ivec2(i,j)*uStep,c=q+o; if(any(lessThan(c,ivec2(0)))||any(greaterThanEqual(c,ivec2(uSize)))) continue; vec4 g=texelFetch(tG,c,0); vec4 d=texelFetch(tD,c,0),s=texelFetch(tS,c,0); float k=(i==0||j==0)?.12:.06; float zw=exp(-abs(g.z-G.z-dot(dg,vec2(o)))/(G.z*.006+.02)); float nd=max(dot(octD(g.xy),n),0.);
+    float wd=k*zw*pow(nd,24.)*exp(-abs(lum(d.rgb)-ld)/(.55*young*(ld+.12))); aD+=vec4(d.rgb,1.)*wd;
+    float ws=k*zw*pow(nd,48.)*sr*exp(-abs(lum(s.rgb)-ls)/((.4+3.*r)*young*(ls+.05)))*exp(-abs(g.w-r)*14.); aS+=vec4(s.rgb,1.)*ws; }
+  oD=vec4(aD.rgb/aD.a,D.a); oS=vec4(aS.rgb/aS.a,S.a); }`;
+
+// ---------- 合成 + 體積霧 ----------
+export const COMPOSITE_FRAG = COMMON + /* glsl */ `
+out vec4 o; in vec2 vUv; uniform sampler2D g0,g1,g2,gDepth,tD,tS,tG; uniform mat4 uInvVP; uniform vec3 uCam; uniform vec2 uGSize,uRSize; uniform float uRatio,uNear,uFar,uFog; uniform int uFrame,uView,uFogN; uniform vec4 uSpP[8],uSpD[8]; uniform int uSpN;
+vec3 envF(vec3 f0,float r,float nv){ vec4 q=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float a=min(q.x*q.x,exp2(-9.28*nv))*q.x+q.y; vec2 b=vec2(-1.04,1.04)*a+q.zw; return f0*b.x+b.y; }
+void main(){ ivec2 px=ivec2(gl_FragCoord.xy); float z=texelFetch(gDepth,px,0).r; vec4 w=uInvVP*vec4(vUv*2.-1.,min(z,.999999)*2.-1.,1.); vec3 p=w.xyz/w.w,rd=normalize(p-uCam); float dist=z>=1.?900.:length(p-uCam); vec3 c; vec3 Dd=vec3(0.),Ss=vec3(0.),alb=vec3(0.),nn=vec3(0.);
+  if(z>=1.) c=sky(rd); else { vec4 G0=texelFetch(g0,px,0),G1=texelFetch(g1,px,0); alb=G0.rgb*G0.rgb; vec3 n=octD(G1.xy); nn=n; float lin=2.*uNear*uFar/(uFar+uNear-(z*2.-1.)*(uFar-uNear)); vec3 D=vec3(0.),S=vec3(0.);
+    if(uRatio<1.01){ D=texelFetch(tD,px,0).rgb; S=texelFetch(tS,px,0).rgb; } else { vec2 q=gl_FragCoord.xy/uRatio-.5, f=fract(q); ivec2 b=ivec2(floor(q)); float W=0.; for(int k=0;k<4;k++){ ivec2 e=ivec2(k&1,k>>1),t=clamp(b+e,ivec2(0),ivec2(uRSize)-1); vec4 g=texelFetch(tG,t,0); float k2=(e.x==1?f.x:1.-f.x)*(e.y==1?f.y:1.-f.y)+.01; k2*=exp(-abs(g.z-lin)/(lin*.02+.03))*pow(max(dot(octD(g.xy),n),0.),8.)+1e-4; D+=texelFetch(tD,t,0).rgb*k2; S+=texelFetch(tS,t,0).rgb*k2; W+=k2; } D/=W; S/=W; }
+    float nv=clamp(-dot(n,rd),0.,1.); vec3 f0=mix(vec3(.045),alb,G0.a); vec3 F=envF(f0,G1.z,nv); Dd=D; Ss=S; c=alb*(1.-G0.a)*D*(1.-F)+S*F+texelFetch(g2,px,0).rgb; }
+  if(uView==1){ o=vec4(Dd*.5,1.); return; } if(uView==2){ o=vec4(Ss,1.); return; } if(uView==3){ o=vec4(alb*2.,1.); return; } if(uView==4){ o=vec4(z>=1.?vec3(0.):nn*.5+.5,1.); return; }
+  // 體積霧：沿視線取樣城市輻照體積，霓虹光暈會真的染到空氣上
+  float mx=min(dist,260.); float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy+float(uFrame&63)*5.588238,vec2(.06711056,.00583715)))); vec3 sc=vec3(0.); float tr=1.; float pt=0.;
+  for(int i=0;i<uFogN;i++){ float a=(float(i)+jit)/float(uFogN); float t=mx*a*a; float dt=t-pt; pt=t; vec3 q=uCam+rd*t; float de=uFog*(.35+.9*exp(-max(q.y,0.)*.045)); vec3 L=volAt(q)*1.15+uFogCol*.5; for(int k=0;k<min(uSpN,3);k++){ vec3 l=uSpP[k].xyz-q; float d=length(l); l/=d; float cc=dot(-l,uSpD[k].xyz); L+=vec3(.8,.92,1.)*uSpP[k].w*smoothstep(uSpD[k].w,1.,cc)/(d*d+6.)*.35; } float e=exp(-de*dt); sc+=L*tr*(1.-e); tr*=e; }
+  if(dist>260.){ float e=exp(-uFog*.4*(min(dist,900.)-260.)); sc+=uFogCol*tr*(1.-e)*.8; tr*=z>=1.?mix(1.,e,.35):e; }
+  o=vec4(max(c*tr+sc,0.),1.); if(any(isnan(o))) o=vec4(0.,0.,0.,1.); }`;
+
+// ---------- 半透明：全息錦鯉 / 蒸氣 / 雨 ----------
+export const KOI_VERT = /* glsl */ `precision highp float; in vec3 position; in vec3 normal; in float part; uniform mat4 uVPj; uniform float uTime; uniform vec4 uKoiA; uniform vec3 uKoiC; out vec3 vN,vW; out float vS; out float vP;
+void main(){ float s=position.z; float sg=sign(uKoiA.x); float an=uTime*uKoiA.x+uKoiA.y+s/uKoiA.z*sg; float R=uKoiA.z+sin(uTime*2.+s*.55)*1.1*smoothstep(4.,-7.,s); vec3 c=uKoiC+vec3(cos(an)*R,uKoiA.w+sin(an*2.)*2.5,sin(an)*R); vec3 r=vec3(cos(an),0.,sin(an)); vec3 w=c+r*position.x+vec3(0.,1.,0.)*position.y; vec3 f=vec3(-sin(an),0.,cos(an))*sg; vN=r*normal.x+vec3(0.,1.,0.)*normal.y+f*normal.z; vW=w; vS=s; vP=part; gl_Position=uVPj*vec4(w,1.); }`;
+export const KOI_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec3 vN,vW; in float vS,vP; out vec4 o; uniform sampler2D gDepth; uniform vec3 uCam,uCol; uniform float uTime;
+float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); } float vn(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+void main(){ if(gl_FragCoord.z>texelFetch(gDepth,ivec2(gl_FragCoord.xy),0).r) discard; vec3 v=normalize(uCam-vW); float fr=pow(1.-abs(dot(normalize(vN),v)),1.6); float sl=.55+.45*sin(vW.y*14.-uTime*7.); float sp=smoothstep(.52,.6,vn(vec2(vS*.55,vN.y*1.4+vN.x*.4)+4.)); vec2 sc=vec2(vS*1.9,atan(vN.y,vN.x)*4.); sc.x+=mod(floor(sc.y),2.)*.5; float scale=smoothstep(.32,.5,length(fract(sc)-.5)); vec3 c=mix(uCol,vec3(1.,.92,.85),sp*.75); float gl=step(.03,h(vec2(floor(vW.y*3.),floor(uTime*14.)))); float a=(.10+fr*.95+scale*.16*(1.-vP)+sp*.12)*sl*gl; if(vP>.5) a*=.7+.5*sin(vS*9.); o=vec4(c*a*2.6,1.); }`;
+
+export const STEAM_VERT = /* glsl */ `precision highp float; precision highp sampler3D; in vec3 position; in vec4 iS; in float iR; uniform mat4 uVPj; uniform vec3 uCam; uniform float uTime; uniform sampler3D tVol; out vec2 vU; out float vA; out vec3 vL; out float vR;
+void main(){ float t=fract(uTime*(.10+iR*.05)+iR*7.); vec3 c=iS.xyz+vec3(sin(iR*40.+t*3.)*.5*t*iS.w,t*iS.w*4.2,cos(iR*31.+t*2.)*.4*t*iS.w); float sz=iS.w*(.35+t*1.5); vec3 f=normalize(uCam-c),r=normalize(cross(vec3(0.,1.,0.),f)),u=cross(f,r); float d=length(uCam-c); vU=position.xy; vA=smoothstep(0.,.15,t)*(1.-t)*(1.-t)*smoothstep(1.,4.,d)*smoothstep(160.,90.,d); vR=iR; vec3 q=vec3(c.x/1240.+.5,sqrt(clamp(c.y+1.,0.,239.)/240.),c.z/1240.+.5); vL=textureLod(tVol,q,0.).rgb; gl_Position=uVPj*vec4(c+(r*position.x+u*position.y)*sz,1.); if(vA<.002) gl_Position=vec4(2.,2.,2.,1.); }`;
+export const STEAM_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vU; in float vA,vR; in vec3 vL; out vec4 o; uniform sampler2D gDepth; uniform float uNear,uFar,uTime;
+float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); } float vn(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); } float L(float z){ return 2.*uNear*uFar/(uFar+uNear-(z*2.-1.)*(uFar-uNear)); }
+void main(){ float d=L(texelFetch(gDepth,ivec2(gl_FragCoord.xy),0).r)-L(gl_FragCoord.z); float n=vn(vU*2.3+vR*50.+uTime*.2)*.6+vn(vU*5.+vR*20.-uTime*.3)*.4; float a=smoothstep(1.,.1,length(vU)+.5*(n-.5))*vA*smoothstep(0.,.8,d)*n*.75; o=vec4((vL*1.5+.01)*a,a); }`;
+
+export const RAIN_VERT = /* glsl */ `precision highp float; precision highp sampler3D; in vec3 position; in vec4 iS; uniform mat4 uVP; uniform vec3 uCam,uCamV; uniform float uTime; uniform sampler3D tVol; out vec2 vU; out vec3 vL; out float vA;
+void main(){ vec3 B=vec3(44.,26.,44.); vec3 vel=vec3(1.6,-21.-iS.w*7.,.8); vec3 b=iS.xyz*B+vel*uTime; vec3 c=uCam+mod(b-uCam,B)-B*.5; vec3 rel=vel-uCamV; vec3 ax=normalize(rel); float len=clamp(length(rel)*.016,.25,1.3); vec3 f=normalize(uCam-c),r=normalize(cross(ax,f)); float d=length(c-uCam); vec3 p=c+ax*position.y*len+r*position.x*(.0035+d*.00055); vU=position.xy; vA=smoothstep(1.,3.5,d)*smoothstep(24.,12.,d)*step(0.,c.y); vec3 q=vec3(c.x/1240.+.5,sqrt(clamp(c.y,0.,239.)/240.),c.z/1240.+.5); vL=textureLod(tVol,q,0.).rgb; gl_Position=uVP*vec4(p,1.); }`;
+export const RAIN_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vU; in vec3 vL; in float vA; out vec4 o; uniform sampler2D gDepth; uniform vec2 uGSize,uOut; void main(){ if(gl_FragCoord.z>texelFetch(gDepth,ivec2(gl_FragCoord.xy),0).r) discard; float a=(1.-abs(vU.x))*(1.-vU.y*vU.y)*vA; o=vec4((vL*.55+vec3(.03,.035,.05))*a,1.); }`;
+
+// ---------- TAA ----------
+export const TAA_FRAG = /* glsl */ `precision highp float; precision highp int; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tC,tH,g3,gDepth; uniform vec2 uGSize; uniform float uReset; uniform mat4 uInvVPn,uPVP;
+vec3 T(vec3 c){ return c/(1.+max(c.r,max(c.g,c.b))); } vec3 I(vec3 c){ return c/max(1.-max(c.r,max(c.g,c.b)),1e-4); }
+vec3 Y(vec3 c){ return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25))); } vec3 R(vec3 c){ return vec3(c.x+c.y-c.z,c.x+c.z,c.x-c.y-c.z); }
+vec4 cat(sampler2D t,vec2 uv,vec2 s){ vec2 p=uv*s,c=floor(p-.5)+.5,f=p-c; vec2 w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w12=w1+w2; vec2 a=(c-1.)/s,b=(c+2.)/s,m=(c+w2/w12)/s; vec4 r=texture(t,vec2(m.x,a.y))*w12.x*w0.y+texture(t,vec2(a.x,m.y))*w0.x*w12.y+texture(t,m)*w12.x*w12.y+texture(t,vec2(b.x,m.y))*w3.x*w12.y+texture(t,vec2(m.x,b.y))*w12.x*w3.y; float W=w12.x*w0.y+w0.x*w12.y+w12.x*w12.y+w3.x*w12.y+w12.x*w3.y; return max(r/W,0.); }
+void main(){ ivec2 q=ivec2(gl_FragCoord.xy),mxp=ivec2(uGSize)-1; vec3 c=Y(T(texelFetch(tC,q,0).rgb)); vec3 m=vec3(0.),s=vec3(0.); float zm=1.; ivec2 zq=q; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ ivec2 e=clamp(q+ivec2(i,j),ivec2(0),mxp); vec3 a=Y(T(texelFetch(tC,e,0).rgb)); m+=a; s+=a*a; float z=texelFetch(gDepth,e,0).r; if(z<zm){ zm=z; zq=e; } } m/=9.; s=sqrt(max(s/9.-m*m,0.)); vec2 v;
+  if(zm>=1.){ vec4 w=uInvVPn*vec4(vUv*2.-1.,.9999,1.); vec4 p=uPVP*vec4(w.xyz/w.w,1.); v=vUv-(p.xy/p.w*.5+.5); } else v=texelFetch(g3,zq,0).xy; vec2 hu=vUv-v; bool ok=uReset<.5&&all(greaterThan(hu,vec2(0.)))&&all(lessThan(hu,vec2(1.))); if(!ok){ o=vec4(I(R(c)),1.); return; }
+  vec3 h=Y(T(cat(tH,hu,uGSize).rgb)); vec3 lo=m-s*1.35,hi=m+s*1.35; vec3 d=h-m,e=abs(d/max(s*1.35,1e-4)); float k=max(e.x,max(e.y,e.z)); if(k>1.) h=m+d/k; float mv=length(v*uGSize); float al=mix(.07,.16,clamp(mv*.05,0.,1.)); vec3 r=mix(h,c,al); o=vec4(max(I(clamp(R(r),0.,.9995)),0.),1.); }`;
+
+export const DOWN_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tC; uniform vec2 uPx; uniform float uFirst; vec3 S(vec2 d){ vec3 c=textureLod(tC,vUv+d*uPx,0.).rgb; return uFirst>.5?c/(1.+max(c.r,max(c.g,c.b))*.06):c; }
+void main(){ vec3 a=S(vec2(-2,2)),b=S(vec2(0,2)),c=S(vec2(2,2)),d=S(vec2(-2,0)),e=S(vec2(0)),f=S(vec2(2,0)),g=S(vec2(-2,-2)),h=S(vec2(0,-2)),i=S(vec2(2,-2)),j=S(vec2(-1,1)),k=S(vec2(1,1)),l=S(vec2(-1,-1)),m=S(vec2(1,-1)); o=vec4(e*.125+(a+c+g+i)*.03125+(b+d+f+h)*.0625+(j+k+l+m)*.125,1.); }`;
+export const UP_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tC,tB; uniform vec2 uPx; uniform float uMix; vec3 S(vec2 d){ return textureLod(tC,vUv+d*uPx,0.).rgb; } void main(){ vec3 c=S(vec2(0))*4.+(S(vec2(-1,0))+S(vec2(1,0))+S(vec2(0,1))+S(vec2(0,-1)))*2.+S(vec2(-1,-1))+S(vec2(1,-1))+S(vec2(-1,1))+S(vec2(1,1)); o=vec4(mix(textureLod(tB,vUv,0.).rgb,c/16.,uMix),1.); }`;
+
+export const FINAL_FRAG = /* glsl */ `precision highp float; precision highp int; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D tC,tB; uniform vec2 uOut,uGSize; uniform float uTime,uExp,uSpeed,uHit,uSplit; uniform int uView;
+float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+vec3 aces(vec3 c){ c=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*c; c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081); return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c,0.,1.); }
+void main(){ vec2 d=vUv-.5; float r2=dot(d,d); vec2 ca=d*r2*(.006+.010*uSpeed+.05*uHit); vec3 c=vec3(texture(tC,vUv-ca).r,texture(tC,vUv).g,texture(tC,vUv+ca).b);
+  if(uView==0){ vec2 e=1./uGSize; vec3 n=(texture(tC,vUv+vec2(e.x,0.)).rgb+texture(tC,vUv-vec2(e.x,0.)).rgb+texture(tC,vUv+vec2(0.,e.y)).rgb+texture(tC,vUv-vec2(0.,e.y)).rgb)*.25; vec3 sh=c-n; c=max(c+clamp(sh*.35,-c*.3,c*.3),0.);
+    if(uSpeed>.05){ vec3 a=c; for(int i=1;i<6;i++) a+=texture(tC,vUv-d*float(i)*.010*uSpeed*smoothstep(.02,.25,r2)).rgb; c=a/6.; }
+    vec3 b=texture(tB,vUv).rgb; c=mix(c,b,.115)+b*.035; c*=uExp*(1.-r2*.62); c=aces(c); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.12); c=mix(c,c*vec3(.95,1.,1.07),(1.-l)*.45); }
+  else if(uView==4||uView==3) c=c; else c=aces(c*uExp);
+  c=pow(max(c,0.),vec3(1./2.2)); c+=(h(gl_FragCoord.xy+fract(uTime)*311.)-.5)*.022; o=vec4(c,1.); }`;

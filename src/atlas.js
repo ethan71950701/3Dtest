@@ -1,0 +1,199 @@
+// 所有招牌、廣告都在 Canvas 2D 現場繪製，合成一張 4096x2048 圖集。
+// 品牌與標語皆為虛構。
+export const TILE = { PORTRAIT: 0, LAND: 8, VERT: 12, HORI: 28, COUNT: 44 };
+const W = 4096, H = 2048;
+const CJK = '"Noto Sans TC","PingFang TC","Microsoft JhengHei","Hiragino Sans","WenQuanYi Zen Hei",sans-serif';
+const LAT = '"Chakra Petch","Rajdhani","Arial Narrow",Impact,sans-serif';
+
+export function tileRect(i) {
+  if (i < 8) return [i * 512, 0, 512, 1024];
+  if (i < 12) return [(i - 8) * 1024, 1024, 1024, 512];
+  if (i < 28) return [(i - 12) * 128, 1536, 128, 512];
+  const k = i - 28;
+  return [2048 + (k % 4) * 512, 1536 + Math.floor(k / 4) * 128, 512, 128];
+}
+
+const VERT = [
+  ['拉麵', '#ff3b30', '#fff2c9'], ['義體診所', '#05d9e8', '#eaffff'], ['酒場', '#ff2a6d', '#ffd1e0'], ['當舖', '#fcee0a', '#fcee0a'],
+  ['神經改造', '#b14aed', '#f0d9ff'], ['旅館', '#ff7b00', '#ffe2bf'], ['深夜藥局', '#19ff9c', '#dbffee'], ['ホテル', '#ff2a6d', '#ffffff'],
+  ['卡拉OK', '#05d9e8', '#ffffff'], ['麻雀', '#ff3b30', '#ff8a80'], ['記憶買賣', '#fcee0a', '#fffbd0'], ['茶室', '#19ff9c', '#c8ffe6'],
+  ['사이버', '#4d7cff', '#dfe8ff'], ['刺青', '#ff2a6d', '#ff9ec0'], ['ラーメン', '#ff7b00', '#fff0d9'], ['機車行', '#05d9e8', '#baf8ff'],
+];
+const HORI = [
+  ['HALCYON COLA', '#ff3b30'], ['九龍電子', '#fcee0a'], ['OBLIVION BAR', '#ff2a6d'], ['VANTA MOTORS', '#ffffff'],
+  ['24H 便利', '#19ff9c'], ['RED LOTUS', '#ff2a6d'], ['CORTEXA', '#05d9e8'], ['銀河證券', '#ff7b00'],
+  ['MOONLIT MOTEL', '#b14aed'], ['ZENITH BIO', '#19ff9c'], ['NOODLE 88', '#ff7b00'], ['夜市 NIGHT MKT', '#fcee0a'],
+  ['ICHOR CLINIC', '#ff3b30'], ['黑潮重工', '#05d9e8'], ['AFTERGLOW', '#ff2a6d'], ['DATA PAWN 質', '#4d7cff'],
+];
+
+function fit(g, text, fam, weight, maxW, maxH) {
+  let s = maxH;
+  g.font = `${weight} ${s}px ${fam}`;
+  const w = g.measureText(text).width;
+  if (w > maxW) s *= maxW / w;
+  g.font = `${weight} ${s}px ${fam}`;
+  return s;
+}
+function glow(g, color, blur, fn) {
+  g.save(); g.shadowColor = color; g.shadowBlur = blur; fn(); fn(); g.restore(); fn();
+}
+function halftone(g, x, y, w, h, color, step = 14) {
+  g.fillStyle = color;
+  for (let j = 0; j < h; j += step) for (let i = 0; i < w; i += step) {
+    const r = (step * 0.46) * (j / h);
+    g.beginPath(); g.arc(x + i + ((j / step) % 2) * step * 0.5, y + j, r, 0, 7); g.fill();
+  }
+}
+function lin(g, x0, y0, x1, y1, stops) {
+  const q = g.createLinearGradient(x0, y0, x1, y1);
+  stops.forEach(([o, c]) => q.addColorStop(o, c));
+  return q;
+}
+function micro(g, x, y, lines, color, size = 16) {
+  g.fillStyle = color; g.font = `600 ${size}px ${LAT}`; g.textAlign = 'left';
+  lines.forEach((l, i) => g.fillText(l, x, y + i * size * 1.3));
+}
+
+const portraits = [
+  // 0 巨眼：義眼廣告
+  (g) => {
+    g.fillStyle = lin(g, 0, 0, 0, 1024, [[0, '#1b0230'], [0.5, '#7a0b4f'], [1, '#ff2a6d']]); g.fillRect(0, 0, 512, 1024);
+    halftone(g, 0, 640, 512, 384, 'rgba(255,190,90,.5)');
+    g.save(); g.translate(256, 420);
+    g.beginPath(); g.moveTo(-235, 10); g.quadraticCurveTo(0, -210, 235, -20); g.quadraticCurveTo(20, 170, -235, 10); g.closePath();
+    g.fillStyle = '#ffe9f2'; g.fill(); g.save(); g.clip();
+    const r = g.createRadialGradient(0, -10, 10, 0, -10, 118); r.addColorStop(0, '#fff'); r.addColorStop(0.18, '#001018'); r.addColorStop(0.36, '#00313c'); r.addColorStop(0.4, '#05d9e8'); r.addColorStop(0.85, '#0077a8'); r.addColorStop(1, '#001c2c');
+    g.fillStyle = r; g.beginPath(); g.arc(0, -10, 118, 0, 7); g.fill();
+    g.strokeStyle = '#bffcff'; for (let i = 0; i < 48; i++) { const a = i / 48 * 6.283; g.lineWidth = i % 4 ? 2 : 5; g.beginPath(); g.moveTo(Math.cos(a) * 62, -10 + Math.sin(a) * 62); g.lineTo(Math.cos(a) * 98, -10 + Math.sin(a) * 98); g.stroke(); }
+    g.restore();
+    g.lineWidth = 16; g.strokeStyle = '#12001c'; g.beginPath(); g.moveTo(-245, 16); g.quadraticCurveTo(0, -224, 248, -30); g.stroke();
+    g.lineWidth = 3; g.strokeStyle = '#05d9e8'; g.beginPath(); g.arc(0, -10, 150, -0.9, 0.7); g.stroke(); g.beginPath(); g.arc(0, -10, 172, 2.2, 4.2); g.stroke();
+    g.restore();
+    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `900 104px ${CJK}`; g.fillText('看見未來', 256, 770);
+    g.fillStyle = '#fcee0a'; g.font = `700 58px ${LAT}`; g.fillText('CORTEXA OPTICS', 256, 850);
+    micro(g, 40, 60, ['MODEL 07 / 12K IRIS', 'ZERO LATENCY'], '#ff9ec0', 22);
+  },
+  // 1 汽水
+  (g) => {
+    g.fillStyle = '#e8102a'; g.fillRect(0, 0, 512, 1024);
+    g.fillStyle = '#ff5a1f'; for (let i = 0; i < 18; i++) { g.save(); g.translate(256, 500); g.rotate(i / 18 * 6.283); g.beginPath(); g.moveTo(0, 0); g.lineTo(-70, -900); g.lineTo(70, -900); g.fill(); g.restore(); }
+    g.save(); g.translate(256, 500); g.rotate(-0.16);
+    g.fillStyle = lin(g, -120, 0, 120, 0, [[0, '#5a6a78'], [0.2, '#ffffff'], [0.45, '#b9c8d2'], [0.8, '#f4fbff'], [1, '#4b5964']]);
+    g.beginPath(); g.roundRect(-120, -230, 240, 460, 34); g.fill();
+    g.fillStyle = lin(g, -120, 0, 120, 0, [[0, '#003a44'], [0.25, '#07e3f2'], [0.6, '#00a4b8'], [1, '#002b33']]); g.fillRect(-120, -185, 240, 370);
+    g.rotate(-Math.PI / 2); g.fillStyle = '#fff'; g.textAlign = 'center'; fit(g, 'HALCYON', LAT, 700, 340, 150); g.fillText('HALCYON', 0, 40);
+    g.restore();
+    g.textAlign = 'center'; glow(g, '#fff', 20, () => { g.fillStyle = '#fff'; g.font = `900 120px ${CJK}`; g.fillText('爽到斷線', 256, 900); });
+    g.fillStyle = '#fcee0a'; g.font = `700 56px ${LAT}`; g.fillText('DRINK THE VOLTAGE', 256, 975);
+    g.fillStyle = '#fff'; g.font = `900 92px ${CJK}`; g.fillText('電解可樂', 256, 130);
+  },
+  // 2 跑車
+  (g) => {
+    g.fillStyle = lin(g, 0, 0, 0, 1024, [[0, '#04102b'], [0.45, '#0a5a8a'], [0.62, '#ff6a3d'], [0.63, '#050814'], [1, '#0a1230']]); g.fillRect(0, 0, 512, 1024);
+    g.fillStyle = lin(g, 0, 260, 0, 640, [[0, '#fff27a'], [1, '#ff2a6d']]); g.beginPath(); g.arc(256, 480, 180, 0, 7); g.fill();
+    g.fillStyle = '#0a4a74'; for (let i = 0; i < 6; i++) g.fillRect(60, 500 + i * 24, 392, 4 + i * 2);
+    g.strokeStyle = '#05d9e8'; g.lineWidth = 3; for (let i = -12; i <= 12; i++) { g.beginPath(); g.moveTo(256 + i * 22, 645); g.lineTo(256 + i * 130, 1024); g.stroke(); } for (let i = 0; i < 9; i++) { const y = 645 + Math.pow(i / 8, 2) * 379; g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
+    g.fillStyle = '#0b0b12'; g.beginPath(); g.moveTo(70, 740); g.lineTo(100, 660); g.lineTo(170, 600); g.lineTo(342, 600); g.lineTo(412, 660); g.lineTo(442, 740); g.lineTo(430, 800); g.lineTo(82, 800); g.fill();
+    glow(g, '#ff003c', 40, () => { g.fillStyle = '#ff4060'; g.fillRect(92, 700, 328, 12); });
+    g.textAlign = 'center'; g.fillStyle = '#fff'; fit(g, 'VANTA R', LAT, 700, 430, 170); g.fillText('VANTA R', 256, 190);
+    g.fillStyle = '#fcee0a'; g.font = `900 64px ${CJK}`; g.fillText('零百 1.2 秒', 256, 930);
+  },
+  // 3 半機械臉
+  (g) => {
+    g.fillStyle = lin(g, 0, 0, 512, 0, [[0, '#ffd400'], [1, '#ff9d00']]); g.fillRect(0, 0, 512, 1024);
+    g.fillStyle = '#111'; g.fillRect(0, 0, 512, 44); g.fillRect(0, 980, 512, 44);
+    g.save(); g.translate(256, 470);
+    const face = () => { g.beginPath(); g.moveTo(0, -270); g.bezierCurveTo(190, -270, 200, -90, 178, 40); g.bezierCurveTo(165, 150, 70, 250, 0, 262); g.bezierCurveTo(-70, 250, -165, 150, -178, 40); g.bezierCurveTo(-200, -90, -190, -270, 0, -270); g.closePath(); };
+    face(); g.fillStyle = '#141414'; g.fill(); g.save(); g.clip(); g.fillStyle = '#f04a23'; g.fillRect(0, -300, 220, 600);
+    g.strokeStyle = '#ffd400'; g.lineWidth = 5; [[-150, -120, -30, -120], [-160, 60, -60, 60], [-60, 60, -20, 130], [-130, -10, -90, -10], [-90, -200, -90, -120]].forEach(([a, b, c, d]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); g.beginPath(); g.arc(c, d, 8, 0, 7); g.stroke(); });
+    g.restore();
+    g.fillStyle = '#05d9e8'; g.beginPath(); g.arc(-82, -30, 34, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(-82, -30, 13, 0, 7); g.fill();
+    g.fillStyle = '#141414'; g.beginPath(); g.moveTo(44, -30); g.quadraticCurveTo(84, -66, 130, -34); g.quadraticCurveTo(84, -8, 44, -30); g.fill();
+    g.fillStyle = '#b3001b'; g.beginPath(); g.moveTo(-60, 150); g.quadraticCurveTo(0, 118, 60, 150); g.quadraticCurveTo(0, 196, -60, 150); g.fill();
+    g.restore();
+    g.textAlign = 'center'; g.fillStyle = '#111'; g.font = `900 112px ${CJK}`; g.fillText('換一張臉', 256, 860); g.font = `700 60px ${LAT}`; g.fillText('ICHOR CLINIC', 256, 940);
+    g.font = `700 86px ${LAT}`; g.fillText('BE  NEW', 256, 140);
+  },
+  // 4 拉麵
+  (g) => {
+    g.fillStyle = '#05211f'; g.fillRect(0, 0, 512, 1024); g.fillStyle = '#0c5b50'; g.beginPath(); g.arc(256, 560, 240, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(190,255,235,.7)'; g.lineWidth = 12; g.lineCap = 'round'; for (let i = 0; i < 4; i++) { g.beginPath(); for (let y = 0; y < 220; y += 6) { const x = 150 + i * 70 + Math.sin(y * 0.04 + i) * 20; y ? g.lineTo(x, 500 - y) : g.moveTo(x, 500); } g.stroke(); }
+    g.fillStyle = '#ffce5c'; g.beginPath(); g.ellipse(256, 560, 190, 54, 0, 0, 7); g.fill(); g.strokeStyle = '#fff0b3'; g.lineWidth = 8; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(120 + i * 34, 575, 40, 3.5, 5.9); g.stroke(); }
+    g.fillStyle = '#fff'; g.beginPath(); g.ellipse(330, 548, 44, 26, 0, 0, 7); g.fill(); g.fillStyle = '#ff9500'; g.beginPath(); g.ellipse(330, 548, 22, 14, 0, 0, 7); g.fill();
+    g.fillStyle = '#e8202a'; g.beginPath(); g.moveTo(60, 566); g.quadraticCurveTo(80, 770, 190, 780); g.lineTo(322, 780); g.quadraticCurveTo(432, 770, 452, 566); g.quadraticCurveTo(256, 660, 60, 566); g.fill();
+    g.strokeStyle = '#ff7b00'; g.lineWidth = 12; g.beginPath(); g.moveTo(300, 540); g.lineTo(470, 250); g.moveTo(330, 540); g.lineTo(500, 280); g.stroke();
+    glow(g, '#19ff9c', 34, () => { g.textAlign = 'center'; g.fillStyle = '#d8fff0'; g.font = `900 190px ${CJK}`; g.fillText('深夜', 200, 210); });
+    g.fillStyle = '#fcee0a'; g.font = `900 100px ${CJK}`; g.textAlign = 'center'; g.fillText('合成拉麵', 256, 900); g.font = `700 56px ${LAT}`; g.fillText('NOODLE 88 — LV.B2', 256, 975);
+  },
+  // 5 錦鯉
+  (g) => {
+    g.fillStyle = lin(g, 0, 0, 0, 1024, [[0, '#001233'], [1, '#00507a']]); g.fillRect(0, 0, 512, 1024);
+    g.strokeStyle = 'rgba(5,217,232,.55)'; g.lineWidth = 5; for (let j = 0; j < 15; j++) for (let i = 0; i < 6; i++) for (let r = 18; r < 54; r += 16) { g.beginPath(); g.arc(i * 100 + (j % 2) * 50, 1040 - j * 26, r, Math.PI, 0); g.stroke(); }
+    const koi = (x, y, rot, c) => { g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = '#fff4e8'; g.beginPath(); g.moveTo(0, -170); g.bezierCurveTo(80, -130, 70, 40, 10, 130); g.quadraticCurveTo(70, 190, 60, 240); g.quadraticCurveTo(10, 200, 0, 160); g.quadraticCurveTo(-30, 210, -70, 220); g.quadraticCurveTo(-50, 170, -8, 130); g.bezierCurveTo(-70, 40, -80, -130, 0, -170); g.fill(); g.fillStyle = c; g.beginPath(); g.ellipse(4, -90, 44, 46, 0, 0, 7); g.ellipse(-8, 30, 34, 50, 0.3, 0, 7); g.fill(); g.beginPath(); g.moveTo(52, -70); g.quadraticCurveTo(140, -40, 120, 20); g.quadraticCurveTo(80, 0, 50, -20); g.fill(); g.beginPath(); g.moveTo(-52, -70); g.quadraticCurveTo(-140, -40, -120, 20); g.quadraticCurveTo(-80, 0, -50, -20); g.fill(); g.restore(); };
+    koi(180, 330, 0.5, '#ff3b1f'); koi(330, 600, -2.5, '#ff2a6d');
+    g.fillStyle = '#fff'; g.font = `900 130px ${CJK}`; g.textAlign = 'center'; ['紅', '蓮'].forEach((c, i) => g.fillText(c, 420, 160 + i * 140)); g.fillStyle = '#ff9ec0'; g.font = `700 74px ${LAT}`; g.fillText('RED LOTUS', 256, 940);
+  },
+  // 6 夢境膠囊
+  (g) => {
+    g.fillStyle = lin(g, 0, 0, 512, 1024, [[0, '#ff71ce'], [0.5, '#b967ff'], [1, '#01cdfe']]); g.fillRect(0, 0, 512, 1024);
+    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 6; for (let r = 90; r < 700; r += 54) { g.beginPath(); g.arc(256, 480, r, 0, 7); g.stroke(); }
+    g.save(); g.translate(256, 480); g.rotate(0.7); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-78, -210, 156, 420, 78); g.fill(); g.save(); g.clip(); g.fillStyle = '#ff003c'; g.fillRect(-78, 0, 156, 220); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(-52, -180, 26, 360); g.restore(); g.restore();
+    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `900 120px ${CJK}`; g.fillText('夢境膠囊', 256, 160); g.fillStyle = '#1a0033'; g.font = `700 70px ${LAT}`; g.fillText('SLEEP IS A PRODUCT', 256, 880, 460); g.font = `900 52px ${CJK}`; g.fillText('一顆 8 小時・無副作用*', 256, 955, 470);
+  },
+  // 7 徵兵風企業海報
+  (g) => {
+    g.fillStyle = '#08090c'; g.fillRect(0, 0, 512, 1024); g.fillStyle = '#ff003c'; g.beginPath(); g.moveTo(0, 0); g.lineTo(512, 0); g.lineTo(512, 420); g.lineTo(0, 700); g.fill();
+    g.strokeStyle = '#08090c'; g.lineWidth = 26; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(120 + i * 26, 470 - i * 14); g.lineTo(256, 200 + i * 52); g.lineTo(392 - i * 26, 470 - i * 14); g.stroke(); }
+    g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `900 134px ${CJK}`; g.fillText('黑潮', 44, 800); g.fillText('重工', 44, 935); g.fillStyle = '#ff003c'; g.font = `700 48px ${LAT}`; g.fillText('KUROSHIO', 316, 742); g.fillText('HEAVY', 330, 792);
+    micro(g, 46, 985, ['SECURITY IS A SUBSCRIPTION'], '#9aa3ad', 26);
+  },
+];
+
+const lands = [
+  (g) => { g.fillStyle = '#fcee0a'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#0a0a0a'; g.fillRect(0, 392, 1024, 120); for (let i = 0; i < 26; i++) { g.fillStyle = '#fcee0a'; g.beginPath(); g.moveTo(i * 80, 470); g.lineTo(i * 80 + 40, 470); g.lineTo(i * 80 + 10, 512); g.lineTo(i * 80 - 30, 512); g.fill(); } g.fillStyle = '#0a0a0a'; g.textAlign = 'left'; g.font = `900 210px ${CJK}`; g.fillText('你值得', 40, 230); g.font = `900 120px ${CJK}`; g.fillText('更好的器官', 44, 365); g.fillStyle = '#fcee0a'; g.font = `700 52px ${LAT}`; g.fillText('ICHOR CLINIC  //  0% APR', 44, 446); g.fillStyle = '#0a0a0a'; g.beginPath(); g.arc(860, 190, 120, 0, 7); g.fill(); g.fillStyle = '#ff003c'; g.fillRect(838, 105, 44, 170); g.fillRect(775, 168, 170, 44); },
+  (g) => { g.fillStyle = '#02070d'; g.fillRect(0, 0, 1024, 512); g.strokeStyle = '#0b3a48'; g.lineWidth = 2; for (let i = 0; i < 17; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 512); g.stroke(); g.beginPath(); g.moveTo(0, i * 64); g.lineTo(1024, i * 64); g.stroke(); } glow(g, '#19ff9c', 30, () => { g.strokeStyle = '#19ff9c'; g.lineWidth = 9; g.beginPath(); let y = 420; for (let i = 0; i <= 40; i++) { y += Math.sin(i * 1.7) * 26 + Math.cos(i * 0.61) * 20 - 6; g.lineTo(i * 26, Math.max(140, Math.min(470, y))); } g.stroke(); }); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `900 92px ${CJK}`; g.fillText('銀河證券', 40, 110); g.fillStyle = '#ff3b30'; g.font = `700 84px ${LAT}`; g.fillText('KRS 2088.7 ▲4.20', 430, 108, 570); },
+  (g) => { g.fillStyle = lin(g, 0, 0, 1024, 512, [[0, '#2b0056'], [0.6, '#ff2a6d'], [1, '#ff9d00']]); g.fillRect(0, 0, 1024, 512); g.save(); g.translate(740, 270); g.fillStyle = '#e4002b'; g.beginPath(); g.moveTo(-230, 0); g.bezierCurveTo(-150, -70, -70, -140, -30, -120); g.quadraticCurveTo(0, -100, 30, -120); g.bezierCurveTo(80, -140, 170, -70, 240, 0); g.bezierCurveTo(140, 130, -130, 140, -230, 0); g.fill(); g.fillStyle = '#17000a'; g.beginPath(); g.moveTo(-180, 0); g.quadraticCurveTo(0, -50, 190, 0); g.quadraticCurveTo(0, 60, -180, 0); g.fill(); g.fillStyle = '#fff'; for (let i = -4; i < 4; i++) g.fillRect(i * 34 + 2, -26, 30, 22); g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(-60, 78, 70, 12, 0.12, 0, 7); g.fill(); g.restore(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `900 150px ${CJK}`; g.fillText('說出來', 40, 210); g.fillStyle = '#fcee0a'; g.font = `700 78px ${LAT}`; g.fillText('OBLIVION BAR', 44, 310, 460); g.fillStyle = '#fff'; g.font = `700 52px ${CJK}`; g.fillText('忘掉它', 46, 400); },
+  (g) => { g.fillStyle = '#e9f7ff'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#ff003c'; g.beginPath(); g.arc(770, 256, 180, 0, 7); g.fill(); g.fillStyle = '#06131c'; [[640, 300, 60, 210], [710, 200, 50, 310], [770, 120, 74, 390], [856, 230, 56, 280], [920, 330, 80, 180]].forEach(([x, y, w, h]) => g.fillRect(x, y, w, h)); g.fillStyle = '#05d9e8'; for (let i = 0; i < 60; i++) g.fillRect(645 + (i * 53) % 340, 310 + (i * 37) % 190, 7, 9); g.fillStyle = '#06131c'; g.textAlign = 'left'; g.font = `900 170px ${CJK}`; g.fillText('住上來', 36, 220); g.font = `700 74px ${LAT}`; g.fillText('SKYLINE HABITAT', 42, 320, 540); g.fillStyle = '#ff003c'; g.font = `900 64px ${CJK}`; g.fillText('雲上 200 層起', 42, 420); },
+];
+
+function drawVert(g, [text, c, t], i) {
+  g.fillStyle = i % 3 === 0 ? c : '#0a0710'; g.fillRect(0, 0, 128, 512);
+  if (i % 3) { glow(g, c, 14, () => { g.strokeStyle = c; g.lineWidth = 6; g.strokeRect(8, 8, 112, 496); }); if (i % 3 === 2) { g.fillStyle = c; for (let k = 0; k < 24; k++) { g.beginPath(); g.arc(20, 24 + k * 20, 3, 0, 7); g.arc(108, 24 + k * 20, 3, 0, 7); g.fill(); } } }
+  const chars = text === '卡拉OK' ? ['卡', '拉', 'O', 'K'] : [...text];
+  const step = 470 / chars.length, s = Math.min(92, step * 0.86);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${s}px ${CJK}`;
+  chars.forEach((ch, k) => {
+    const y = 21 + step * (k + 0.5);
+    if (i % 3 === 0) { g.fillStyle = c === '#fcee0a' ? '#120f00' : '#fff'; g.fillText(ch, 64, y); }
+    else glow(g, c, 18, () => { g.fillStyle = t; g.fillText(ch, 64, y); });
+  });
+  g.textBaseline = 'alphabetic';
+}
+function drawHori(g, [text, c], i) {
+  const solid = i % 4 === 1; g.fillStyle = solid ? c : '#08060c'; g.fillRect(0, 0, 512, 128);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const cj = /[^\x00-\x7f]/.test(text); fit(g, text, cj ? CJK : LAT, cj ? 900 : 700, 450, cj ? 88 : 96);
+  if (solid) { g.fillStyle = '#0a0a0a'; g.fillText(text, 256, 70); }
+  else { glow(g, c, 16, () => { g.fillStyle = i % 2 ? '#fff' : c; g.fillText(text, 256, 70); }); glow(g, c, 10, () => { g.strokeStyle = c; g.lineWidth = 5; if (i % 3 === 0) g.strokeRect(9, 9, 494, 110); else { g.beginPath(); g.moveTo(16, 118); g.lineTo(496, 118); g.stroke(); } }); }
+  g.textBaseline = 'alphabetic';
+}
+
+export function makeAtlas() {
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d', { willReadFrequently: false });
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  const rects = [], small = document.createElement('canvas'); small.width = small.height = 16;
+  const sg = small.getContext('2d', { willReadFrequently: true }), avg = [];
+  for (let i = 0; i < TILE.COUNT; i++) {
+    const [x, y, w, h] = tileRect(i);
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y);
+    if (i < 8) portraits[i](g); else if (i < 12) lands[i - 8](g); else if (i < 28) drawVert(g, VERT[i - 12], i - 12); else drawHori(g, HORI[i - 28], i - 28);
+    g.restore();
+    const p = 2; rects.push([(x + p) / W, (y + p) / H, (x + w - p) / W, (y + h - p) / H]);
+    sg.imageSmoothingQuality = 'high'; sg.drawImage(cv, x, y, w, h, 0, 0, 16, 16);
+    const d = sg.getImageData(0, 0, 16, 16).data; const a = [0, 0, 0];
+    for (let k = 0; k < 256; k++) for (let c = 0; c < 3; c++) a[c] += Math.pow(d[k * 4 + c] / 255, 2.2) / 256;
+    avg.push(a);
+  }
+  return { canvas: cv, rects, avg };
+}
