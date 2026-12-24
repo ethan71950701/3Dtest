@@ -1,5 +1,5 @@
 // 玩家車輛物理、車流 AI、浮空車、單軌列車
-import { P, N, EDGE, HALF, WATER_Z, halfW, rng, RAIL_Z, RAIL_Y } from './city.js';
+import { P, N, EDGE, RIM, HALF, WATER_Z, halfW, rng, RAIL_Z, RAIL_Y } from './city.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -56,13 +56,17 @@ export class Player {
     let wx = sy * f + cy * l, wz = cy * f - sy * l; if (D && this.dr > 0.05) { const w = this.om * dt, c = Math.cos(w), n = Math.sin(w); [wx, wz] = [wx * c + wz * n, wz * c - wx * n]; const k = 1 - 0.1 * Math.abs(beta) * dt; wx *= k; wz *= k; }
     const s2 = Math.sin(this.yaw), c2 = Math.cos(this.yaw); { let F = wx * s2 + wz * c2, L = wx * c2 - wz * s2; const v = Math.hypot(F, L), g = D ? 0.25 : (11 - 2.5 * clamp(sp / 60, 0, 1)) * (1 - 0.14 * wet) * (0.6 + 0.4 * mu.grip) * (1 - 0.72 * this.dr); L *= Math.exp(-g * dt); if (F > 2) F += (Math.sqrt(Math.max(0, v * v - L * L)) - F) * 0.9; wx = s2 * F + c2 * L; wz = c2 * F - s2 * L; this.slip = Math.abs(L); }
     this.vx = wx; this.vz = wz; this.steer = this.st * 0.5 / (1 + sp * 0.03) - (D ? beta * 0.55 : 0); // 只給畫面用的前輪角度，甩尾時自動反打
-    this.x += this.vx * dt; this.z += this.vz * dt; this.hit = Math.max(0, this.hit - dt * 2.4);
-    for (const o of [1.35, 0, -1.35]) { const h = this.S.push(this.x + s2 * o, this.z + c2 * o, 0.98); if (h) { this.x += h.nx * h.d; this.z += h.nz * h.d; const vn = this.vx * h.nx + this.vz * h.nz; if (vn < 0) {
+    const x0 = this.x, z0 = this.z; let touch = false; this.x += this.vx * dt; this.z += this.vz * dt; this.hit = Math.max(0, this.hit - dt * 2.4);
+    const bump = (h, o) => { touch = true; this.x += h.nx * h.d; this.z += h.nz * h.d; const vn = this.vx * h.nx + this.vz * h.nz; if (vn >= 0) return;
       this.vx -= h.nx * vn * 1.15; this.vz -= h.nz * vn * 1.15; const v = Math.hypot(this.vx, this.vz), k = 1 - Math.min(0.3, -vn * 0.012); this.vx *= k; this.vz *= k; // 只依撞擊力道扣速，貼著牆滑不會被黏住
       if (vn < -2) { this.hit = Math.min(1, -vn / 16); this.onHit?.(this.hit); this.onBump?.(this.hit, null); this.onDent?.(this.hit, null, -(h.nx * c2 - h.nz * s2) * 0.98, o - (h.nx * s2 + h.nz * c2) * 0.98); if (vn < -6) this.dir = 0; }
       if (v > 4 && f > 0) { const e = wrap(Math.atan2(this.vx, this.vz) - this.yaw); if (Math.abs(e) < 1.1) this.yaw += clamp(e, -0.6, 0.6) * Math.min(0.5, 0.1 - vn * 0.02); } // 車頭順著牆轉
-    } } }
-    const lim = EDGE + 14; this.x = clamp(this.x, -lim, lim); this.z = clamp(this.z, WATER_Z + 2.4, lim); // 北側開放到碼頭岸邊
+    };
+    for (const o of [1.35, 0, -1.35]) { const h = this.S.push(this.x + s2 * o, this.z + c2 * o, 0.98); if (h) bump(h, o);
+      // 地圖外圈與岸邊也走同一套碰撞反應；只夾住位置的話速度會留著
+      const px = this.x + s2 * o, pz = this.z + c2 * o, L = RIM - 0.98, N0 = WATER_Z + 2.2; if (Math.abs(px) > L) bump({ nx: -Math.sign(px), nz: 0, d: Math.abs(px) - L }, o); if (pz > L) bump({ nx: 0, nz: -1, d: pz - L }, o); else if (pz < N0) bump({ nx: 0, nz: 1, d: N0 - pz }, o); }
+    // 保險：碰著東西又幾乎沒有真的前進（卡在夾縫），速度就歸零
+    { const v = Math.hypot(this.vx, this.vz); this.jam = touch && v > 1 && Math.hypot(this.x - x0, this.z - z0) < v * dt * 0.5 ? (this.jam || 0) + dt : Math.max(0, (this.jam || 0) - dt * 0.5); if (this.jam > 0.15) { this.vx *= 0.6; this.vz *= 0.6; } }
     this.speed = this.vx * s2 + this.vz * c2; const g = groundY(this.x, this.z); this.vy += ((g - this.y) * 260 - this.vy * 22) * dt; this.y += this.vy * dt;
     const pt = clamp(-acc * 0.0021, -0.045, 0.045), rt = clamp(this.yr * f * 0.0026, -0.075, 0.075); this.pv += ((pt - this.pitch) * 90 - this.pv * 11) * dt; this.pitch += this.pv * dt; this.rv += ((rt - this.roll) * 80 - this.rv * 10) * dt; this.roll += this.rv * dt;
     this.spin += this.speed / 0.37 * dt; const kmh = Math.abs(this.speed) * 3.6; const gears = [0, 45, 85, 130, 180, 240, 340]; this.gear = 1; while (this.gear < 6 && kmh > gears[this.gear]) this.gear++; const a = gears[this.gear - 1], b = gears[this.gear]; this.rpm = clamp(0.28 + 0.68 * (kmh - a * 0.55) / (b - a * 0.55), 0.12, 1);
