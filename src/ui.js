@@ -1,0 +1,224 @@
+// 介面：行車 HUD、小地圖、任務列、提示、暫停選單（地圖／任務／改裝／設定／操作）、拍照模式、開場畫面。
+// 遊戲邏輯（game）與電台（audio.stations）都是選用的：沒有時相關區塊自動隱藏。
+import * as City from './city.js';
+const { P, N, RAIL_Z, halfW, districtOf, DISTRICT_NAME } = City;
+const HALF = () => City.HALF || 600;
+const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const Y = '#fcee0a', C = '#25e6f0', R = '#ff3350', INK = '#f1eff0', BG = '#070608', CJK = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+const TYPE = { race: ['街頭競速', '競'], delivery: ['限時快遞', '送'], drift: ['甩尾挑戰', '甩'], chase: ['甩掉追兵', '追'] }, ty = (t) => TYPE[t] || ['任務', '任'];
+const num = (v) => Math.round(v || 0).toLocaleString('en-US'), cash = (v) => '$' + num(v), pad = (v, n = 2) => String(v).padStart(n, '0');
+const clock = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(1).padStart(4, '0')}`; };
+const metres = (d) => (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m');
+const css = (c) => (Array.isArray(c) ? `rgb(${c.map((v) => Math.round(clamp(v, 0, 1) * 255)).join(',')})` : typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c || Y);
+const KEYS = [['W A S D', '駕駛（方向鍵亦可）'], ['空白鍵', '手煞車甩尾'], ['Shift', '氮氣加速'], ['E', '接受任務／互動'], ['Tab', '選單與地圖（或 Esc）'], ['G', '全螢幕'], ['C', '切換視角，拖曳環視'], ['F', '自動駕駛'], ['X', '回到路上'], ['N', '下一個電台'], ['M', '音樂開關'], ['B', '拍照模式'], ['P', '換塗裝'], ['R', '換天氣'], ['T', '光追開關'], ['V', '光追分層檢視'], ['Q', '光追品質'], ['H', '隱藏介面']];
+const PAD = [['左搖桿', '轉向'], ['RT／LT', '油門／煞車'], ['A', '手煞車'], ['X', '氮氣'], ['B', '接受任務／互動'], ['Y', '切換視角'], ['十字鍵上', '下一個電台'], ['Start', '選單，LB／RB 換頁']];
+const TOUCH = [['左下滑桿', '轉向'], ['右下按鈕', '油門、煞車、甩尾、氮氣'], ['右上按鈕', '全螢幕、選單'], ['拖曳畫面', '環視車輛'], ['任務提示', '點一下接受任務']];
+const PARTS = [['map', '小地圖'], ['speed', '時速'], ['mission', '任務列'], ['pop', '彈出提示']];
+
+export class UI {
+  /** h：main.js 的掛鉤 { touch, store, audio, opts, act(k), start(full), fullscreen(), release(), wake(), free(cam|null), capture(cb), time() } */
+  constructor(h) {
+    this.h = h; this.game = this.E = this.pl = this.tr = this.wp = this.view = this.cash = null; this.mode = 'intro'; this.tab = 'map'; this.t = this.fps = 0; this.pad = {}; this.txt = new Map(); this.perf = h.store.get('nh-perf') === '1';
+    const load = (k, d) => { try { return { ...d, ...JSON.parse(h.store.get(k) || '{}') }; } catch { return d; } }; this.vol = load('nh-vol', { master: 1, music: 1, sfx: 1 }); this.parts = load('nh-hud', { map: 1, speed: 1, mission: 1, pop: 1 }); this.applyParts();
+    $('go').onclick = () => h.start(false); $('gofs').onclick = () => h.start(true); $('fs').onclick = () => { h.fullscreen(); $('fs').blur(); }; $('gear2').onclick = () => this.openMenu(); $('near').onclick = () => { $('near').blur(); this.game?.interact(); }; $('card').onclick = () => this.hideCard();
+    $('perf').hidden = !this.perf; this.buildMenu(); this.buildPhoto(); this.skyline(); addEventListener('resize', () => { if (this.frozen) h.wake(); if (this.mode === 'menu' && this.tab === 'map') this.drawBig(); });
+  }
+
+  // ---------- 開場 ----------
+  loading(p, s) { $('bar').firstChild.style.width = p * 100 + '%'; this.set('pct', pad(Math.round(p * 100), 3)); $('msg').textContent = s; }
+  failed(s) { $('msg').textContent = s; $('load').classList.add('bad'); this.set('pct', ''); }
+  skyline() { // 引擎載入前的靜態夜景剪影
+    const c = $('sky'), w = c.width = Math.min(1600, innerWidth), h = c.height = Math.min(1000, innerHeight), g = c.getContext('2d'); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; g.fillStyle = '#0a0709'; g.fillRect(0, 0, w, h);
+    for (let l = 0; l < 3; l++) for (let x = -20; x < w;) { const bw = 34 + rnd() * 80, bh = h * (0.2 + rnd() * rnd() * (0.62 - l * 0.13)); g.fillStyle = ['#1c0d15', '#140910', '#0b0508'][l]; g.fillRect(x, h - bh, bw, bh); const col = [C, '#ff2a6d', '#ffb35c', Y][Math.floor(rnd() * 4)]; for (let i = 0; i < bw * bh / 1500; i++) { g.globalAlpha = 0.12 + rnd() * 0.35; g.fillStyle = rnd() < 0.7 ? '#ffb87a' : col; g.fillRect(x + 4 + Math.floor(rnd() * (bw - 10) / 7) * 7, h - bh + 6 + Math.floor(rnd() * bh / 9) * 9, 4, 3); } if (rnd() < 0.3) { g.globalAlpha = 0.8; g.fillStyle = col; g.fillRect(x + bw * 0.3, h - bh * 0.85, 3, bh * 0.35); } g.globalAlpha = 1; x += bw + rnd() * 6; }
+  }
+  /** 引擎與世界就緒後呼叫一次；game 也可以之後再用 bind() 補上 */
+  attach({ E, pl, tr, game = null }) {
+    this.E = E; this.pl = pl; this.tr = tr; this.base = this.drawBase(); this.applyVol();
+    const q = this.h.opts.find((o) => o.k === 'q'); $('qual').insertAdjacentHTML('beforeend', q.list().map((n, i) => `<label class="k"><input type="radio" name="q" value="${i}" ${i === q.get() ? 'checked' : ''}>${n}</label>`).join('')); $('qual').addEventListener('change', (e) => q.set(+e.target.value));
+    $('keys').innerHTML = KEYS.slice(0, 6).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+    if (game) this.bind(game); $('load').hidden = true; $('menu').hidden = false; $('sky').classList.add('off'); if (!this.h.touch) $('go').focus({ preventScroll: true });
+  }
+  bind(game) { this.game = game; game.onEvent = (t, d) => this.event(t, d); const s = game.state; this.cash = s.money; if (s.rep > 0 || s.money > 0) { $('save').hidden = false; $('save').textContent = `上次進度　${cash(s.money)}　聲望等級 ${s.level ?? 1}`; } }
+  start() { this.mode = 'drive'; $('intro').classList.add('off'); setTimeout(() => { $('intro').hidden = true; $('sky').remove(); }, 500); $('hud').hidden = $('tools').hidden = false; $('touch').hidden = !this.h.touch; document.activeElement?.blur(); }
+  get frozen() { return this.mode === 'menu' || this.mode === 'photo'; }
+  get photo() { return this.mode === 'photo'; }
+
+  // ---------- 提示 ----------
+  set(id, s) { if (this.txt.get(id) !== s) { this.txt.set(id, s); $(id).textContent = s; } }
+  toast(s, ms = 1600) { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => t.classList.remove('on'), ms); }
+  pop(label, pts, mult) { const c = $('combo'); c.innerHTML = `<b>${esc(label)}</b>${pts != null ? `<i>${num(pts)}</i>` : ''}${mult > 1 ? `<em>×${+(+mult).toFixed(1)}</em>` : ''}`; c.classList.add('on'); clearTimeout(this.ct); this.ct = setTimeout(() => c.classList.remove('on'), 1400); }
+  hudHidden(v = !document.body.classList.contains('nohud')) { document.body.classList.toggle('nohud', v); }
+  applyParts() { for (const [k] of PARTS) document.body.classList.toggle('no-' + k, !this.parts[k]); }
+  hideCard() { $('card').hidden = true; clearTimeout(this.kt); }
+  card(ok, title, name, rows, ms = 6500) { const c = $('card'); c.className = 'k ' + (ok ? 'ok' : 'bad'); c.innerHTML = `<h2>${esc(title)}</h2>${name ? `<p>${esc(name)}</p>` : ''}<dl>${rows.filter((r) => r && r[1] != null && r[1] !== '').map(([k, v, hi]) => `<div${hi ? ' class="hi"' : ''}><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><i style="animation-duration:${ms}ms"></i>`; c.hidden = false; clearTimeout(this.kt); this.kt = setTimeout(() => this.hideCard(), ms); }
+  /** 遊戲事件；data 的欄位都是選用的 */
+  event(type, d = {}) {
+    if (typeof d === 'string') d = { text: d }; d ||= {}; const n = d.name ?? d.title ?? d.mission?.name, kind = d.type ?? d.mission?.type, t = d.time ?? d.elapsed, why = d.reason ?? d.text;
+    if (type === 'start') { this.hideCard(); this.toast('任務開始' + (n ? '：' + n : ''), 2200); }
+    else if (type === 'checkpoint') { const p = d.progress || (d.i != null ? [d.i, d.n] : null); this.toast('檢查點' + (p ? ` ${p[0]}/${p[1]}` : '') + (d.bonus ? `　+${d.bonus} 秒` : ''), 1100); }
+    else if (type === 'complete') this.card(true, '任務完成', n, [['時間', t ? clock(t) : null], ['分數', d.score ? num(d.score) : null], ['最佳', d.best ? (kind === 'drift' ? num(d.best) : clock(d.best)) : null], ['獎金', d.reward != null ? '+' + cash(d.reward) : null, 1], ['聲望', d.rep ? '+' + d.rep : null, 1], d.record ? ['紀錄', '刷新個人最佳', 1] : null]);
+    else if (type === 'fail') this.card(false, '任務失敗', n, [['原因', why], ['分數', d.score ? num(d.score) : null]], 5000);
+    else if (type === 'busted') this.card(false, '你被攔下了', why, [['罰款', d.fine ? '-' + cash(d.fine) : null]], 5000);
+    else if (type === 'escaped') this.toast('已甩掉追兵' + (d.reward ? `　+${cash(d.reward)}` : ''), 2400);
+    else if (type === 'money') this.money(d.money ?? this.game?.state.money, d.delta ?? d.amount);
+    else if (type === 'drift') this.pop('甩尾', d.score ?? d.points, d.combo ?? d.mult); else if (type === 'nearmiss') this.pop('驚險擦身', d.score ?? d.points, d.combo ?? d.mult);
+    else if (type === 'toast') this.toast(d.text ?? d.msg ?? '', d.ms ?? 1800);
+    if (this.mode === 'menu') this.renderTab();
+  }
+  money(total, delta) { if (total == null) return; delta ??= this.cash == null ? 0 : total - this.cash; this.cash = total; if (!delta) return; const c = $('cash'); c.innerHTML = `${cash(total)} <b class="${delta < 0 ? 'neg' : ''}">${delta > 0 ? '+' : '-'}${cash(Math.abs(delta))}</b>`; c.classList.add('on'); clearTimeout(this.mt); this.mt = setTimeout(() => c.classList.remove('on'), 3200); }
+
+  // ---------- 每幀 ----------
+  frame(dt) { // 行駛中每幀呼叫；dt 為真實秒數
+    const { pl } = this; this.fps = lerp(this.fps || 1 / Math.max(dt, 1e-3), 1 / Math.max(dt, 1e-3), 0.06); this.set('num', String(Math.round(Math.abs(pl.speed) * 3.6))); $('rpm').firstChild.style.width = Math.round(clamp(pl.rpm, 0, 1) * 20) * 5 + '%'; $('nos').firstChild.style.width = pl.boost * 100 + '%'; this.set('gear', pl.speed < -0.5 ? 'R' : String(pl.gear));
+    this.t += dt; if (this.t < 0.05) return; this.t = 0;
+    const d = districtOf(pl.x, pl.z); if (d !== this.district) { this.district = d; const n = DISTRICT_NAME[d] || [d, '']; this.set('pz', n[0]); this.set('pe', n[1]); $('place').classList.remove('show'); void $('place').offsetWidth; $('place').classList.add('show'); }
+    if (this.wp && !this.game && Math.hypot(this.wp.x - pl.x, this.wp.z - pl.z) < 16) { this.wp = null; this.toast('已到達導航點'); }
+    this.set('clk', this.clk()); this.set('pos', this.pos()); if (this.perf) this.set('perf', this.perfText('\n')); this.hud(); this.mini();
+  }
+  clk() { const m = (160 + this.h.time() / 10) % 600; return pad((19 + Math.floor(m / 60)) % 24) + ':' + pad(Math.floor(m % 60)); } // 遊戲內時間：19:00–05:00 之間循環
+  pos() { const f = (v) => (v < 0 ? '-' : '') + pad(Math.abs(Math.round(v)), 3); return `X${f(this.pl.x)} Y${f(this.pl.z)}`; }
+  perfText(j) { const E = this.E; return [`${Math.round(this.fps)} FPS`, E.tq?.ms ? `顯卡 ${E.tq.ms.toFixed(1)} ms` : '', `輸出 ${E.ow}×${E.oh}`, `渲染 ${E.w}×${E.h}`, `光追 ${E.rw}×${E.rh}`].filter(Boolean).join(j); }
+  hud() {
+    const s = this.game?.state, heat = s?.heat | 0, tl = s?.timeLeft, on = !!s && !!(s.mode || (heat && (s.objective || tl != null))); $('mission').hidden = !on; $('mission').classList.toggle('hot', heat > 0);
+    if (on) { this.set('mt', s.title || (s.mode ? ty(s.mode)[0] : '警方搜索中')); this.set('mo', s.objective || ''); this.set('mc', tl != null ? clock(tl) : s.elapsed != null ? clock(s.elapsed) : ''); $('mc').classList.toggle('low', tl != null && tl < 10); this.set('mp', [s.distance != null ? metres(s.distance) : '', s.progress ? `${s.progress[0]}/${s.progress[1]}` : '', s.score != null ? num(s.score) + ' 分' : ''].filter(Boolean).join('　')); }
+    if (heat !== this.heat) { this.heat = heat; $('heat').hidden = !heat; $('heat').setAttribute('aria-label', `通緝 ${heat} 級`); $('heat').innerHTML = '<span>通緝</span>' + Array.from({ length: 5 }, (_, i) => `<i class="${i < heat ? 'on' : ''}"></i>`).join(''); }
+    if (s) { if (s.money !== this.cash) this.money(s.money); const h = s.health ?? 1; $('hp').hidden = h > 0.98; $('hp').firstChild.style.width = clamp(h, 0, 1) * 100 + '%'; $('hp').classList.toggle('low', h < 0.3); }
+    const near = s && !s.mode ? s.near : null, key = near ? String(near.id) : ''; if (key !== this.nearId) { this.nearId = key; $('near').hidden = !near; if (near) $('near').innerHTML = `<kbd>${this.h.touch ? '接受' : 'E'}</kbd><span><b>${esc(near.name)}</b><small>${this.h.touch ? '' : '按 E 接受　'}${esc(TYPE[near.type] ? ty(near.type)[0] : near.desc || '')}</small></span>${near.reward ? `<em>${cash(near.reward)}</em>` : ''}`; }
+  }
+
+  // ---------- 地圖 ----------
+  cells() { // 街區範圍與分區名稱位置，只算一次
+    if (this._c) return this._c; const cs = [], lab = {}; for (let i = -N; i < N; i++) for (let j = -N; j < N; j++) { const x = (i + 0.5) * P, z = (j + 0.5) * P, l = (lab[districtOf(x, z)] ||= [0, 0, 0]); cs.push([i * P + halfW(i), j * P + halfW(j), (i + 1) * P - halfW(i + 1), (j + 1) * P - halfW(j + 1)]); l[0] += x; l[1] += z; l[2]++; }
+    return (this._c = { cs, lab: Object.entries(lab).map(([d, l]) => ({ n: DISTRICT_NAME[d] || [d, ''], x: l[0] / l[2], z: l[1] / l[2] })) }); }
+  world(g, px, box) { // 以公尺座標畫底圖：道路留黑，建築是細紅框；px = 一個像素幾公尺，box = 可視範圍
+    const H = HALF(), see = (a, b, c, d) => !box || (c > box[0] && a < box[2] && d > box[1] && b < box[3]); g.fillStyle = BG; g.fillRect(-H, -H, H * 2, H * 2); g.fillStyle = 'rgba(255,90,110,.055)'; for (const c of this.cells().cs) if (see(...c)) g.fillRect(c[0], c[1], c[2] - c[0], c[3] - c[1]);
+    g.beginPath(); for (const s of this.E.city.solids) if (s.hx >= 1 && see(s.x - s.hx, s.z - s.hz, s.x + s.hx, s.z + s.hz)) g.rect(s.x - s.hx, s.z - s.hz, s.hx * 2, s.hz * 2); g.fillStyle = 'rgba(255,70,95,.12)'; g.fill(); g.strokeStyle = 'rgba(255,92,114,.72)'; g.lineWidth = px; g.stroke();
+    if (RAIL_Z != null) { g.strokeStyle = 'rgba(241,239,240,.5)'; g.lineWidth = Math.max(1.5, px * 1.5); g.setLineDash([10, 7]); g.beginPath(); g.moveTo(-H, RAIL_Z); g.lineTo(H, RAIL_Z); g.stroke(); g.setLineDash([]); } }
+  drawBase() { const H = HALF(), S = Math.min(2400, H * 3), c = document.createElement('canvas'), k = S / (H * 2); c.width = c.height = S; const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, S / 2, S / 2); this.world(g, 1.5 / k); return c; }
+  target() { return this.game ? this.game.state.target : this.wp; }
+  route(g, w) { const r = this.game?.route; if (!r?.length) return; const line = () => { g.beginPath(); g.moveTo(this.pl.x, this.pl.z); for (const p of r) g.lineTo(p.x, p.z); g.stroke(); }; g.lineJoin = 'miter'; g.strokeStyle = BG; g.lineWidth = w * 2; line(); g.strokeStyle = Y; g.lineWidth = w; line(); }
+  icon(g, type, x, y, r, on) { g.fillStyle = on ? Y : BG; g.strokeStyle = Y; g.lineWidth = r * 0.14; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fill(); g.stroke(); g.fillStyle = on ? BG : Y; g.font = `900 ${r * 0.92}px ${CJK}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ty(type)[1], x, y + r * 0.06); }
+  arrow(g, x, y, a, s, col) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = col; g.strokeStyle = BG; g.lineWidth = s * 0.3; g.beginPath(); g.moveTo(0, -s); g.lineTo(s * 0.72, s * 0.8); g.lineTo(0, s * 0.4); g.lineTo(-s * 0.72, s * 0.8); g.closePath(); g.stroke(); g.fill(); g.restore(); }
+  mini() {
+    if (!this.parts.map || document.body.classList.contains('nohud')) return; const g = $('mm').getContext('2d'), { pl, game: G } = this, cx = 180, cy = 222, H = HALF(), z = (this.mz = lerp(this.mz || 1.7, 1.75 - clamp(Math.abs(pl.speed) / 60, 0, 1) * 0.65, 0.05)), a = pl.yaw + Math.PI, ca = Math.cos(a) * z, sa = Math.sin(a) * z;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = BG; g.fillRect(0, 0, 360, 360); g.translate(cx, cy); g.rotate(a); g.scale(z, z); g.translate(-pl.x, -pl.z); g.drawImage(this.base, -H, -H, H * 2, H * 2); this.route(g, 7 / z);
+    g.fillStyle = 'rgba(241,239,240,.75)'; g.beginPath(); for (const q of this.tr.cars) if (Math.abs(q.x - pl.x) + Math.abs(q.z - pl.z) < 260) { g.moveTo(q.x + 2.2, q.z); g.arc(q.x, q.z, 2.2, 0, 7); } g.fill(); g.setTransform(1, 0, 0, 1, 0, 0);
+    const at = (x, w) => { const dx = x - pl.x, dz = w - pl.z; return [cx + dx * ca - dz * sa, cy + dx * sa + dz * ca]; }, inb = (p) => p[0] > 4 && p[0] < 356 && p[1] > 4 && p[1] < 356;
+    if (G) {
+      for (const m of G.markers || []) { if (m.kind === 'mission') continue; const p = at(m.x, m.z); if (!inb(p)) continue; g.strokeStyle = css(m.col); g.lineWidth = 5; g.beginPath(); g.arc(p[0], p[1], Math.max(8, (m.r || 6) * z), 0, 7); g.stroke(); }
+      if (!G.state.mode) for (const m of G.missions || []) { const p = at(m.x, m.z); if (inb(p)) this.icon(g, m.type, p[0], p[1], 24, m.id === G.state.near?.id); }
+      (G.cops || []).forEach((q, i) => { const p = at(q.x, q.z), o = this.edge(p, cx, cy); this.arrow(g, o[0], o[1], o[2] ?? a - q.yaw + Math.PI, 17, (i + (performance.now() / 350 | 0)) % 2 ? '#4d8bff' : R); });
+    }
+    const t = this.target(); if (t) { const p = at(t.x, t.z), o = this.edge(p, cx, cy); if (o[2] != null) this.arrow(g, o[0], o[1], o[2], 24, C); else { g.strokeStyle = BG; g.lineWidth = 10; const r = 13; g.beginPath(); g.moveTo(p[0], p[1] - r); g.lineTo(p[0] + r, p[1]); g.lineTo(p[0], p[1] + r); g.lineTo(p[0] - r, p[1]); g.closePath(); g.stroke(); g.fillStyle = C; g.fill(); } }
+    this.arrow(g, cx, cy, 0, 20, INK);
+  }
+  edge(p, cx, cy) { const dx = p[0] - cx, dy = p[1] - cy, m = 28, k = Math.min(dx > 0 ? (360 - m - cx) / dx : dx < 0 ? (m - cx) / dx : 9, dy > 0 ? (360 - m - cy) / dy : dy < 0 ? (m - cy) / dy : 9); return k >= 1 ? [p[0], p[1], null] : [cx + dx * k, cy + dy * k, Math.atan2(dx, -dy)]; }
+
+  // ---------- 暫停選單 ----------
+  buildMenu() {
+    this.tabs = { map: '地圖', jobs: '任務', shop: '改裝', set: '設定', help: '操作' }; $('pm').innerHTML = '<header><nav role="tablist" aria-label="選單分頁"></nav><button id="pmx" class="k pri">繼續駕駛</button></header><div id="pmt"></div><div id="pmb"></div><footer><span id="pmh"></span><span id="pmp"></span></footer>'; $('pmx').onclick = () => this.closeMenu(); this.nav = $('pm').querySelector('nav');
+    this.nav.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) this.setTab(b.dataset.t); }); $('pmb').addEventListener('click', (e) => this.click(e));
+    $('pmb').addEventListener('input', (e) => { const v = e.target.dataset.vol; if (!v) return; this.vol[v] = +e.target.value; e.target.style.setProperty('--v', this.vol[v] * 100 + '%'); e.target.nextElementSibling.textContent = Math.round(this.vol[v] * 100); this.applyVol(); this.h.store.set('nh-vol', JSON.stringify(this.vol)); });
+  }
+  applyVol() { const a = this.h.audio; if (a?.setVolume) for (const k in this.vol) a.setVolume(k, this.vol[k]); }
+  tabList() { return Object.keys(this.tabs).filter((t) => this.game || (t !== 'jobs' && t !== 'shop')); }
+  openMenu(tab = this.tab) { if (this.mode !== 'drive') return; this.h.release(); this.h.wake(); this.mode = 'menu'; this.view = null; this.cross = false; $('pm').hidden = false; document.body.classList.add('paused'); this.setTab(this.tabList().includes(tab) ? tab : 'map'); }
+  closeMenu() { if (this.mode !== 'menu') return; this.mode = 'drive'; $('pm').hidden = true; document.body.classList.remove('paused'); document.activeElement?.blur(); }
+  setTab(t) { this.tab = t; const L = this.tabList(); this.nav.innerHTML = (this.h.touch ? '' : '<kbd>Q</kbd>') + L.map((k) => `<button role="tab" data-t="${k}" aria-selected="${k === t}">${this.tabs[k]}</button>`).join('') + (this.h.touch ? '' : '<kbd>E</kbd>'); this.renderTab(true); this.nav.querySelector('[aria-selected=true]').focus({ preventScroll: true }); }
+  renderTab(fresh) {
+    const b = $('pmb'), s = this.game?.state, all = () => [...b.querySelectorAll('button,input')], keep = !fresh ? all().indexOf(document.activeElement) : -1, top = b.querySelector('.scroll')?.scrollTop || 0, t = this.tab, D = DISTRICT_NAME[districtOf(this.pl.x, this.pl.z)] || ['', ''];
+    $('pmt').innerHTML = `<small>${pad(this.tabList().indexOf(t) + 1)}</small><h2>${this.tabs[t]}</h2><i></i>${s ? `<b>${cash(s.money)}</b><span>聲望等級 ${s.level ?? 1}</span>` : ''}`; b.className = 'p-' + t; b.innerHTML = { map: () => this.tMap(), jobs: () => this.tJobs(), shop: () => this.tShop(), set: () => this.tSet(), help: () => this.tHelp() }[t]();
+    $('pmh').textContent = this.h.touch ? (t === 'map' ? '點地圖設定導航，雙指縮放' : '') : t === 'map' ? '點地圖設定導航　滾輪縮放　WASD 移動　Esc 繼續' : '方向鍵選擇　Enter 確定　Esc 繼續'; $('pmp').textContent = t === 'set' ? this.perfText('　') : `${D[0]} ${D[1]}　${this.pos()}　${this.clk()}`;
+    if (t === 'map') this.initBig(); const sc = b.querySelector('.scroll'); if (sc && !fresh) sc.scrollTop = top; if (keep >= 0) all()[keep]?.focus({ preventScroll: true });
+  }
+  sorted() { const p = this.pl; return (this.game?.missions || []).map((m) => ({ ...m, d: Math.hypot(m.x - p.x, m.z - p.z) })).sort((a, b) => a.d - b.d); }
+  best(m) { return m.best ? `最佳 ${m.type === 'drift' ? num(m.best) + ' 分' : clock(m.best)}` : ''; }
+  tMap() {
+    const L = this.sorted(), t = this.target(), li = (st, n) => `<li><i style="${st}"></i>${n}</li>`; return `<div id="bigw" class="k"><canvas id="big" aria-label="城市地圖"></canvas><div id="bigb"><button class="k" data-z="1.5" aria-label="放大">+</button><button class="k" data-z="0.667" aria-label="縮小">−</button><button class="k" data-c="1" aria-label="回到車輛位置"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 1v5M10 14v5M1 10h5M14 10h5"/><circle cx="10" cy="10" r="4"/></svg></button></div></div>
+    <aside class="scroll">${t ? `<button class="k wide" data-clear="1">清除導航<em>${metres(Math.hypot(t.x - this.pl.x, t.z - this.pl.z))}</em></button>` : ''}${L.length ? `<h3>附近任務</h3>${L.map((m) => `<button class="job" data-go="${esc(m.id)}"><i class="dia">${ty(m.type)[1]}</i><span><b>${esc(m.name)}</b><small>${ty(m.type)[0]}　${metres(m.d)}</small></span><em>${cash(m.reward)}</em></button>`).join('')}` : ''}
+    <h3>圖例</h3><ul id="legend">${li('background:' + INK, '你的車')}${li('background:' + C, '導航點')}${this.game ? li(`background:${Y};height:3px`, '路線') + li(`border:1px solid ${Y};transform:rotate(45deg)`, '任務') + li(`background:linear-gradient(90deg,${R} 50%,#4d8bff 50%)`, '警車') : ''}${li('border-top:2px dashed ' + INK + ';height:0', '高架列車')}</ul></aside>`; }
+  tJobs() { const s = this.game.state; return `<div class="scroll">${s.mode ? `<section class="k active"><div><small>進行中</small><b>${esc(s.title || ty(s.mode)[0])}</b><p>${esc(s.objective)}</p></div><button class="k" data-abort="1">放棄任務</button></section>` : ''}<ul class="rows">${this.sorted().map((m) => `<li class="k"><i class="dia">${ty(m.type)[1]}</i><div class="t"><b>${esc(m.name)}</b><p>${esc(m.desc)}</p></div><div class="n"><b>${cash(m.reward)}</b><small>${this.best(m) || metres(m.d)}</small></div><button class="k" data-go="${esc(m.id)}">導航</button></li>`).join('') || '<li>目前沒有任務</li>'}</ul></div>`; }
+  tShop() { const m = this.game.state.money; return `<div class="scroll"><ul class="rows">${(this.game.shop || []).map((i) => { const full = i.level >= i.max; return `<li class="k"><div class="t"><b>${esc(i.name)}</b><p>${esc(i.desc)}</p></div><div class="pips" role="img" aria-label="等級 ${i.level}／${i.max}">${Array.from({ length: i.max }, (_, k) => `<i class="${k < i.level ? 'on' : ''}"></i>`).join('')}</div><button class="k ${full || m < i.price ? '' : 'pri'}" data-buy="${esc(i.id)}" ${full || m < i.price ? 'aria-disabled="true"' : ''}>${full ? '已滿級' : cash(i.price)}</button></li>`; }).join('')}</ul></div>`; }
+  tSet() {
+    const key = (k) => (k && !this.h.touch ? `<kbd>${k.toUpperCase()}</kbd>` : ''), seg = (n, list, cur, attr, k) => `<div class="opt"><span>${n}${key(k)}</span><div class="seg" role="radiogroup" aria-label="${n}">${list.map((v, i) => `<button class="k" role="radio" aria-checked="${i === cur}" ${attr}="${i}">${esc(v)}</button>`).join('')}</div></div>`, a = this.h.audio, opt = (k) => { const o = this.h.opts.find((x) => x.k === k); return o ? seg(o.name, o.list(), o.get(), `data-o="${k}" data-i`, k) : ''; };
+    const vol = a?.setVolume ? [['master', '主音量'], ['music', '音樂音量'], ['sfx', '音效音量']].map(([k, n]) => `<div class="opt"><span>${n}</span><div class="rng"><input type="range" min="0" max="1" step="0.05" value="${this.vol[k]}" data-vol="${k}" aria-label="${n}" style="--v:${this.vol[k] * 100}%"><output>${Math.round(this.vol[k] * 100)}</output></div></div>`).join('') : '';
+    return `<div class="scroll"><div class="acts"><button class="k" data-a="b">拍照模式${key('b')}</button><button class="k" data-a="g">全螢幕${key('g')}</button><button class="k" data-a="x">回到路上${key('x')}</button></div><div class="cols"><section><h3>畫面</h3>${opt('q')}${opt('t')}${opt('v')}${opt('r')}<h3>介面</h3>${seg('行車介面', ['隱藏', '顯示'], +!document.body.classList.contains('nohud'), 'data-hud', 'h')}<div class="opt"><span>顯示項目</span><div class="seg">${PARTS.map(([k, n]) => `<button class="k" role="switch" aria-checked="${!!this.parts[k]}" data-part="${k}">${n}</button>`).join('')}</div></div>${seg('效能資訊', ['關', '開'], +this.perf, 'data-perf')}</section><section><h3>駕駛</h3>${opt('c')}${opt('f')}${opt('p')}<h3>聲音</h3>${opt('m')}${a?.stations?.length ? seg('電台', a.stations.map((s) => s.name), a.station, 'data-st', 'n') : ''}${vol}</section></div></div>`; }
+  tHelp() { const L = (t, r) => `<section><h3>${t}</h3><dl class="ks">${r.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></section>`; return `<div class="scroll"><div class="cols">${this.h.touch ? L('觸控', TOUCH) + L('手把', PAD) : L('鍵盤', KEYS) + L('手把', PAD)}</div></div>`; }
+  click(e) {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset, g = this.game; this.h.wake();
+    if (d.go) { const m = g.missions.find((q) => String(q.id) === d.go); this.mark(m.x, m.z); this.toast('導航：' + m.name); if (this.tab === 'map') { this.view.x = m.x; this.view.z = m.z; this.renderTab(); } else this.closeMenu(); }
+    else if (d.clear) { if (g) g.clearWaypoint(); else this.wp = null; this.renderTab(); } else if (d.abort) { g.abort(); this.closeMenu(); }
+    else if (d.buy) { const i = g.shop.find((q) => String(q.id) === d.buy), full = i.level >= i.max, short = i.price - g.state.money, ok = !full && g.buy(i.id); this.cash = g.state.money; this.toast(ok ? '已安裝：' + i.name : full ? '已經滿級了' : `還差 ${cash(short)}`); this.renderTab(); }
+    else if (d.o) { this.h.opts.find((q) => q.k === d.o).set(+d.i); this.renderTab(); } else if (d.perf) { this.perf = d.perf === '1'; $('perf').hidden = !this.perf; this.h.store.set('nh-perf', d.perf); this.renderTab(); } else if (d.hud) { this.hudHidden(d.hud === '0'); this.renderTab(); }
+    else if (d.part) { this.parts[d.part] = this.parts[d.part] ? 0 : 1; this.applyParts(); this.h.store.set('nh-hud', JSON.stringify(this.parts)); this.renderTab(); } else if (d.st) { this.h.audio.setStation(+d.st); this.renderTab(); }
+    else if (d.a === 'b') this.openPhoto(); else if (d.a === 'x') { this.closeMenu(); this.h.act('x'); } else if (d.a) this.h.act(d.a); else if (d.z) this.zoom(+d.z); else if (d.c) { this.view.x = this.pl.x; this.view.z = this.pl.z; this.drawBig(); }
+  }
+  mark(x, z) { const H = HALF(); x = clamp(x, -H, H); z = clamp(z, -H, H); if (this.game) this.game.setWaypoint(x, z); else this.wp = { x, z }; }
+
+  // 大地圖
+  initBig() {
+    const c = $('big'), p = this.pl, pt = new Map(), pos = (e) => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }; this.view ||= { x: p.x, z: p.z, s: 0 }; let moved = 0, pinch = 0;
+    c.onpointerdown = (e) => { c.setPointerCapture(e.pointerId); pt.set(e.pointerId, pos(e)); moved = pt.size > 1 ? 99 : 0; pinch = 0; this.cross = false; };
+    c.onpointermove = (e) => { const o = pt.get(e.pointerId), q = pos(e), v = this.view; if (!o) { const m = this.pick(q); if (m !== this.hv) { this.hv = m; c.style.cursor = m ? 'pointer' : ''; this.drawBig(); } return; } v.x -= (q[0] - o[0]) / v.s / pt.size; v.z -= (q[1] - o[1]) / v.s / pt.size; moved += Math.hypot(q[0] - o[0], q[1] - o[1]); pt.set(e.pointerId, q); if (pt.size === 2) { const [a, b] = [...pt.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) v.s *= d / pinch; pinch = d; } this.drawBig(); };
+    c.onpointerup = (e) => { if (!pt.delete(e.pointerId) || moved > 6 || pt.size) return; const w = this.unproj(pos(e)), m = this.pick(pos(e)); this.mark(m ? m.x : w[0], m ? m.z : w[1]); this.toast(m ? '導航：' + m.name : '已設定導航點'); this.renderTab(); }; c.onpointercancel = (e) => pt.delete(e.pointerId); c.onwheel = (e) => { e.preventDefault(); this.zoom(Math.exp(-e.deltaY * 0.0015), pos(e)); }; this.drawBig();
+  }
+  unproj([x, y]) { const c = $('big'), v = this.view; return [v.x + (x - c.clientWidth / 2) / v.s, v.z + (y - c.clientHeight / 2) / v.s]; }
+  proj(x, z) { const c = $('big'), v = this.view; return [(x - v.x) * v.s + c.clientWidth / 2, (z - v.z) * v.s + c.clientHeight / 2]; }
+  pick(p) { let b = null, bd = 20; for (const m of this.game?.missions || []) { const q = this.proj(m.x, m.z), d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; b = m; } } return b; }
+  zoom(k, p) { const c = $('big'); if (!c) return; p ||= [c.clientWidth / 2, c.clientHeight / 2]; const a = this.unproj(p); this.view.s *= k; this.limit(); const b = this.unproj(p); this.view.x += a[0] - b[0]; this.view.z += a[1] - b[1]; this.drawBig(); }
+  limit() { const c = $('big'), H = HALF(), v = this.view, mn = Math.min(c.clientWidth, c.clientHeight) / (H * 2.1); if (!v.s) v.s = Math.max(mn, 0.62); v.s = clamp(v.s, mn, 5); v.x = clamp(v.x, -H, H); v.z = clamp(v.z, -H, H); }
+  panMap(dx, dz) { this.cross = true; this.view.x += dx / this.view.s; this.view.z += dz / this.view.s; this.drawBig(); }
+  drawBig() {
+    const c = $('big'); if (!c?.clientWidth) return; this.limit(); const r = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight, v = this.view, g = c.getContext('2d'), G = this.game, W = Math.round(w * r), K = Math.round(h * r); if (c.width !== W || c.height !== K) { c.width = W; c.height = K; }
+    g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = BG; g.fillRect(0, 0, w, h); g.save(); g.translate(w / 2, h / 2); g.scale(v.s, v.s); g.translate(-v.x, -v.z); this.world(g, 1 / v.s, [...this.unproj([0, 0]), ...this.unproj([w, h])]); this.route(g, 3 / v.s); g.restore();
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = BG; g.lineJoin = 'round'; for (const l of this.cells().lab) { const p = this.proj(l.x, l.z); g.fillStyle = INK; if ('letterSpacing' in g) g.letterSpacing = '5px'; g.font = `600 15px "Chakra Petch",sans-serif`; g.lineWidth = 6; g.strokeText(l.n[1], p[0], p[1] - 10); g.fillText(l.n[1], p[0], p[1] - 10); g.font = `900 14px ${CJK}`; g.strokeText(l.n[0], p[0], p[1] + 11); g.fillText(l.n[0], p[0], p[1] + 11); if ('letterSpacing' in g) g.letterSpacing = '0px'; }
+    if (G) { for (const m of G.markers || []) { if (m.kind === 'mission') continue; const p = this.proj(m.x, m.z); g.strokeStyle = css(m.col); g.lineWidth = 2; g.beginPath(); g.arc(p[0], p[1], 6, 0, 7); g.stroke(); } for (const m of G.missions || []) this.icon(g, m.type, ...this.proj(m.x, m.z), 14, m === this.hv); (G.cops || []).forEach((q, i) => this.arrow(g, ...this.proj(q.x, q.z), Math.PI - q.yaw, 8, i % 2 ? '#4d8bff' : R)); }
+    const t = this.target(); if (t) { const [x, y] = this.proj(t.x, t.z); g.strokeStyle = BG; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 9, y - 13); g.lineTo(x, y - 26); g.lineTo(x + 9, y - 13); g.closePath(); g.stroke(); g.fillStyle = C; g.fill(); }
+    this.arrow(g, ...this.proj(this.pl.x, this.pl.z), Math.PI - this.pl.yaw, 11, INK);
+    if (this.hv && G?.missions.includes(this.hv)) { const p = this.proj(this.hv.x, this.hv.z), s = `${this.hv.name}　${cash(this.hv.reward)}`; g.font = `600 14px "Chakra Petch",${CJK}`; const tw = g.measureText(s).width + 20, x = clamp(p[0], tw / 2 + 4, w - tw / 2 - 4), y = p[1] < 50 ? p[1] + 34 : p[1] - 34; g.fillStyle = Y; g.fillRect(x - tw / 2, y - 13, tw, 26); g.fillStyle = BG; g.fillText(s, x, y + 1); }
+    if (this.cross) { g.strokeStyle = C; g.lineWidth = 1.5; g.beginPath(); g.moveTo(w / 2 - 14, h / 2); g.lineTo(w / 2 + 14, h / 2); g.moveTo(w / 2, h / 2 - 14); g.lineTo(w / 2, h / 2 + 14); g.stroke(); }
+  }
+
+  // ---------- 拍照模式 ----------
+  buildPhoto() {
+    $('photo').innerHTML = `<div id="phv"></div><div id="phb"><label>視野<input id="phf" type="range" min="18" max="100" step="1" value="50" aria-label="視野角度"></label><button class="k" data-a="r">天氣</button><button class="k" data-a="p">塗裝</button><button id="phx" class="k">離開</button><button id="phs" class="k pri">存成圖片</button></div><p id="phh">${this.h.touch ? '單指環繞，雙指縮放與平移' : '拖曳環繞　滾輪遠近　右鍵拖曳平移　WASD 移動　Q／E 升降　Enter 存圖　H 隱藏這一列　Esc 離開'}</p><figure id="pho" class="k" hidden><img alt="剛拍的照片"><figcaption>${this.h.touch ? '沒有自動下載時，長按圖片儲存' : '沒有自動下載時，在圖片上按右鍵另存'}</figcaption></figure>`;
+    const v = $('phv'), pt = new Map(); let pinch = 0; v.oncontextmenu = (e) => e.preventDefault(); v.onpointerdown = (e) => { v.setPointerCapture(e.pointerId); pt.set(e.pointerId, [e.clientX, e.clientY, e.button]); pinch = 0; $('pho').hidden = true; };
+    v.onpointermove = (e) => { const o = pt.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0], dy = e.clientY - o[1], c = this.pc; pt.set(e.pointerId, [e.clientX, e.clientY, o[2]]); if (pt.size === 2) { const [a, b] = [...pt.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) c.d = clamp(c.d * pinch / d, 1.5, 90); pinch = d; this.pan(-dx * 0.5, dy * 0.5); } else if (o[2] === 2 || e.shiftKey) this.pan(-dx, dy); else { c.a -= dx * 0.006; c.e = clamp(c.e + dy * 0.004, -0.3, 1.45); } this.aim(); };
+    v.onpointerup = v.onpointercancel = (e) => { pt.delete(e.pointerId); pinch = 0; }; v.onwheel = (e) => { e.preventDefault(); this.pc.d = clamp(this.pc.d * Math.exp(e.deltaY * 0.001), 1.5, 90); this.aim(); };
+    $('phf').oninput = (e) => { this.pc.f = +e.target.value; this.fovBar(); this.aim(); }; $('phs').onclick = () => { this.shoot(); $('phs').blur(); }; $('phx').onclick = () => this.closePhoto(); $('phb').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) { this.h.act(b.dataset.a); b.blur(); } });
+  }
+  fovBar() { const f = $('phf'); f.style.setProperty('--v', (f.value - 18) / 82 * 100 + '%'); }
+  openPhoto() { this.closeMenu(); if (this.mode !== 'drive') return; this.h.release(); this.mode = 'photo'; this.hideCard(); const p = this.pl; this.pc = { a: p.yaw + Math.PI + 0.7, e: 0.16, d: 6.4, x: p.x, y: p.y + 0.8, z: p.z, f: 50 }; this.dyn = this.E.dyn; this.E.dyn = 1; $('phf').value = 50; this.fovBar(); $('photo').hidden = false; $('photo').classList.remove('bare'); $('pho').hidden = true; document.body.classList.add('photo'); this.aim(); }
+  closePhoto() { if (this.mode !== 'photo') return; this.mode = 'drive'; this.E.dyn = this.dyn; $('photo').hidden = true; document.body.classList.remove('photo'); this.h.free(null); document.activeElement?.blur(); }
+  pan(right, up, fwd = 0) { const c = this.pc, k = c.d * Math.tan(c.f * Math.PI / 360) * 2 / innerHeight, s = Math.sin(c.a), o = Math.cos(c.a), M = 60; c.x += (o * right - s * fwd) * k; c.z -= (s * right + o * fwd) * k; c.y = clamp(c.y + up * k, 0.2, 120); const D = Math.hypot(c.x - this.pl.x, c.z - this.pl.z); if (D > M) { c.x = this.pl.x + (c.x - this.pl.x) * M / D; c.z = this.pl.z + (c.z - this.pl.z) * M / D; } }
+  aim() { const c = this.pc, ce = Math.cos(c.e); this.h.free({ p: [c.x + Math.sin(c.a) * ce * c.d, Math.max(0.25, c.y + Math.sin(c.e) * c.d), c.z + Math.cos(c.a) * ce * c.d], l: [c.x, c.y, c.z], f: c.f }); }
+  shoot() { this.h.capture((blob) => { if (!blob) { this.toast('存圖失敗'); return; } URL.revokeObjectURL(this.url); this.url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = this.url; a.download = `neon-harbor-${Date.now()}.png`; a.click(); $('pho').querySelector('img').src = this.url; $('pho').hidden = false; }); }
+
+  // ---------- 鍵盤與手把 ----------
+  /** main.js 在處理行駛按鍵之前呼叫；回傳 true 代表介面已處理 */
+  key(e, k) {
+    const el = document.activeElement, range = el?.type === 'range';
+    if (this.mode === 'drive') { if (k !== 'tab' && k !== 'escape') return false; e.preventDefault(); if (!e.repeat) this.openMenu(k === 'tab' ? 'map' : this.tab); return true; }
+    if (this.mode === 'menu') {
+      const map = this.tab === 'map', step = { w: [0, -60], s: [0, 60], a: [-60, 0], d: [60, 0] }[k];
+      if (k === 'escape' || k === 'tab') { e.preventDefault(); if (!e.repeat) this.closeMenu(); } else if (k === 'q' || k === 'e') this.cycle(k === 'e' ? 1 : -1); else if (k === 'g') { if (!e.repeat) this.h.act('g'); } else if (k.startsWith('arrow')) { if (!range || k === 'arrowup' || k === 'arrowdown') { e.preventDefault(); this.move(k.slice(5)); } }
+      else if (map && step) this.panMap(...step); else if (map && '+=-'.includes(k)) this.zoom(k === '-' ? 0.8 : 1.25); else if (map && k === ' ' && this.cross) { e.preventDefault(); this.mark(this.view.x, this.view.z); this.toast('已設定導航點'); this.renderTab(); } return true; }
+    if (this.mode === 'photo') { const c = this.pc, step = { a: [-40, 0], d: [40, 0], w: [0, 0, 40], s: [0, 0, -40], arrowleft: [-40, 0], arrowright: [40, 0], arrowup: [0, 40], arrowdown: [0, -40], q: [0, -40], e: [0, 40] }[k];
+      if (k === 'escape' || k === 'b' || k === 'tab') { e.preventDefault(); if (!e.repeat) this.closePhoto(); } else if (k === 'enter') { if (!el?.closest?.('#phb button') && !e.repeat) this.shoot(); } else if (k === 'h') $('photo').classList.toggle('bare'); else if ('rptgv'.includes(k)) { if (!e.repeat) this.h.act(k); } else if (step && !(range && k.startsWith('arrow'))) { e.preventDefault(); this.pan(...step); this.aim(); } return true; }
+    return false;
+  }
+  cycle(d) { const L = this.tabList(); this.setTab(L[(L.indexOf(this.tab) + d + L.length) % L.length]); }
+  move(dir) { // 依畫面位置找下一個可選項目
+    const all = [...$('pm').querySelectorAll('button,input')].filter((b) => b.offsetParent), cur = all.includes(document.activeElement) ? document.activeElement : all[0], a = cur.getBoundingClientRect(), h = dir === 'left' || dir === 'right', s = dir === 'right' || dir === 'down' ? 1 : -1; let best = null, bd = 1e9;
+    for (const b of all) { if (b === cur) continue; const r = b.getBoundingClientRect(), dx = r.left + r.width / 2 - a.left - a.width / 2, dy = r.top + r.height / 2 - a.top - a.height / 2, m = (h ? dx : dy) * s, o = h ? Math.max(0, r.top - a.bottom + 4, a.top - r.bottom + 4) : Math.max(0, r.left - a.right, a.left - r.right); if (m < 6) continue; const d = m + o * (h ? 6 : 1.6) + (h ? 0 : Math.abs(dx) * 0.05); if (d < bd) { bd = d; best = b; } }
+    if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest' }); } }
+  /** 每幀呼叫（含暫停時）：手把的選單、互動與視角按鍵 */
+  gamepad() {
+    const g = [...(navigator.getGamepads?.() || [])].find((q) => q?.connected); if (!g || this.mode === 'intro') return; const ev = {}, was = this.pad, b = (i) => !!g.buttons[i]?.pressed, ax = (i) => (Math.abs(g.axes[i] || 0) > 0.18 ? g.axes[i] : 0); this.pad = {}; for (let i = 0; i < 16; i++) { this.pad[i] = b(i); ev[i] = b(i) && !was[i]; }
+    if (this.mode === 'drive') { if (ev[9]) this.openMenu(); else if (ev[8]) this.openMenu('map'); else if (ev[1]) this.h.act('e'); else if (ev[3]) this.h.act('c'); else if (ev[12]) this.h.act('n'); return; }
+    if (this.mode === 'photo') { const c = this.pc, zm = (g.buttons[6]?.value || 0) - (g.buttons[7]?.value || 0); if (ev[1] || ev[9]) return this.closePhoto(); if (ev[0]) this.shoot(); if (ax(0) || ax(1) || ax(2) || ax(3) || zm) { this.pan(ax(0) * 9, 0, -ax(1) * 9); c.a -= ax(2) * 0.04; c.e = clamp(c.e + ax(3) * 0.03, -0.3, 1.45); c.d = clamp(c.d * (1 + zm * 0.03), 1.5, 90); this.aim(); } return; }
+    const el = document.activeElement; if (ev[9] || ev[1]) return this.closeMenu(); if (ev[4]) this.cycle(-1); else if (ev[5]) this.cycle(1); else if (ev[0]) el?.click?.(); else if (ev[12]) this.move('up'); else if (ev[13]) this.move('down'); else if (ev[14] || ev[15]) { if (el?.type === 'range') { el.value = +el.value + (ev[15] ? 0.1 : -0.1); el.dispatchEvent(new Event('input', { bubbles: true })); } else this.move(ev[15] ? 'right' : 'left'); }
+    if (this.mode === 'menu' && this.tab === 'map') { if (ax(0) || ax(1)) this.panMap(ax(0) * 9, ax(1) * 9); if (b(7)) this.zoom(1.03); if (b(6)) this.zoom(0.97); if (ev[2]) { this.mark(this.view.x, this.view.z); this.renderTab(); } }
+  }
+}
