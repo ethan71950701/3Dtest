@@ -70,7 +70,7 @@ const portraits = [
     g.lineWidth = 3; g.strokeStyle = '#05d9e8'; g.beginPath(); g.arc(0, -10, 150, -0.9, 0.7); g.stroke(); g.beginPath(); g.arc(0, -10, 172, 2.2, 4.2); g.stroke();
     g.restore();
     g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `900 104px ${CJK}`; g.fillText('看見未來', 256, 770);
-    g.fillStyle = '#fcee0a'; g.font = `700 58px ${LAT}`; g.fillText('CORTEXA OPTICS', 256, 850);
+    g.fillStyle = '#fcee0a'; g.font = `700 58px ${LAT}`; g.fillText('CORTEXA OPTICS', 256, 850, 460);
     micro(g, 40, 60, ['MODEL 07 / 12K IRIS', 'ZERO LATENCY'], '#ff9ec0', 22);
   },
   // 1 汽水
@@ -84,7 +84,7 @@ const portraits = [
     g.rotate(-Math.PI / 2); g.fillStyle = '#fff'; g.textAlign = 'center'; fit(g, 'HALCYON', LAT, 700, 340, 150); g.fillText('HALCYON', 0, 40);
     g.restore();
     g.textAlign = 'center'; glow(g, '#fff', 20, () => { g.fillStyle = '#fff'; g.font = `900 120px ${CJK}`; g.fillText('爽到斷線', 256, 900); });
-    g.fillStyle = '#fcee0a'; g.font = `700 56px ${LAT}`; g.fillText('DRINK THE VOLTAGE', 256, 975);
+    g.fillStyle = '#fcee0a'; g.font = `700 56px ${LAT}`; g.fillText('DRINK THE VOLTAGE', 256, 975, 460);
     g.fillStyle = '#fff'; g.font = `900 92px ${CJK}`; g.fillText('電解可樂', 256, 130);
   },
   // 2 跑車
@@ -123,7 +123,7 @@ const portraits = [
     g.fillStyle = '#e8202a'; g.beginPath(); g.moveTo(60, 566); g.quadraticCurveTo(80, 770, 190, 780); g.lineTo(322, 780); g.quadraticCurveTo(432, 770, 452, 566); g.quadraticCurveTo(256, 660, 60, 566); g.fill();
     g.strokeStyle = '#ff7b00'; g.lineWidth = 12; g.beginPath(); g.moveTo(300, 540); g.lineTo(470, 250); g.moveTo(330, 540); g.lineTo(500, 280); g.stroke();
     glow(g, '#19ff9c', 34, () => { g.textAlign = 'center'; g.fillStyle = '#d8fff0'; g.font = `900 190px ${CJK}`; g.fillText('深夜', 200, 210); });
-    g.fillStyle = '#fcee0a'; g.font = `900 100px ${CJK}`; g.textAlign = 'center'; g.fillText('合成拉麵', 256, 900); g.font = `700 56px ${LAT}`; g.fillText('NOODLE 88 — LV.B2', 256, 975);
+    g.fillStyle = '#fcee0a'; g.font = `900 100px ${CJK}`; g.textAlign = 'center'; g.fillText('合成拉麵', 256, 900); g.font = `700 56px ${LAT}`; g.fillText('NOODLE 88 — LV.B2', 256, 975, 460);
   },
   // 5 錦鯉
   (g) => {
@@ -144,7 +144,7 @@ const portraits = [
   (g) => {
     g.fillStyle = '#08090c'; g.fillRect(0, 0, 512, 1024); g.fillStyle = '#ff003c'; g.beginPath(); g.moveTo(0, 0); g.lineTo(512, 0); g.lineTo(512, 420); g.lineTo(0, 700); g.fill();
     g.strokeStyle = '#08090c'; g.lineWidth = 26; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(120 + i * 26, 470 - i * 14); g.lineTo(256, 200 + i * 52); g.lineTo(392 - i * 26, 470 - i * 14); g.stroke(); }
-    g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `900 134px ${CJK}`; g.fillText('黑潮', 44, 800); g.fillText('重工', 44, 935); g.fillStyle = '#ff003c'; g.font = `700 48px ${LAT}`; g.fillText('KUROSHIO', 316, 742); g.fillText('HEAVY', 330, 792);
+    g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `900 134px ${CJK}`; g.fillText('黑潮', 44, 800); g.fillText('重工', 44, 935); g.fillStyle = '#ff003c'; g.font = `700 48px ${LAT}`; g.fillText('KUROSHIO', 316, 742, 176); g.fillText('HEAVY', 316, 792, 176);
     micro(g, 46, 985, ['SECURITY IS A SUBSCRIPTION'], '#9aa3ad', 26);
   },
 ];
@@ -159,22 +159,12 @@ const lands = [
     g.textBaseline = 'alphabetic'; [['VNT', '+4.20', 1], ['ICHR', '-1.87', 0], ['HLCN', '+0.66', 1], ['CRTX', '+9.03', 1], ['ZNTH', '-3.41', 0], ['OBLV', '-0.08', 0], ['HCH', '+2.15', 1]].forEach(([n, v, u], i) => { const y = 142 + i * 44; g.fillStyle = u ? 'rgba(25,255,156,.09)' : 'rgba(255,42,109,.12)'; g.fillRect(780, y - 28, 220, 36); g.font = `700 28px ${LAT}`; g.fillStyle = '#cfe9ee'; g.fillText(n, 790, y); g.textAlign = 'right'; g.fillStyle = u ? '#19ff9c' : '#ff5a86'; g.fillText(v, 992, y); g.textAlign = 'left'; });
     g.fillStyle = '#ff2a6d'; g.fillRect(0, 458, 1024, 3); led(g, '▲ 義體股全面走揚   ▼ 記憶期貨崩跌', 10, 466, 1004, 40, '#ff7b00', true, 2); scan(g, 1024, 512, 0.22); },
   (g) => { g.fillStyle = lin(g, 0, 0, 1024, 512, [[0, '#2b0056'], [0.6, '#ff2a6d'], [1, '#ff9d00']]); g.fillRect(0, 0, 1024, 512); g.save(); g.translate(740, 270); g.fillStyle = '#e4002b'; g.beginPath(); g.moveTo(-230, 0); g.bezierCurveTo(-150, -70, -70, -140, -30, -120); g.quadraticCurveTo(0, -100, 30, -120); g.bezierCurveTo(80, -140, 170, -70, 240, 0); g.bezierCurveTo(140, 130, -130, 140, -230, 0); g.fill(); g.fillStyle = '#17000a'; g.beginPath(); g.moveTo(-180, 0); g.quadraticCurveTo(0, -50, 190, 0); g.quadraticCurveTo(0, 60, -180, 0); g.fill(); g.fillStyle = '#fff'; for (let i = -4; i < 4; i++) g.fillRect(i * 34 + 2, -26, 30, 22); g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(-60, 78, 70, 12, 0.12, 0, 7); g.fill(); g.restore(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `900 150px ${CJK}`; g.fillText('說出來', 40, 210); g.fillStyle = '#fcee0a'; g.font = `700 78px ${LAT}`; g.fillText('OBLIVION BAR', 44, 310, 460); g.fillStyle = '#fff'; g.font = `700 52px ${CJK}`; g.fillText('忘掉它', 46, 400); },
-  (g) => { g.fillStyle = '#e9f7ff'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#ff003c'; g.beginPath(); g.arc(770, 256, 180, 0, 7); g.fill(); g.fillStyle = '#06131c'; [[640, 300, 60, 210], [710, 200, 50, 310], [770, 120, 74, 390], [856, 230, 56, 280], [920, 330, 80, 180]].forEach(([x, y, w, h]) => g.fillRect(x, y, w, h)); g.fillStyle = '#05d9e8'; for (let i = 0; i < 60; i++) g.fillRect(645 + (i * 53) % 340, 310 + (i * 37) % 190, 7, 9); g.fillStyle = '#06131c'; g.textAlign = 'left'; g.font = `900 170px ${CJK}`; g.fillText('住上來', 36, 220); g.font = `700 74px ${LAT}`; g.fillText('SKYLINE HABITAT', 42, 320, 540); g.fillStyle = '#ff003c'; g.font = `900 64px ${CJK}`; g.fillText('雲上 200 層起', 42, 420); },
+  (g) => { // 雲上住宅：夜霧裡的塔樓剖面
+    g.fillStyle = lin(g, 0, 0, 0, 512, [[0, '#0a0418'], [0.6, '#2a0838'], [1, '#7a1038']]); g.fillRect(0, 0, 1024, 512); g.fillStyle = lin(g, 0, 90, 0, 420, [[0, '#ff2a6d'], [1, 'rgba(255,123,0,.15)']]); g.beginPath(); g.arc(780, 250, 172, 0, 7); g.fill(); g.fillStyle = 'rgba(10,4,24,.9)'; for (let i = 0; i < 9; i++) g.fillRect(600, 262 + i * 20, 360, 3 + i * 1.5);
+    [[600, 330, 58], [668, 210, 64], [742, 92, 78], [830, 180, 60], [900, 280, 90]].forEach(([x, y, w], n) => { g.fillStyle = '#07040f'; g.fillRect(x, y, w, 512 - y); g.strokeStyle = n === 2 ? '#05d9e8' : 'rgba(5,217,232,.35)'; g.lineWidth = n === 2 ? 4 : 2; g.strokeRect(x, y, w, 520 - y); for (let k = 0; k < (512 - y) / 14; k++) for (let m = 0; m < w / 12 - 1; m++) { const v = (k * 7 + m * 13 + n * 5) % 11; if (v < 4) { g.fillStyle = v === 0 ? '#ff2a6d' : v === 1 ? '#fcee0a' : '#05d9e8'; g.globalAlpha = 0.35 + v * 0.16; g.fillRect(x + 6 + m * 12, y + 8 + k * 14, 6, 6); } } g.globalAlpha = 1; });
+    g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = `900 168px ${CJK}`; tube(g, '住上來', 36, 140, '#05d9e8', '#eaffff', 9); g.textBaseline = 'alphabetic'; g.fillStyle = '#fcee0a'; g.font = `700 74px ${LAT}`; g.fillText('SKYLINE HABITAT', 42, 320, 520); g.fillStyle = '#ff5a86'; g.font = `900 60px ${CJK}`; g.fillText('雲上 200 層起', 42, 410); micro(g, 44, 462, ['AIR INCLUDED ABOVE LEVEL 140 *'], '#8fd9e4', 24); },
 ];
 
-function drawVert(g, [text, c, t], i) {
-  g.fillStyle = i % 3 === 0 ? c : '#0a0710'; g.fillRect(0, 0, 128, 512);
-  if (i % 3) { glow(g, c, 14, () => { g.strokeStyle = c; g.lineWidth = 6; g.strokeRect(8, 8, 112, 496); }); if (i % 3 === 2) { g.fillStyle = c; for (let k = 0; k < 24; k++) { g.beginPath(); g.arc(20, 24 + k * 20, 3, 0, 7); g.arc(108, 24 + k * 20, 3, 0, 7); g.fill(); } } }
-  const chars = text === '卡拉OK' ? ['卡', '拉', 'O', 'K'] : [...text];
-  const step = 470 / chars.length, s = Math.min(92, step * 0.86);
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${s}px ${CJK}`;
-  chars.forEach((ch, k) => {
-    const y = 21 + step * (k + 0.5);
-    if (i % 3 === 0) { g.fillStyle = c === '#fcee0a' ? '#120f00' : '#fff'; g.fillText(ch, 64, y); }
-    else glow(g, c, 18, () => { g.fillStyle = t; g.fillText(ch, 64, y); });
-  });
-  g.textBaseline = 'alphabetic';
-}
 // 霓虹燈管字：空心外框 + 亮芯，帶紅青色差；dead = 熄掉的字
 function tube(g, text, x, y, c, core = '#fff', w = 7, dead = -1) {
   const ch = [...text], ws = ch.map((k) => g.measureText(k).width); let q = x - (g.textAlign === 'center' ? ws.reduce((a, b) => a + b, 0) / 2 : 0); const al = g.textAlign; g.textAlign = 'left'; g.lineJoin = 'round';
@@ -183,6 +173,14 @@ function tube(g, text, x, y, c, core = '#fff', w = 7, dead = -1) {
     g.globalAlpha = 0.5; g.lineWidth = w * 0.5; g.strokeStyle = '#ff003c'; g.strokeText(k, q - 3, y); g.strokeStyle = '#00f0ff'; g.strokeText(k, q + 3, y); g.globalAlpha = 1;
     glow(g, c, w * 2.4, () => { g.strokeStyle = c; g.lineWidth = w; g.strokeText(k, q, y); }); g.strokeStyle = core; g.lineWidth = w * 0.3; g.strokeText(k, q, y); q += ws[n];
   }); g.textAlign = al;
+}
+// 大看板共用的螢幕質感：壞掉的水平錯位、色差、面板接縫、暗角與角落小字
+function panelFx(g, src, w, h, i) {
+  const rnd = (k) => { const v = Math.sin(k * 127.1 + i * 311.7) * 43758.5453; return v - Math.floor(v); };
+  for (let k = 0; k < 7; k++) { const y = Math.floor(rnd(k) * h * 0.94), t = 4 + Math.floor(rnd(k + 20) * h * 0.022), dx = Math.round((rnd(k + 40) - 0.5) * w * 0.12); g.drawImage(src, 0, y, w, t, dx, y, w, t); g.globalCompositeOperation = 'screen'; g.fillStyle = k % 2 ? 'rgba(0,240,255,.16)' : 'rgba(255,0,60,.2)'; g.fillRect(0, y, w, t); g.globalCompositeOperation = 'source-over'; }
+  g.globalCompositeOperation = 'multiply'; const q = g.createRadialGradient(w / 2, h * 0.45, Math.min(w, h) * 0.3, w / 2, h / 2, Math.hypot(w, h) * 0.56); q.addColorStop(0, '#fff'); q.addColorStop(1, '#4a3f58'); g.fillStyle = q; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
+  g.fillStyle = 'rgba(0,0,0,.42)'; for (let x = 128; x < w; x += 128) g.fillRect(x - 1, 0, 2, h); for (let y = 128; y < h; y += 128) g.fillRect(0, y - 1, w, 2); for (let k = 0; k < 3; k++) { const x = Math.floor(rnd(k + 60) * w / 128) * 128, y = Math.floor(rnd(k + 70) * h / 128) * 128; g.fillStyle = `rgba(0,0,0,${0.18 + rnd(k + 80) * 0.3})`; g.fillRect(x, y, 128, 128); }
+  g.fillStyle = 'rgba(255,255,255,.8)'; for (let k = 0; k < 16; k++) g.fillRect(w - 92 + k * 5, 16, k % 3 ? 2 : 3, 22); scan(g, w, h, 0.24);
 }
 function scan(g, w, h, a = 0.35) { g.fillStyle = `rgba(0,0,0,${a})`; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1.6); }
 // 點陣跑馬燈：先縮小畫字，再逐點放大
@@ -196,6 +194,20 @@ const trend = (n, w, h, seed = 0) => { const a = []; let y = h * 0.82; for (let 
 const poly = (g, a) => { g.beginPath(); a.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); };
 const cutBox = (g, x, y, w, h, k) => poly(g, [[x, y], [x + w - k, y], [x + w, y + k], [x + w, y + h], [x + k, y + h], [x, y + h - k], [x, y]]);
 
+// 直式招牌：每塊輪流用不同做法，沒有整片色塊
+function drawVert(g, [text, c, t], i) {
+  const chars = text === '卡拉OK' ? ['卡', '拉', 'O', 'K'] : [...text], st = i % 5; g.fillStyle = '#07050b'; g.fillRect(0, 0, 128, 512); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const top = st === 3 ? 74 : 30, bot = st === 1 ? 452 : 486, step = (bot - top) / chars.length, s = Math.min(st === 1 ? 84 : 88, step * 0.86), each = (fn) => chars.forEach((ch, n) => fn(ch, top + step * (n + 0.5), n)); g.font = `900 ${s}px ${CJK}`;
+  const rim = (w = 4) => glow(g, c, 9, () => { g.strokeStyle = c; g.lineWidth = w; cutBox(g, 8, 8, 112, 496, 20); g.stroke(); });
+  if (st === 0) { each((ch, y, n) => tube(g, ch, 64, y, c, '#fff', 5, i % 10 === 5 && n === chars.length - 1 ? 0 : -1)); rim(4); }
+  else if (st === 1) { // 直立燈箱：漸層背光、刮痕、底部編號
+    g.save(); cutBox(g, 6, 6, 116, 500, 18); g.clip(); g.fillStyle = lin(g, 0, 0, 0, 512, [[0, c], [0.55, c], [1, '#050308']]); g.globalAlpha = 0.62; g.fillRect(0, 0, 128, 512); g.globalAlpha = 1; g.fillStyle = 'rgba(6,4,9,.4)'; for (let n = 0; n < 46; n++) g.fillRect((n * 41) % 128, (n * 97) % 512, 2 + (n * 5) % 13, 2); g.restore();
+    each((ch, y) => { g.lineWidth = 9; g.lineJoin = 'round'; g.strokeStyle = 'rgba(8,5,12,.85)'; g.strokeText(ch, 64, y); g.fillStyle = '#fff'; g.fillText(ch, 64, y); }); g.fillStyle = c; for (let n = 0; n < 12; n++) g.fillRect(24 + n * 7, 470, n % 3 ? 2 : 4, 20);
+  } else if (st === 2) { each((ch, y) => led(g, ch, 12, y - 50, 104, Math.min(100, step), c, true, 4)); g.fillStyle = c; for (const y of [10, 498]) for (let n = 0; n < 9; n++) g.fillRect(10 + n * 12.5, y, 8, 4); }
+  else if (st === 3) { glow(g, c, 12, () => each((ch, y) => { g.fillStyle = t; g.fillText(ch, 64, y); })); glow(g, c, 9, () => { g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.arc(64, 38, 22, 0.5, 5.8); g.stroke(); g.beginPath(); g.moveTo(14, 74); g.lineTo(14, 470); g.lineTo(34, 498); g.lineTo(114, 498); g.stroke(); }); g.fillStyle = c; g.fillRect(58, 32, 12, 12); }
+  else { g.fillStyle = c; g.globalAlpha = 0.13; g.fillRect(16, 0, 96, 512); g.globalAlpha = 1; each((ch, y) => tube(g, ch, 64, y, c, '#fff', 4)); glow(g, c, 9, () => { g.strokeStyle = c; g.lineWidth = 4; for (const x of [12, 116]) { g.beginPath(); g.moveTo(x, x < 60 ? 10 : 60); g.lineTo(x, x < 60 ? 452 : 502); g.stroke(); } }); }
+  scan(g, 128, 512, 0.2); g.textBaseline = 'alphabetic';
+}
 function drawHori(g, [text, c], i) {
   const cj = /[^\x00-\x7f]/.test(text), F = (mw, mh) => fit(g, text, cj ? CJK : LAT, cj ? 900 : 700, mw, mh), code = `${(i * 37 + 11) % 90 + 10}-${(i * 131) % 900 + 100}`;
   g.fillStyle = '#07050b'; g.fillRect(0, 0, 512, 128); g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -225,7 +237,7 @@ export function makeAtlas() {
   for (let i = 0; i < TILE.COUNT; i++) {
     const [x, y, w, h] = tileRect(i);
     g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y);
-    if (i < 8) portraits[i](g); else if (i < 12) lands[i - 8](g); else if (i < 28) drawVert(g, VERT[i - 12], i - 12); else drawHori(g, HORI[i - 28], i - 28);
+    if (i < 12) { const T = document.createElement('canvas'); T.width = w; T.height = h; const q = T.getContext('2d'); (i < 8 ? portraits[i] : lands[i - 8])(q); g.drawImage(T, 0, 0); if (i !== 9) panelFx(g, T, w, h, i); } else if (i < 28) drawVert(g, VERT[i - 12], i - 12); else drawHori(g, HORI[i - 28], i - 28);
     g.restore();
     const p = 2; rects.push([(x + p) / W, (y + p) / H, (x + w - p) / W, (y + h - p) / H]);
     sg.imageSmoothingQuality = 'high'; sg.drawImage(cv, x, y, w, h, 0, 0, 16, 16);
