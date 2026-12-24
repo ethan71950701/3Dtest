@@ -1,6 +1,7 @@
 // 粒子與標記特效：輪胎煙、水花、碰撞火花、氮氣尾焰、胎痕、全息任務標記。
 // CPU 只負責「出生」，之後的運動全在頂點著色器；都畫在半透明場景，和 G-buffer 深度比對。
 import * as THREE from 'three';
+import { NavLine } from './navline.js';
 import { groundY } from './vehicles.js';
 
 const NP = 1024, NS = 384, NM = 16; // 粒子、胎痕、標記上限
@@ -68,8 +69,10 @@ export class FX {
     this.sk = mesh(NS, { iA: 4, iB: 4 }, SKID_VERT, SKID_FRAG, [], -5); this.pt = mesh(NP, { iA: 4, iB: 4, iC: 4 }, PART_VERT, PART_FRAG, ['uTail', 'uVolO'], 5); this.jt = mesh(4, { iJ: 3 }, JET_VERT, JET_FRAG, ['uJ0', 'uJ1', 'uJ2', 'uJet'], 6); this.jt.at.iJ.array.set([-0.27, 0.5, 0, 0.27, 0.5, 0, -0.27, 0.5, 1, 0.27, 0.5, 1]);
     const p = [], q = [], S = 48; for (let i = 0; i < S; i++) { const a = i / S * 6.28319, b = (i + 1) / S * 6.28319, A = [Math.cos(a), Math.sin(a)], B = [Math.cos(b), Math.sin(b)]; for (const [c, y] of [[A, 0], [B, 0], [B, 1], [A, 0], [B, 1], [A, 1]]) { p.push(c[0], y, c[1]); q.push(0); } } for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { p.push(x, 0, z); q.push(1); }
     const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); mg.setAttribute('part', new THREE.Float32BufferAttribute(q, 1)); this.mk = mesh(NM, { iM: 4, iMC: 4 }, MARK_VERT, MARK_FRAG, [], 3, mg);
+    this.nav = new NavLine(E, mat, LIN);
     this.debt = {}; this.hit = 0; this.v = [0, 0]; this.last = null;
   }
+  set navMode(v) { this.nav.mode = v; } // 0 關、1 只在彎前、2 全程
   // 地圖尺寸改變時呼叫：輻照體積涵蓋的邊長（公尺）與中心
   setVolume(size, cx = 0, cz = 0) { this.u.uVolO.value.set(cx, cz, 1 / size); }
   push(b, rows, end) { const i = b.head; let k = 0; for (const a of Object.values(b.at)) a.array.set(rows[k++], i * a.itemSize); b.head = (i + 1) % b.n; b.cnt++; b.end = Math.max(b.end, end); }
@@ -97,6 +100,7 @@ export class FX {
     // 氮氣尾焰
     const m = this.jt.m; m.visible = pl.boosting > 0.02; if (m.visible) { const cp = Math.cos(pl.pitch), q = Math.sin(pl.pitch), cr = Math.cos(pl.roll), r = Math.sin(pl.roll); U.uJ0.value.set(c * cr + s * q * r, -c * r + s * q * cr, s * cp, pl.x); U.uJ1.value.set(cp * r, cp * cr, -q, pl.y); U.uJ2.value.set(-s * cr + c * q * r, s * r + c * q * cr, c * cp, pl.z); U.uJet.value = pl.boosting; if (!this.jetUp) { this.jetUp = true; this.jt.at.iJ.needsUpdate = true; } }
     // 任務標記
+    this.nav.update(dt, pl, this.navOff ? null : game?.nav);
     const M = game?.markers, k = Math.min(NM, M?.length || 0), b = this.mk; b.m.visible = k > 0; if (k) { const K = { start: 0, check: 1, goal: 2, way: 3 }; for (let i = 0; i < k; i++) { const o = M[i]; b.at.iM.array.set([o.x, o.z, o.r || 4, K[o.kind] ?? 1], i * 4); b.at.iMC.array.set([...(o.col || [0.1, 0.9, 1]), o.y ?? groundY(o.x, o.z)], i * 4); } b.g.instanceCount = k; b.at.iM.needsUpdate = b.at.iMC.needsUpdate = true; }
     this.flush(this.pt, time); this.flush(this.sk, time);
   }

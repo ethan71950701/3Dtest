@@ -17,6 +17,7 @@ const VIEWS = ['最終畫面', '漫射光', '反射', '反照率', '法線'], CA
 let E, pl, tr, solids, auto = null, autoK = 0, time = 40, playing = false, camMode = 0, liv = 0, wx = 0, orbit = { x: 0.6, y: 0.22, d: 6.2 }, last = 0, cinT = 0, cin = null, cut = true, paused = false, game = null /* 任務、警方與升級 */, still = 0 /* 選單開著時還要重畫幾幀 */; const cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), v: 0 };
 // 自由轉頭：a/e/z 是相對追車視角的偏移（目前值），ta/te/tz 是手指要的目標；放開後慢慢歸零，永遠不會瞬間跳
 const look = { a: 0, e: 0, z: 1, ta: 0, te: 0, tz: 1, w: 0, t: 9, held: false, reset() { Object.assign(this, { a: 0, e: 0, z: 1, ta: 0, te: 0, tz: 1, w: 0, t: 9 }); } };
+const saved = (k, d) => { const v = store.get(k); return v === null || v === '' || isNaN(+v) ? d : +v; }; let nav = saved('nh-nav', 2), assist = !!saved('nh-assist', 1), autoGas = !!saved('nh-gas', 0); // 路面導航 0 關 1 彎前 2 全程
 const audio = new Audio(), keys = {}, touch = { steer: 0, g: 0, r: 0, h: 0, b: 0 };
 const toast = (s, ms) => ui.toast(s, ms);
 
@@ -27,10 +28,10 @@ async function boot() {
     if (document.fonts) await Promise.race([Promise.all(['700 80px "Chakra Petch"', '900 80px "Noto Sans TC"'].map((f) => document.fonts.load(f, '霓虹 NEON'))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
     await E.build((p, s) => ui.loading(p, s));
   } catch (e) { console.error(e); ui.failed('無法啟動：' + e.message + '。請用較新的 Chrome、Edge、Firefox 或 Safari，並開啟硬體加速。'); return; }
-  solids = new Solids(E.city.solids); pl = new Player(solids); pl.onHit = (k) => audio.crash(k); tr = new Traffic(isTouch ? 26 : 44, solids); setAuto(true, true);
+  solids = new Solids(E.city.solids); pl = new Player(solids); pl.assist = assist; E.fx.navMode = nav; pl.onHit = (k) => audio.crash(k); tr = new Traffic(isTouch ? 26 : 44, solids); setAuto(true, true);
   game = E.game = new Game({ pl, tr, solids, P, N, store }); ui.attach({ E, pl, tr, game }); requestAnimationFrame(loop); window.__nh = { E, pl, tr, api, ui, game };
 }
-function start(full) { if (playing || !E?.city) return; if (full) fullscreen(true); playing = true; ui.start(); audio.start(); ui.applyVol(); setAuto(false); camMode = 0; cut = true; cam.init = false; }
+function start(full) { if (playing || !E?.city) return; if (full) fullscreen(true); playing = true; ui.start(); audio.start(); ui.applyVol(); setAuto(false); camMode = 0; cut = true; cam.init = false; if (E.gpu.soft) ui.toast('沒有用到顯示卡，會非常慢。請開啟瀏覽器的「硬體加速」', 9000); }
 function quality(k) { E.setQuality(k); store.set('nh-q', k); slow = 0; fast = 0; }
 function setAuto(on, first) {
   if (!on) { if (auto) { pl.vx = Math.sin(pl.yaw) * auto.v; pl.vz = Math.cos(pl.yaw) * auto.v; } auto = null; return; }
@@ -55,6 +56,9 @@ const OPTS = [
   { k: 't', name: '光線追蹤', list: ONOFF, get: () => +E.rt, set: (i) => { E.rt = !!i; E.reset = 1; } },
   { k: 'v', name: '光追分層', list: () => VIEWS, get: () => E.view, set: (i) => { E.view = i; } },
   { k: 'c', name: '視角', list: () => CAMS, get: () => camMode, set: (i) => { camMode = i; cut = true; cam.init = false; look.reset(); } },
+  { k: 'l', name: '路面導航', list: () => ['關', '彎前', '全程'], get: () => nav, set: (i) => { nav = i; store.set('nh-nav', i); if (E?.fx) E.fx.navMode = i; } },
+  { k: 'j', name: '駕駛輔助', list: ONOFF, get: () => +assist, set: (i) => { assist = !!i; store.set('nh-assist', i); if (pl) pl.assist = assist; } },
+  ...(isTouch ? [{ k: 'u', name: '自動油門', list: ONOFF, get: () => +autoGas, set: (i) => { autoGas = !!i; store.set('nh-gas', i); } }] : []),
   { k: 'f', name: '自動駕駛', list: ONOFF, get: () => +!!auto, set: (i) => { if (!!auto !== !!i) setAuto(!!i); } },
   { k: 'p', name: '塗裝', list: () => LIVERY.map((l) => l[0]), get: () => liv, set: (i) => { liv = i; } },
   { k: 'r', name: '天氣', list: () => WX.map((w) => w[0]), get: () => wx, set: (i) => weather(i) },
@@ -80,10 +84,13 @@ addEventListener('pointermove', (e) => {
 for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(n, dragEnd); addEventListener('blur', () => dragEnd());
 addEventListener('wheel', (e) => { if (ui.frozen) return; const k = 1 + e.deltaY * 0.001; if (camMode === 2) orbit.d = clamp(orbit.d * k, 3.4, 26); else { look.tz = clamp(look.tz * k, 0.6, 4); look.t = 0; } }, { passive: true });
 for (const [id, k] of [['tg', 'g'], ['tr', 'r'], ['th', 'h'], ['tb', 'b']]) { const b = $(id), s = (v) => (e) => { e.preventDefault(); touch[k] = v; b.classList.toggle('on', !!v); if (v && auto) setAuto(false); }; b.addEventListener('pointerdown', s(1)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, s(0)); }
-{ const p = $('pad'), i = p.firstChild; const mv = (e) => { const r = p.getBoundingClientRect(), v = clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1); touch.steer = -v; i.style.transform = `translateX(${v * 60}px)`; }; p.addEventListener('pointerdown', (e) => { p.setPointerCapture(e.pointerId); mv(e); if (auto) setAuto(false); }); p.addEventListener('pointermove', (e) => { if (p.hasPointerCapture(e.pointerId)) mv(e); }); for (const n of ['pointerup', 'pointercancel']) p.addEventListener(n, () => { touch.steer = 0; i.style.transform = ''; }); }
+{ // 觸控方向盤：以按下的位置附近為中心，拉過頭時中心會跟著走，反打立刻有反應；中段細、兩端粗
+  const p = $('pad'), i = p.firstChild, R = 58; let o = 0; const mv = (e, down) => { const r = p.getBoundingClientRect(), c = r.left + r.width / 2; if (down) o = Math.abs(e.clientX - c) < R * 0.6 ? e.clientX : c; let v = (e.clientX - o) / R; if (Math.abs(v) > 1) { o = e.clientX - Math.sign(v) * R; v = Math.sign(v); } const m = Math.max(0, Math.abs(v) - 0.06) / 0.94; touch.steer = -Math.sign(v) * Math.pow(m, 1.35); i.style.transform = `translateX(${v * 60}px)`; };
+  p.addEventListener('pointerdown', (e) => { p.setPointerCapture(e.pointerId); mv(e, true); if (auto) setAuto(false); }); p.addEventListener('pointermove', (e) => { if (p.hasPointerCapture(e.pointerId)) mv(e); }); for (const n of ['pointerup', 'pointercancel']) p.addEventListener(n, () => { touch.steer = 0; i.style.transform = ''; });
+}
 function input() { // 轉向為正 = 左轉（yaw 增加）
-  let st = (keys.a || keys.arrowleft ? 1 : 0) - (keys.d || keys.arrowright ? 1 : 0) + touch.steer, th = (keys.w || keys.arrowup || touch.g || touch.b ? 1 : 0) - (keys.s || keys.arrowdown || touch.r ? 1 : 0), hand = keys[' '] || touch.h, boost = keys.shift || touch.b;
-  const gp = navigator.getGamepads?.().find?.((g) => g && g.connected); if (gp) { const ax = gp.axes[0] || 0; if (Math.abs(ax) > 0.12) st -= ax; th += (gp.buttons[7]?.value || 0) - (gp.buttons[6]?.value || 0); hand ||= gp.buttons[0]?.pressed; boost ||= gp.buttons[2]?.pressed; if (auto && playing && Math.abs(th) > 0.3) setAuto(false); }
+  let st = (keys.a || keys.arrowleft ? 1 : 0) - (keys.d || keys.arrowright ? 1 : 0) + touch.steer, th = (keys.w || keys.arrowup || touch.g || touch.b ? 1 : 0) - (keys.s || keys.arrowdown || touch.r ? 1 : 0), hand = keys[' '] || touch.h, boost = keys.shift || touch.b; if (autoGas && !th && !keys.s) th = 1;
+  const gp = navigator.getGamepads?.().find?.((g) => g && g.connected); if (gp) { const ax = gp.axes[0] || 0; if (Math.abs(ax) > 0.1) st -= Math.sign(ax) * Math.pow((Math.abs(ax) - 0.1) / 0.9, 1.5); th += (gp.buttons[7]?.value || 0) - (gp.buttons[6]?.value || 0); hand ||= gp.buttons[0]?.pressed; boost ||= gp.buttons[2]?.pressed; if (auto && playing && Math.abs(th) > 0.3) setAuto(false); }
   return { steer: clamp(st, -1, 1), throttle: clamp(th, -1, 1), hand, boost, wet: E.U.uWet.value };
 }
 
@@ -127,8 +134,8 @@ function camera(dt) {
   if (mode === 1) { C.position.set(...rel([0, 1.06, 0.62])); C.up.set(-Math.sin(pl.roll) * c, 1, Math.sin(pl.roll) * s); { const a = clamp(look.a, -2.4, 2.4); C.lookAt(...rel([Math.sin(a) * 12, 1.0 - pl.pitch * 8 - Math.sin(look.e) * 10, 0.62 + Math.cos(a) * 11.4])); } C.up.set(0, 1, 0); C.fov = 70 + sp * 0.22; return shake(C, sp); }
   if (mode === 2) { const a = pl.yaw + Math.PI + orbit.x, e = orbit.y, d = orbit.d; C.position.set(pl.x + Math.sin(a) * Math.cos(e) * d, Math.max(0.35, pl.y + 0.8 + Math.sin(e) * d), pl.z + Math.cos(a) * Math.cos(e) * d); clip(C.position); C.lookAt(pl.x, pl.y + 0.85, pl.z); C.fov = 52; cam.init = false; return; }
   // 追車：朝向跟隨速度方向，甩尾時看得到側面
-  const vd = sp > 4 && pl.speed > 0 ? Math.atan2(pl.vx, pl.vz) : pl.yaw, tgt = angLerp(pl.yaw, vd, 0.55); if (!cam.init) { cam.a = tgt; cam.d = 6; cam.init = true; cam.f = 62; } cam.a = angLerp(cam.a, tgt, 1 - Math.exp(-dt * 5.5)); cam.d = lerp(cam.d, 5.7 + sp * 0.012 + pl.boosting * 0.9, 1 - Math.exp(-dt * 4)); cam.f = lerp(cam.f, 60 + sp * 0.3 + pl.boosting * 9, 1 - Math.exp(-dt * 4)); const ca = Math.sin(cam.a), cc = Math.cos(cam.a); const A = cam.a + look.a, D = Math.hypot(cam.d, 0.92) * look.z, e = Math.atan2(0.92, cam.d) + look.e, h = Math.cos(e) * D, w = look.w, ah = 5 * (1 - w);
-  C.position.set(pl.x - Math.sin(A) * h, Math.max(0.35, pl.y + 0.8 + Math.sin(e) * D), pl.z - Math.cos(A) * h); clip(C.position); C.lookAt(pl.x + ca * ah, pl.y + lerp(1.18, 0.9, w), pl.z + cc * ah); C.fov = lerp(cam.f, 56, w); shake(C, sp);
+  const vd = sp > 4 && pl.speed > 0 ? Math.atan2(pl.vx, pl.vz) : pl.yaw, tgt = angLerp(pl.yaw, vd, 0.55); if (!cam.init) { cam.a = tgt; cam.d = 6.4; cam.init = true; cam.f = 62; } cam.a = angLerp(cam.a, tgt, 1 - Math.exp(-dt * (6 + sp * 0.06))); cam.d = lerp(cam.d, 6.1 + sp * 0.014 + pl.boosting * 0.9, 1 - Math.exp(-dt * 4)); cam.f = lerp(cam.f, 60 + sp * 0.3 + pl.boosting * 9, 1 - Math.exp(-dt * 4)); const ca = Math.sin(cam.a), cc = Math.cos(cam.a); const A = cam.a + look.a, D = Math.hypot(cam.d, 1.62) * look.z, e = Math.atan2(1.62, cam.d) + look.e, h = Math.cos(e) * D, w = look.w, ah = 9 * (1 - w); // 鏡頭在車頂上方約 1 公尺，看得到車前的路面
+  C.position.set(pl.x - Math.sin(A) * h, Math.max(0.35, pl.y + 0.8 + Math.sin(e) * D), pl.z - Math.cos(A) * h); clip(C.position); C.lookAt(pl.x + ca * ah, pl.y + lerp(1.0, 0.9, w), pl.z + cc * ah); C.fov = lerp(cam.f, 56, w); shake(C, sp);
 }
 const clip = (p) => { const h = solids.push(p.x, p.z, 0.5); if (h && p.y < 40) { p.x = h.x; p.z = h.z; } };
 const shake = (C, sp) => { const a = sp * sp * 2.2e-6 + pl.hit * 0.07 + pl.boosting * 0.004; C.position.x += Math.sin(time * 61) * a; C.position.y += Math.sin(time * 73 + 1) * a; };

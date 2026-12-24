@@ -17,11 +17,18 @@ const HF = THREE.HalfFloatType, NEAR = 0.2, FAR = 2400;
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 
+/** 目前是哪張顯卡在畫、透過哪個系統介面；soft = 沒用到顯卡（CPU 模擬） */
+function gpuInfo(gl) {
+  const x = gl.getExtension('WEBGL_debug_renderer_info'), raw = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''), api = /Direct3D ?11|D3D11/i.test(raw) ? 'Direct3D 11' : /Metal/i.test(raw) ? 'Metal' : /Vulkan/i.test(raw) ? 'Vulkan' : /OpenGL ES/i.test(raw) ? 'OpenGL ES' : /OpenGL/i.test(raw) ? 'OpenGL' : '';
+  const m = /^ANGLE \([^,]+, ([^]+?)(?:, [^,]*)?\)$/.exec(raw), name = (m ? m[1] : raw).replace(/ANGLE Metal Renderer: |\(0x[0-9a-f]+\)|Direct3D.*$|OpenGL.*$|vs_.*$|\/PCIe.*$|Vulkan [\d.]+ \((.*)\)/gi, '$1').replace(/\s+/g, ' ').trim();
+  return { name: name.slice(0, 60) || '未知', api, soft: /SwiftShader|llvmpipe|Basic Render|Software/i.test(raw), igpu: /Intel.*(HD|UHD|Iris)|Radeon\(TM\) Graphics|Radeon Graphics|Vega \d+ Graphics/i.test(raw) && !/Arc/i.test(raw) };
+}
+
 export class Engine {
   constructor(canvas) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     if (!gl) throw new Error('這個瀏覽器不支援 WebGL2');
-    this.gl = gl; this.r = new THREE.WebGLRenderer({ canvas, context: gl, antialias: false }); this.r.autoClear = false; this.r.info.autoReset = false; this.r.setClearColor(0, 0); this.r.debug.checkShaderErrors = true;
+    this.gpu = gpuInfo(gl); this.gl = gl; this.r = new THREE.WebGLRenderer({ canvas, context: gl, antialias: false }); this.r.autoClear = false; this.r.info.autoReset = false; this.r.setClearColor(0, 0); this.r.debug.checkShaderErrors = true;
     if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('GPU 不支援浮點渲染目標');
     this.q = { ...PRESETS.medium }; this.dyn = 1; this.frame = 0; this.view = 0; this.rt = true; this.w = this.h = 0; this.prevVP = new THREE.Matrix4(); this.reset = 1; this.jitter = true;
     this.cam = new THREE.PerspectiveCamera(62, 1, NEAR, FAR); this.camV = new THREE.Vector3(); this.lastCam = new THREE.Vector3();

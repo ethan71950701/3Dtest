@@ -61,7 +61,7 @@ export function buildCity(atlas, seed = 2088) {
   // ---- 招牌 ----
   // 面 f: 0:+x 1:-x 2:+z 3:-z
   const FN = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  const flat = (f, px, y, pz, w, h, tile, em = 5) => { // 貼牆招牌：p 為牆面上的點
+  const flat = (f, px, y, pz, w, h, tile, em = 6.2) => { // 貼牆招牌：p 為牆面上的點
     const [nx, nz] = FN[f], t = 0.18;
     const ax = nx !== 0;
     add(px + nx * 0.12, y, pz + nz * 0.12, ax ? 0.12 : w / 2 + 0.18, h / 2 + 0.18, ax ? w / 2 + 0.18 : 0.12, MAT.FRAME, { col: [0.03, 0.03, 0.035] });
@@ -73,7 +73,7 @@ export function buildCity(atlas, seed = 2088) {
     // 法線 = cross(u,v) 必須朝外；u=T*w/2, v=up*h/2 → cross(T,up) = n
     light([px + nx * e, y, pz + nz * e], [T[0] * w / 2, 0, T[2] * w / 2], [0, h / 2, 0], a.map((v) => v * em * 1.15));
   };
-  const blade = (f, px, y, pz, w, h, tile, em = 6) => { // 直式側招：垂直於牆面，兩面發光
+  const blade = (f, px, y, pz, w, h, tile, em = 9) => { // 直式側招：垂直於牆面，兩面發光
     const [nx, nz] = FN[f], d = 0.5 + w / 2, t = 0.16, ax = nx !== 0;
     const cx = px + nx * d, cz = pz + nz * d;
     add(cx, y, cz, ax ? w / 2 : t, h / 2, ax ? t : w / 2, MAT.SIGN, { prm: tile, em, col: [1, 1, 1] });
