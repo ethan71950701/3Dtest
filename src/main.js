@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Engine, PRESETS } from './engine.js';
-import { P, N, halfW, rng, districtOf, DISTRICT_NAME, RAIL_Z } from './city.js';
+import { P, N, HALF, WATER_Z, halfW, rng, districtOf, DISTRICT_NAME, RAIL_Z } from './city.js';
 import { Player, Traffic, Agent, Solids, pose, groundY } from './vehicles.js';
 import { TYPES } from './carmesh.js';
 import { Audio } from './audio.js';
@@ -110,12 +110,12 @@ const clip = (p) => { const h = solids.push(p.x, p.z, 0.5); if (h && p.y < 40) {
 const shake = (C, sp) => { const a = sp * sp * 2.2e-6 + pl.hit * 0.07 + pl.boosting * 0.004; C.position.x += Math.sin(time * 61) * a; C.position.y += Math.sin(time * 73 + 1) * a; };
 
 // ---------- HUD ----------
-function drawMap() { const S = 1200, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); g.translate(S / 2, S / 2); g.fillStyle = 'rgba(255,51,80,.16)'; g.fillRect(-S / 2, -S / 2, S, S); for (const s of E.city.solids) { if (s.hx < 1) continue; g.fillStyle = 'rgba(90,18,34,.92)'; g.strokeStyle = 'rgba(255,51,80,.75)'; g.lineWidth = 2; g.fillRect(s.x - s.hx, s.z - s.hz, s.hx * 2, s.hz * 2); g.strokeRect(s.x - s.hx, s.z - s.hz, s.hx * 2, s.hz * 2); } g.strokeStyle = 'rgba(37,230,240,.7)'; g.lineWidth = 4; g.beginPath(); g.moveTo(-600, RAIL_Z); g.lineTo(600, RAIL_Z); g.stroke(); g.strokeStyle = '#25e6f0'; g.beginPath(); g.arc(60, 60, 13, 0, 7); g.stroke(); return c; }
+function drawMap() { const S = HALF * 2, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); g.translate(S / 2, S / 2); g.fillStyle = 'rgba(255,51,80,.16)'; g.fillRect(-S / 2, WATER_Z, S, S / 2 - WATER_Z); g.fillStyle = 'rgba(37,120,240,.22)'; g.fillRect(-S / 2, -S / 2, S, S / 2 + WATER_Z); for (const s of E.city.solids) { if (s.hx < 1) continue; g.fillStyle = 'rgba(90,18,34,.92)'; g.strokeStyle = 'rgba(255,51,80,.75)'; g.lineWidth = 2; g.fillRect(s.x - s.hx, s.z - s.hz, s.hx * 2, s.hz * 2); g.strokeRect(s.x - s.hx, s.z - s.hz, s.hx * 2, s.hz * 2); } g.strokeStyle = 'rgba(37,230,240,.7)'; g.lineWidth = 4; g.beginPath(); g.moveTo(-HALF, RAIL_Z); g.lineTo(HALF, RAIL_Z); g.stroke(); g.strokeStyle = '#25e6f0'; g.beginPath(); g.arc(60, 60, 13, 0, 7); g.stroke(); return c; }
 let hudT = 0, fps = 0, dist = '';
 function hud(dt) {
   fps = lerp(fps, 1 / Math.max(dt, 1e-3), 0.06); $('num').textContent = Math.round(Math.abs(pl.speed) * 3.6); $('rpm').style.clipPath = `inset(0 ${100 - pl.rpm * 100}% 0 0)`; $('nos').firstChild.style.width = pl.boost * 100 + '%'; $('gear').textContent = pl.speed < -0.5 ? 'R' : pl.gear; hudT += dt; if (hudT < 0.05) return; hudT = 0;
   const d = districtOf(pl.x, pl.z); if (d !== dist) { dist = d; [$('pz').textContent, $('pe').textContent] = DISTRICT_NAME[d]; $('place').classList.remove('show'); void $('place').offsetWidth; $('place').classList.add('show'); } if (open) $('tag').textContent = `${Math.round(fps)} FPS${E.tq?.ms ? `（顯卡 ${E.tq.ms.toFixed(1)} ms）` : ''}\n輸出 ${E.ow}×${E.oh}\n渲染 ${E.w}×${E.h}\n光追 ${E.rw}×${E.rh}`;
-  const g = $('mm').getContext('2d'), z = 1.55; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 360, 360); g.translate(180, 216); g.scale(z, z); g.rotate(pl.yaw + Math.PI); g.translate(-pl.x, -pl.z); g.drawImage(mapCv, -600, -600); g.fillStyle = '#ffd9df'; for (const c of tr.cars) if (Math.hypot(c.x - pl.x, c.z - pl.z) < 170) { g.beginPath(); g.arc(c.x, c.z, 2.4, 0, 7); g.fill(); } g.setTransform(1, 0, 0, 1, 180, 216); g.fillStyle = '#fcee0a'; g.beginPath(); g.moveTo(0, -15); g.lineTo(11, 12); g.lineTo(0, 6); g.lineTo(-11, 12); g.fill();
+  const g = $('mm').getContext('2d'), z = 1.55; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 360, 360); g.translate(180, 216); g.scale(z, z); g.rotate(pl.yaw + Math.PI); g.translate(-pl.x, -pl.z); g.drawImage(mapCv, -HALF, -HALF); g.fillStyle = '#ffd9df'; for (const c of tr.cars) if (Math.hypot(c.x - pl.x, c.z - pl.z) < 170) { g.beginPath(); g.arc(c.x, c.z, 2.4, 0, 7); g.fill(); } g.setTransform(1, 0, 0, 1, 180, 216); g.fillStyle = '#fcee0a'; g.beginPath(); g.moveTo(0, -15); g.lineTo(11, 12); g.lineTo(0, 6); g.lineTo(-11, 12); g.fill();
 }
 
 // ---------- 主迴圈與動態解析度 ----------

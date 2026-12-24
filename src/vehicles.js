@@ -1,5 +1,5 @@
 // 玩家車輛物理、車流 AI、浮空車、單軌列車
-import { P, N, EDGE, halfW, rng, RAIL_Z, RAIL_Y } from './city.js';
+import { P, N, EDGE, HALF, WATER_Z, halfW, rng, RAIL_Z, RAIL_Y } from './city.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -12,7 +12,7 @@ export class Solids { // 2D 碰撞格網（OBB 皆為軸對齊）
   }
   inside(x, z, r) { for (const s of this.near(x, z)) if (Math.abs(x - s.x) < s.hx + r && Math.abs(z - s.z) < s.hz + r) return true; return false; }
 }
-export const groundY = (x, z) => { const k = clamp(Math.round(x / P), -N, N), j = clamp(Math.round(z / P), -N, N); const dx = Math.abs(x - k * P) - halfW(k), dz = Math.abs(z - j * P) - halfW(j); return 0.15 * clamp(Math.min(dx, dz) / 0.35, 0, 1); };
+export const groundY = (x, z) => { if (z < -EDGE) return 0.15 * clamp((-EDGE - halfW(N) - z) / 0.35, 0, 1); const k = clamp(Math.round(x / P), -N, N), j = clamp(Math.round(z / P), -N, N); const dx = Math.abs(x - k * P) - halfW(k), dz = Math.abs(z - j * P) - halfW(j); return 0.15 * clamp(Math.min(dx, dz) / 0.35, 0, 1); };
 
 /** 寫入剛體矩陣（yaw→pitch→roll）到 3 列 */
 export function pose(out, x, y, z, yaw, pitch = 0, roll = 0) {
@@ -39,7 +39,7 @@ export class Player {
     const wx = sy * f + cy * l, wz = cy * f - sy * l; this.vx = wx; this.vz = wz; this.slip = Math.abs(wx * c2 - wz * s2); void l0;
     this.x += this.vx * dt; this.z += this.vz * dt; this.hit = Math.max(0, this.hit - dt * 2.4);
     for (const o of [1.35, 0, -1.35]) { const h = this.S.push(this.x + s2 * o, this.z + c2 * o, 0.98); if (h) { this.x += h.nx * h.d; this.z += h.nz * h.d; const vn = this.vx * h.nx + this.vz * h.nz; if (vn < 0) { this.vx -= h.nx * vn * 1.28; this.vz -= h.nz * vn * 1.28; this.vx *= 0.985; this.vz *= 0.985; if (vn < -2) { this.hit = Math.min(1, -vn / 16); this.onHit?.(this.hit); } const side = h.nx * c2 - h.nz * s2; this.yaw += side * Math.sign(o || 1) * Math.min(0.05, -vn * 0.004); } } }
-    const lim = EDGE + 14; this.x = clamp(this.x, -lim, lim); this.z = clamp(this.z, -lim, lim);
+    const lim = EDGE + 14; this.x = clamp(this.x, -lim, lim); this.z = clamp(this.z, WATER_Z + 2.4, lim); // 北側開放到碼頭岸邊
     this.speed = this.vx * s2 + this.vz * c2; const g = groundY(this.x, this.z); this.vy += ((g - this.y) * 260 - this.vy * 22) * dt; this.y += this.vy * dt;
     const pt = clamp(-acc * 0.0021, -0.045, 0.045), rt = clamp(yr * f * 0.0026, -0.07, 0.07); this.pv += ((pt - this.pitch) * 90 - this.pv * 11) * dt; this.pitch += this.pv * dt; this.rv += ((rt - this.roll) * 80 - this.rv * 10) * dt; this.roll += this.rv * dt;
     this.spin += this.speed / 0.37 * dt; const kmh = Math.abs(this.speed) * 3.6; const gears = [0, 45, 85, 130, 180, 240, 340]; this.gear = 1; while (this.gear < 6 && kmh > gears[this.gear]) this.gear++; const a = gears[this.gear - 1], b = gears[this.gear]; this.rpm = clamp(0.28 + 0.68 * (kmh - a * 0.55) / (b - a * 0.55), 0.12, 1);
@@ -75,12 +75,12 @@ const NE = [0xff2a6d, 0x05d9e8, 0xfcd80a, 0xff6a00, 0xa13df0].map(srgb);
 
 export class Traffic {
   constructor(n, solids, seed = 7) { const R = rng(seed); this.R = R; this.cars = []; for (let i = 0; i < n; i++) { const a = new Agent(R, R.chance(0.24) ? 2 : 1); a.col = a.kind === 2 ? R.pick([...NE, ...PAINTS]) : R.pick(PAINTS); a.vmax *= a.kind === 2 ? 0.85 : 1; this.cars.push(a); }
-    this.parked = []; for (let t = 0; t < 700 && this.parked.length < 70; t++) { const ax = R.int(0, 1), k = R.int(-N, N), j = R.int(-N, N - 1), side = R.chance(0.5) ? 1 : -1, w = halfW(k); if (w < 10) continue; const s = j * P + R.range(26, 94), a = side * (w - 1.35), x = ax ? s : k * P + a, z = ax ? k * P + a : s; if (this.parked.some((c) => Math.hypot(c.x - x, c.z - z) < 7) || (ax && k * P === RAIL_Z && false)) continue; this.parked.push({ x, z, yaw: ax ? (side > 0 ? Math.PI / 2 : -Math.PI / 2) : (side > 0 ? Math.PI : 0), kind: R.chance(0.2) ? 2 : 1, col: R.pick(PAINTS), brake: -0.2, parked: true, ox: 0, oz: 0, oy: 0, vox: 0, voz: 0 }); }
-    this.avs = []; for (let i = 0; i < 16; i++) this.avs.push({ axis: R.int(0, 1), k: R.int(-N, N), dir: R.chance(0.5) ? 1 : -1, h: R.pick([30, 44, 60, 78]) + R.range(-3, 3), off: R.range(-5, 5), s: R.range(-600, 600), v: R.range(16, 30), kind: 3, col: R.pick(PAINTS), ph: R() * 6 }); this.trainS = -200; }
+    this.parked = []; for (let t = 0; t < 1800 && this.parked.length < 150; t++) { const ax = R.int(0, 1), k = R.int(-N, N), j = R.int(-N, N - 1), side = R.chance(0.5) ? 1 : -1, w = halfW(k); if (w < 10) continue; const s = j * P + R.range(26, 94), a = side * (w - 1.35), x = ax ? s : k * P + a, z = ax ? k * P + a : s; if (this.parked.some((c) => Math.hypot(c.x - x, c.z - z) < 7) || (ax && k * P === RAIL_Z && false)) continue; this.parked.push({ x, z, yaw: ax ? (side > 0 ? Math.PI / 2 : -Math.PI / 2) : (side > 0 ? Math.PI : 0), kind: R.chance(0.2) ? 2 : 1, col: R.pick(PAINTS), brake: -0.2, parked: true, ox: 0, oz: 0, oy: 0, vox: 0, voz: 0 }); }
+    this.avs = []; for (let i = 0; i < 26; i++) this.avs.push({ axis: R.int(0, 1), k: R.int(-N, N), dir: R.chance(0.5) ? 1 : -1, h: R.pick([30, 44, 60, 78]) + R.range(-3, 3), off: R.range(-5, 5), s: R.range(-HALF, HALF), v: R.range(16, 30), kind: 3, col: R.pick(PAINTS), ph: R() * 6 }); this.trainS = -200; }
   step(dt, time, pl) {
     for (const c of this.cars) { const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d > 270) c.place(pl.x, pl.z, 130, 260); c.step(dt, time, this.cars, pl); }
-    for (const a of this.avs) { a.s += a.v * dt; if (a.s > 640) { a.s = -640; a.fresh = true; } const r = a.s * a.dir, bob = Math.sin(time * 0.8 + a.ph) * 0.5; a.x = a.axis ? r : a.k * P + a.off; a.z = a.axis ? a.k * P + a.off : r; a.y = a.h + bob; a.yaw = a.axis ? (a.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (a.dir > 0 ? 0 : Math.PI); a.roll = Math.sin(time * 0.6 + a.ph) * 0.05; }
-    this.trainS += 21 * dt; if (this.trainS > 720) { this.trainS = -720; this.trainFresh = true; }
+    for (const a of this.avs) { a.s += a.v * dt; if (a.s > HALF + 40) { a.s = -HALF - 40; a.fresh = true; } const r = a.s * a.dir, bob = Math.sin(time * 0.8 + a.ph) * 0.5; a.x = a.axis ? r : a.k * P + a.off; a.z = a.axis ? a.k * P + a.off : r; a.y = a.h + bob; a.yaw = a.axis ? (a.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (a.dir > 0 ? 0 : Math.PI); a.roll = Math.sin(time * 0.6 + a.ph) * 0.05; }
+    this.trainS += 21 * dt; if (this.trainS > HALF + 120) { this.trainS = -HALF - 120; this.trainFresh = true; }
   }
   collide(pl) { // 玩家與其他車：兩圓近似
     let imp = 0; const ps = Math.sin(pl.yaw), pc = Math.cos(pl.yaw); for (const list of [this.cars, this.parked]) for (const c of list) { const cx = c.x + c.ox, cz = c.z + c.oz; if (Math.abs(cx - pl.x) + Math.abs(cz - pl.z) > 9) continue; const s = Math.sin(c.yaw + c.oy), q = Math.cos(c.yaw + c.oy); for (const a of [-1.3, 0, 1.3]) for (const b of [-1.3, 0, 1.3]) { const dx = pl.x + ps * a - cx - s * b, dz = pl.z + pc * a - cz - q * b, d = Math.hypot(dx, dz), r = 1.95; if (d < r && d > 1e-3) { const nx = dx / d, nz = dz / d, o = r - d; pl.x += nx * o * 0.6; pl.z += nz * o * 0.6; if (c.parked) { c.x -= nx * o * 0.4; c.z -= nz * o * 0.4; } else { c.ox -= nx * o * 0.4; c.oz -= nz * o * 0.4; } const cvx = c.parked ? 0 : s * c.v + c.vox, cvz = c.parked ? 0 : q * c.v + c.voz, vn = (pl.vx - cvx) * nx + (pl.vz - cvz) * nz; if (vn < 0) { pl.vx -= nx * vn * 0.7; pl.vz -= nz * vn * 0.7; if (!c.parked) { c.vox += nx * vn * 0.6; c.voz += nz * vn * 0.6; c.voy = (c.voy || 0) + vn * 0.06 * (b || 0.4) * (nx * q - nz * s); c.v *= 0.6; } imp = Math.max(imp, -vn / 18); } } } }
