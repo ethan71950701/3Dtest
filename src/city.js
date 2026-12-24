@@ -82,8 +82,8 @@ export function buildCity(atlas, seed = 2088) {
     const u = ax ? [0, 0, 0] : [0, 0, 0]; if (ax) u[0] = w / 2; else u[2] = w / 2;
     light([cx, y, cz], u, [0, h / 2, 0], a.map((v) => v * em * 1.1), { two: true, off: t + 0.04 });
   };
-  const strip = (x, y, z, hx, hy, hz, col, em = 10, lit = false) => {
-    add(x, y, z, hx, hy, hz, MAT.NEON, { col, em });
+  const strip = (x, y, z, hx, hy, hz, col, em = 10, lit = false, prm = 0) => { // prm 2 = 販賣機正面
+    add(x, y, z, hx, hy, hz, MAT.NEON, { col, em, prm });
     if (!lit) return;
     const m = Math.max(hx, hy, hz);
     if (m === hy) light([x, y, z], [Math.max(hx, 0.1), 0, 0], [0, hy, 0], col.map((v) => v * em), { two: true, off: Math.max(hx, hz) + 0.06 });
@@ -138,7 +138,7 @@ export function buildCity(atlas, seed = 2088) {
         if (R.chance(0.28 * D.dens)) { // 自動販賣機
           const [px, pz] = F.at(s + 2.6, 0.45); const c = NEON[R.pick(['cyan', 'white', 'pink', 'yellow'])];
           add(px, 1.15, pz, F.nx ? 0.4 : 0.55, 1, F.nx ? 0.55 : 0.4, MAT.DARK, { col: c.map((v) => v * 0.3) });
-          const [qx, qz] = F.at(s + 2.6, 0.87); strip(qx, 1.35, qz, F.nx ? 0.02 : 0.45, 0.62, F.nx ? 0.45 : 0.02, c, 3.2);
+          const [qx, qz] = F.at(s + 2.6, 0.87); strip(qx, 1.35, qz, F.nx ? 0.02 : 0.45, 0.62, F.nx ? 0.45 : 0.02, c, 3.2, false, 2);
           light([qx + F.nx * 0.1, 1.35, qz + F.nz * 0.1], [F.nz * 0.45, 0, -F.nx * 0.45], [0, 0.62, 0], c.map((v) => v * 6));
         }
       }
@@ -512,7 +512,7 @@ export function buildCity(atlas, seed = 2088) {
         const [x, z] = put(e * (w + 1.15), s + 3.3); add(x, 1.35, z, ax ? 0.1 : 0.62, 1.2, ax ? 0.62 : 0.1, MAT.FRAME, { col: [0.04, 0.04, 0.04] }); for (const f of ax ? [0, 1] : [2, 3]) flat(f, x + FN[f][0] * 0.02, 1.45, z + FN[f][1] * 0.02, 0.86, 1.72, Pp(), quiet ? 1.4 : 3); Sd(e * (w + 1.75), s, 0.08, 2.4); Sd(e * (w + 1.15), s + 3.3, 0.62, 0.3);
       }
       if (R2.chance(quiet ? 0.2 : 0.55)) { // 成排自動販賣機
-        const n = R2.int(2, 4), s = s0 + L * R2.range(0.08, 0.3); for (let i = 0; i < n; i++) { const c = NEON[R2.pick(['cyan', 'white', 'pink', 'yellow', 'green'])], sq = s + i * 1.15; B(e * (w + 3.6), 1.12, sq, 0.38, 0.97, 0.52, MAT.DARK, { col: c.map((v) => v * 0.25 + 0.02) }); B(e * (w + 3.19), 1.35, sq, 0.03, 0.55, 0.42, MAT.NEON, { col: c, em: 2.6 }); B(e * (w + 3.19), 0.5, sq, 0.02, 0.1, 0.34, MAT.DARK); } const [x, z] = put(e * (w + 3.08), s + (n - 1) * 0.575), c = NEON.white; light([x, 1.35, z], ax ? [e * n * 0.5, 0, 0] : [0, 0, -e * n * 0.5], [0, -0.5 * (ax ? 1 : 1), 0], c.map((v) => v * 2.4), { two: true, off: 0.04 }); Sd(e * (w + 3.6), s + (n - 1) * 0.575, 0.4, n * 0.58);
+        const n = R2.int(2, 4), s = s0 + L * R2.range(0.08, 0.3); for (let i = 0; i < n; i++) { const c = NEON[R2.pick(['cyan', 'white', 'pink', 'yellow', 'green'])], sq = s + i * 1.15; B(e * (w + 3.6), 1.12, sq, 0.38, 0.97, 0.52, MAT.DARK, { col: c.map((v) => v * 0.25 + 0.02) }); B(e * (w + 3.19), 1.35, sq, 0.03, 0.55, 0.42, MAT.NEON, { col: c, em: 2.6, prm: 2 }); B(e * (w + 3.19), 0.5, sq, 0.02, 0.1, 0.34, MAT.DARK); } const [x, z] = put(e * (w + 3.08), s + (n - 1) * 0.575), c = NEON.white; light([x, 1.35, z], ax ? [e * n * 0.5, 0, 0] : [0, 0, -e * n * 0.5], [0, -0.5 * (ax ? 1 : 1), 0], c.map((v) => v * 2.4), { two: true, off: 0.04 }); Sd(e * (w + 3.6), s + (n - 1) * 0.575, 0.4, n * 0.58);
       }
       if (!quiet && dn !== 'corp' && R2.chance(0.5)) { // 路邊小吃攤
         const s = s0 + L * R2.range(0.72, 0.9), c = R2.pick([hex('#7a1020'), hex('#0b4a55'), hex('#5a3a08'), hex('#30205a')]); B(e * (w + 3.4), 0.65, s, 0.55, 0.5, 1.4, MAT.METAL, { col: [0.16, 0.1, 0.07] }); B(e * (w + 3.2), 2.5, s, 0.95, 0.06, 1.8, MAT.CLOTH, { col: c }); for (const q of [-1, 1]) B(e * (w + 2.5), 1.3, s + q * 1.6, 0.04, 1.2, 0.04, MAT.DARK); for (let q = 0; q < 3; q++) B(e * (w + 2.45), 2.2, s - 1.1 + q * 1.1, 0.13, 0.18, 0.13, MAT.LAMP, { cyl: true, col: NEON.orange, em: 8 }); for (let q = 0; q < 3; q++) B(e * (w + 2.45), 0.4, s - 0.9 + q * 0.9, 0.17, 0.26, 0.17, MAT.CLOTH, { cyl: true, col: [0.2, 0.03, 0.03] }); const [x, z] = put(e * (w + 3.1), s); light([x, 2.3, z], [0.9, 0, 0], [0, 0, 0.9], NEON.warm.map((v) => v * 9)); steam.push([x, 1.3, z, 1]); Sd(e * (w + 3.4), s, 0.6, 1.4);
