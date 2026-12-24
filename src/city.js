@@ -185,7 +185,7 @@ export function buildCity(atlas, seed = 2088) {
       for (let i = 0; i < nb; i++) { // 外凸模組
         const f = R.int(0, 3), F = face(b, f), w = F.L * R.range(0.18, 0.36), hh = R.range(4.8, 14.4), d = R.range(1.5, 4); const [px, pz] = F.at(R.range(-0.28, 0.28) * F.L, d);
         const q = add(px, R.range(20, h - 18), pz, F.nx ? d : w, hh, F.nx ? w : d, R.pick([MAT.MEGA, MAT.METAL, MAT.RES]), { col: R.pick([col, [0.25, 0.09, 0.03], [0.03, 0.13, 0.14], [0.2, 0.15, 0.02]]) });
-        strip(q.x, q.y - q.hy - 0.1, q.z, q.hx, 0.09, q.hz, NEON[R.pick(D.neon)], 5, true);
+        strip(q.x, q.y - q.hy - 0.1, q.z, q.hx + 0.05, 0.09, q.hz + 0.05, NEON[R.pick(D.neon)], 5, true);
       }
       for (let f = 0; f < 4; f++) {
         const F = face(b, f), w = Math.min(F.L * 0.46, 19); const [px, pz] = F.at(R.range(-0.18, 0.18) * F.L, 0);

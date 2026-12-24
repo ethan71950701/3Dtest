@@ -47,11 +47,13 @@ vec3 shop(vec2 f, vec2 cs, vec3 d, float h, vec3 tn){
   else { vec2 w=t==tm.z?q.xy:vec2(q.z+7.,q.y); vec2 g=w*vec2(4.6,2.1); vec2 id=floor(g), e=g-id; float r=h21(id+h*57.); float it=step(.16,r)*step(.1,e.x)*step(e.x,.9)*step(.1,e.y)*step(e.y,.45+.45*r)*step(w.y,2.6)*step(.25,w.y); vec3 pc=mix(tint(fract(r*13.7)),vec3(.8),.25)*(.18+.4*fract(r*7.3)); c=mix(tn*.07,pc,it); c+=tn*.5*step(e.y,.07)*step(w.y,2.7); if(w.y>2.75) c=tn*(h>.5?.32:.12)*(.5+.5*step(.4,h21(vec2(floor(w.x*3.),h*9.)))); }
   float cn=step(abs(q.z-1.5),.35)*step(q.y,1.05); return c*(.45+.6*q.y/cs.y)*(1.-.35*q.z/dep)*(1.-.7*cn); }
 
+// 故障燈：只有極少數，平常恆亮，每隔幾秒才短暫抖動一下
+float fault(float seed,float lim){ if(seed<lim) return 1.; float k=floor(uTime/7.+seed*50.), t=fract(uTime/7.+seed*50.)*7.; if(t>.45||h11(k+seed*31.)<.5) return 1.; return .45+.55*step(.45,h11(floor(uTime*9.)+seed*99.)); }
 // 立面主函式。pl/nl/vl 皆為圖元局部座標；fw = 像素在世界中的大小（公尺），用來做解析抗鋸齒
 Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col, float em, vec3 wp, vec3 vl, float fw, bool det, bool cyl){
   Surf s; s.alb=col; s.rough=.6; s.metal=0.; s.emi=vec3(0.); s.n=nl;
   bool top=abs(nl.y)>.5;
-  if(mat==7){ s.alb=vec3(.02); float fl=seed>.95?step(.25,h11(floor(uTime*13.)+seed*99.)):1.; s.emi=col*em*fl; return s; }
+  if(mat==7){ s.alb=vec3(.02); s.emi=col*em*fault(seed,.985); return s; }
   if(mat==10){ s.alb=vec3(.02); s.emi=col*em*(prm>.5?smoothstep(.2,1.,sin(uTime*2.4+seed*6.28)*.5+.5):1.); return s; }
   vec3 T=vec3(nl.z,0.,-nl.x); float L=cyl?2.*PI*h.x:2.*(abs(nl.x)>.5?h.z:h.x); float H=2.*h.y;
   float u=cyl?(atan(pl.x,pl.z)+PI)*h.x:dot(pl,T)+L*.5; float v=pl.y+h.y;
@@ -62,7 +64,7 @@ Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col
     if(id>=100){ float q=uTime/9.+seed*8.; id=(id-100+int(floor(q)))%8; tr=smoothstep(.965,1.,fract(q)); float gl=h11(floor(f.y*24.)+floor(uTime*20.)); f.x=fract(f.x+tr*(gl-.5)*.6); }
     float lod=log2(max(fw/L*float(id<12?(id<8?512:1024):(id<28?128:512)),1.));
     vec3 c=tileTex(id,f,lod); if(id<12){ float px=smoothstep(.12,.02,fw); vec2 g=abs(fract(vec2(u,v)*9.)-.5); c*=mix(1.,1.35*smoothstep(.5,.3,max(g.x,g.y)),px); c*=.93+.07*sin(v*3.-uTime*5.); }
-    float fl=seed>.93?mix(.25,1.,step(.3,h11(floor(uTime*11.)+seed*71.))):1.;
+    float fl=fault(seed,.98);
     s.alb=vec3(.015); s.rough=.18; s.emi=c*em*fl*(1.-tr*.5); return s; }
   if(mat==12){ s.alb=vec3(.015); s.rough=.3; bool alongZ=abs(nl.z)>.5; float ph=mod(uTime+(alongZ?0.:10.),20.); int on=ph<8.?0:(ph<10.?1:2); vec2 q=vec2(u-L*.5,fract(v/H*3.)*H/3.-H/6.); int c=int(v/H*3.);
     float k=1.-aa(.155,length(q),fw); vec3 cc=c==0?vec3(.05,1.,.45):(c==1?vec3(1.,.55,.05):vec3(1.,.04,.08)); s.emi=cc*k*(c==on?em:.15); return s; }
@@ -99,7 +101,7 @@ Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col
     float row=floor(v/2.6), rh=h11(row*3.7+seed*77.), pw=2.2+rh*3.6; float cx=floor(u/pw+rh), fx=(u/pw+rh-cx)*pw, fy=v-row*2.6; float hh=h21(vec2(cx,row)+faceSd);
     float e=max(1.-band(fx,.05,pw-.05,fw),1.-band(fy,.05,2.55,fw)); s.alb=col*(.45+.9*hh)*(.55+.9*gr); s.rough=.34+.3*gr; s.metal=.55;
     if(hh>.66){ float r=band(fract(fy*3.2),.15,.6,fw*3.2)*band(fx,.35,pw-.35,fw)*band(fy,.35,2.25,fw); s.alb*=1.-.75*r; nt.y+=(r-.5)*.5*step(fw,.2); }
-    if(hh<.07){ float r=band(fx,.5,pw-.5,fw)*band(fy,1.1,1.28,fw); s.emi=vec3(1.,.42,.06)*r*7.; } else if(hh<.12){ vec2 q=vec2(fx-.4,fy-2.2); s.emi=vec3(1.,.04,.08)*(1.-aa(.09,length(q),fw))*12.*step(.5,fract(uTime*.7+hh*31.)); }
+    if(hh<.07){ float r=band(fx,.5,pw-.5,fw)*band(fy,1.1,1.28,fw); s.emi=vec3(1.,.42,.06)*r*7.; } else if(hh<.12){ vec2 q=vec2(fx-.4,fy-2.2); s.emi=vec3(1.,.04,.08)*(1.-aa(.09,length(q),fw))*12.*(.25+.75*smoothstep(.2,.8,.5+.5*sin(uTime*1.6+hh*400.))); }
     s.alb*=1.-.8*e; nt+=vec2(band(fx,0.,.1,fw)-band(fx,pw-.1,pw,fw),band(fy,0.,.1,fw)-band(fy,2.5,2.6,fw))*.5; float rust=smoothstep(.55,.75,gr); s.alb=mix(s.alb,vec3(.14,.05,.02),rust*.6); s.metal*=1.-rust*.8;
   }
   else if(mat==4){ // 新軍事主義：黑色拋光板 + 細光縫
