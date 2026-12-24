@@ -4,6 +4,7 @@ import { buildBVH } from './bvh.js';
 import { garageBuilders, GARAGE_TYPES } from './carmodels.js';
 import { fleetBuilders, FLEET_TYPES } from './fleet.js';
 import { heroBuilder } from './hero.js';
+import { rigBuilder } from './rig.js';
 import { buildWheel } from './shell.js';
 export const M = { PAINT: 20, GLASS: 21, BLACK: 22, RUBBER: 23, HEAD: 24, TAIL: 25, RIM: 26, GLOW: 27, CABIN: 28, JET: 29, BARR: 30, BARB: 31, WHITE: 32, PLATE: 33, AMBER: 34, SCREEN: 35, /* 36–47 是座艙與手持武器 */ CARBON: 48, MESH: 49, DISC: 50, CALIPER: 51, TREAD: 52, SPOKE: 53, CALIPER2: 54 };
 
@@ -90,6 +91,7 @@ const builders = {
   },
 };
 Object.assign(builders, garageBuilders({ key, inner, M }), fleetBuilders({ key, inner, M }), {
+  rig: rigBuilder({ M }), // 15：步行任務的機具
   // 12：車頂砲塔，原點在車頂；雙管、散熱套、彈箱與瞄具
   turret(S, hi) {
     if (!hi) { S.cylY(0, 0.03, 0, 0.2, 0.06, 8, M.BLACK, M.RIM); S.box(0, 0.22, -0.04, 0.13, 0.11, 0.24, M.BLACK); S.box(0.07, 0.24, 0.52, 0.03, 0.03, 0.38, M.RIM, { mirror: true }); return; }
@@ -105,6 +107,7 @@ export const TYPES = [
   ...GARAGE_TYPES, // 7–11：車庫車款
   { name: 'turret' }, // 12：車頂砲塔，跟車一樣用實例畫，倒影裡也看得到
   ...FLEET_TYPES, // 13 無人計程車、14 公車
+  { name: 'rig' }, // 15：無人機、終端、貨箱…（rig.js）
 ];
 
 function smoothNormals(p, crease = 0.82) {
