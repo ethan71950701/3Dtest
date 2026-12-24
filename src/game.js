@@ -5,6 +5,7 @@ import { Agent, ride, rails } from './vehicles.js';
 import { WAYS, BY, probe, at, slice, detour, around } from './ways.js';
 import { TYPES } from './carmesh.js';
 import { Story } from './story.js';
+import { Stunts } from './stunts.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot;
 const SLOT = [[0, -9.5], [-4.3, -5], [4.3, -5], [0, -18], [-4, -15], [4, -15]]; // 隊形：左右、前後（公尺）
@@ -106,12 +107,12 @@ export class Game {
   constructor({ pl, tr, solids, P, N, store }) {
     Object.assign(this, { pl, tr, solids, P, N, store }); this.R = rng(4242); this.grid = new Grid(P, N); this.L = P * N; this.onEvent = () => {};
     this.data = { money: 500, rep: 0, best: {}, up: { engine: 0, grip: 0, nitro: 0, armor: 0 } };
-    try { const s = JSON.parse(store?.get(SAVE) || 'null'), D = this.data, n = (v, d) => (Number.isFinite(v) && v >= 0 ? v : d); if (s && typeof s === 'object') { D.money = n(s.money, 500); D.rep = n(s.rep, 0); for (const k in s.best || {}) if (Number.isFinite(s.best[k])) D.best[k] = s.best[k]; for (const k in D.up) D.up[k] = clamp(Math.round(n(s.up?.[k], 0)), 0, 5); D.story = s.story; } } catch { /* 存檔毀損就重新開始 */ }
+    try { const s = JSON.parse(store?.get(SAVE) || 'null'), D = this.data, n = (v, d) => (Number.isFinite(v) && v >= 0 ? v : d); if (s && typeof s === 'object') { D.money = n(s.money, 500); D.rep = n(s.rep, 0); for (const k in s.best || {}) if (Number.isFinite(s.best[k])) D.best[k] = s.best[k]; for (const k in D.up) D.up[k] = clamp(Math.round(n(s.up?.[k], 0)), 0, 5); D.story = s.story; D.stunts = s.stunts; } } catch { /* 存檔毀損就重新開始 */ }
     this.shop = [['engine', '引擎調校', '加速與極速提升', 800], ['grip', '軟質胎', '過彎抓地力提升', 700], ['nitro', '氮氣瓶組', '氮氣更耐用、恢復更快', 600], ['armor', '複合裝甲', '碰撞損傷降低', 650]].map(([id, name, desc, base]) => ({ id, name, desc, base, price: 0, level: 0, max: 5 })); this.applyUpgrades();
     this.used = []; this.missions = DEF.map((d) => this.place(d));
     this.state = { money: 0, rep: 0, level: 1, mode: null, title: '', objective: '', timeLeft: null, elapsed: null, score: null, combo: 1, progress: null, heat: 0, near: null, target: null, distance: null, health: 1, place: null, racers: null, countdown: 0, type: null, repNext: 0, wanted: null };
     this.markers = []; this.nav = null; this.route = []; this.cops = []; this.rivals = []; this.way = null; this.cur = null; this.heatP = 0; this.lost = 0; this.bust = 0; this.health = 1; this.heal = 0; this.dead = 0; this.rb = 6; this.known = { x: 0, z: 0 }; this.knownK = 0; this.met = 0; this.rt = 0; this.mt = 0; this.time = 0; this.dr = { cur: 0, t: 0, idle: 0, combo: 1 }; this.nm = new Map(); this.chain = 0; this.chainT = 0; this.traffic = [];
-    for (let i = 0; i < 3; i++) this.cops.push(new Cop(rng(900 + i * 17), POLICE())); tr.extra = []; pl.onBump = (imp, car) => this.bump(imp, car); this.story = new Story(this); this.publish();
+    for (let i = 0; i < 3; i++) this.cops.push(new Cop(rng(900 + i * 17), POLICE())); tr.extra = []; pl.onBump = (imp, car) => this.bump(imp, car); this.story = new Story(this); this.stunts = new Stunts(this); this.publish();
   }
 
   // ---------- 位置 ----------
@@ -241,7 +242,7 @@ export class Game {
     if (this.pl.foot) return this.pl.foot.hurt(imp);
     if (!(imp > 0.05) || this.dead > 0 || (this.time - (this.lastBump ?? -9) < 0.15 && imp < 0.35)) return; this.lastBump = this.time;
     this.health = clamp(this.health - Math.max(0, imp - 0.1) * (this.rivals.includes(car) ? 0.03 : this.cops.includes(car) ? 0.045 : 0.075) * this.pl.mul.armor, 0, 1); this.heal = 0; if (this.cur) this.cur.dmg += imp;
-    if (imp > 0.15 && this.dr.cur > 0) { this.dr.cur *= imp > 0.5 ? 0.25 : 0.5; const d = this.dr, s = Math.round(d.cur); this.dr = { cur: 0, t: 0, idle: 0, combo: 1 }; if (this.cur?.m.type === 'drift') this.cur.score += s; this.emit('drift', { score: s, lost: true, combo: 1, text: '撞擊，連段中斷' }); }
+    if (imp > 0.15 && this.dr.cur > 0) { this.dr.cur *= imp > 0.5 ? 0.25 : 0.5; const d = this.dr, s = Math.round(d.cur); this.stunts.drift(s - s / (imp > 0.5 ? 0.25 : 0.5)); this.dr = { cur: 0, t: 0, idle: 0, combo: 1 }; if (this.cur?.m.type === 'drift') this.cur.score += s; this.emit('drift', { score: s, lost: true, combo: 1, text: '撞擊，連段中斷' }); }
     if (!car) return; const t = this.nm.get(car); if (t) t.hit = true;
     if (this.cops.includes(car)) { if (!car.chasing && !car.block && this.heatP < 1) this.setHeat(1.2); else this.crime(imp * 0.04); } else if (!this.rivals.includes(car) && imp > 0.12) this.crime(imp * (this.cops.some((c) => this.sight(c, 110)) ? 0.9 : 0.3));
   }
@@ -252,7 +253,7 @@ export class Game {
     const n = dt > 0.022 ? 2 : 1; for (let i = 0; i < n; i++) { this.police(dt / n, time); this.race(dt / n); } this.tr.extra = [...this.cops, ...this.rivals];
     this.heal += dt; if (this.heal > 6 && this.heatP < 1) this.health = Math.min(1, this.health + dt * 0.035); if (this.dead > 0) { p.hold = true; this.heal = 0; if ((this.dead -= dt) <= 0) { const fee = Math.min(300, Math.round(this.data.money * 0.08)); this.dead = 0; p.hold = false; this.health = 1; this.emit('repaired', { text: `拖吊完成，維修費 $${fee}` }); this.pay(-fee, '緊急維修'); } }
     else if (this.health <= 0) { this.fail('車輛損毀'); this.dead = 3; p.hold = true; p.vx *= 0.3; p.vz *= 0.3; this.emit('wrecked', { text: '車輛爆炸' }); } // 先爆炸，三秒後修好
-    this.story.update(dt); this.drifting(dt, sp); this.misses(dt, sp); if (this.cur && this.cur === c) this.mission(dt);
+    this.story.update(dt); this.drifting(dt, sp); this.stunts.update(dt); this.misses(dt, sp); if (this.cur && this.cur === c) this.mission(dt);
     if (this.book && !this.cur) { const m = this.missions.find((q) => q.id === this.book); if (!m) this.clearWaypoint(); else if (!p.foot && this.heatP < 1 && !this.dead && this.dist(m) < 15) this.begin(m.id); }
     else if (this.way && !this.cur && this.dist(this.way) < 14) { this.way = null; this.emit('toast', { text: '已抵達標記地點' }); }
     this.publish(dt);
@@ -277,7 +278,7 @@ export class Game {
     for (const r of this.rivals) { if (r.done) { r.follow(dt, 0, this.solids, this.traffic); continue; } const q = c.pts[r.cp], d = hyp(q.x - r.x, q.z - r.z); r.prog = r.cp * 1e5 - d; const gap = r.cp === c.i ? r.prog - mine : (r.cp - c.i) * 250; // 橡皮筋：領先太多放慢、落後就加速
       r.follow(dt, r.skill * clamp(1 - gap / 1400, 0.8, 1.22), this.solids, this.traffic, 14.5); if (d < 16 && ++r.cp >= n) r.done = c.t || 0.01; } this.pos = 1 + this.rivals.filter((r) => r.done || r.prog > mine).length;
   }
-  drifting(dt, sp) { const p = this.pl, d = this.dr; if (p.slip > 3.2 && sp > 9 && p.speed > 3) { d.t += dt; d.idle = 0; d.combo = Math.max(d.combo, Math.min(8, 1 + Math.floor(d.t / 1.1))); d.cur += Math.min(p.slip, 16) * sp * 1.1 * dt * d.combo; } else if (d.cur > 0 && (d.idle += dt) > 1.3) this.bank(); }
+  drifting(dt, sp) { const p = this.pl, d = this.dr; if (p.slip > 3.2 && sp > 9 && p.speed > 3) { d.t += dt; d.idle = 0; d.combo = Math.max(d.combo, Math.min(8, 1 + Math.floor(d.t / 1.1))); const k = Math.min(p.slip, 16) * sp * 1.1 * dt * d.combo; d.cur += k; this.stunts.drift(k); } else if (d.cur > 0 && (d.idle += dt) > 1.3) this.bank(); }
   bank() { const d = this.dr, s = Math.round(d.cur), k = d.combo; this.dr = { cur: 0, t: 0, idle: 0, combo: 1 }; if (s < 120) return; const m = this.cur?.m.type === 'drift'; if (m) this.cur.score += s; this.emit('drift', { score: s, combo: k, text: `甩尾 ${s.toLocaleString()}${k > 1 ? ` ×${k}` : ''}` }); if (s >= 400) { if (!m) this.pay(Math.min(250, s / 25), '甩尾'); this.addRep(Math.min(12, s / 400)); } }
   misses(dt, sp) { // 高速貼近車流而沒撞上
     const p = this.pl; if (this.chainT > 0 && (this.chainT -= dt) <= 0) this.chain = 0;
@@ -312,6 +313,6 @@ export class Game {
     this.mt -= dt; if (this.mt > 0) return; this.mt = 0.1; const k = this.markers = [];
     if (c?.open) { c.open.forEach((o, i) => k.push({ x: o.pts[0].x, z: o.pts[0].z, r: 9, col: i === c.aim ? COL.story : COL.delivery, kind: 'goal', name: o.name })); return; }
     if (m) { const z = c.pts[c.i + 1]; if (t) k.push({ x: t.x, z: t.z, y: t.y, r: race ? 11 : 7, col: z || m.story ? COL.check : COL[m.type], kind: z ? 'check' : 'goal' }); if (z && race) k.push({ x: z.x, z: z.z, y: z.y, r: 8, col: COL.check.map((v) => v * 0.3), kind: c.pts[c.i + 2] ? 'check' : 'goal' }); return; }
-    if (t) k.push({ x: t.x, z: t.z, r: 6, col: COL.way, kind: 'way' }); if (!h) for (const [, q] of this.missions.map((o) => [hyp(o.x - p.x, o.z - p.z), o]).filter((o) => o[0] < 420).sort((a, q) => a[0] - q[0]).slice(0, 12)) k.push({ x: q.x, z: q.z, r: q.story ? 6 : 4, col: COL[q.story ? 'story' : q.type], kind: 'start', id: q.id });
+    if (t) k.push({ x: t.x, z: t.z, r: 6, col: COL.way, kind: 'way' }); if (!h) for (const [, q] of this.missions.map((o) => [hyp(o.x - p.x, o.z - p.z), o]).filter((o) => o[0] < 420).sort((a, q) => a[0] - q[0]).slice(0, 12)) k.push({ x: q.x, z: q.z, r: q.story ? 6 : 4, col: COL[q.story ? 'story' : q.type], kind: 'start', id: q.id }); this.stunts.marks(k, 16 - k.length); // 16：fx.js 的標記上限
   }
 }
