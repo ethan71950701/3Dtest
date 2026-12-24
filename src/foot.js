@@ -7,7 +7,7 @@ import { HS } from './damage.js';
 import { Driver } from './game.js';
 import { CARS } from './garage.js';
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const NAME = { 1: 'KESTREL 轎車', 2: 'MULE 廂型車', 5: '警車', 6: 'OX 貨車', ...Object.fromEntries(CARS.map((c) => [c.kind, `${c.name} ${c.cls}`])) };
+const NAME = { 1: 'KESTREL 轎車', 2: 'MULE 廂型車', 5: '警車', 6: 'OX 貨車', 13: '無人計程車', 14: '市區公車', ...Object.fromEntries(CARS.map((c) => [c.kind, `${c.name} ${c.cls}`])) };
 // 廂型車與轎車不在車庫裡，給它們自己的性能
 const MUL = { 1: { engine: 0.86, top: 0.86, grip: 0.95, nitro: 0.9, armor: 1.1 }, 2: { engine: 0.78, top: 0.76, grip: 0.86, nitro: 0.9, armor: 0.8 }, ...Object.fromEntries(CARS.map((c) => [c.kind, c.mul])) };
 const REACH = 40, EYE = 1.66, UNLOCK = 1.4; // 駭入距離、眼高、解鎖秒數

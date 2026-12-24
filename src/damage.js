@@ -2,9 +2,10 @@
 // 只改實例資料與產生殘骸剛體；變形本身在著色器（shaders/scene.js 的 dent / wear）。
 import { groundY } from './vehicles.js';
 import { GARAGE_TYPES } from './carmodels.js';
+import { FLEET_TYPES } from './fleet.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a);
 // 半寬、半長（與著色器 CHS 相同）
-export const HS = [[0.97, 2.35], [0.92, 2.22], [1.05, 2.9], [1.5, 3.4], [1.45, 9.6], [0.92, 2.22], [1.2, 3.57], ...GARAGE_TYPES.map((t) => t.hs)];
+export const HS = [[0.97, 2.35], [0.92, 2.22], [1.05, 2.9], [1.5, 3.4], [1.45, 9.6], [0.92, 2.22], [1.2, 3.57], ...GARAGE_TYPES.map((t) => t.hs), [1, 1] /* 砲塔 */, ...FLEET_TYPES.map((t) => t.hs)];
 const ZC = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]]; // 方位 0 = 正前，順著 +x（左側）繞一圈
 export const PART = { FB: 1, RB: 2, HOOD: 3, WING: 4, DL: 5, DR: 6, ML: 7, MR: 8, SL: 9, SR: 10, BAR: 11, WHEEL: 0 };
 const NAME = { 1: '前保險桿', 2: '後保險桿', 3: '引擎蓋', 4: '尾翼', 5: '左車門', 6: '右車門' };
@@ -14,7 +15,7 @@ const RULES = [
   [1, (z) => m3(z, 0, 1, 7), 0.42, 0.22, 12], [3, (z) => m3(z, 0, 1, 7), 0.7, 0.46, 13], [2, (z) => m3(z, 4, 3, 5), 0.42, 0.22, 14], [4, (z) => m3(z, 4, 3, 5), 0.62],
   [5, (z) => z[2], 0.62], [6, (z) => z[6], 0.62], [7, (z) => Math.max(z[2], z[1]), 0.17], [8, (z) => Math.max(z[6], z[7]), 0.17],
   [9, (z) => Math.max(z[2], z[1], z[3]), 0.34], [10, (z) => Math.max(z[6], z[5], z[7]), 0.34], [11, (z) => z.reduce((s, v) => s + v, 0), 2.4]];
-const HP = { 0: 1, 1: 1, 2: 1.3, 5: 1.3, 6: 2.6 };
+const HP = { 0: 1, 1: 1, 2: 1.3, 5: 1.3, 6: 2.6, 14: 3.2 };
 
 export class Damage {
   constructor(type, parts) { this.t = type; this.parts = parts; this.z = new Float32Array(8); this.off = 0; this.loose = 0; this.glass = 0; this.burn = 0; this.wheels = 0; this.sum = 0; }

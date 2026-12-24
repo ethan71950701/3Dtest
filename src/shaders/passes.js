@@ -308,11 +308,12 @@ void main(){ ivec2 mxp=ivec2(uGSize)-1; vec2 ic=vUv*uGSize-uJit; ivec2 q=clamp(i
 
 // ---------- 拍照：樣本平均 ----------
 // uDof：x 鏡頭半徑換算的像素、y 對焦距離、z 樣本數。失焦處把每個鏡頭取樣點攤開成一小片，光斑才不會變成一堆小點
-export const ACC_FRAG = /* glsl */ `precision highp float; precision highp int; precision highp sampler2D; out vec4 o; uniform sampler2D tC,tH,gDepth; uniform vec3 uDof; uniform float uMix,uNear,uFar; uniform vec2 uOut; uniform int uFrame;
+export const ACC_FRAG = /* glsl */ `precision highp float; precision highp int; precision highp sampler2D; out vec4 o; uniform sampler2D tC,tH,gDepth; uniform vec3 uDof,uSs; uniform float uMix,uNear,uFar; uniform vec2 uGSize; uniform int uFrame;
 uint sd; float rnd(){ sd=sd*747796405u+2891336453u; uint w=((sd>>((sd>>28u)+4u))^sd)*277803737u; w=(w>>22u)^w; return float(w>>8u)/16777216.; }
 float coc(ivec2 q){ float z=2.*uNear*uFar/(uFar+uNear-(texelFetch(gDepth,q,0).r*2.-1.)*(uFar-uNear)); return uDof.x*abs(1./z-1./uDof.y); }
-void main(){ ivec2 q=ivec2(gl_FragCoord.xy),e=q; float r=coc(q); if(r>1.){ sd=uint(q.x)*1973u+uint(q.y)*9277u+uint(uFrame&4095)*26699u; rnd(); float a=6.2831853*rnd(); vec2 d=vec2(cos(a),sin(a))*sqrt(rnd())*r*1.7/sqrt(uDof.z); e=clamp(q+ivec2(floor(d+.5)),ivec2(0),ivec2(uOut)-1); if(coc(e)<r*.6) e=q; }
-  vec3 c=texelFetch(tC,e,0).rgb; c*=min(1.,60./max(max(c.r,max(c.g,c.b)),1e-3)); o=vec4(mix(texelFetch(tH,q,0).rgb,c,uMix),1.); }`;
+void main(){ ivec2 O=ivec2(gl_FragCoord.xy),q=O; if(uSs.x>1.5){ if(any(notEqual(O&1,ivec2(uSs.yz)))){ o=texelFetch(tH,O,0); return; } q=O>>1; } ivec2 e=q; float r=coc(q); // 分格填 4K：每個樣本只更新四分之一的像素
+  if(r>1.){ sd=uint(q.x)*1973u+uint(q.y)*9277u+uint(uFrame&4095)*26699u; rnd(); float a=6.2831853*rnd(); vec2 d=vec2(cos(a),sin(a))*sqrt(rnd())*r*1.7/sqrt(uDof.z); e=clamp(q+ivec2(floor(d+.5)),ivec2(0),ivec2(uGSize)-1); if(coc(e)<r*.6) e=q; }
+  vec3 c=texelFetch(tC,e,0).rgb; c*=min(1.,60./max(max(c.r,max(c.g,c.b)),1e-3)); o=vec4(mix(texelFetch(tH,O,0).rgb,c,uMix),1.); }`;
 export const PICK_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; out vec4 o; uniform sampler2D gDepth; uniform vec2 uGSize,uPx; void main(){ float z=1.; for(int i=0;i<25;i++) z=min(z,texelFetch(gDepth,clamp(ivec2(uPx*uGSize)+ivec2(i%5-2,i/5-2),ivec2(0),ivec2(uGSize)-1),0).r); float s=floor(z*16777215.); o=vec4(mod(s,256.),mod(floor(s/256.),256.),floor(s/65536.),255.)/255.; }`;
 
 // ---------- 動態模糊 ----------

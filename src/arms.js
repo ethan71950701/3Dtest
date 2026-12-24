@@ -5,7 +5,7 @@ import { HS } from './damage.js';
 import { FOOT, CAR, icon } from './guns.js';
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a, b) => a + Math.random() * (b - a), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const SMOKE = 0, SPARK = 2, FIRE = 3, DARK = 4, MINE = 6, COPS = 7, CASE = 9, BEAM = 10; // 粒子種類（fx.js）
-const RANGE = 75, RELOAD = 5, GUNS = [0, 0, 1, 2, 3, 3], TALL = { 2: 2.3, 6: 3 }; // 鎖定距離、飛彈裝填、各星級同時開火的警車數、較高的車
+const RANGE = 75, RELOAD = 5, GUNS = [0, 0, 1, 2, 3, 3], TALL = { 2: 2.3, 6: 3, 13: 1.6, 14: 3.1 }; // 鎖定距離、飛彈裝填、各星級同時開火的警車數、較高的車
 export const TURRET = 12;
 /** 彈簧：受力後彈回原位 */
 class Spring { constructor(k, d) { this.k = k; this.d = d; this.x = this.v = 0; } step(dt) { const n = Math.ceil(dt / 0.008), h = dt / n; for (let i = 0; i < n; i++) { this.v += (-this.k * this.x - this.d * this.v) * h; this.x += this.v * h; } } }

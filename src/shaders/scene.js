@@ -15,7 +15,7 @@ export const DEFS = `
 export const DENT = /* glsl */ `// ---------- 車損 ----------
 // 實例的第 8 格：x 煞車、y 旗標（0 玩家、1–11 已脫落零件、12–14 鬆脫的前保桿／引擎蓋／後保桿、15–18 燒焦、19–20 玻璃）、zw 八個方位的凹陷量（各 5 位元）
 const float P32[4]=float[4](1.,32.,1024.,32768.); const vec2 ZC[8]=vec2[8](vec2(0,1),vec2(1,1),vec2(1,0),vec2(1,-1),vec2(0,-1),vec2(-1,-1),vec2(-1,0),vec2(-1,1));
-const vec2 CHS[12]=vec2[12](vec2(.97,2.35),vec2(.92,2.22),vec2(1.05,2.9),vec2(1.5,3.4),vec2(1.45,9.6),vec2(.92,2.22),vec2(1.2,3.57),vec2(.98,2.45),vec2(.97,2.49),vec2(1.,2.4),vec2(.87,2.06),vec2(1.02,2.45));
+const vec2 CHS[15]=vec2[15](vec2(.97,2.35),vec2(.92,2.22),vec2(1.05,2.9),vec2(1.5,3.4),vec2(1.45,9.6),vec2(.92,2.22),vec2(1.2,3.57),vec2(.98,2.45),vec2(.97,2.49),vec2(1.,2.4),vec2(.87,2.06),vec2(1.02,2.45),vec2(1.),vec2(.93,2.24),vec2(1.27,5.25));
 float zone(vec4 e,int i){ return mod(floor((i<4?e.z:e.w)/P32[i&3]),32.)/31.; }
 /** 回傳位移 xyz 與該點的受損程度 w；越靠近撞擊面推得越多，再加上皺褶 */
 vec4 dent(vec3 p,int ty,vec4 e){ if(e.z+e.w<.5) return vec4(0.); vec2 hs=CHS[ty],u=p.xz/hs; vec3 D=vec3(0.); float W=0.;
