@@ -87,6 +87,25 @@ async function bench(say) {
     const cs = E.costs ? '　（' + E.costs.map(f).join('／') + ' ms）' : ''; say([`${E.gpu.name}　${E.gpu.api}`, head, `整幀 單段 ${f(T[0])} ms／分段 ${f(T[1])} ms → 使用${best ? '分段' : '單段'}`, `最高畫質約 ${Math.round(1000 / all)} FPS　${cpu}　目標 ${goal()} 幀 → 解析度倍率 ${Math.round(E.dyn * 100)}%${cs}`, '占比　' + Object.entries(o).map(([k, v]) => `${k} ${Math.round(v / sum * 100)}%`).join('　')].join('\n'));
   } catch (e) { console.error(e); E.prof = null; E.tax = 0; E.dyn = d0; await E.useSplit(was).catch(() => {}); say('檢測失敗：' + e.message); } testing = false;
 }
+/** 極限測試：固定地點、天氣與車速，測完各品質×解析度，再用目前設定連續滿載，看發熱後剩多少 */
+let testBlur = 0;
+async function limit(say) {
+  if (testing) return; testing = true; const raf = () => new Promise((r) => requestAnimationFrame(r)), s = { q: E.preset, res: E.res, dyn: E.dyn, wx, time, cam: freeCam }, fpsOf = (ms) => Math.round(1000 / ms), P2 = [720, 1080].filter((r) => r <= screenP() * 1.03); if (!P2.length) P2.push(screenP());
+  const spots = [[[-243, 2.2, 8], [-243, 3, 60]], [[-6, 3, -130], [10, 8, -60]]]; let go = 0, stopped = false; const vis = () => { if (document.hidden) stopped = true; }; document.addEventListener('visibilitychange', vis);
+  const shot = (k) => { const v = spots[k], z = go++ % 60 * 0.4; freeCam = { p: [v[0][0], v[0][1], v[0][2] + z], l: [v[1][0], v[1][1], v[1][2] + z], f: 62 }; if (!z) cut = true; time += 1 / 60; draw(1 / 60); };
+  const run = (k, warm, n) => { for (let i = 0; i < warm; i++) shot(k); const t = E.sync(); for (let i = 0; i < n; i++) shot(k); return (E.sync() - t) / n; };
+  const measure = async () => { let sum = 0; for (let k = 0; k < 2; k++) { await raf(); const a = run(k, 3, 2), n = clamp(Math.round(220 / a), 1, 16); await raf(); sum += Math.min(a, run(k, n >> 1, n)); } return sum / 2; };
+  try {
+    weather(1); time = 40; testBlur = 1; const rows = [], keys = Object.keys(PRESETS); let i = 0;
+    for (const k of keys) { const row = []; for (const r of P2) { say(`極限測試 ${++i}/${keys.length * P2.length}：${PRESETS[k].name} ${r}P…\n請不要切換畫面`); await raf(); await raf(); E.setQuality(k); E.res = r; row.push(await measure()); if (stopped) throw new Error('測試時離開了畫面，請重新測一次'); } rows.push([PRESETS[k].name, row]); }
+    E.setQuality(s.q); E.res = s.res; const T = 40e3, t0 = performance.now(), L = []; let shown = -1; await raf();
+    while (performance.now() - t0 < T) { const left = Math.ceil((T - performance.now() + t0) / 5000) * 5; if (left !== shown) say(`發熱測試：剩約 ${shown = left} 秒…\n請不要切換畫面`); await raf(); const ms = L.length ? L[L.length - 1][1] : 60; L.push([performance.now() - t0, run(0, 0, clamp(Math.round(60 / ms), 1, 8))]); if (stopped) throw new Error('測試時離開了畫面，請重新測一次'); }
+    const med = (a, b) => { const l = L.filter((x) => x[0] >= a && x[0] < b).map((x) => x[1]).sort((x, y) => x - y); return l[l.length >> 1] || L[L.length - 1][1]; }, h0 = med(1000, 9000), h1 = med(T - 8000, 1e9);
+    const best = (f) => { let o = '無'; for (const [n, row] of rows) row.forEach((ms, j) => { if (ms <= 850 / f) o = `${n} ${P2[j]}P`; }); return o; };
+    say([`${E.gpu.name}　${E.gpu.api}　極限 FPS（不受螢幕與幀數上限限制）`, ...rows.map(([n, row]) => `${n}　` + row.map((ms, j) => `${P2[j]}P ${fpsOf(ms)}（${ms.toFixed(1)} ms）`).join('　')), `發熱：${PRESETS[s.q].name} 開始 ${fpsOf(h0)} → 40 秒後 ${fpsOf(h1)} FPS（剩 ${Math.round(h0 / h1 * 100)}%）`, `可穩定 60 幀的最高檔：${best(60)}　30 幀：${best(30)}`].join('\n'));
+  } catch (e) { console.error(e); say('測試中斷：' + e.message); }
+  document.removeEventListener('visibilitychange', vis); testBlur = 0; E.setQuality(s.q); E.res = s.res; E.dyn = s.dyn; freeCam = s.cam; weather(s.wx); time = s.time; cut = true; cam.init = false; E.reset = 1; last = 0; still = 40; testing = false; retune(); calib = 2;
+}
 function quality(k) { E.setQuality(k); store.set('nh-q', k); retune(); calib = 2; }
 function setAuto(on, first) {
   if (!on) { if (auto) { pl.vx = Math.sin(pl.yaw) * auto.v; pl.vz = Math.cos(pl.yaw) * auto.v; } auto = null; return; }
@@ -132,7 +151,7 @@ const ACT = {
 };
 for (const o of OPTS) ACT[o.k] = () => { const l = o.list(); o.set((o.get() + 1) % l.length); toast(`${o.name}：${l[o.get()]}`); };
 const release = () => { mouse = false; foot?.unlock(); dragEnd(); for (const k in keys) keys[k] = false; for (const k in touch) touch[k] = 0; };
-const ui = new UI({ gar, useCar, touch: isTouch, store, audio, bench, opts: OPTS, act: (k) => ACT[k]?.(), start, fullscreen, release, wake: () => { still = 40; }, time: () => time, free: (c) => { freeCam = c; if (!c) { cut = true; cam.init = false; } }, capture: (cb) => { draw(1 / 60); $('gl').toBlob(cb, 'image/png'); } }); // 繪圖緩衝不保留，畫完要馬上擷取
+const ui = new UI({ gar, useCar, touch: isTouch, store, audio, bench, limit, opts: OPTS, act: (k) => ACT[k]?.(), start, fullscreen, release, wake: () => { still = 40; }, time: () => time, free: (c) => { freeCam = c; if (!c) { cut = true; cam.init = false; } }, capture: (cb) => { draw(1 / 60); $('gl').toBlob(cb, 'image/png'); } }); // 繪圖緩衝不保留，畫完要馬上擷取
 addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (!playing) { if (k === 'enter' && !$('menu').hidden && !document.activeElement?.closest('button')) start(); return; } if (ui.key(e, k)) return; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); if (auto && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { setAuto(false); toast('手動接管'); } keys[k] = true; if (!e.repeat && ACT[k]) ACT[k](); });
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur', release);
 document.addEventListener('visibilitychange', () => { paused = document.hidden; audio.mute(paused); last = 0; });
@@ -248,9 +267,9 @@ function adapt(ms, tq = E.tq) {
 }
 api.adapt = adapt; api.calibrate = calibrate; api.goal = goal;
 /** 動態模糊強度：約 50 km/h 開始出現、130 km/h 全開，氮氣再加強；選單、拍照與停車時完全不做 */
-function blurK() { if (!playing || ui.frozen || freeCam || !blur) return 0; const k = clamp((Math.abs(pl.speed) - 14) / 22, 0, 1); return k * k * (3 - 2 * k) * 1.7 * (1 + 0.45 * pl.boosting); }
+function blurK() { if (testBlur) return testBlur; if (!playing || ui.frozen || freeCam || !blur) return 0; const k = clamp((Math.abs(pl.speed) - 14) / 22, 0, 1); return k * k * (3 - 2 * k) * 1.7 * (1 + 0.45 * pl.boosting); }
 function draw(dt) { E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); if (playing && !freeCam) foot?.shoot(E.cam, clip); E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); if (playing) { foot?.hud(E.cam); arms?.hud(E.cam); } E.U.uHit.value = pl.hit; E.render({ time, dt, cut: c0 || cut, blur: blurK() }); cut = false; }
-function loop(t) { requestAnimationFrame(loop); if (paused || api.manual) return;
+function loop(t) { requestAnimationFrame(loop); if (paused || testing || api.manual) return;
   const gap = t - lastRaf; lastRaf = t; if (gap > 2 && gap < 700 / hz) { if (++fastRaf > 30) { hz = snapHz(gap); fastRaf = 0; } } else fastRaf = 0; // 開機時量到的更新率偏低就修正
   const n = Math.round(hz / cap()); if (n > 1 && last && t - last < (n - 0.5) * 1000 / hz) return;
   const raw = last ? t - last : 16; last = t; const dt = clamp(raw / 1000, 0.001, 0.05); ui.poll();
