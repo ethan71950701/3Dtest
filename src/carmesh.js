@@ -1,7 +1,7 @@
 // 車輛網格：以縱向截面放樣，產生原創造型。同一函式輸出高模（光柵化）與低模（光追 BVH）。
 import { buildBVH } from './bvh.js';
 import { garageBuilders, GARAGE_TYPES } from './carmodels.js';
-export const M = { PAINT: 20, GLASS: 21, BLACK: 22, RUBBER: 23, HEAD: 24, TAIL: 25, RIM: 26, GLOW: 27, CABIN: 28, JET: 29, BARR: 30, BARB: 31, WHITE: 32, PLATE: 33, AMBER: 34 };
+export const M = { PAINT: 20, GLASS: 21, BLACK: 22, RUBBER: 23, HEAD: 24, TAIL: 25, RIM: 26, GLOW: 27, CABIN: 28, JET: 29, BARR: 30, BARB: 31, WHITE: 32, PLATE: 33, AMBER: 34, SCREEN: 35 };
 
 class Soup {
   constructor() { this.p = []; this.m = []; this.pt = 0; this.cur = 0; } // pt：接下來的形狀屬於哪個可脫落零件；[左, 右] 依 x 正負挑
@@ -110,7 +110,7 @@ const builders = {
     body(S, { z0: 1.7, z1: 3.5, wf: 2.65, r: 0.5, sill: 0.42, seams: [1.98, 3.22], w: [[1.7, 1.18], [3.1, 1.18], [3.5, 1.08]], hood: [[1.7, 1.78], [3.0, 1.74], [3.5, 1.5]], sh: [[1.7, 1.68], [3.0, 1.64], [3.5, 1.42]] }, hi);
     canopy(S, { z0: 1.62, z1: 3.42, y: [[1.62, 3.02], [2.5, 3.04], [2.95, 2.88], [3.42, 1.54]], wt: [[1.62, 1.0], [2.95, 0.98], [3.42, 1.0]], wb: [[1.62, 1.16], [3.42, 1.06]], base: [[1.62, 1.64], [3.42, 1.48]], mat: (k, z) => (z < 2.05 || (k < 2 && z < 2.85) || (k === 2 && z > 2.78 && z < 2.92) ? M.PAINT : M.GLASS) }, hi);
     S.box(0, 0.66, -0.9, 0.5, 0.12, 2.7, M.BLACK); S.box(0, 2.2, -1.1, 1.2, 1.12, 2.5, M.BLACK); S.box(0, 3.14, 2.02, 0.86, 0.12, 0.34, M.BLACK, { taper: 0.8 });
-    S.box(1.21, 1.2, -1.1, 0.025, 0.025, 2.35, M.GLOW, { mirror: true }); S.box(1.21, 3.18, -1.1, 0.025, 0.025, 2.35, M.GLOW, { mirror: true }); S.box(1.21, 2.2, -2.95, 0.025, 0.75, 0.05, M.GLOW, { mirror: true }); S.box(1.21, 2.2, -2.72, 0.025, 0.75, 0.05, M.GLOW, { mirror: true });
+    S.box(1.21, 1.2, -1.1, 0.025, 0.025, 2.35, M.GLOW, { mirror: true }); S.box(1.21, 3.18, -1.1, 0.025, 0.025, 2.35, M.GLOW, { mirror: true }); S.box(1.21, 2.2, -2.95, 0.025, 0.75, 0.05, M.GLOW, { mirror: true }); S.box(1.21, 2.2, -2.72, 0.025, 0.75, 0.05, M.GLOW, { mirror: true }); S.box(1.215, 2.2, -0.7, 0.016, 0.83, 1.78, M.SCREEN, { mirror: true });
     S.box(0.92, 0.82, -3.63, 0.16, 0.06, 0.03, M.TAIL, { mirror: true }); S.box(0.98, 3.22, -3.62, 0.1, 0.025, 0.035, M.TAIL, { mirror: true }); S.box(0, 0.82, -3.6, 1.12, 0.1, 0.025, M.BLACK); S.box(0, 0.82, -3.635, 0.2, 0.052, 0.022, M.PLATE);
     S.box(0.8, 0.98, 3.52, 0.17, 0.05, 0.04, M.HEAD, { mirror: true }); S.box(0, 1.24, 3.53, 0.62, 0.014, 0.035, M.HEAD); S.pt = 1; S.box(0, 0.52, 3.5, 1.06, 0.13, 0.09, M.BLACK); S.pt = 0; S.box(0, 3.09, 2.56, 0.7, 0.02, 0.05, M.AMBER);
     if (hi) {
@@ -124,7 +124,7 @@ const builders = {
   van(S, hi) {
     body(S, { z0: 0.9, z1: 2.7, wf: 1.75, r: 0.42, sill: 0.3, w: [[0.9, 1.05], [2.2, 1.04], [2.7, 0.98]], hood: [[0.9, 1.3], [1.9, 1.28], [2.7, 1.1]], sh: [[0.9, 1.24], [2.0, 1.22], [2.7, 1.05]] }, hi);
     canopy(S, { z0: 0.85, z1: 2.62, y: [[0.85, 2.2], [1.6, 2.24], [2.05, 2.1], [2.62, 1.12]], wt: [[0.85, 0.86], [2.05, 0.84], [2.62, 0.9]], wb: [[0.85, 1.02], [2.62, 0.95]], base: [[0.85, 1.22], [2.62, 1.08]], mat: (k, z) => (z < 1.15 || (k < 2 && z < 1.95) ? M.PAINT : M.GLASS) }, hi);
-    S.box(0, 0.5, -1.1, 0.8, 0.14, 2.1, M.BLACK); S.box(0, 1.78, -1.15, 1.1, 1.1, 1.95, M.RIM); S.box(1.105, 1.85, -1.15, 0.01, 0.75, 1.65, M.GLOW, { mirror: true }); S.box(0, 2.92, -1.15, 1.0, 0.04, 1.85, M.BLACK); S.box(0.95, 2.6, -3.11, 0.06, 0.2, 0.02, M.TAIL, { mirror: true }); S.box(0.85, 0.62, -3.12, 0.16, 0.05, 0.02, M.TAIL, { mirror: true }); S.box(0.7, 0.86, 2.7, 0.22, 0.05, 0.03, M.HEAD, { mirror: true }); S.box(0, 2.3, 1.4, 0.6, 0.03, 0.05, M.HEAD); S.pt = 1; S.box(0, 0.5, 2.7, 0.9, 0.1, 0.06, M.BLACK); S.pt = 0; S.box(0, 0.62, -3.125, 0.2, 0.052, 0.012, M.PLATE);
+    S.box(0, 0.5, -1.1, 0.8, 0.14, 2.1, M.BLACK); S.box(0, 1.78, -1.15, 1.1, 1.1, 1.95, M.RIM); S.box(1.105, 1.85, -1.15, 0.01, 0.75, 1.65, M.SCREEN, { mirror: true }); S.box(1.1, 1.85, -1.15, 0.008, 0.8, 1.7, M.BLACK, { mirror: true }); S.box(0, 2.92, -1.15, 1.0, 0.04, 1.85, M.BLACK); S.box(0.95, 2.6, -3.11, 0.06, 0.2, 0.02, M.TAIL, { mirror: true }); S.box(0.85, 0.62, -3.12, 0.16, 0.05, 0.02, M.TAIL, { mirror: true }); S.box(0.7, 0.86, 2.7, 0.22, 0.05, 0.03, M.HEAD, { mirror: true }); S.box(0, 2.3, 1.4, 0.6, 0.03, 0.05, M.HEAD); S.pt = 1; S.box(0, 0.5, 2.7, 0.9, 0.1, 0.06, M.BLACK); S.pt = 0; S.box(0, 0.62, -3.125, 0.2, 0.052, 0.012, M.PLATE);
     if (hi) {
       S.box(0, 1.8, -3.108, 0.008, 1.0, 0.012, M.BLACK); for (const x of [-0.3, 0.3]) S.box(x, 1.75, -3.12, 0.014, 0.7, 0.014, M.BLACK); S.pt = 2; S.box(0, 0.42, -3.1, 0.95, 0.06, 0.07, M.BLACK);
       S.pt = [7, 8]; S.box(1.13, 1.42, 2.1, 0.06, 0.15, 0.05, M.BLACK, { mirror: true }); S.box(1.04, 1.3, 2.12, 0.08, 0.014, 0.018, M.BLACK, { mirror: true }); S.pt = 0; S.box(0.3, 3.04, -0.7, 0.42, 0.1, 0.45, M.RIM, { taper: 0.9 }); S.cylY(0.3, 3.16, -0.7, 0.26, 0.02, 14, M.BLACK);
