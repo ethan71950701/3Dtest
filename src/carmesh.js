@@ -3,7 +3,7 @@ import { buildBVH } from './bvh.js';
 import { garageBuilders, GARAGE_TYPES } from './carmodels.js';
 export const M = { PAINT: 20, GLASS: 21, BLACK: 22, RUBBER: 23, HEAD: 24, TAIL: 25, RIM: 26, GLOW: 27, CABIN: 28, JET: 29, BARR: 30, BARB: 31, WHITE: 32, PLATE: 33, AMBER: 34, SCREEN: 35 };
 
-class Soup {
+export class Soup {
   constructor() { this.p = []; this.m = []; this.pt = 0; this.cur = 0; } // pt：接下來的形狀屬於哪個可脫落零件；[左, 右] 依 x 正負挑
   side(x) { this.cur = Array.isArray(this.pt) ? this.pt[x > 0 ? 0 : 1] : this.pt; }
   tri(a, b, c, m) { this.p.push(...a, ...b, ...c); this.m.push(m + this.cur * 100); }
@@ -171,7 +171,7 @@ function smoothNormals(p, crease = 0.82) {
   for (let t = 0; t < n; t++) for (let v = 0; v < 3; v++) { const i = t * 9 + v * 3; let x = 0, y = 0, z = 0; const lt = L(t); for (const q of map.get(K(i))) { const lq = L(q), d = (fn[t * 3] * fn[q * 3] + fn[t * 3 + 1] * fn[q * 3 + 1] + fn[t * 3 + 2] * fn[q * 3 + 2]) / (lt * lq); if (d > crease) { x += fn[q * 3]; y += fn[q * 3 + 1]; z += fn[q * 3 + 2]; } } const l = Math.hypot(x, y, z) || 1; out[i] = x / l; out[i + 1] = y / l; out[i + 2] = z / l; }
   return out;
 }
-const pack = (S) => { const pos = new Float32Array(S.p), normal = smoothNormals(pos), mat = new Float32Array(S.m.length * 3); S.m.forEach((m, i) => mat.fill(m, i * 3, i * 3 + 3)); return { pos, normal, mat }; };
+export const pack = (S) => { const pos = new Float32Array(S.p), normal = smoothNormals(pos), mat = new Float32Array(S.m.length * 3); S.m.forEach((m, i) => mat.fill(m, i * 3, i * 3 + 3)); return { pos, normal, mat }; };
 
 /** 從完整車身挑出單一零件（沿用車身座標）；脫落後當成獨立剛體畫 */
 function split(g) {
