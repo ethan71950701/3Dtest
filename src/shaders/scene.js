@@ -263,13 +263,21 @@ vec3 adScreen(vec3 p,vec3 col,float fw){ bool big=abs(p.x)>1.16; vec2 c=big?vec2
   vec2 g=abs(fract(vec2(p.z,p.y)*42.)-.5); e*=mix(1.,1.3*smoothstep(.5,.25,max(g.x,g.y)),smoothstep(.012,.003,fw)); return e; }
 Surf surfCar(int mat, vec3 col, vec3 n, vec3 pl, float brake, float own, float fw){
   float siren=step(5.,brake); brake-=siren*10.; // 警笛開啟時實例的煞車值 +10
+  if(mat>=48){ Surf q; q.n=n; q.emi=vec3(0.); q.metal=0.; q.alb=vec3(.02); q.rough=.3; float A=atan(pl.y,pl.z),r=length(pl.yz);
+    if(mat==48){ vec2 g=(abs(n.y)>.6?pl.xz:vec2(pl.y,pl.z+pl.x))*95.; vec2 c=floor(g); float t=step(mod(c.x-c.y,4.),1.5),f=t>.5?fract(g.x):fract(g.y),k=smoothstep(.012,.003,fw); q.alb=vec3(mix(.022,mix(.009,.042,t)*(.6+.8*sin(f*PI)),k)); q.rough=.09; q.metal=.12; } // 斜紋碳纖維，外層亮光漆
+    else if(mat==49){ vec2 g=(abs(pl.z)>1.9?pl.xy:pl.zy)*vec2(46.,53.); g.x+=.5*mod(floor(g.y),2.); vec2 f=abs(fract(g)-.5); float e=smoothstep(.3,.42,max(f.x,f.y*.9+f.x*.25)),k=smoothstep(.02,.006,fw); q.alb=vec3(mix(.012,mix(.002,.06,e),k)); q.rough=.35; q.metal=.5*e; } // 蜂巢網
+    else if(mat==50){ float h=smoothstep(.0042,.0032,length(vec2(fract(A*5.7296+r*22.)-.5,0.)*r/5.7296*vec2(1.,0.)+vec2(0.,(fract(r*42.)-.5)/42.))); q.metal=1.; q.alb=vec3(.34,.33,.32)*(.8+.2*sin(r*2600.*step(fw,.002)))*(1.-.9*h*smoothstep(.006,.002,fw)); q.rough=.24; }
+    else if(mat==51||mat==54){ q.alb=mod(floor(own+.5),2.)>.5?max(uLivA.rgb,vec3(.06))*.8:vec3(.55,.03,.03); q.rough=.2; q.metal=mat==54?.7:.1; }
+    else if(mat==52){ float s=abs(pl.x)>.1?A*13.4+pl.x*20.:A*9.55+abs(pl.x)*26.; float g=smoothstep(.12,.06,abs(fract(s)-.5))*smoothstep(.02,.005,fw); q.alb=vec3(.013)*(1.-.75*g); q.rough=.7; }
+    else { q.alb=vec3(.05,.052,.058); q.rough=.2; q.metal=.9; }
+    return q; }
   if(mat>=30){ Surf q; q.n=n; q.metal=0.; q.emi=vec3(0.); q.rough=.3; q.alb=vec3(.02);
     if(mat==32){ q.alb=vec3(.46,.47,.5); q.rough=.12; q.metal=.05; } else if(mat==34){ q.emi=vec3(1.,.3,.02)*3.2; } else if(mat==35){ q.rough=.12; q.emi=adScreen(pl,col,fw)*2.6; }
     else if(mat==33){ vec2 g=vec2(pl.x*32.,pl.y*24.); vec2 f=fract(g)-.5; float k=step(.32,h21(floor(g*vec2(1.,2.))+3.))*step(abs(f.x),.34)*step(abs(pl.x),.13); q.alb=mix(vec3(.5,.46,.3),vec3(.03),k); q.emi=q.alb*.35; }
     else { float w=.5+.5*sin(uTime*9.4248+(mat==30?0.:PI)); w=smoothstep(.25,.85,w); vec3 c=mat==30?vec3(1.,.02,.03):vec3(.03,.16,1.); q.emi=c*mix(.35,1.5+15.*w,siren); } // 紅藍 1.5Hz 平滑交替
     return q; }
   Surf s; s.n=n; s.alb=col; s.rough=.5; s.metal=0.; s.emi=vec3(0.);
-  if(mat==20){ s.rough=.045; s.metal=.58; s.alb*=1.2; if(mod(floor(own+.5),2.)>.5) livery(s,pl); } else if(mat==21){ s.alb=vec3(.27,.30,.33); s.rough=.012; s.metal=1.; /* 鍍膜玻璃：正面也看得到約三成的倒影，斜看更亮 */ } else if(mat==22){ s.alb=vec3(.014); s.rough=.32; }
+  if(mat==20){ s.rough=.04; s.metal=.42; s.alb*=1.2; if(mod(floor(own+.5),2.)>.5) livery(s,pl); } else if(mat==21){ s.alb=vec3(.27,.30,.33); s.rough=.012; s.metal=1.; /* 鍍膜玻璃：正面也看得到約三成的倒影，斜看更亮 */ } else if(mat==22){ s.alb=vec3(.014); s.rough=.32; }
   else if(mat==23){ s.alb=vec3(.012); s.rough=.75; } else if(mat==24){ s.alb=vec3(.02); s.emi=vec3(.75,.92,1.)*11.; } else if(mat==25){ s.alb=vec3(.02,0.,0.); s.emi=vec3(1.,.012,.03)*(4.+12.*brake); }
   else if(mat==26){ s.alb=vec3(.42,.43,.46); s.rough=.16; s.metal=1.; } else if(mat==27){ s.alb=vec3(.01); s.emi=(mod(floor(own+.5),2.)>.5?max(uLivA.rgb,vec3(.015)):col)*7.; } else if(mat==28){ s.alb=vec3(.01); s.emi=mix(vec3(1.,.6,.3),vec3(.6,.85,1.),step(.5,fract(pl.z*.2)))*1.4; } else if(mat==29){ s.alb=vec3(.02); s.emi=vec3(.1,.55,1.)*9.; }
   return s; }

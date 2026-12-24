@@ -2,7 +2,8 @@
 import { ext } from './guns.js';
 import { buildBVH } from './bvh.js';
 import { garageBuilders, GARAGE_TYPES } from './carmodels.js';
-export const M = { PAINT: 20, GLASS: 21, BLACK: 22, RUBBER: 23, HEAD: 24, TAIL: 25, RIM: 26, GLOW: 27, CABIN: 28, JET: 29, BARR: 30, BARB: 31, WHITE: 32, PLATE: 33, AMBER: 34, SCREEN: 35 };
+import { heroBuilder, heroWheel } from './hero.js';
+export const M = { PAINT: 20, GLASS: 21, BLACK: 22, RUBBER: 23, HEAD: 24, TAIL: 25, RIM: 26, GLOW: 27, CABIN: 28, JET: 29, BARR: 30, BARB: 31, WHITE: 32, PLATE: 33, AMBER: 34, SCREEN: 35, /* 36–47 是座艙與手持武器 */ CARBON: 48, MESH: 49, DISC: 50, CALIPER: 51, TREAD: 52, SPOKE: 53, CALIPER2: 54 };
 
 export class Soup {
   constructor() { this.p = []; this.m = []; this.pt = 0; this.cur = 0; } // pt：接下來的形狀屬於哪個可脫落零件；[左, 右] 依 x 正負挑
@@ -55,34 +56,8 @@ function inner(S, f, b, hood, door, w, dy = 0) {
 function canopy(S, o, hi) { const n = hi ? 34 : 12, rows = [], Y = key(o.y), Wt = key(o.wt), Wb = key(o.wb), B = key(o.base); for (let i = 0; i <= n; i++) { const z = o.z0 + (o.z1 - o.z0) * i / n, y = Y(z), b = B(z); const t = Math.max(y, b + 0.005); rows.push({ z, pts: [[0, t], [Wt(z) * 0.6, t - 0.012], [Wt(z), t - 0.06 * Math.min(1, (t - b) * 4)], [Wb(z), b]] }); } S.loft(rows, o.mat, null, o.capB ?? null); }
 
 const builders = {
-  // 0：玩家座駕「VANTA R」— 低趴楔形
-  hero(S, hi) {
-    const o = { z0: -2.32, z1: 2.38, wf: 1.42, wr: -1.38, r: 0.37, sill: 0.2,
-      w: [[-2.32, 0.84], [-2.1, 0.95], [-1.38, 1.03], [-0.4, 0.95], [0.4, 0.94], [1.42, 1.0], [2.05, 0.93], [2.38, 0.72]],
-      hood: [[-2.32, 0.86], [-1.6, 0.93], [-0.8, 0.9], [0.4, 0.84], [1.2, 0.75], [1.9, 0.62], [2.38, 0.47]],
-      sh: [[-2.32, 0.84], [-1.75, 0.95], [-1.3, 0.96], [-0.5, 0.8], [0.4, 0.77], [1.05, 0.87], [1.5, 0.875], [1.95, 0.72], [2.38, 0.46]],
-      trim: (k, z) => (k < 2 && z > 0.75 && z < 1.12 ? M.BLACK : k < 2 && z < -1.35 ? M.BLACK : k === 5 && z > -0.75 && z < -0.35 ? M.BLACK : M.PAINT), seams: [0.86, -0.3, -1.93], hoodSeams: [1.98, 0.66], cuts: [1.98, 0.66, 0.86, -0.3, -1.93],
-      part: (k, z, s) => (z > 1.98 ? 1 : z < -1.93 ? 2 : k < 2 && z > 0.66 ? 3 : k >= 2 && k <= 5 && z > -0.3 && z < 0.86 ? (s > 0 ? 5 : 6) : 0) };
-    body(S, o, hi);
-    canopy(S, { z0: -1.75, z1: 1.02, y: [[-1.75, 0.92], [-1.1, 1.07], [-0.5, 1.17], [0, 1.175], [0.45, 1.05], [1.02, 0.77]], wt: [[-1.75, 0.42], [-0.5, 0.52], [0.1, 0.55], [1.02, 0.66]], wb: [[-1.75, 0.6], [-0.5, 0.8], [0.3, 0.8], [1.02, 0.72]], base: [[-1.75, 0.88], [-0.6, 0.84], [0.4, 0.8], [1.02, 0.74]], mat: (k, z) => (z < -0.62 ? (k < 2 ? (Math.floor((z + 5) * 9) % 2 ? M.BLACK : M.GLASS) : M.PAINT) : k < 2 && z < 0.12 && z > -0.62 ? M.PAINT : Math.abs(z + 0.52) < 0.05 && k === 2 ? M.BLACK : M.GLASS) }, hi);
-    inner(S, 1.98, -1.93, [0.72, 1.92, 0.66], [-0.28, 0.84], 0.94); S.pt = 1;
-    S.box(0, 0.555, 2.27, 0.66, 0.014, 0.05, M.HEAD); S.box(0.71, 0.56, 2.13, 0.13, 0.026, 0.09, M.HEAD, { mirror: true }); S.box(0.8, 0.44, 2.12, 0.016, 0.1, 0.05, M.HEAD, { mirror: true });
-    S.box(0, 0.2, 2.34, 0.86, 0.018, 0.2, M.BLACK); S.box(0.4, 0.33, 2.36, 0.24, 0.07, 0.04, M.BLACK, { mirror: true });
-    S.pt = 2; S.box(0, 0.76, -2.335, 0.8, 0.018, 0.025, M.TAIL); S.box(0.8, 0.678, -2.31, 0.024, 0.1, 0.05, M.TAIL, { mirror: true }); S.box(0, 0.5, -2.33, 0.62, 0.14, 0.03, M.BLACK); S.box(0, 0.27, -2.32, 0.7, 0.05, 0.14, M.BLACK); for (const x of [-0.45, -0.15, 0.15, 0.45]) S.box(x, 0.27, -2.36, 0.012, 0.09, 0.16, M.BLACK);
-    for (const s of [-1, 1]) S.cylZ(s * 0.27, 0.5, -2.37, 0.065, 0.06, hi ? 16 : 6, M.RIM, M.JET);
-    S.pt = 4; S.box(0, 1.13, -2.12, 0.92, 0.016, 0.17, M.BLACK, { rx: 0.1 }); S.box(0.9, 1.1, -2.12, 0.012, 0.1, 0.2, M.PAINT, { mirror: true }); S.box(0.5, 1.02, -2.05, 0.014, 0.11, 0.06, M.BLACK, { mirror: true });
-    S.pt = [9, 10]; S.box(0.95, 0.2, 0.02, 0.05, 0.03, 0.85, M.BLACK, { mirror: true }); S.box(0.93, 0.168, 0.02, 0.018, 0.008, 0.8, M.GLOW, { mirror: true }); S.pt = [7, 8]; S.box(0.99, 0.94, 0.42, 0.1, 0.045, 0.06, M.PAINT, { mirror: true, taper: 0.8 }); S.box(0.87, 0.88, 0.44, 0.06, 0.012, 0.02, M.BLACK, { mirror: true });
-    S.pt = 2; S.box(0, 0.93, -1.95, 0.42, 0.02, 0.2, M.BLACK); S.box(0, 0.5, -2.385, 0.15, 0.05, 0.012, M.PLATE);
-    if (hi) { // 近看才看得到的細節：引擎蓋散熱縫、側進氣口、擾流翼片、鰭狀天線、加深的擴散器、尾網格
-      S.pt = 3; for (let i = 0; i < 4; i++) S.box(0.36, 0.735 - i * 0.022, 1.3 + i * 0.09, 0.15, 0.014, 0.022, M.BLACK, { mirror: true, rx: 0.5 });
-      S.pt = 0; for (let i = 0; i < 4; i++) S.box(0.965, 0.6 - i * 0.055, -0.62 - i * 0.03, 0.03, 0.01, 0.15, M.BLACK, { mirror: true, rx: -0.12 });
-      S.pt = 1; S.box(0.93, 0.36, 2.14, 0.07, 0.01, 0.13, M.BLACK, { mirror: true, rx: 0.16 }); S.box(0.96, 0.47, 2.02, 0.05, 0.01, 0.1, M.BLACK, { mirror: true, rx: 0.16 });
-      S.pt = 0; S.box(0, 1.215, -0.42, 0.012, 0.05, 0.1, M.BLACK, { taper: 0.55 }); S.box(0, 1.17, -0.95, 0.16, 0.05, 0.24, M.BLACK, { taper: 0.75 }); S.box(0.24, 0.94, 0.86, 0.2, 0.008, 0.012, M.BLACK, { mirror: true, rx: 0.4 });
-      S.pt = 2; for (const x of [-0.6, -0.3, 0, 0.3, 0.6]) S.box(x, 0.2, -2.3, 0.01, 0.1, 0.24, M.BLACK, { rx: -0.18 }); S.box(0, 0.14, -2.28, 0.78, 0.012, 0.24, M.BLACK, { rx: -0.18 });
-      for (let i = 0; i < 5; i++) S.box(0, 0.405 + i * 0.048, -2.362, 0.58, 0.006, 0.01, M.RIM); S.pt = [5, 6]; S.box(0.72, 0.7, 0.1, 0.24, 0.012, 0.075, M.BLACK, { mirror: true });
-      S.pt = 0; S.box(0.62, 0.9, 1.42, 0.05, 0.012, 0.3, M.BLACK, { mirror: true }); S.pt = 1; S.box(0.985, 0.66, 1.98, 0.012, 0.012, 0.06, M.AMBER, { mirror: true });
-    }
-  },
+  // 0：玩家座駕「VANTA R」，見 hero.js
+  hero: heroBuilder({ key, inner, M }),
   // 1：街車
   sedan(S, hi, cop) {
     const PT = cop ? M.WHITE : M.PAINT; // 警車共用車身：車門與車頂改白
@@ -196,5 +171,5 @@ export function buildCars() {
   for (let i = 0; i < n; i++) { const a = i / n * 6.28319, b = (i + 1) / n * 6.28319; for (let k = 0; k < prof.length - 1; k++) { const v = (q, t) => [prof[q][0] * 0.15, Math.sin(t) * prof[q][1] * 0.37, Math.cos(t) * prof[q][1] * 0.37]; W.quad(v(k, a), v(k + 1, a), v(k + 1, b), v(k, b), M.RUBBER); } }
   for (const s of [-1, 1]) { for (let i = 0; i < n; i++) { const a = i / n * 6.28319, b = (i + 1) / n * 6.28319, v = (x, r, t) => [x, Math.sin(t) * r, Math.cos(t) * r]; W.quad(v(s * 0.148, 0.268, a), v(s * 0.148, 0.268, b), v(s * 0.13, 0.245, b), v(s * 0.13, 0.245, a), M.RIM); W.tri([s * 0.06, 0, 0], v(s * 0.06, 0.25, a), v(s * 0.06, 0.25, b), M.BLACK); W.quad(v(s * 0.13, 0.245, a), v(s * 0.13, 0.245, b), v(s * 0.06, 0.25, b), v(s * 0.06, 0.25, a), M.BLACK); }
     for (let i = 0; i < 5; i++) for (const e of [-0.13, 0.13]) { const a = i / 5 * 6.28319 + e, c = Math.cos(a), q = Math.sin(a), p = [-q, c], w = 0.017, P = (r, k, x) => [x, q * r + p[1] * k * w, c * r + p[0] * k * w]; W.quad(P(0.03, -1, s * 0.125), P(0.03, 1, s * 0.125), P(0.255, 1, s * 0.142), P(0.255, -1, s * 0.142), M.RIM); W.quad(P(0.03, 1, s * 0.125), P(0.03, 1, s * 0.08), P(0.255, 1, s * 0.1), P(0.255, 1, s * 0.142), M.RIM); W.quad(P(0.03, -1, s * 0.125), P(0.03, -1, s * 0.08), P(0.255, -1, s * 0.1), P(0.255, -1, s * 0.142), M.RIM); } W.cylX(s * 0.11, 0, 0, 0.045, 0.025, 10, M.BLACK); }
-  return { raster, parts, wheel: pack(W), nodes: cat(nodes), tris: cat(tris), meta, quant };
+  const W2 = new Soup(); heroWheel(W2, M); return { raster, parts, wheel: pack(W), wheelHi: pack(W2), nodes: cat(nodes), tris: cat(tris), meta, quant };
 }
