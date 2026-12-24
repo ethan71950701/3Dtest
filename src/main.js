@@ -4,6 +4,7 @@ import { P, N, halfW, rng, districtOf, DISTRICT_NAME, RAIL_Z } from './city.js';
 import { Player, Traffic, Agent, Solids, pose, groundY } from './vehicles.js';
 import { TYPES } from './carmesh.js';
 import { Audio } from './audio.js';
+import { Game } from './game.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const angLerp = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
@@ -16,6 +17,8 @@ let E, pl, tr, solids, auto = null, autoK = 0, time = 40, playing = false, camMo
 const audio = new Audio(), keys = {}, touch = { steer: 0, g: 0, r: 0, h: 0, b: 0 };
 let toastT; const toast = (s) => { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 1500); };
 
+let game = null; // 任務、警方與升級（src/game.js）
+
 // ---------- 啟動 ----------
 async function boot() {
   try {
@@ -25,7 +28,9 @@ async function boot() {
   } catch (e) { console.error(e); $('msg').textContent = '無法啟動：' + e.message + '。請用較新的 Chrome、Edge、Firefox 或 Safari，並開啟硬體加速。'; $('bar').firstChild.style.background = 'var(--r)'; return; }
   solids = new Solids(E.city.solids); pl = new Player(solids); pl.onHit = (k) => audio.crash(k); tr = new Traffic(isTouch ? 26 : 44, solids); mapCv = drawMap(); setAuto(true, true);
   $('qual').insertAdjacentHTML('beforeend', Object.entries(PRESETS).map(([k, v]) => `<label><input type="radio" name="q" value="${k}" ${k === E.preset ? 'checked' : ''}>${v.name}</label>`).join('')); $('qual').addEventListener('change', (e) => quality(e.target.value));
+  game = new Game({ pl, tr, solids, P, N, store }); game.onEvent = (type, d) => { if (d.text && type !== 'money') toast(d.text); };
   $('load').hidden = true; $('menu').hidden = false; $('go').onclick = start; $('gofs').onclick = () => { fullscreen(true); start(); }; tools(); requestAnimationFrame(loop); window.__nh = { E, pl, tr, api };
+  window.__nh.game = game;
 }
 function start() { if (playing) return; playing = true; $('intro').classList.add('off'); setTimeout(() => { $('intro').hidden = true; }, 700); $('hud').hidden = $('tools').hidden = false; if (isTouch) $('touch').hidden = false; audio.start(); setAuto(false); camMode = 0; cut = true; cam.init = false; document.activeElement?.blur(); tools(); }
 function quality(k) { E.setQuality(k); store.set('nh-q', k); slow = 0; fast = 0; tools(); }
@@ -51,6 +56,7 @@ const ACT = {
   g: () => { fullscreen(); },
   x: () => { auto = null; const a = Math.abs(Math.cos(pl.yaw)) > 0.7 ? 0 : 1, k = clamp(Math.round((a ? pl.z : pl.x) / P), -N, N); if (a) { pl.z = k * P + 3; pl.yaw = Math.PI / 2; } else { pl.x = k * P - 3; pl.yaw = 0; } pl.vx = pl.vz = 0; cut = true; cam.init = false; },
 };
+ACT.e = () => { if (game?.interact() && auto) setAuto(false); };
 const BTN = [['t', '光追', () => (E.rt ? '開' : '關')], ['q', '品質', () => E.q.name], ['c', '視角', () => CAMS[camMode]], ['r', '天氣', () => WX[wx][0]], ['p', '塗裝', () => LIVERY[liv][0]], ['v', '光追分層', () => (E.view ? VIEWS[E.view].replace('光追：', '') : '關')], ['f', '自動駕駛', () => (auto ? '開' : '關')], ['m', '音樂', () => (audio.music ? '開' : '關')]];
 let open = false;
 function panel(v) { open = v; $('tools').classList.toggle('open', open); $('gear2').setAttribute('aria-expanded', open); }
@@ -76,6 +82,7 @@ function sim(dt) {
   if (auto) { auto.step(dt, time, tr.cars, null, !playing); autoK = Math.min(1, autoK + dt * 0.8); const k = autoK * autoK * (3 - 2 * autoK), ox = pl.x, oz = pl.z, oy = pl.yaw; pl.x = lerp(pl.x, auto.x, k); pl.z = lerp(pl.z, auto.z, k); pl.yaw = angLerp(pl.yaw, auto.yaw, Math.min(1, k * dt * 14)); if (cut && autoK === 1) pl.yaw = auto.yaw; pl.vx = (pl.x - ox) / dt; pl.vz = (pl.z - oz) / dt; pl.speed = auto.v; pl.steer = clamp(Math.atan2(Math.sin(pl.yaw - oy), Math.cos(pl.yaw - oy)) / dt * 2.8 / Math.max(auto.v, 3), -0.5, 0.5); pl.y = groundY(pl.x, pl.z); pl.pitch *= 0.95; pl.roll *= 0.95; pl.slip = 0; pl.brake = auto.brake; pl.throttle = 0.4; pl.rpm = 0.3 + (pl.speed / 17) * 0.25; pl.gear = 2; pl.boosting = 0; pl.hit = 0; pl.spin += pl.speed / 0.37 * dt; }
   else { const n = Math.max(1, Math.ceil(dt / 0.009)), inp = input(); for (let i = 0; i < n; i++) pl.step(dt / n, inp); tr.collide(pl); }
   tr.step(dt, time, pl);
+  if (playing) game?.update(dt, time);
 }
 // 實例表：前 uRtN 列會進入光追場景
 const cullM = new THREE.Matrix4(), cullV = new THREE.Matrix4(), cullF = new THREE.Frustum(), cullS = new THREE.Sphere(), prev = new Map(), tmp = new Float32Array(12);
@@ -84,6 +91,7 @@ function instances() {
   items.push({ k: 'pl', t: 0, x: pl.x, y: pl.y, z: pl.z, yaw: pl.yaw, pitch: pl.pitch, roll: pl.roll, col: L[1], brake: pl.brake, d: -1, fresh: cut });
   const add = (c, i, pre) => { const x = c.x + (c.ox || 0), z = c.z + (c.oz || 0), dd = Math.hypot(x - cx, z - cz); if (dd > 330) { prev.delete(pre + i); return; } items.push({ k: pre + i, t: c.kind, x, y: c.y ?? groundY(x, z), z, yaw: c.yaw + (c.oy || 0), pitch: 0, roll: c.roll || 0, col: c.col, brake: c.brake || 0, d: dd + (c.kind === 3 ? 25 : 0), fresh: c.fresh }); c.fresh = false; };
   tr.cars.forEach((c, i) => add(c, i, 'c')); tr.parked.forEach((c, i) => add(c, i, 'p')); tr.avs.forEach((c, i) => add(c, i, 'a')); if (Math.abs(cz - RAIL_Z) < 300) tr.train().forEach((c, i) => items.push({ k: 't' + i, t: 4, x: c.x, y: c.y, z: c.z, yaw: c.yaw, pitch: 0, roll: 0, col: [0.02, 0.8, 0.95], brake: 0, d: Math.hypot(c.x - cx, c.z - cz) - 10, fresh: tr.trainFresh && i === 2 })); tr.trainFresh = false;
+  if (game && playing) { game.cops.forEach((c) => add(c, c.id, 'k')); game.rivals.forEach((c, i) => add(c, i, 'v')); }
   items.sort((a, b) => a.d - b.d); const cnt = [0, 0, 0, 0, 0, 0], M = E.carMesh; let row = 0, rtN = 0; const put = (m, pm, col, t, br, ex) => { const o = row * 32; d.set(m, o); d.set(pm, o + 12); d[o + 24] = col[0]; d[o + 25] = col[1]; d[o + 26] = col[2]; d[o + 27] = t; d[o + 28] = br; d[o + 29] = ex; return row++; };
   const wheels = [], VP = cullM.multiplyMatrices(E.cam.projectionMatrix, cullV.copy(E.cam.matrixWorld).invert()), F = cullF.setFromProjectionMatrix(VP); let seen;
   for (const it of items) { pose(tmp, it.x, it.y, it.z, it.yaw, it.pitch, it.roll); let pv = prev.get(it.k); if (!pv || it.fresh) { pv = Float32Array.from(tmp); prev.set(it.k, pv); } const R = E.cars.meta[it.t][2]; if (rtN < E.q.cars && it.d < 130) U.uCarS.value[rtN++].set(it.x, it.y + 0.7, it.z, R); cullS.center.set(it.x, it.y + 0.7, it.z); cullS.radius = R + 1.5; seen = F.intersectsSphere(cullS); const r = put(tmp, pv, it.col, it.t, it.brake, it.t === 0 ? 1 : 0); if (seen) M[it.t].id.array[cnt[it.t]++] = r; if (seen && TYPES[it.t].r && it.d < 120) wheels.push([it, Float32Array.from(tmp), Float32Array.from(pv)]); pv.set(tmp); }
