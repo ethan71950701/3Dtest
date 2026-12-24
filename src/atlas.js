@@ -151,7 +151,13 @@ const portraits = [
 
 const lands = [
   (g) => { g.fillStyle = '#fcee0a'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#0a0a0a'; g.fillRect(0, 392, 1024, 120); for (let i = 0; i < 26; i++) { g.fillStyle = '#fcee0a'; g.beginPath(); g.moveTo(i * 80, 470); g.lineTo(i * 80 + 40, 470); g.lineTo(i * 80 + 10, 512); g.lineTo(i * 80 - 30, 512); g.fill(); } g.fillStyle = '#0a0a0a'; g.textAlign = 'left'; g.font = `900 210px ${CJK}`; g.fillText('你值得', 40, 230); g.font = `900 120px ${CJK}`; g.fillText('更好的器官', 44, 365); g.fillStyle = '#fcee0a'; g.font = `700 52px ${LAT}`; g.fillText('ICHOR CLINIC  //  0% APR', 44, 446); g.fillStyle = '#0a0a0a'; g.beginPath(); g.arc(860, 190, 120, 0, 7); g.fill(); g.fillStyle = '#ff003c'; g.fillRect(838, 105, 44, 170); g.fillRect(775, 168, 170, 44); },
-  (g) => { g.fillStyle = '#02070d'; g.fillRect(0, 0, 1024, 512); g.strokeStyle = '#0b3a48'; g.lineWidth = 2; for (let i = 0; i < 17; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 512); g.stroke(); g.beginPath(); g.moveTo(0, i * 64); g.lineTo(1024, i * 64); g.stroke(); } glow(g, '#19ff9c', 30, () => { g.strokeStyle = '#19ff9c'; g.lineWidth = 9; g.beginPath(); let y = 420; for (let i = 0; i <= 40; i++) { y += Math.sin(i * 1.7) * 26 + Math.cos(i * 0.61) * 20 - 6; g.lineTo(i * 26, Math.max(140, Math.min(470, y))); } g.stroke(); }); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `900 92px ${CJK}`; g.fillText('銀河證券', 40, 110); g.fillStyle = '#ff3b30'; g.font = `700 84px ${LAT}`; g.fillText('KRS 2088.7 ▲4.20', 430, 108, 570); },
+  (g) => { // 交易所電視牆：K 線、成交量、跑馬報價
+    g.fillStyle = lin(g, 0, 0, 1024, 512, [[0, '#0b0216'], [0.55, '#030913'], [1, '#01050a']]); g.fillRect(0, 0, 1024, 512); g.strokeStyle = 'rgba(5,217,232,.17)'; g.lineWidth = 2; for (let i = 0; i < 17; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 512); g.moveTo(0, i * 64); g.lineTo(1024, i * 64); g.stroke(); }
+    const T = trend(44, 700, 250, 0.4); T.forEach(([x, y], i) => { const up = i % 5 !== 2 && i % 7 !== 4, c = up ? '#19ff9c' : '#ff2a6d', h = 16 + (i * 29) % 34; g.fillStyle = c; g.fillRect(30 + x, 146 + y - h, 2, h * 2); g.fillRect(26 + x, 146 + y - h * 0.5, 10, h); g.globalAlpha = 0.32; g.fillRect(26 + x, 440 - (12 + (i * 47) % 52), 10, 12 + (i * 47) % 52); g.globalAlpha = 1; });
+    glow(g, '#05d9e8', 16, () => { poly(g, T.map(([x, y]) => [30 + x, 126 + y])); g.strokeStyle = '#05d9e8'; g.lineWidth = 5; g.stroke(); });
+    g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = `900 96px ${CJK}`; tube(g, '銀河證券', 30, 66, '#ff2a6d', '#ffe1ec', 6); led(g, 'KRS 2088.7', 470, 24, 330, 72, '#fcee0a', false, 6);
+    g.textBaseline = 'alphabetic'; [['VNT', '+4.20', 1], ['ICHR', '-1.87', 0], ['HLCN', '+0.66', 1], ['CRTX', '+9.03', 1], ['ZNTH', '-3.41', 0], ['OBLV', '-0.08', 0], ['HCH', '+2.15', 1]].forEach(([n, v, u], i) => { const y = 142 + i * 44; g.fillStyle = u ? 'rgba(25,255,156,.09)' : 'rgba(255,42,109,.12)'; g.fillRect(780, y - 28, 220, 36); g.font = `700 28px ${LAT}`; g.fillStyle = '#cfe9ee'; g.fillText(n, 790, y); g.textAlign = 'right'; g.fillStyle = u ? '#19ff9c' : '#ff5a86'; g.fillText(v, 992, y); g.textAlign = 'left'; });
+    g.fillStyle = '#ff2a6d'; g.fillRect(0, 458, 1024, 3); led(g, '▲ 義體股全面走揚   ▼ 記憶期貨崩跌', 10, 466, 1004, 40, '#ff7b00', true, 2); scan(g, 1024, 512, 0.22); },
   (g) => { g.fillStyle = lin(g, 0, 0, 1024, 512, [[0, '#2b0056'], [0.6, '#ff2a6d'], [1, '#ff9d00']]); g.fillRect(0, 0, 1024, 512); g.save(); g.translate(740, 270); g.fillStyle = '#e4002b'; g.beginPath(); g.moveTo(-230, 0); g.bezierCurveTo(-150, -70, -70, -140, -30, -120); g.quadraticCurveTo(0, -100, 30, -120); g.bezierCurveTo(80, -140, 170, -70, 240, 0); g.bezierCurveTo(140, 130, -130, 140, -230, 0); g.fill(); g.fillStyle = '#17000a'; g.beginPath(); g.moveTo(-180, 0); g.quadraticCurveTo(0, -50, 190, 0); g.quadraticCurveTo(0, 60, -180, 0); g.fill(); g.fillStyle = '#fff'; for (let i = -4; i < 4; i++) g.fillRect(i * 34 + 2, -26, 30, 22); g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(-60, 78, 70, 12, 0.12, 0, 7); g.fill(); g.restore(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `900 150px ${CJK}`; g.fillText('說出來', 40, 210); g.fillStyle = '#fcee0a'; g.font = `700 78px ${LAT}`; g.fillText('OBLIVION BAR', 44, 310, 460); g.fillStyle = '#fff'; g.font = `700 52px ${CJK}`; g.fillText('忘掉它', 46, 400); },
   (g) => { g.fillStyle = '#e9f7ff'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#ff003c'; g.beginPath(); g.arc(770, 256, 180, 0, 7); g.fill(); g.fillStyle = '#06131c'; [[640, 300, 60, 210], [710, 200, 50, 310], [770, 120, 74, 390], [856, 230, 56, 280], [920, 330, 80, 180]].forEach(([x, y, w, h]) => g.fillRect(x, y, w, h)); g.fillStyle = '#05d9e8'; for (let i = 0; i < 60; i++) g.fillRect(645 + (i * 53) % 340, 310 + (i * 37) % 190, 7, 9); g.fillStyle = '#06131c'; g.textAlign = 'left'; g.font = `900 170px ${CJK}`; g.fillText('住上來', 36, 220); g.font = `700 74px ${LAT}`; g.fillText('SKYLINE HABITAT', 42, 320, 540); g.fillStyle = '#ff003c'; g.font = `900 64px ${CJK}`; g.fillText('雲上 200 層起', 42, 420); },
 ];
@@ -169,13 +175,45 @@ function drawVert(g, [text, c, t], i) {
   });
   g.textBaseline = 'alphabetic';
 }
+// 霓虹燈管字：空心外框 + 亮芯，帶紅青色差；dead = 熄掉的字
+function tube(g, text, x, y, c, core = '#fff', w = 7, dead = -1) {
+  const ch = [...text], ws = ch.map((k) => g.measureText(k).width); let q = x - (g.textAlign === 'center' ? ws.reduce((a, b) => a + b, 0) / 2 : 0); const al = g.textAlign; g.textAlign = 'left'; g.lineJoin = 'round';
+  ch.forEach((k, n) => {
+    if (n === dead) { g.strokeStyle = '#2a1a22'; g.lineWidth = w * 0.6; g.strokeText(k, q, y); q += ws[n]; return; }
+    g.globalAlpha = 0.5; g.lineWidth = w * 0.5; g.strokeStyle = '#ff003c'; g.strokeText(k, q - 3, y); g.strokeStyle = '#00f0ff'; g.strokeText(k, q + 3, y); g.globalAlpha = 1;
+    glow(g, c, w * 2.4, () => { g.strokeStyle = c; g.lineWidth = w; g.strokeText(k, q, y); }); g.strokeStyle = core; g.lineWidth = w * 0.3; g.strokeText(k, q, y); q += ws[n];
+  }); g.textAlign = al;
+}
+function scan(g, w, h, a = 0.35) { g.fillStyle = `rgba(0,0,0,${a})`; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1.6); }
+// 點陣跑馬燈：先縮小畫字，再逐點放大
+function led(g, text, x, y, w, h, c, cj, dot = 4) {
+  const W2 = Math.floor(w / dot), H2 = Math.floor(h / dot), cv = document.createElement('canvas'); cv.width = W2; cv.height = H2; const q = cv.getContext('2d', { willReadFrequently: true });
+  q.fillStyle = '#fff'; q.textAlign = 'center'; q.textBaseline = 'middle'; fit(q, text, cj ? CJK : LAT, cj ? 900 : 700, W2 - 2, H2 * 0.98); q.fillText(text, W2 / 2, H2 * 0.54); const d = q.getImageData(0, 0, W2, H2).data;
+  for (let j = 0; j < H2; j++) for (let i = 0; i < W2; i++) { const v = d[(j * W2 + i) * 4 + 3] / 255; g.globalAlpha = v > 0.4 ? 1 : 0.13; g.fillStyle = v > 0.4 ? c : '#5a3a4a'; g.beginPath(); g.arc(x + (i + 0.5) * dot, y + (j + 0.5) * dot, dot * (v > 0.4 ? 0.44 : 0.26), 0, 7); g.fill(); } g.globalAlpha = 1;
+}
+// 走勢線：回傳折線座標，供看板與招牌共用
+const trend = (n, w, h, seed = 0) => { const a = []; let y = h * 0.82; for (let i = 0; i <= n; i++) { y += Math.sin(i * 1.7 + seed) * h * 0.09 + Math.cos(i * 0.61 + seed) * h * 0.07 - h * 0.62 / n; a.push([i / n * w, Math.max(h * 0.06, Math.min(h * 0.94, y))]); } return a; };
+const poly = (g, a) => { g.beginPath(); a.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); };
+const cutBox = (g, x, y, w, h, k) => poly(g, [[x, y], [x + w - k, y], [x + w, y + k], [x + w, y + h], [x + k, y + h], [x, y + h - k], [x, y]]);
+
 function drawHori(g, [text, c], i) {
-  const solid = i % 4 === 1; g.fillStyle = solid ? c : '#08060c'; g.fillRect(0, 0, 512, 128);
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  const cj = /[^\x00-\x7f]/.test(text); fit(g, text, cj ? CJK : LAT, cj ? 900 : 700, 450, cj ? 88 : 96);
-  if (solid) { g.fillStyle = '#0a0a0a'; g.fillText(text, 256, 70); }
-  else { glow(g, c, 16, () => { g.fillStyle = i % 2 ? '#fff' : c; g.fillText(text, 256, 70); }); glow(g, c, 10, () => { g.strokeStyle = c; g.lineWidth = 5; if (i % 3 === 0) g.strokeRect(9, 9, 494, 110); else { g.beginPath(); g.moveTo(16, 118); g.lineTo(496, 118); g.stroke(); } }); }
-  g.textBaseline = 'alphabetic';
+  const cj = /[^\x00-\x7f]/.test(text), F = (mw, mh) => fit(g, text, cj ? CJK : LAT, cj ? 900 : 700, mw, mh), code = `${(i * 37 + 11) % 90 + 10}-${(i * 131) % 900 + 100}`;
+  g.fillStyle = '#07050b'; g.fillRect(0, 0, 512, 128); g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (text === '銀河證券') { // 交易所：走勢線穿過空心燈管字，右側是報價點陣
+    g.fillStyle = lin(g, 0, 0, 512, 0, [[0, '#12021c'], [0.6, '#06101c'], [1, '#02060c']]); g.fillRect(0, 0, 512, 128); g.strokeStyle = 'rgba(5,217,232,.16)'; g.lineWidth = 1; for (let k = 0; k < 26; k++) { g.beginPath(); g.moveTo(k * 20, 0); g.lineTo(k * 20, 128); g.stroke(); }
+    const t = trend(30, 512, 128, 2); g.save(); poly(g, [...t, [512, 128], [0, 128]]); g.fillStyle = 'rgba(177,74,237,.22)'; g.fill(); g.restore(); glow(g, '#b14aed', 8, () => { poly(g, t); g.strokeStyle = '#b14aed'; g.lineWidth = 2.5; g.stroke(); });
+    g.textAlign = 'left'; g.font = `900 72px ${CJK}`; tube(g, '銀河證券', 22, 62, '#ff2a6d', '#ffe1ec', 5); led(g, 'KRS 2088', 338, 20, 156, 36, '#19ff9c', false, 4); led(g, '▲ 4.20%', 338, 62, 156, 30, '#fcee0a', false, 4);
+    glow(g, '#05d9e8', 8, () => { cutBox(g, 7, 7, 498, 114, 18); g.strokeStyle = '#05d9e8'; g.lineWidth = 3; g.stroke(); }); g.textBaseline = 'alphabetic'; micro(g, 26, 113, ['GALAXY EXCHANGE  /  24H'], '#05d9e8', 13); scan(g, 512, 128, 0.25); return;
+  }
+  const st = i % 5;
+  if (st === 0) { F(420, 76); tube(g, text, 256, 62, c, '#fff', 5, text.length > 7 && i % 2 === 0 ? 4 : -1); glow(g, c, 8, () => { g.strokeStyle = c; g.lineWidth = 3; cutBox(g, 9, 9, 494, 110, 20); g.stroke(); }); g.fillStyle = c; for (let k = 0; k < 9; k++) g.fillRect(196 + k * 14, 106, 9, 3); }
+  else if (st === 1) { // 切角壓克力板，邊緣磨損
+    g.save(); cutBox(g, 6, 8, 500, 112, 24); g.clip(); g.fillStyle = lin(g, 0, 0, 0, 128, [[0, c], [1, '#000']]); g.globalAlpha = 0.9; g.fillRect(0, 0, 512, 128); g.globalAlpha = 1; g.fillStyle = 'rgba(6,4,9,.86)'; g.fillRect(0, 0, 74, 128); g.fillRect(0, 100, 512, 28); for (let k = 0; k < 40; k++) { g.fillStyle = 'rgba(6,4,9,.5)'; g.fillRect((k * 97) % 512, (k * 53) % 100, 3 + (k * 7) % 22, 2); } g.restore();
+    fit(g, text, cj ? CJK : LAT, cj ? 900 : 700, 392, cj ? 76 : 80); g.fillStyle = '#08060c'; g.fillText(text, 288, 56); glow(g, c, 8, () => { g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.arc(40, 54, 18, 0.6, 5.6); g.stroke(); g.beginPath(); g.moveTo(40, 40); g.lineTo(40, 68); g.stroke(); }); g.textBaseline = 'alphabetic'; micro(g, 90, 115, [`UNIT ${code}   OPEN ALL NIGHT`], c, 13);
+  } else if (st === 2) { led(g, text, 16, 14, 480, 84, c, cj, 4); g.fillStyle = c; for (let k = 0; k < 30; k++) if (k % 7 !== 3) g.fillRect(18 + k * 16, 108, 11, 5); }
+  else if (st === 3) { F(400, 80); glow(g, c, 12, () => { g.fillStyle = '#fff'; g.fillText(text, 286, 58); }); glow(g, c, 9, () => { g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.moveTo(80, 106); g.lineTo(360, 106); g.lineTo(374, 116); g.lineTo(498, 116); g.stroke(); poly(g, [[40, 24], [64, 64], [40, 104], [16, 64], [40, 24]]); g.stroke(); }); g.fillStyle = c; g.fillRect(34, 58, 12, 12); }
+  else { F(440, 70); g.fillStyle = c; g.globalAlpha = 0.16; g.fillRect(0, 22, 512, 78); g.globalAlpha = 1; tube(g, text, 256, 62, c, '#fff', 4); glow(g, c, 9, () => { g.strokeStyle = c; g.lineWidth = 4; for (const y of [14, 112]) { g.beginPath(); g.moveTo(14, y); g.lineTo(y < 60 ? 420 : 498, y); g.stroke(); } }); g.textBaseline = 'alphabetic'; micro(g, 432, 20, [code], c, 14); }
+  scan(g, 512, 128, 0.22); g.textBaseline = 'alphabetic';
 }
 
 export function makeAtlas() {
