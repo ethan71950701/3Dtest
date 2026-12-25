@@ -26,11 +26,11 @@ void main(){ vec3 V=normalize(uCam-vWp),N=normalize(vN); if(!gl_FrontFacing) N=-
     else if(vK==2||skin<.5){ b*=mix(vec3(1.),vec3(.35,.34,.38),step(.72,fract(sd*11.3))); } // 部分人的頭髮染深
     b*=skin>.5?1.2:1.55; b*=mix(1.,skin>.5?.95:.72,wet); r=mix(r,skin>.5?.3:r*.62,wet*(.45+.55*max(N.y,0.)));
     if(wet>.1&&dist<9.){ vec2 g=vB.xy*vec2(150.,110.)+vB.z*90.,q=fract(g)-.5; N=normalize(N+vec3(q.x,q.y,0.)*step(.9,h21(floor(g)))*smoothstep(.4,.1,length(q))*wet*.7*smoothstep(9.,4.,dist)); } }
-  else if(vK==9){ b=vec3(.01); e=c1*1.6; } else if(vK==13){ b=vec3(.02); e=c2*1.5; } else if(vK==10){ b=vec3(.42); mt=1.; r=.28; } else if(vK==12){ b=mix(vec3(.012,.012,.015),c2*.05,.5); r=.32; e=b*volAt(vWp+vec3(0.,3.,0.))*.5; }
+  else if(vK==9){ b=vec3(.01); e=c1*1.6; } else if(vK==13){ b=vec3(.02); e=c2*1.5; } else if(vK==10){ b=vec3(.42); mt=1.; r=.28; } else if(vK==12){ b=mix(vec3(.012,.012,.015),c2*.05,.5); r=.32; e=b*volN(vWp+vec3(0.,3.,0.))*.5; }
   else if(vK==11){ b=vec3(.004); r=.12; vec2 q=vec2(1.-vUv.x,vUv.y); float l=step(.35,fract(q.y*9.))*step(q.x,.35+.55*h11(floor(q.y*9.)+floor(sd*40.)+floor(uTime*.7)))*step(.08,q.x)*step(.06,q.y); e=mix(vec3(.10,.15,.22),mix(c1,vec3(.8,.9,1.),.5),l)*(q.y>.68&&q.y<.95?1.4:1.)*.9; }
   else if(vK==8){ b=vec3(.012); r=.13; } else { b=vec3(.022); r=.62; }
   float ao=mix(.3,1.,vAo),nv=max(dot(N,V),0.); b*=mix(.55,1.,vAo);
   if((md&3)!=0&&vK<3){ int k=int(vI.x+.5); vec3 L=vec3(texelFetch(tPpl,ivec2(126,k),0).w,texelFetch(tPpl,ivec2(127,k),0).w,texelFetch(tPpl,ivec2(128,k),0).w)-vWp; float d2=dot(L,L); e+=b*mix(c1,vec3(.7,.85,1.),.6)*max(dot(N,L)/sqrt(d2+1e-4)*.8+.2,0.)*.085/(d2+.03)*(md==2?.3:1.); } // 手機的光打在臉上
   if(uKey.w>.002){ vec3 L=uKey.xyz-vWp; float d2=dot(L,L); e+=b*vec3(1.,.8,.62)*max(dot(N,L)/sqrt(d2+1e-4)*.8+.2,0.)*uKey.w/(d2+.35)*smoothstep(4.,1.2,d2)*ao; } // 當面談話時補一盞柔光
-  { vec3 E=volAt(vWp+N*3.+vec3(0.,.6,0.)); float k=pow(1.-nv,3.); e+=(E+vec3(.012,.018,.026))*k*(skin>.5?.65:1.4)*ao*(vK==2?.1:1.); e+=b*(E*3.1+vec3(.03,.031,.038))*(.7+.3*N.y)*ao*(skin>.5?1.5:1.); if(skin>.5) e+=b*vec3(1.,.32,.2)*volAt(vWp-N*2.+vec3(0.,.8,0.))*.4*ao; } // 霓虹在輪廓上的邊光；皮膚多一點透光的暖色
+  { vec3 E=volN(vWp+N*3.+vec3(0.,.6,0.)); float k=pow(1.-nv,3.); e+=(E+vec3(.012,.018,.026))*k*(skin>.5?.65:1.4)*ao*(vK==2?.1:1.); e+=b*(E*3.1+vec3(.03,.031,.038))*(.7+.3*N.y)*ao*(skin>.5?1.5:1.); if(skin>.5) e+=b*vec3(1.,.32,.2)*volN(vWp-N*2.+vec3(0.,.8,0.))*.4*ao; } // 霓虹在輪廓上的邊光；皮膚多一點透光的暖色
   o0=vec4(sqrt(clamp(b,0.,1.)),mt); o1=vec4(octE(N),clamp(r,.08,1.),1.); o2=vec4(min(e,vec3(60.)),1.); o3=vec4((vCur.xy/vCur.w-vPrev.xy/vPrev.w)*.5,vPrev.w,1.); }`;

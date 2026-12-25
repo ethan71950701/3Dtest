@@ -9,7 +9,7 @@ const NP = 1536, NS = 384, NM = 16; // 粒子、胎痕、標記上限
 const SMOKE = 0, SPRAY = 1, SPARK = 2, FIRE = 3, DARK = 4, GLASS = 5, SHEET = 11;
 const LIN = /* glsl */ `float LZ(float z){ return 2.*uNear*uFar/(uFar+uNear-(z*2.-1.)*(uFar-uNear)); }`;
 const NOISE = /* glsl */ `float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); } float vn(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }`;
-const VOL = /* glsl */ `vec3 vol(vec3 c){ return textureLod(tVol,vec3((c.x-uVolO.x)*uVolO.z+.5,sqrt(clamp(c.y+.6,0.,239.)/240.),(c.z-uVolO.y)*uVolO.z+.5),0.).rgb; }`;
+const VOL = /* glsl */ `uniform vec3 uAmb; uniform vec4 uLit; vec3 vol(vec3 c){ vec4 v=textureLod(tVol,vec3((c.x-uVolO.x)*uVolO.z+.5,sqrt(clamp(c.y+.6,0.,239.)/240.),(c.z-uVolO.y)*uVolO.z+.5),0.); return v.rgb*uLit.x+uAmb*(v.a*.4); }`; // 後半是白天的天空光
 
 // iA = 出生位置, 出生時間；iB = 速度, 壽命；iC = 種類, 大小, 亂數, 濃度
 const PART_VERT = /* glsl */ `precision highp float; precision highp sampler3D;

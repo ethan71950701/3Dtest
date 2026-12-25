@@ -42,7 +42,19 @@ vec2 octE(vec3 n){ n/=abs(n.x)+abs(n.y)+abs(n.z); return n.z>=0.?n.xy:(1.-abs(n.
 vec3 octD(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.); return normalize(n); }
 
 // 城市輻照體積（預先由所有霓虹燈計算）：霧、二次反彈、反射中的物體都吃它
-vec3 volAt(vec3 p){ if(p.y<-1.2) return vec3(.2,.165,.15); vec3 u=vec3(p.x/VSIZE+.5, sqrt(clamp(p.y,0.,239.)/240.), p.z/VSIZE+.5); return textureLod(tVol,u,0.).rgb; }
+vec4 volT(vec3 p){ return textureLod(tVol,vec3(p.x/VSIZE+.5, sqrt(clamp(p.y,0.,239.)/240.), p.z/VSIZE+.5),0.); }
+// ---------- 日光 ----------
+// uSun：太陽方向，w=0 表示沒有太陽（夜晚、下雨）；uLit：路燈打出的光、窗戶、招牌的亮度倍率，w 是白天的比例，夜晚為 (1,1,1,0)
+// tSun：太陽陰影高度圖。R 這個位置多高以下曬不到太陽、G 建築本身的高度、B 只算實心落地的量體（用來確定一定曬不到）
+uniform vec4 uSun,uLit; uniform vec3 uSunC,uAmb,uSkyZ,uSkyH,uSkyC; uniform sampler2D tSun;
+float sunVis(vec3 p){ if(uSun.w<.5||p.y<-.5) return 0.; vec2 h=textureLod(tSun,p.xz/VSIZE+.5,0.).rg; return p.y<h.y-1.?0.:smoothstep(-1.3,1.3,p.y-h.x); }
+// 看得到多少天空；室內與地底幾乎沒有
+float skyVis(vec3 p,float a){ return p.y<-1.2?0.:a*(p.y<textureLod(tSun,p.xz/VSIZE+.5,0.).g-1.?.04:1.); }
+vec3 volN(vec3 p){ if(p.y<-1.2) return vec3(.2,.165,.15); return volT(p).rgb*uLit.x; } // 只有人造光
+vec3 volAt(vec3 p){ if(p.y<-1.2) return vec3(.2,.165,.15); vec4 v=volT(p); vec3 c=v.rgb*uLit.x; if(uLit.w>0.) c+=uAmb*skyVis(p,v.a); return c; }
+vec3 dayIn(vec3 p){ return uLit.w>0.?uAmb*skyVis(p,volT(p).a):vec3(0.); } // 只有天空光
+vec3 fogC(vec3 p){ return uLit.w>0.?mix(vec3(.072,.036,.062),uFogCol,smoothstep(0.,.25,skyVis(p,volT(p).a))):uFogCol; }
+vec3 sunDisc(vec3 d){ return uSunC*(uSun.w*2.5*smoothstep(.99955,.9998,dot(d,uSun.xyz))); }
 
 struct Surf{ vec3 alb; float rough; float metal; vec3 emi; vec3 n; };
 
@@ -85,7 +97,7 @@ float inset(inout vec2 f,vec2 a,vec2 b,vec3 d,float dep,out vec2 sd){ sd=vec2(0.
 // 故障燈：只有極少數，平常恆亮，每隔幾秒才短暫抖動一下
 float fault(float seed,float lim){ if(seed<lim) return 1.; float k=floor(uTime/7.+seed*50.), t=fract(uTime/7.+seed*50.)*7.; if(t>.45||h11(k+seed*31.)<.5) return 1.; return .45+.55*step(.45,h11(floor(uTime*9.)+seed*99.)); }
 // 立面主函式。pl/nl/vl 皆為圖元局部座標；fw = 像素在世界中的大小（公尺），用來做解析抗鋸齒
-Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col, float em, vec3 wp, vec3 vl, float fw, bool det, bool cyl){
+Surf surfPrim0(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col, float em, vec3 wp, vec3 vl, float fw, bool det, bool cyl){
   Surf s; s.alb=col; s.rough=.6; s.metal=0.; s.emi=vec3(0.); s.n=nl;
   bool top=abs(nl.y)>.5;
   if(mat==7&&prm<1.5){ s.alb=vec3(.02); s.emi=col*em*fault(seed,.985); return s; }
@@ -222,12 +234,15 @@ Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col
 #endif
       float W=max(uWet*.4,uRain); if(W>.01){ float c0=vn(vec2(u*2.1+seed*40.,v*.09)), c1=vn(vec2(u*7.+seed*13.,v*.2+3.)), sk=smoothstep(.5,.72,c0*.6+c1*.55)*smoothstep(.3,.08,fw); s.alb*=1.-W*(.22+.33*sk); { float rw=mix(s.rough,mix(.52,.2,sk),W*.85); s.rough=uRain>.3?rw:max(rw,min(s.rough,.52)); } /* 沒下大雨就不讓牆面觸發反射光線，省效能 */ // 整面變深、水痕發亮
         if(uRain>.3&&fw<.03){ float x=u*7.,ci=floor(x),r=h11(ci+seed*77.),dx=fract(x)-.5-.22*(vn(vec2(v*1.6,ci))-.5); float y=fract(v*.22+uTime*(.18+.25*r)+r*9.), tr=step(.45,r)*smoothstep(.0,.25,y)*smoothstep(.3,.0,y-.0)+step(.45,r)*smoothstep(.16,.0,y); float d=smoothstep(.16,.03,abs(dx))*min(tr,1.)*smoothstep(.03,.012,fw)*uRain; s.rough=mix(s.rough,.07,d); nt.x+=sign(dx)*d*.5; s.alb*=1.-.4*d; } } // 往下流的水
-      vec3 na=volAt(wp-vec3(0.,2.5,0.)),nc=volAt(wp+vec3(0.,2.5,0.)),nb=(na+nc)*.5; float l=lum(nb),gy=clamp((lum(na)-lum(nc))/(l+.02)*1.5+.35,-1.,1.); /* 光多半從街上往上打：樓板底面與窗楣較亮 */ s.emi+=(s.alb+.012)*nb*smoothstep(.015,.2,l)*7.5/(1.+l*2.)*(1.-.6*s.metal)*ao*clamp(1.-(sd.y+nt.y*.6)*gy+(sd.x+nt.x*.8)*.35,.25,2.); } } // 只有靠近招牌的牆會被染亮，其他地方維持暗
+      vec3 na=volN(wp-vec3(0.,2.5,0.)),nc=volN(wp+vec3(0.,2.5,0.)),nb=(na+nc)*.5; float l=lum(nb),gy=clamp((lum(na)-lum(nc))/(l+.02)*1.5+.35,-1.,1.); /* 光多半從街上往上打：樓板底面與窗楣較亮 */ s.emi+=(s.alb+.012)*nb*smoothstep(.015,.2,l)*7.5/(1.+l*2.)*(1.-.6*s.metal)*ao*clamp(1.-(sd.y+nt.y*.6)*gy+(sd.x+nt.x*.8)*.35,.25,2.); } } // 只有靠近招牌的牆會被染亮，其他地方維持暗
   s.alb*=ao; if(rl>0.) nt=nt*(1.-.6*rv)+sd*1.05; // 側面法線保留一部分朝外，反射與陰影射線才不會鑽進牆裡
   s.n=normalize(nl+T*nt.x+vec3(0.,nt.y,0.));
   if(uWet>0.){ s.rough=mix(s.rough,s.rough*.72,uWet*.6); }
   return s;
 }
+
+// 白天：多數窗戶不亮、招牌退到後面但仍看得到
+Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col, float em, vec3 wp, vec3 vl, float fw, bool det, bool cyl){ Surf s=surfPrim0(mat,pl,nl,h,seed,prm,col,em,wp,vl,fw,det,cyl); s.emi*=mat==1||mat==2||mat==13||mat==17?uLit.y:uLit.z; return s; }
 
 float roadHW(float k){ return mod(abs(k),2.)<.5?12.:8.; }
 // 地面：y=0 平面，標線、井蓋、裂縫、積水全由世界座標推得
@@ -360,9 +375,10 @@ Surf surfCar(int mat, vec3 col, vec3 n, vec3 pl, float brake, float own, float f
   return s; }
 
 vec3 sky(vec3 d){
-  float y=max(d.y,0.); vec3 c=mix(vec3(.092,.038,.064),vec3(.010,.015,.031),pow(y,.38)); c+=vec3(.15,.05,.028)*exp(-y*9.); 
-  if(d.y>.02){ vec2 p=d.xz/(d.y+.12); float n=fbm(p*.9+uTime*.006); float cl=smoothstep(.35,.8,n); c=mix(c,vec3(.072,.043,.066)*(.35+n),cl*.8); }
-  float az=atan(d.z,d.x); for(int i=0;i<2;i++){ float f=i==0?26.:44.; float a=az*f/PI*2.; float id=floor(a), hh=h11(id*1.7+float(i)*31.); float ht=(i==0?.1:.045)+hh*hh*(i==0?.2:.16); if(d.y<ht&&d.y>-.1){ vec3 b=vec3(.022,.016,.03); vec2 w=vec2(fract(a)*9.,d.y*170.); float l=h21(floor(w)+id*13.); b+=step(.8,l)*tint(fract(l*31.))*.22*step(.12,fract(w.y))*step(.15,fract(w.x)); b=mix(b,vec3(.12,.05,.07),i==0?.62:.38); c=b; } }
+  float y=max(d.y,0.); vec3 c=mix(vec3(.092,.038,.064),vec3(.010,.015,.031),pow(y,.38)); c+=vec3(.15,.05,.028)*exp(-y*9.);
+  if(uLit.w>0.){ float mu=max(dot(d,uSun.xyz),0.); c=mix(c,mix(uSkyH,uSkyZ,pow(y,.36))+uSunC*(.02*pow(mu,5.)+.10*pow(mu,40.)+.22*pow(mu,400.)),uLit.w); }
+  if(d.y>.02){ vec2 p=d.xz/(d.y+.12); float n=fbm(p*.9+uTime*.006); float cl=smoothstep(.35,.8,n); c=mix(c,mix(vec3(.072,.043,.066),uSkyC,uLit.w)*(.35+n),cl*mix(.8,.62,uLit.w)); }
+  float az=atan(d.z,d.x); for(int i=0;i<2;i++){ float f=i==0?26.:44.; float a=az*f/PI*2.; float id=floor(a), hh=h11(id*1.7+float(i)*31.); float ht=(i==0?.1:.045)+hh*hh*(i==0?.2:.16); if(d.y<ht&&d.y>-.1){ vec3 b=vec3(.022,.016,.03); vec2 w=vec2(fract(a)*9.,d.y*170.); float l=h21(floor(w)+id*13.); b+=step(.8,l)*tint(fract(l*31.))*.22*uLit.y*step(.12,fract(w.y))*step(.15,fract(w.x)); b=mix(b,mix(vec3(.12,.05,.07),uSkyH*.82,uLit.w),(i==0?.62:.38)+uLit.w*.2); c=b; } }
   return c; }
 `;
 
@@ -374,6 +390,12 @@ uvec4 fu(usampler2D t,int i){ return texelFetch(t,ivec2(i&2047,i>>11),0); }
 // 預烤的天空（每幾幀更新）：只給模糊的環境項與漫反射光線用，鏡面反射直接看到的天空仍逐像素計算
 vec3 skyE(vec3 d){ return textureLod(tSky,vec2(atan(d.z,d.x)*.15915494+.5,sqrt(max(d.y,0.))),0.).rgb; }
 struct Hit{ float t; int prim; int inst; int tri; vec3 n; vec3 pl; };
+// 地底往上的光線會不會被地面擋住（地面是平面，不在加速結構裡）
+bool roofed(vec3 o,vec3 d){ if(o.y>-.05||d.y<=0.) return false; vec2 q=o.xz-d.xz*(o.y/d.y); return q.y>=WATER_Z&&!hole(q); }
+// 太陽直射：回傳沒被遮住時的照度；ray=false 表示已有結論，不必射線。高度圖確定在大樓陰影裡就省下一條光線
+vec3 sunK(vec3 o,vec3 n,float dist,out bool ray){ ray=false; if(uSun.w<.5) return vec3(0.); vec3 c=uSunC*max(dot(n,uSun.xyz),0.); if(c.r<.02||roofed(o,uSun.xyz)) return vec3(0.); vec2 u=o.xz/VSIZE+.5, e=vec2(4./VSIZE,-4./VSIZE);
+  if(o.y>-.5&&o.y<min(min(textureLod(tSun,u+e.xx,0.).b,textureLod(tSun,u+e.xy,0.).b),min(textureLod(tSun,u+e.yx,0.).b,textureLod(tSun,u+e.yy,0.).b))-2.5) return vec3(0.);
+  if(uWall<.5&&dist>110.) return c*sunVis(o+vec3(n.x*3.5,.3,n.z*3.5)); ray=true; return c; } // 低畫質：遠處只查高度圖
 
 // 城市：xz 平面 30 公尺格子 + 每格一棵無堆疊 BVH（8 個方向各有一份近似由近到遠的順序）。
 // 換格與走訪節點共用同一個迴圈，相鄰像素才不會互相等待
@@ -422,13 +444,14 @@ vec3 koiGlow(vec3 ro, vec3 rd, float tm){ vec3 c=vec3(0.); for(int i=0;i<uKoiN;i
 // 對光線命中點著色。allEmi=false 時忽略已列入光源表的發光體（避免與直接光重複計算）
 vec3 shade(vec3 ro, vec3 rd, Hit h, bool a, bool b, bool ground, bool allEmi, bool det, float cone, out float dist){
   vec3 kg=allEmi?koiGlow(ro,rd,h.t):vec3(0.);
-  if(!a&&!b&&!ground){ dist=400.; return (allEmi?sky(rd):skyE(rd))+kg; }
+  if(!a&&!b&&!ground){ dist=400.; if(uLit.w>0.&&roofed(ro,rd)) return vec3(0.); return (allEmi?sky(rd)+sunDisc(rd)*.45:skyE(rd)*(1.+uAmb.g*7.))+kg; } // 白天補強天空的漫射，陰影裡才看得到東西
   dist=h.t; vec3 p=ro+rd*h.t, n=h.n; float fw=h.t*cone+.002; Surf s;
   if(ground) s=surfGround(p.xz,fw,det);
   else if(b&&h.inst==31){ s=surfPpl(h.tri,p,h.n); if(!allEmi) s.emi*=.3; }
   else if(b){ vec4 q=texelFetch(tInst,ivec2(6,h.inst),0), q2=texelFetch(tInst,ivec2(7,h.inst),0); int mt=int(fx(tMTris,h.tri*3).w+.5)%100; s=surfCar(mt,q.rgb,h.n,h.pl,q2.x,q2.y,fw); if(q2.y>1.5||q2.z+q2.w>.5) wear(s,mt,h.pl,q2,dent(h.pl,int(q.w+.5),q2).w); if(!allEmi) s.emi*=.3; }
   else { vec4 c=fx(tPrims,h.prim*4),e=fx(tPrims,h.prim*4+1),r=fx(tPrims,h.prim*4+2),k=fx(tPrims,h.prim*4+3); vec3 vl=rd; vl.xz=vec2(r.x*rd.x-r.y*rd.z,r.y*rd.x+r.x*rd.z); int m=int(c.w+.5); s=surfPrim(m,h.pl,h.n,e.xyz,e.w,r.w,k.rgb,k.w,p,vl,fw,det,r.z>.5&&r.z<1.5); vec3 q=s.n; n=vec3(r.x*q.x+r.y*q.z,q.y,-r.y*q.x+r.x*q.z); if(!allEmi&&(m==6||m==7||m==10)) s.emi=vec3(0.); }
   vec3 E=volAt(p+n*2.5); vec3 L=s.emi+s.alb*(1.-s.metal)*E*1.15; 
-  vec3 r=reflect(rd,n); float fr=pow(1.-clamp(-dot(rd,n),0.,1.),5.); L+=(mix(vec3(.04),s.alb,s.metal)+fr*(1.-s.rough)*.6)*mix(volAt(p+r*14.),skyE(vec3(r.x,abs(r.y),r.z)),.35)*.8;
-  float f=exp(-h.t*.0032); return L*f+uFogCol*(1.-f)*.6+kg; }
+  vec3 r=reflect(rd,n); float fr=pow(1.-clamp(-dot(rd,n),0.,1.),5.); L+=(mix(vec3(.04),s.alb,s.metal)+fr*(1.-s.rough)*.6)*mix(volAt(p+r*14.),skyE(vec3(r.x,abs(r.y),r.z))*(uLit.w>0.?skyVis(p,1.):1.),.35)*.8;
+  if(uSun.w>.5) L+=s.alb*(1.-s.metal)*uSunC*(max(dot(n,uSun.xyz),0.)*sunVis(p+vec3(n.x*3.5,.5,n.z*3.5)));
+  float f=exp(-h.t*.0032); return L*f+(uLit.w>0.?fogC(p):uFogCol)*(1.-f)*.6+kg; }
 `;
