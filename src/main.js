@@ -272,9 +272,11 @@ function walk(dt) { // 步行輸入：s 為正 = 左
 }
 const guide = new Guide(); let turns = [];
 function input(dt) { // 轉向為正 = 左轉（yaw 增加）
+  // 油門和煞車一起踩：有打方向（或已經在甩）才是手煞車甩尾；直線就是想停，煞車優先
+  const both = (g, b) => { if (Math.abs(st) > 0.25 || pl.dir || pl.donut > 0) { hand = true; th += g; } else th -= Math.max(b, 0.6); };
   let st = (keys.a || keys.arrowleft ? 1 : 0) - (keys.d || keys.arrowright ? 1 : 0) + touch.steer, th = (keys.w || keys.arrowup || touch.g || touch.b ? 1 : 0) - (keys.s || keys.arrowdown || touch.r ? 1 : 0), hand = keys[' '] || touch.h, boost = keys.shift || touch.b;
-  if (pad.g) { const ax = pad.g.axes[0] || 0; if (Math.abs(ax) > 0.1) st -= Math.sign(ax) * Math.pow((Math.abs(ax) - 0.1) / 0.9, 1.5); const g = pad.trig(B.RT, dt), b = pad.trig(B.LT, dt); if (pad.v(B.RT) > 0.3 && pad.v(B.LT) > 0.3) { hand = true; th += g; } else th += g - b; boost ||= pad.b(B.LB); }
-  if (((keys.w || keys.arrowup) && (keys.s || keys.arrowdown)) || (touch.g && touch.r)) { hand = true; th = 1; } // 踩著油門再踩煞車 = 手煞車
+  if (pad.g) { const ax = pad.g.axes[0] || 0; if (Math.abs(ax) > 0.1) st -= Math.sign(ax) * Math.pow((Math.abs(ax) - 0.1) / 0.9, 1.5); const g = pad.trig(B.RT, dt), b = pad.trig(B.LT, dt); if (pad.v(B.RT) > 0.3 && pad.v(B.LT) > 0.3) both(g, b); else th += g - b; boost ||= pad.b(B.LB); }
+  if (((keys.w || keys.arrowup) && (keys.s || keys.arrowdown)) || (touch.g && touch.r)) { th = 0; both(1, 1); }
   if (cruise) th = cruising(th, hand); else if (autoGas && ui.touch && !th && !keys.s) th = 1;
   const t = assist > 1 && playing ? turns[0] : null; // 導航的下一個彎太近又太快時先幫忙煞；按氮氣就不管
   return { steer: clamp(st, -1, 1), throttle: clamp(th, -1, 1), hand, boost, wet: E.U.uWet.value, free: game?.cur?.m.type === 'drift', limit: t && (t.k === 'turn' || t.k === 'u') && t.d < 240 ? Math.sqrt((t.k === 'u' ? 120 : 480) + 26 * Math.max(0, t.d - 14)) : 0 };

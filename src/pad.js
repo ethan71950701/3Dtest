@@ -16,7 +16,7 @@ export const pad = {
   linear() { return this.mode ? this.mode === 1 : !!this.ana[this.g?.id]; },
   trig(i, dt) {
     const raw = this.v(i), g = this.g; if (g && raw > 0.06 && raw < 0.94) this.ana[g.id] = true; const lin = Math.pow(Math.min(1, Math.max(0, (raw - 0.05) / 0.89)), 1.25); // 看過中間值就知道是線性
-    if (this.linear()) return (this.tv[i] = lin); const on = raw > 0.5, v = this.tv[i] || 0; return (this.tv[i] = on ? Math.min(1, Math.max(v, 0.35) + dt * 2.6) : Math.max(0, v - dt * 9));
+    if (this.linear()) return (this.tv[i] = lin); const on = raw > 0.5, v = this.tv[i] || 0, br = i === 6; /* 煞車要快：緊急時不能慢慢漸強 */ return (this.tv[i] = on ? Math.min(1, Math.max(v, br ? 0.6 : 0.35) + dt * (br ? 6 : 2.6)) : Math.max(0, v - dt * 9));
   },
   /** 搖桿向量：圓形死區，超出死區後從 0 開始 */
   stick(k) { const x = this.g?.axes[k * 2] || 0, y = this.g?.axes[k * 2 + 1] || 0, m = Math.hypot(x, y); if (m < DEAD) return [0, 0, 0]; const q = Math.min(1, (m - DEAD) / (0.96 - DEAD)); return [x / m * q, y / m * q, q]; },

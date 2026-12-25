@@ -86,7 +86,10 @@ export class Engine {
     this.pass = (m, t) => { R.setRenderTarget(t); add(m, t, () => { this.quad.material = m; real.call(R, this.qs, this.qc); }); };
     R.render = (sc, c) => { const by = new Map(); sc.traverse((o) => { if (o.material && o.visible) (by.get(o.material) || by.set(o.material, []).get(o.material)).push(o); }); for (const [m, L] of by) add(m, R.getRenderTarget(), () => { const on = []; sc.traverse((o) => { if (o.material && o.visible) { on.push(o); o.visible = false; } }); for (const o of L) o.visible = true; real.call(R, sc, c); for (const o of on) o.visible = true; }); };
     try { draw(); } finally { delete this.pass; R.render = real; }
-    for (let i = 0; i < steps.length; i++) { progress(0.86 + 0.12 * i / steps.length, `準備畫面 ${i + 1}／${steps.length}`, steps[i][3]); await paint(); const [t, tex, go] = steps[i]; for (const [k, v] of tex) U[k].value = v; R.setRenderTarget(t); go(); await wait(); }
+    // 有些顯示卡還在背景編譯就先回報完成，結果卡在後面不相干的步驟：讀回一個像素，逼它真的做完這一步。進度依實際花費的時間分配
+    const cost = (q) => ({ rt: 9, scene0: 3, scene2: 2 })[q[3]] || 1, all = steps.reduce((a, q) => a + cost(q), 0), buf = { [gl.FLOAT]: Float32Array, [gl.HALF_FLOAT]: Uint16Array, [gl.UNSIGNED_BYTE]: Uint8Array }; let sum = 0;
+    const settle = (t) => { if (!t || gl.isContextLost()) return; const f = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT), y = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE), B = buf[y]; if (B && gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) gl.readPixels(0, 0, 1, 1, f, y, new B(4)); };
+    for (let i = 0; i < steps.length; i++) { progress(0.86 + 0.12 * sum / all, `準備畫面 ${i + 1}／${steps.length}${steps[i][3] === 'rt' ? '　光線追蹤，這一步最久' : ''}`, steps[i][3]); sum += cost(steps[i]); await paint(); const [t, tex, go] = steps[i]; for (const [k, v] of tex) U[k].value = v; R.setRenderTarget(t); go(); await wait(); settle(t); }
     this.reset = this.resetT = 1; for (let i = 0; i < 2; i++) { progress(0.98 + 0.01 * i, '畫第一個畫面'); await paint(); draw(); await wait(); } progress(1, '完成'); await tick();
   }
 
