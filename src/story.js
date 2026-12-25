@@ -86,7 +86,7 @@ export class Story {
   /** 支線：接案來電、途中對話、結尾與訊息。看過結尾之後重玩就不再重播 */
   side(type, d, t) {
     const F = this.s.f, k = 'x_' + d.id, old = F[k]; if (type === 'accept') { this.cut(); this.seen = new Set(); this.say(old ? [`${this.lead(t)}:又是你。老規矩，路線一樣。`] : t.call); }
-    else if (type === 'drop') this.cut(); else if (type === 'fail') { this.cut(); this.say(t.fail || [`${this.lead(t)}:沒關係，再來一次。`]); } else if (old && type !== 'complete') return;
+    else if (type === 'drop' || (type === 'fail' && d.quit)) this.cut(); else if (type === 'fail') { this.cut(); this.say(t.fail || [`${this.lead(t)}:沒關係，再來一次。`]); } else if (old && type !== 'complete') return;
     else if (type === 'start') this.say(t.start); else if (type === 'checkpoint') { const x = t.cp?.[d.i]; if (x) { this.q = this.q.filter((q) => q.c); this.say(x); } }
     else if (type === 'complete') { this.cut(); if (old) return; this.say(t.done, { pos: d.pos, late: d.late }); F[k] = 1; this.wait = Math.max(this.wait, 9); if (t.sms) this.after = () => { const [a, b] = split(typeof t.sms === 'function' ? t.sms(F) : t.sms); this.put(a, b, 'sms'); this.save(); this.onUi('sms', { who: a, text: b }); }; this.save(); }
   }
@@ -95,7 +95,7 @@ export class Story {
   on(type, d) {
     const sid = type === 'checkpoint' ? this.g.cur?.m.id : type === 'drop' ? this.sid : d.id; if (['accept', 'start', 'checkpoint', 'fail', 'complete', 'drop'].includes(type) && SIDE[sid]) { this.sid = sid; this.side(type, { ...d, id: sid }, SIDE[sid]); return; }
     const m = this.step; if (!m || d.id !== m.id && !(type === 'checkpoint' && this.g.cur?.m === m)) return;
-    if (type === 'start') { this.clear(); this.seen = new Set(); this.say(m.start); }
+    if (type === 'fail' && d.quit) { this.clear(); return; } if (type === 'start') { this.clear(); this.seen = new Set(); this.say(m.start); }
     else if (type === 'checkpoint') this.say((this.g.cur.way || m).cp?.[d.i]);
     else if (type === 'fail') { this.clear(); this.say(m.fail || ['ye:沒關係。回到起點，我們再走一次。']); }
     else if (type === 'complete') {

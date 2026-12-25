@@ -93,5 +93,5 @@ export class Stunts {
     const L = []; for (const q of this.list) for (const g of q.gates) { const d = hyp(g.x - p.x, g.z - p.z) + Math.abs(g.y - p.y) * 6; if (d < NEAR) L.push([d, q, g]); } L.sort((a, b) => a[0] - b[0]); for (const [, q, g] of L.slice(0, room)) put(q, g);
   }
   /** 導航到挑戰起點；高架與地下的點要帶著路線編號，才不會導到正下方的街上 */
-  guide(q) { const g = this.g; g.book = null; g.way = q.way ? { x: q.x, z: q.z, y: q.y, w: q.way, s: q.s } : { x: q.x, z: q.z }; g.rt = g.mt = 0; g.publish(); }
+  guide(q) { const g = this.g; if (!g.free()) return false; g.way = q.way ? { x: q.x, z: q.z, y: q.y, w: q.way, s: q.s } : { x: q.x, z: q.z }; g.rt = g.mt = 0; g.publish(); return true; }
 }
