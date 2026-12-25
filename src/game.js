@@ -143,7 +143,7 @@ export class Game {
     const out = []; for (const l of sel) for (const q of l) { const e = out[out.length - 1]; if (e && hyp(e.x - q.x, e.z - q.z) < 0.5) { if (q.w) e.w = q.w; continue; } out.push({ ...q }); } return out;
   }
   dist(q) { const p = this.pl; return hyp(q.x - p.x, q.z - p.z) + (Math.abs((q.y || 0) - p.y) > 3 ? 60 : 0); } // 不同層就算遠
-  sight(c, max) { const p = this.pl, dx = p.x - c.x, dz = p.z - c.z, d = hyp(dx, dz); if (d > max || Math.abs((c.y || 0) - p.y) > 3.2) return false; if (c.on && p.on) return c.on.id === p.on.id && d < 85; const n = Math.ceil(d / 5); for (let i = 1; i < n; i++) if (this.solids.inside(c.x + dx * i / n, c.z + dz * i / n, 0)) return false; return true; }
+  sight(c, max) { const p = this.pl, dx = p.x - c.x, dz = p.z - c.z, d = hyp(dx, dz); if (this.sky?.up && p.y > 4) return d < Math.min(max, 75) && p.y < 130; /* 飛在頭上：抬頭就看得到，要拉高或飛遠才甩得掉 */ if (d > max || Math.abs((c.y || 0) - p.y) > 3.2) return false; if (c.on && p.on) return c.on.id === p.on.id && d < 85; const n = Math.ceil(d / 5); for (let i = 1; i < n; i++) if (this.solids.inside(c.x + dx * i / n, c.z + dz * i / n, 0)) return false; return true; }
 
   // ---------- 經濟 ----------
   emit(type, data = {}) { try { this.onEvent(type, data); this.story?.on(type, data); } catch (e) { console.error(e); } }
@@ -162,7 +162,7 @@ export class Game {
   /** 接受任務，所有種類都一樣：人在起點就直接開始；離得遠就導航過去，到了自動開始。swap：先放棄手上的再接 */
   accept(id, swap) {
     const m = this.missions.find((q) => q.id === id), no = (text) => { this.emit('toast', { text }); return false; }; if (!m || this.dead > 0 || this.book === id || this.cur?.m === m) return false; const why = this.rep.locked(m); if (why) return no(`「${m.name}」${why}，你現在 ${this.rep.level} 級`); if (this.cur && !swap) return no('先完成或放棄手上的任務'); if (this.heatP >= 1 && !(this.cur && swap)) return no('被通緝時不能接任務，先甩開警察'); if (this.cur) this.quit(); else if (this.book) this.emit('drop'); this.redo = null;
-    const go = this.dist(m) < 16 && !this.pl.foot && !this.meet.want(id); this.emit('accept', { id, type: m.type, name: m.name, far: !go }); if (go) return this.begin(id); this.way = { x: m.x, z: m.z }; this.book = id; this.rt = this.mt = 0; this.publish(); return true;
+    const go = this.dist(m) < 16 && !this.pl.foot && !this.sky?.on && !this.meet.want(id); this.emit('accept', { id, type: m.type, name: m.name, far: !go }); if (go) return this.begin(id); this.way = { x: m.x, z: m.z }; this.book = id; this.rt = this.mt = 0; this.publish(); return true;
   }
   begin(id) {
     const m = this.missions.find((q) => q.id === id); if (!m || this.cur) return false; if (this.pl.foot && m.type !== 'walk') { this.emit('toast', { text: '先上車才能開始' }); return false; } this.way = null; this.book = null; this.dr = { cur: 0, t: 0, idle: 0, combo: 1 };
@@ -251,7 +251,7 @@ export class Game {
     if (this.cops.some((c) => c.dead)) this.cops = this.cops.filter((c) => !c.dead);
     if (h > 0) {
       if (this.met < 20) { this.met = seen ? 99 : this.met + dt; if (!seen) this.lost = 0; } // 第一次照面後才開始計算躲藏時間
-      if (seen || this.lost < 1.5) { this.known = { x: p.x, z: p.z }; if (seen && this.lost > 1.5) this.knownK++; } this.lost = seen || this.met < 20 ? 0 : this.lost + dt; if (seen) this.setHeat(this.heatP + dt * 0.006); this.bust = close >= (h >= 3 ? 2 : 1) && sp < 3 && !(this.dead > 0 && this.cur?.tow) ? this.bust + dt : Math.max(0, this.bust - dt * 1.5);
+      if (seen || this.lost < 1.5) { this.known = { x: p.x, z: p.z }; if (seen && this.lost > 1.5) this.knownK++; } this.lost = seen || this.met < 20 ? 0 : this.lost + dt; if (seen) this.setHeat(this.heatP + dt * 0.006); this.bust = close >= (h >= 3 ? 2 : 1) && sp < 3 && !this.sky?.up && !(this.dead > 0 && this.cur?.tow) ? this.bust + dt : Math.max(0, this.bust - dt * 1.5);
       if (this.bust > this.rep.hold) { const fine = Math.round(Math.min(this.data.money * 0.15, 400 * h) * this.rep.fine); this.standDown(true); this.emit('busted', { fine, text: `遭到逮捕　罰款 $${fine.toLocaleString()}` }); this.fail('遭到逮捕'); this.pay(-fine, '罰款'); }
       else if (this.lost > this.need(h)) { const bonus = 60 * h * h, c = this.cur; this.standDown(false); this.emit('escaped', { heat: h, bonus, text: `甩開警方　+$${bonus}　聲望 +${10 * h}` }); this.pay(bonus, '甩開警方'); this.addRep(10 * h); if (c?.m.type === 'chase') this.complete(1, c.t, `耗時 ${fmtTime(c.t)}`); }
       else if (!this.wave && this.cops.filter((c) => c.chasing).length < SQUAD[Math.floor(this.heatP)]) this.callCops();
@@ -273,7 +273,7 @@ export class Game {
     this.heal += dt; if (this.heal > 6 - this.rep.early && this.heatP < 1) this.health = Math.min(1, this.health + dt * 0.035 * this.rep.mend); if (this.dead > 0) { p.hold = true; this.heal = 0; if ((this.dead -= dt) <= 0) { const fee = this.rep.has('tow') ? 0 : Math.min(300, Math.round(this.data.money * 0.08)); this.dead = 0; p.hold = false; this.health = 1; this.emit('repaired', { text: fee ? `拖吊完成，維修費 $${fee}` : '拖吊完成' }); this.pay(-fee, '緊急維修'); } }
     else if (this.health <= 0 && !this.safe) { const q = this.cur, keep = q && !q.tow && this.rep.has('tow'); /* 拖吊會員：每個任務有一次不算失敗 */ if (keep) q.tow = true; else this.fail('車輛損毀'); this.dead = 3; p.hold = true; p.vx *= 0.3; p.vz *= 0.3; this.emit('wrecked', { text: keep ? '車輛爆炸，拖吊車馬上到，任務繼續' : '車輛爆炸', ms: keep ? 3000 : undefined }); } // 先爆炸，三秒後修好
     this.rep.update(dt); this.story.update(dt); this.gigs.update(dt, time); this.shards.update(dt); this.meet.update(dt); this.drifting(dt, sp); this.stunts.update(dt); this.misses(dt, sp); if (this.cur && this.cur === c) this.mission(dt);
-    if (this.book && !this.cur) { const m = this.missions.find((q) => q.id === this.book); if (!m) this.clearWaypoint(); else if (!p.foot && !this.meet.want(m.id) && this.heatP < 1 && !this.dead && this.dist(m) < 15) this.begin(m.id); }
+    if (this.book && !this.cur) { const m = this.missions.find((q) => q.id === this.book); if (!m) this.clearWaypoint(); else if (!p.foot && !this.sky?.on && !this.meet.want(m.id) && this.heatP < 1 && !this.dead && this.dist(m) < 15) this.begin(m.id); }
     else if (this.way && !this.cur && this.dist(this.way) < 14) { this.way = null; this.emit('toast', { text: '已抵達標記地點' }); }
     if (this.redo) { if (this.cur || this.book) this.redo = null; else if (!(this.dead > 0) && (this.redo.t -= dt) <= 0) this.redo = null; }
     this.publish(dt);

@@ -3,6 +3,7 @@ import { ext } from './extrude.js';
 import { buildBVH } from './bvh.js';
 import { garageBuilders, GARAGE_TYPES } from './carmodels.js';
 import { fleetBuilders, FLEET_TYPES } from './fleet.js';
+import { heliBuilders } from './heli.js';
 import { heroBuilder } from './hero.js';
 import { rigBuilder } from './rig.js';
 import { buildWheel } from './shell.js';
@@ -75,7 +76,7 @@ const builders = {
     S.box(0, 1.75, 0, 1.45, 1.55, 9.6, M.RIM); S.box(0, 3.4, 0, 1.2, 0.12, 9.3, M.BLACK); S.box(1.455, 2.15, 0, 0.01, 0.55, 9.0, M.CABIN, { mirror: true }); S.box(1.455, 1.15, 0, 0.01, 0.05, 9.4, M.GLOW, { mirror: true }); for (let z = -8; z <= 8; z += 4) S.box(1.465, 2.15, z, 0.012, 0.6, 0.12, M.BLACK, { mirror: true }); S.box(0, 0.12, 0, 1.1, 0.12, 9.2, M.BLACK); S.box(0, 1.3, 9.61, 1.1, 0.06, 0.03, M.HEAD); S.box(0, 2.4, 9.61, 1.2, 0.5, 0.02, M.GLASS); S.box(0, 1.3, -9.61, 1.1, 0.06, 0.03, M.TAIL);
   },
 };
-Object.assign(builders, garageBuilders({ key, inner, M }), fleetBuilders({ key, inner, M }), {
+Object.assign(builders, garageBuilders({ key, inner, M }), fleetBuilders({ key, inner, M }), heliBuilders({ key, M }), {
   rig: rigBuilder({ M }), // 15：步行任務的機具
   // 12：車頂砲塔，原點在車頂；雙管、散熱套、彈箱與瞄具
   turret(S, hi) {
@@ -93,6 +94,7 @@ export const TYPES = [
   { name: 'turret' }, // 12：車頂砲塔，跟車一樣用實例畫，倒影裡也看得到
   ...FLEET_TYPES, // 13 無人計程車、14 公車
   { name: 'rig' }, // 15：無人機、終端、貨箱…（rig.js）
+  { name: 'heli', nose: [1.15, 3.0], eye: [1.75, 1.5] }, { name: 'rotor' }, // 16、17：直升機與旋翼（heli.js）
 ];
 
 function smoothNormals(p, crease = 0.82) {

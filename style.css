@@ -214,3 +214,6 @@ kbd>*+*,dt>*+*,#pmh .fb+*,#pmh>span>*+*{margin-left:3px}#near kbd>*,#use kbd>*,#
 .meet #map,.meet #place,.meet #xh,.meet #fh,.meet #foot>*{visibility:hidden}.meet #call{left:50%;transform:translateX(-50%);bottom:9%;width:min(640px,calc(100vw - 32px));animation:none;padding:12px 24px 14px 20px}.meet #call canvas{display:none}.meet #cx{font-size:19px;line-height:1.5}.meet #info,.meet #mission,.meet #near,.meet #use,.meet #joy,.meet #tj,.meet #ta,.meet #tw{visibility:hidden}.touch.meet #call{bottom:14px;width:min(560px,calc(100vw - 24px))}.touch.meet #cx{font-size:17px}
 .ct .see{min-height:36px;margin-top:8px;font-size:14px;padding:5px 16px 5px 12px}
 #cc button.on{background:var(--y);color:#0b0a00}#cc button.on kbd{background:#0b0a00;color:var(--y)}.touch #cc button.on{background:rgba(241,239,240,.1);color:inherit}.touch #cc button.on kbd{background:var(--y);color:#0b0a00}.pad #cc button:not(.on) kbd{visibility:hidden}
+body.sky #cru,body.sky #ta,body.sky #tm,body.sky #tw,body.sky #wpn{display:none!important}
+body.sky #su{min-width:64px}body.sky #gear{font-size:16px;white-space:nowrap}
+body.sky:not(.touch) #speedo{width:172px}

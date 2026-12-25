@@ -4,7 +4,7 @@ export const STEP = 0.55; // 直接跨得上去的高度
 export class Climb {
   constructor(prims, solids) {
     this.S = solids; this.m = new Map(); for (const p of prims) {
-      if ((p.type !== 0 && p.type !== 1) || SKIP.has(p.mat)) continue; const lo = p.y - p.hy; if (lo > 60 || p.y + p.hy < 0.2 || Math.max(p.hx, p.hz) < 0.12) continue; const cy = p.type === 1, r = p.yaw && !cy ? Math.hypot(p.hx, p.hz) : 0, ex = Math.max(p.hx, r) + 0.6, ez = Math.max(cy ? p.hx : p.hz, r) + 0.6;
+      if ((p.type !== 0 && p.type !== 1) || SKIP.has(p.mat)) continue; const lo = p.y - p.hy; if ((lo > 60 && Math.min(p.hx, p.hz) < 0.8) || p.y + p.hy < 0.2 || Math.max(p.hx, p.hz) < 0.12) continue; const cy = p.type === 1, r = p.yaw && !cy ? Math.hypot(p.hx, p.hz) : 0, ex = Math.max(p.hx, r) + 0.6, ez = Math.max(cy ? p.hx : p.hz, r) + 0.6;
       const b = { x: p.x, z: p.z, hx: cy ? p.hx * 0.92 : p.hx, hz: cy ? p.hx * 0.92 : p.hz, lo, hi: p.y + p.hy, c: p.yaw && !cy ? Math.cos(p.yaw) : 1, s: p.yaw && !cy ? Math.sin(p.yaw) : 0, floor: Math.min(cy ? p.hx : p.hz, p.hx) > 0.14, wall: p.hy > 0.1 && Math.max(p.hx, p.hz) > 0.16 && p.mat !== 11 };
       for (let i = Math.floor((p.x - ex) / CELL); i <= Math.floor((p.x + ex) / CELL); i++) for (let j = Math.floor((p.z - ez) / CELL); j <= Math.floor((p.z + ez) / CELL); j++) { const k = i * 4096 + j, l = this.m.get(k); if (l) l.push(b); else this.m.set(k, [b]); } }
   }
@@ -15,11 +15,11 @@ export class Climb {
   floor(x, z, max, ground, r = 0.06) { let t = ground; for (const b of this.near(x, z)) { if (!b.floor || b.hi <= t || b.hi > max) continue; const dx = x - b.x, dz = z - b.z; if (Math.abs(b.c * dx - b.s * dz) < b.hx + r && Math.abs(b.s * dx + b.c * dz) < b.hz + r) t = b.hi; } return t; }
   /** 頭頂：從 from 往上到 to 之間有沒有東西 */
   room(x, z, from, to, r = 0.25) { for (const b of this.near(x, z)) { if (b.hi <= from || b.lo >= to) continue; const dx = x - b.x, dz = z - b.z; if (Math.abs(b.c * dx - b.s * dz) < b.hx + r && Math.abs(b.s * dx + b.c * dz) < b.hz + r) return b.lo; } return 0; }
-  solid(x, z, feet, r) { for (const s of this.S.near(x, z)) { if (feet > this.top(s) - 0.12) continue; const c = Math.cos(s.yaw || 0), q = Math.sin(s.yaw || 0), dx = x - s.x, dz = z - s.z; if (Math.abs(c * dx - q * dz) < s.hx + r && Math.abs(q * dx + c * dz) < s.hz + r) return true; } return false; }
+  solid(x, z, feet, r) { if (feet > 7.5) return false; /* 屋頂上：碰撞格網只有平面範圍，改由圖元自己擋 */ for (const s of this.S.near(x, z)) { if (feet > this.top(s) - 0.12) continue; const c = Math.cos(s.yaw || 0), q = Math.sin(s.yaw || 0), dx = x - s.x, dz = z - s.z; if (Math.abs(c * dx - q * dz) < s.hx + r && Math.abs(q * dx + c * dz) < s.hz + r) return true; } return false; }
   /** 圓柱身體被牆推開：一次處理最深的那一個 */
   push(x, z, feet, r) {
     let hit = null; const one = (cx, cz, hx, hz, c, s) => { const dx = x - cx, dz = z - cz, a = c * dx - s * dz, b = s * dx + c * dz, qa = Math.max(-hx, Math.min(hx, a)), qb = Math.max(-hz, Math.min(hz, b)); let ea = a - qa, eb = b - qb, d = Math.hypot(ea, eb), k; if (d > r) return; if (d < 1e-4) { const oa = hx - Math.abs(a), ob = hz - Math.abs(b); if (oa < ob) { ea = Math.sign(a) || 1; eb = 0; k = oa + r; } else { ea = 0; eb = Math.sign(b) || 1; k = ob + r; } } else { ea /= d; eb /= d; k = r - d; } if (!hit || k > hit.d) hit = { nx: c * ea + s * eb, nz: -s * ea + c * eb, d: k }; };
-    for (const s of this.S.near(x, z)) if (feet < this.top(s) - 0.12) one(s.x, s.z, s.hx, s.hz, Math.cos(s.yaw || 0), Math.sin(s.yaw || 0));
+    if (feet < 7.5) for (const s of this.S.near(x, z)) if (feet < this.top(s) - 0.12) one(s.x, s.z, s.hx, s.hz, Math.cos(s.yaw || 0), Math.sin(s.yaw || 0));
     for (const b of this.near(x, z)) if (b.wall && b.hi > feet + STEP && b.lo < feet + 1.68) one(b.x, b.z, b.hx, b.hz, b.c, b.s); return hit;
   }
   /** 前方有沒有搆得到、站得上去的邊緣：回傳 [x, z, 高度] */
