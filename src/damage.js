@@ -68,10 +68,11 @@ export class Crash {
     const me = c === this.pl, t = c.kind, d = this.dmg(c, t), q = this.pose(c), T = this.E.types[t]; if (!me && c.wreck) return; for (let i = 0; i < 8; i++) d.z[i] = Math.max(d.z[i], rnd(0.3, 0.7)); d.sum = 5; d.burn = 1; d.glass = 3; d.loose = 0;
     for (const id of Object.keys(d.parts).map(Number)) if (!d.gone(id)) { d.off |= 1 << id; if (id < 7 || Math.random() < 0.5) this.drop(c, d, id, rnd(4, 8)); }
     if (T.r) for (const i of [Math.floor(rnd(0, 2)), Math.floor(rnd(2, 4))]) { if (d.wheels & (1 << i)) continue; d.wheels |= 1 << i; this.drop(c, d, 0, rnd(4, 7), [(i & 1 ? 1 : -1) * T.tx, T.r, i < 2 ? T.wf : T.wr]); }
-    this.fx.blast(q.x, q.y + 0.6, q.z, this.time, t === 6 ? 1.6 : 1); this.flash = { x: q.x, y: q.y + 2.4, z: q.z, t: 0 }; const pd = Math.hypot(q.x - this.pl.x, q.z - this.pl.z); this.audio?.sfx?.(pd < 60 ? 'explode' : 'boom');
+    const pd = Math.hypot(q.x - this.pl.x, q.z - this.pl.z); this.boom(q, t, pd);
     if (!me) { c.wreck = this.time || 1e-3; c.siren = c.chasing = false; c.brake = -0.2; c.v = 0; c.vox = (c.vox || 0) * 0.6; c.voz = (c.voz || 0) * 0.6; c.voy = rnd(-1, 1); c.hv = 4.6; c.hy = 0; if (this.game?.cops.includes(c)) this.game.crime(0.4); if (pd < 8) { const p = this.pl, k = 5 * (1 - pd / 9); p.vx += (p.x - q.x) / Math.max(pd, 1) * k; p.vz += (p.z - q.z) / Math.max(pd, 1) * k; p.hit = Math.max(p.hit, 0.6); this.game?.bump(0.55, null); } }
     this.blasts.push({ x: q.x, z: q.z, at: this.time + 0.16, src: c }); // 波及旁邊的車，稍微延後才有連鎖感
   }
+  boom(q, t, pd) { this.fx.blast(q.x, q.y + 0.6, q.z, this.time, t === 6 || t === 14 ? 1.6 : 1); this.flash = { x: q.x, y: q.y + 2.4, z: q.z, t: 0 }; this.audio?.sfx?.(pd < 60 ? 'explode' : 'boom'); }
   /** 子彈或飛彈碎片：直接扣耐久，順便在中彈的那一側留下小凹痕 */
   shoot(c, k, x, z) { if (c.wreck) return; const rival = this.game?.rivals.includes(c); this.life(c); c.hp = Math.max(rival ? 0.4 : 0, c.hp - k); this.mark(c, c.kind, x, z, Math.min(0.5, 0.03 + k * 0.2)); if (c.hp <= 0) { if (this.game?.cops.includes(c)) this.game.downed(); this.explode(c); } }
   life(c) { c.hp ??= (HP[c.kind] || 1) * (c.elite ? 1.7 : 1); return clamp(c.hp / ((HP[c.kind] || 1) * (c.elite ? 1.7 : 1)), 0, 1); }

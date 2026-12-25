@@ -23,7 +23,7 @@ export const pad = {
   /** 換畫面時呼叫：還按著的鍵要先放開才算數，確定鍵不會變成手煞車 */
   swallow() { for (let i = 0; i < 16; i++) if (this.now[i]) { this.mask[i] = true; this.now[i] = false; } },
   /** 選單方向：十字鍵或左搖桿，按住會連續移動 */
-  dir(t, stick = true) { const [x, y] = stick ? this.stick(0) : [0, 0], d = this.b(B.U) ? 'up' : this.b(B.D) ? 'down' : this.b(B.L) ? 'left' : this.b(B.R) ? 'right' : Math.max(Math.abs(x), Math.abs(y)) < 0.5 ? '' : Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up'; const r = this.rep; if (d !== r.d) { r.d = d; r.t = t + 380; return d; } if (d && t > r.t) { r.t = t + 105; return d; } return ''; },
+  dir(t, stick = true, rate = 105) { const [x, y] = stick ? this.stick(0) : [0, 0], d = this.b(B.U) ? 'up' : this.b(B.D) ? 'down' : this.b(B.L) ? 'left' : this.b(B.R) ? 'right' : Math.max(Math.abs(x), Math.abs(y)) < 0.5 ? '' : Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up'; const r = this.rep; if (d !== r.d) { r.d = d; r.t = t + 380; return d; } if (d && t > r.t) { r.t = t + rate; return d; } return ''; },
 };
 const ARM = { U: 'M10 0l5 8H5z', D: 'M10 20l5-8H5z', L: 'M0 10l8-5v10z', R: 'M20 10l-8-5v10z' }, PS = { A: '✕', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', VIEW: '觸控板', MENU: 'OPTIONS' }, XB = { VIEW: '檢視鍵', MENU: '選單鍵' }, STICK = { LS: '左搖桿', RS: '右搖桿', L3: '按左搖桿', R3: '按右搖桿' };
 /** 按鍵代碼 → 圖示；可用空格串多個 */

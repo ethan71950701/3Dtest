@@ -48,7 +48,7 @@ async function boot() {
     await E.build((p, s, n) => ui.loading(p, s, n));
   } catch (e) { console.error(e); ui.failed('無法啟動：' + e.message + '。請用較新的 Chrome、Edge、Firefox 或 Safari，並開啟硬體加速。'); return; }
   solids = new Solids(E.city.solids); pl = new Player(solids); pl.assist = assist; useCar(); E.fx.navMode = nav; pl.onHit = (k) => audio.crash(k); tr = new Traffic(isTouch ? 26 : 44, solids); if (!cars) tr.setTraffic(false, pl); pl.x = -243; pl.z = -185; pl.yaw = 0; /* 開場正對大道盡頭的全息舞者 */ cin = { t: 'rel', a: [3.2, 0.95, -8.2], b: [2, 1.5, -6.6], l: [innerHeight < 520 ? 24 : 7, innerHeight > innerWidth ? -1 : 5.5, 30], f: 60, len: 8.5 }; setAuto(true, true);
-  game = E.game = new Game({ pl, tr, solids, P, N, store }); game.stunts.auto = () => !!auto; useCar(); gar.ends = () => game.data.story.ends; ui.attach({ E, pl, tr, game }); crash = new Crash({ E, pl, tr, solids, game, audio }); crash.on = dmgOn; pl.onDent = (...a) => { if (playing && !auto) crash.bump(...a); };
+  game = E.game = new Game({ pl, tr, solids, P, N, store }); game.safe = !dmgOn; game.stunts.auto = () => !!auto; useCar(); gar.ends = () => game.data.story.ends; ui.attach({ E, pl, tr, game }); crash = new Crash({ E, pl, tr, solids, game, audio }); crash.on = dmgOn; pl.onDent = (...a) => { if (playing && !auto) crash.bump(...a); };
   foot = ui.foot = new Foot({ E, pl, tr, solids, game, crash, audio, gar, toast, touch: ui.touch, kbd: (k) => ui.kbd(k), auto: () => auto, view: () => camMode, cut: (soft) => { if (!soft) cut = true; cam.init = false; look.reset(); prev.delete('pl'); } });
   foot.breach = (o) => ui.breach(o); foot.play = !!saved('nh-hg', 1);
   arms = new Arms({ E, pl, tr, solids, game, crash, audio, foot, toast, touch: ui.touch }); game.gigs.link({ ui, foot, arms, crash, audio, E });
@@ -169,7 +169,7 @@ const OPTS = [
   { k: 'l', name: '路面導航', list: () => ['關', '彎前', '全程'], get: () => nav, set: (i) => { nav = i; store.set('nh-nav', i); if (E?.fx) E.fx.navMode = i; } },
   { k: 'j', name: '駕駛輔助', list: ONOFF, get: () => +assist, set: (i) => { assist = !!i; store.set('nh-assist', i); if (pl) pl.assist = assist; } },
   ...(isTouch ? [{ k: 'u', name: '自動油門', list: ONOFF, get: () => +autoGas, set: (i) => { autoGas = !!i; store.set('nh-gas', i); } }] : []),
-  { k: 'o', name: '車輛損毀', list: ONOFF, get: () => +dmgOn, set: (i) => { dmgOn = !!i; store.set('nh-dmg', i); if (crash) { crash.on = dmgOn; if (!dmgOn) crash.clear(); } } },
+  { k: 'o', name: '車輛損毀', list: ONOFF, get: () => +dmgOn, set: (i) => { dmgOn = !!i; store.set('nh-dmg', i); if (game) { game.safe = !dmgOn; if (!dmgOn) game.health = 1; } if (crash) { crash.on = dmgOn; if (!dmgOn) crash.clear(); } } },
   { k: 'bolt', name: '閃電', list: ONOFF, get: () => saved('nh-bolt', 1), set: (i) => { store.set('nh-bolt', i); if (storm) storm.bolt = i; } },
   { k: 'lens', name: '鏡頭雨滴', list: ONOFF, get: () => saved('nh-lens', 1), set: (i) => { store.set('nh-lens', i); if (storm) storm.lens = i; } },
   { k: 'hg', name: '駭入小遊戲', list: ONOFF, get: () => saved('nh-hg', 1), set: (i) => { store.set('nh-hg', i); if (foot) foot.play = !!i; } },
@@ -194,7 +194,7 @@ const ACT = {
   v: () => { if (!playing || pl.foot || auto) return; if (cruise) { setCruise(0); toast('定速解除'); } else if (pl.speed * KMH < 18) toast('車速到 20 km/h 以上才能定速'); else { setCruise(near5(pl.speed)); toast(`定速 ${Math.round(cruise.v * KMH)} km/h`); audio.sfx?.('ui'); } },
   home: () => { if (playing && !pl.foot && !freeCam) recenter(); },
   f: () => { if (!foot || !playing) return; if (auto) setAuto(false); foot.use(); },
-  wp: () => { if (playing) arms?.cycle(1); },
+  wp: () => { if (playing) arms?.cycle(1); }, stow: () => { if (playing) arms?.stow(); },
   t: () => { if (playing && arms) { if (auto) setAuto(false); arms.launch(); } },
   h: () => ui.hudHidden(), g: () => { fullscreen(); }, b: () => ui.openPhoto(), e: () => { if (game?.interact()) { if (auto) setAuto(false); audio.sfx?.('accept'); } },
   n: () => ui.nextStation(), k: () => { if (game && playing && !pl.foot) { if (!pl.dmg && game.health > 0.98) toast('車況良好，不用修'); else if (game.repair(pl.dmg?.sum || 0)) audio.sfx?.('accept'); } },
@@ -233,7 +233,7 @@ for (const [id, k] of [['tg', 'g'], ['tr', 'r'], ['th', 'h'], ['tb', 'b']]) { co
 $('tf').onclick = () => { $('tf').blur(); if (!pl.foot || foot.near || foot.target || game.gigs.prompt) ACT.f(); else foot.recall(); };
 { // 機槍鍵：按住射擊；點一下切換自動射擊（鎖定到警車就開火）
   const b = $('ta'); let t0 = 0; b.addEventListener('pointerdown', (e) => { e.preventDefault(); t0 = performance.now(); touch.a = 1; if (auto) setAuto(false); }); const up = () => { if (!touch.a) return; touch.a = 0; if (performance.now() - t0 < 260) { arms.auto = !arms.auto; b.classList.toggle('on', arms.auto); toast(arms.auto ? '自動射擊：開' : '自動射擊：關'); } }; for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, up);
-  $('tw').addEventListener('pointerdown', (e) => { e.preventDefault(); ACT.wp(); }); $('tm').addEventListener('pointerdown', (e) => { e.preventDefault(); ACT.t(); });
+  { const b = $('tw'); let t = 0; b.addEventListener('pointerdown', (e) => { e.preventDefault(); clearTimeout(t); t = setTimeout(() => { t = 0; ACT.stow(); }, 420); }); const up = () => { if (t) { clearTimeout(t); t = 0; ACT.wp(); } }; b.addEventListener('pointerup', up); b.addEventListener('pointerleave', () => { clearTimeout(t); t = 0; }); b.addEventListener('pointercancel', () => { clearTimeout(t); t = 0; }); } $('tm').addEventListener('pointerdown', (e) => { e.preventDefault(); ACT.t(); });
 }
 /** 扳機：R（只限開車，步行時是換彈）、左鍵、觸控、手把 RB（步行時是 RT，LT 瞄準）；手把的飛彈由 ui.poll 觸發 */
 function trigger() { const f = !!pl.foot; return { fire: !!((keys.r && !f) || mouse || touch.a || pad.b(f ? B.RT : B.RB)) && !auto, aim: f && (aim || pad.v(B.LT) > 0.4) }; }
@@ -319,6 +319,7 @@ function instances() {
 // ---------- 攝影機 ----------
 function shot() { // 電影鏡頭：路邊、低角度、空拍、側拍
   const s = Math.sin(pl.yaw), c = Math.cos(pl.yaw), k = Math.floor(Math.random() * 5), sd = Math.random() < 0.5 ? 1 : -1; const kinds = [() => ({ t: 'fix', p: [pl.x + s * 34 + c * sd * 5.2, pl.y + 1.1, pl.z + c * 34 - s * sd * 5.2], f: 38 }), () => ({ t: 'rel', a: [sd * 2.3, 0.75, 5.4], b: [sd * 1.2, 1.0, 6.4], l: [0, 0.75, 0], f: 48 }), () => ({ t: 'rel', a: [sd * 0.5, 1.9, -8.5], b: [0, 1.3, -6.4], l: [0, 1.6, 12], f: 58 }), () => ({ t: 'rel', a: [sd * 4.2, 0.55, -1.5], b: [sd * 3.6, 0.7, 2.6], l: [0, 0.65, 0.2], f: 44 }), () => ({ t: 'rel', a: [sd * 2, 11, -19], b: [0, 6, -12], l: [0, 6, 22], f: 62 })]; cin = kinds[k](); cinT = 0; cin.len = cin.t === 'fix' ? 4.2 : 6.5; cut = true; }
+const LONG = { 2: 7.4, 6: 10.5, 14: 13 }; // 長車的追車距離
 function camera(dt) {
   const C = E.cam, s = Math.sin(pl.yaw), c = Math.cos(pl.yaw), sp = Math.abs(pl.speed), mode = playing ? camMode : 3; const rel = (a) => [pl.x + c * a[0] + s * a[2], pl.y + a[1], pl.z - s * a[0] + c * a[2]];
   if (freeCam) { C.position.set(...freeCam.p); if (ui.garage) clip(C.position); C.fov = freeCam.f || 60; C.up.set(0, 1, 0); C.lookAt(...freeCam.l); return; }
@@ -333,7 +334,7 @@ function camera(dt) {
     C.position.set(...p); C.up.set(m[1], m[5], m[9]); C.lookAt(p[0] + f[0] * 10, p[1] + f[1] * 10, p[2] + f[2] * 10); C.up.set(0, 1, 0); C.fov = (hood ? 64 : 62) + sp * (hood ? 0.24 : 0.1) + pl.boosting * 5; return shake(C, hood ? sp : sp * 0.6); }
   if (mode === 2) { const a = pl.yaw + Math.PI + orbit.x, e = orbit.y, d = orbit.d; C.position.set(pl.x + Math.sin(a) * Math.cos(e) * d, Math.max(low(), pl.y + 0.8 + Math.sin(e) * d), pl.z + Math.cos(a) * Math.cos(e) * d); clip(C.position); C.lookAt(pl.x, pl.y + 0.85, pl.z); C.fov = 52; cam.init = false; return; }
   // 追車：朝向跟隨速度方向，甩尾時看得到側面
-  const vd = sp > 4 && pl.speed > 0 ? Math.atan2(pl.vx, pl.vz) : pl.yaw, tgt = angLerp(pl.yaw, vd, 0.55 + 0.17 * pl.dr); if (!cam.init) { cam.a = tgt; cam.d = 6.4; cam.init = true; cam.f = 62; } cam.a = angLerp(cam.a, tgt, 1 - Math.exp(-dt * (6 + sp * 0.06))); cam.d = lerp(cam.d, (pl.kind === 2 ? 7.4 : 6.1) + sp * 0.014 + pl.boosting * 0.9, 1 - Math.exp(-dt * 4)); cam.f = lerp(cam.f, 60 + sp * 0.3 + pl.boosting * 9, 1 - Math.exp(-dt * 4)); const ca = Math.sin(cam.a), cc = Math.cos(cam.a); const A = cam.a + look.a, far = mode === 4, up = far ? 3.1 : 1.62, back = far ? cam.d * 1.6 : cam.d, D = Math.hypot(back, up) * look.z, e = Math.atan2(up, back) + look.e, h = Math.cos(e) * D, w = look.w, ah = 9 * (1 - w); // 鏡頭在車頂上方約 1 公尺，看得到車前的路面
+  const vd = sp > 4 && pl.speed > 0 ? Math.atan2(pl.vx, pl.vz) : pl.yaw, tgt = angLerp(pl.yaw, vd, 0.55 + 0.17 * pl.dr); if (!cam.init) { cam.a = tgt; cam.d = 6.4; cam.init = true; cam.f = 62; } cam.a = angLerp(cam.a, tgt, 1 - Math.exp(-dt * (6 + sp * 0.06))); cam.d = lerp(cam.d, (LONG[pl.kind] || 6.1) + sp * 0.014 + pl.boosting * 0.9, 1 - Math.exp(-dt * 4)); cam.f = lerp(cam.f, 60 + sp * 0.3 + pl.boosting * 9, 1 - Math.exp(-dt * 4)); const ca = Math.sin(cam.a), cc = Math.cos(cam.a); const A = cam.a + look.a, far = mode === 4, up = (far ? 3.1 : 1.62) + (pl.kind === 14 || pl.kind === 6 ? 2.2 : 0), back = far ? cam.d * 1.6 : cam.d, D = Math.hypot(back, up) * look.z, e = Math.atan2(up, back) + look.e, h = Math.cos(e) * D, w = look.w, ah = 9 * (1 - w); // 鏡頭在車頂上方約 1 公尺，看得到車前的路面
   C.position.set(pl.x - Math.sin(A) * h, Math.max(low(), pl.y + 0.8 + Math.sin(e) * D), pl.z - Math.cos(A) * h); clip(C.position); C.lookAt(pl.x + ca * ah, pl.y + lerp(1.0, 0.9, w), pl.z + cc * ah); C.fov = lerp(cam.f, 56, w); shake(C, sp);
 }
 /** 畫座艙的時機：車內視角、不在上下車運鏡中 */

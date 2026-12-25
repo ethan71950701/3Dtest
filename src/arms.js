@@ -26,8 +26,12 @@ export class Arms {
   y(c) { return c.y ?? groundY(c.x, c.z); }
   get fx() { return this.E.fx; }
   // ---------- 切換、換彈 ----------
+  /** 武器有沒有拿在外面（車頂砲塔或手上的槍） */
+  get drawn() { return !this.away && (this.shown > 0 || (this.hot && !!this.pl.foot)); }
+  /** 手動收起；開槍、瞄準、換武器或下一次被通緝才會再拿出來 */
+  stow() { if (!this.drawn) { this.away = false; this.shown = 6; this.audio.sfx('swap'); return; } this.away = true; this.shown = 0; if (this.auto) { this.auto = false; $('ta').classList.remove('on'); } this.audio.sfx('swap'); this.toast('武器已收起', 1200); }
   cycle(d = 1) { const n = this.pl.foot ? FOOT.length : CAR.length, c = this.pl.foot ? (this.next >= 0 ? this.next : this.fi) : this.ci; this.pick((c + d + n) % n); }
-  pick(i) { if (this.foot.busy) return; this.shown = Math.max(this.shown, 6); if (!this.pl.foot) { if (!CAR[i] || i === this.ci) return; this.ci = i; this.cd = 0.3; this.audio.sfx('swap'); return this.toast(`車載武器：${CAR[i].name}`, 1400); } if (!FOOT[i] || (i === this.fi && this.next < 0)) return; this.next = i; this.rl = 0; this.audio.sfx('swap'); }
+  pick(i) { if (this.foot.busy || !(this.pl.foot ? FOOT : CAR)[i]) return; if (i === (this.pl.foot ? this.fi : this.ci) && this.next < 0) return this.stow(); this.away = false; this.shown = Math.max(this.shown, 6); if (!this.pl.foot) { this.ci = i; this.cd = 0.3; this.audio.sfx('swap'); return this.toast(`車載武器：${CAR[i].name}`, 1400); } if (!FOOT[i] || (i === this.fi && this.next < 0)) return; this.next = i; this.rl = 0; this.audio.sfx('swap'); }
   reload() { const w = FOOT[this.fi]; if (!this.pl.foot || this.rl > 0 || this.next >= 0 || this.ammo[this.fi] >= w.mag) return false; this.rl = w.reload; this.shown = Math.max(this.shown, 6); this.audio.gun(w.id === 'shotgun' ? 'pump' : w.id === 'pistol' ? 'rel1' : 'rel2', { g: 0.7 }); return true; }
   // ---------- 位置 ----------
   /** 車頂高度：直接從模型量，每種車只量一次 */
@@ -85,7 +89,7 @@ export class Arms {
   /** 聲音左右位置 */
   side(c, o) { const e = this.E.cam.matrixWorld.elements, p = this.E.cam.position, dx = c.x - p.x, dz = c.z - p.z; return { ...o, pan: clamp((dx * e[0] + dz * e[2]) / Math.max(hyp(dx, dz), 5), -1, 1) * 0.8 }; }
   launch() {
-    if (this.pl.foot || this.rk > 0 || this.pl.hold) return; const t = this.target; if (!t) return this.toast('沒有鎖定目標'); const o = this.gun(), a = this.yaw; this.fx.flash(...o, this.time, 1.1, 1.2, [1, 0.6, 0.25]); this.punch = 0.6; this.rk = RELOAD; this.shown = 3; this.audio.sfx('missile'); this.shots.push({ p: o, v: [Math.sin(a) * 12 + this.pl.vx, 9, Math.cos(a) * 12 + this.pl.vz], t: 0, c: t });
+    if (this.pl.foot || this.rk > 0 || this.pl.hold) return; const t = this.target; if (!t) return this.toast('沒有鎖定目標'); const o = this.gun(), a = this.yaw; this.fx.flash(...o, this.time, 1.1, 1.2, [1, 0.6, 0.25]); this.punch = 0.6; this.rk = RELOAD; this.away = false; this.shown = Math.max(this.shown, 3); this.audio.sfx('missile'); this.shots.push({ p: o, v: [Math.sin(a) * 12 + this.pl.vx, 9, Math.cos(a) * 12 + this.pl.vz], t: 0, c: t });
   }
   missiles(dt) {
     for (const m of this.shots) { const P = m.p, V = m.v, c = m.c; m.t += dt; const tx = c.x, tz = c.z, ty = this.y(c) + 0.6, dx = tx - P[0], dz = tz - P[2], d = hyp(dx, ty - P[1], dz) || 1, sp = 30 + Math.min(1, m.t * 1.6) * 45, k = 1 - Math.exp(-dt * (2 + m.t * 9)), up = d > 18 ? Math.min(3, d * 0.06) : 0;
@@ -104,9 +108,9 @@ export class Arms {
   /** 每幀；i：{ fire 扳機, aim 瞄準 } */
   step(dt, time, i) {
     this.time = time; this.dt = dt; const p = this.pl, on = !!p.foot, w = this.w, S = this.sp; this.cd -= dt; this.last += dt; this.rk = Math.max(0, this.rk - dt); this.shown = Math.max(0, this.shown - dt); this.heat = Math.max(0, this.heat - dt * (this.jam ? 0.42 : i.fire ? 0.06 : 0.35)); if (this.jam && this.heat < 0.05) this.jam = false; this.bloom *= Math.exp(-dt * 6); this.punch *= Math.exp(-dt * 11); this.hurt = Math.max(0, this.hurt - dt * 2.6); this.hm = Math.max(0, this.hm - dt); for (const k in S) S[k].step(dt);
-    if ((this.lt -= dt) <= 0 || this.target?.wreck) { this.lt = 0.12; this.lock(); } const t = this.target, show = !on && (this.hot || this.shown > 0); this.up = clamp(this.up + (show ? dt : -dt) * 4, 0, 1);
+    if ((this.lt -= dt) <= 0 || this.target?.wreck) { this.lt = 0.12; this.lock(); } const t = this.target, hot = this.hot; if (hot && !this.was) this.away = false; if (hot && !this.was || (t && !on && !this.away)) this.shown = Math.max(this.shown, 6); if (!hot && this.was) this.away = false; this.was = hot; /* 開車被通緝：附近有目標才架著，甩開六秒後自己收 */ if (i.fire || (i.aim && on)) this.away = false; const show = !on && this.drawn; this.up = clamp(this.up + (show ? dt : -dt) * 4, 0, 1);
     // 步行：拿出、收起、換槍、換彈
-    const free = on && !this.foot.film && !this.foot.job && !p.hold; if (free && i.aim) this.shown = Math.max(this.shown, 2); const hold = free && this.next < 0 && (this.hot || this.shown > 0); this.out = clamp(this.out + (hold ? dt / 0.22 : -dt / 0.16), 0, 1); if (this.next >= 0 && (this.out <= 0 || !on)) { this.fi = this.next; this.next = -1; this.cd = 0.1; this.bloom = 0; this.last = 9; } if (this.rl > 0) { if (!on) this.rl = 0; else if ((this.rl -= dt) <= 0) { this.rl = 0; this.ammo[this.fi] = FOOT[this.fi].mag; } }
+    const free = on && !this.foot.film && !this.foot.job && !p.hold; if (free && i.aim) this.shown = Math.max(this.shown, 2); const hold = free && this.next < 0 && this.drawn; this.out = clamp(this.out + (hold ? dt / 0.22 : -dt / 0.16), 0, 1); if (this.next >= 0 && (this.out <= 0 || !on)) { this.fi = this.next; this.next = -1; this.cd = 0.1; this.bloom = 0; this.last = 9; } if (this.rl > 0) { if (!on) this.rl = 0; else if ((this.rl -= dt) <= 0) { this.rl = 0; this.ammo[this.fi] = FOOT[this.fi].mag; } }
     this.ads += ((free && i.aim && this.rl <= 0 && this.out > 0.9 ? 1 : 0) - this.ads) * (1 - Math.exp(-dt * 16)); this.foot.zoom = 1 - this.ads * (1 - FOOT[this.fi].aim / 82); if (on && !this.ammo[this.fi] && this.rl <= 0 && this.last > 0.35 && this.next < 0) this.reload();
     // 砲塔：有鎖定就追著打，沒有就朝鏡頭看的方向
     const f = this.f.set(0, 0, -1).applyQuaternion(this.E.cam.quaternion), want = t ? Math.atan2(t.x - p.x, t.z - p.z) : Math.atan2(f.x, f.z), wp = t ? Math.atan2(this.y(t) - p.y - 0.8, hyp(t.x - p.x, t.z - p.z)) : clamp(f.y + 0.1, -0.05, 0.3); this.yaw = on ? p.yaw : wrap(this.yaw + clamp(wrap(want - this.yaw), -dt * 11, dt * 11)); this.pit += (wp - this.pit) * Math.min(1, dt * 12);
@@ -137,9 +141,9 @@ export class Arms {
     return out;
   }
   hud(cam) {
-    const p = this.pl, on = !!p.foot, live = this.hot || this.shown > 0, t = this.target, k = $('lk'), w = $('wpn'), W = innerWidth, H = innerHeight, set = (e, h) => { if (e.hidden !== h) e.hidden = h; }, proj = (x, y, z) => { const v = this.v.set(x, y, z).applyMatrix4(cam.matrixWorldInverse), d = -v.z; if (d < 0.3) return null; v.applyMatrix4(cam.projectionMatrix); return Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H, d] : null; };
+    const p = this.pl, on = !!p.foot, live = this.drawn, t = this.target, k = $('lk'), w = $('wpn'), W = innerWidth, H = innerHeight, set = (e, h) => { if (e.hidden !== h) e.hidden = h; }, proj = (x, y, z) => { const v = this.v.set(x, y, z).applyMatrix4(cam.matrixWorldInverse), d = -v.z; if (d < 0.3) return null; v.applyMatrix4(cam.projectionMatrix); return Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H, d] : null; };
     set(w, on || !live); if (!on && live) { if (this.wn !== this.ci) $('wn').textContent = CAR[this.wn = this.ci].name; $('wg').style.width = this.heat * 100 + '%'; w.classList.toggle('jam', this.jam); $('wr').style.width = (1 - this.rk / RELOAD) * 100 + '%'; if (this.touch) { $('ta').style.setProperty('--f', this.heat * 100 + '%'); $('tm').style.setProperty('--f', (1 - this.rk / RELOAD) * 100 + '%'); } }
-    if (this.live !== live) document.body.classList.toggle('armed', this.live = live); const box = on && live && !this.foot.film; set($('gun'), !box); $('foot').classList.toggle('gunup', box);
+    { const v = live || this.hot; if (this.live !== v) document.body.classList.toggle('armed', this.live = v); } const box = on && live && !this.foot.film; set($('gun'), !box); $('foot').classList.toggle('gunup', box);
     if (box) { const g = FOOT[this.fi], key = `${this.fi} ${this.ammo[this.fi]} ${this.rl > 0}`; if (this.gk !== key) { this.gk = key; $('gn').textContent = g.name; $('gt').textContent = this.rl > 0 ? '換彈中' : g.type; $('ga').textContent = this.ammo[this.fi]; $('gm').textContent = g.mag; $('gun').classList.toggle('dry', this.ammo[this.fi] <= g.mag * 0.25); this.gs.forEach((e, i) => e.classList.toggle('on', i === this.fi)); } if (this.touch) $('ta').style.setProperty('--f', (1 - this.ammo[this.fi] / g.mag) * 100 + '%'); }
     // 準星隨散布張開；開瞄具時淡出
     if (box) { const g = FOOT[this.fi], q = (g.spread + this.bloom + clamp(p.speed / 7.4, 0, 1) * 0.006) / Math.tan(cam.fov * Math.PI / 360) * H / 2, x = $('xr'); x.style.setProperty('--g', Math.round(5 + q) + 'px'); x.style.opacity = clamp(1 - this.ads * 1.4 - (this.run || 0) - (this.rl > 0 ? 0.7 : 0), 0, 1); x.classList.toggle('ring', g.n > 1); }

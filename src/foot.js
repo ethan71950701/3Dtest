@@ -9,7 +9,7 @@ import { CARS } from './garage.js';
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const NAME = { 1: 'KESTREL 轎車', 2: 'MULE 廂型車', 5: '警車', 6: 'OX 貨車', 13: '無人計程車', 14: '市區公車', ...Object.fromEntries(CARS.map((c) => [c.kind, `${c.name} ${c.cls}`])) };
 // 廂型車與轎車不在車庫裡，給它們自己的性能
-const MUL = { 1: { engine: 0.86, top: 0.86, grip: 0.95, nitro: 0.9, armor: 1.1 }, 2: { engine: 0.78, top: 0.76, grip: 0.86, nitro: 0.9, armor: 0.8 }, ...Object.fromEntries(CARS.map((c) => [c.kind, c.mul])) };
+const MUL = { 5: { engine: 1, top: 0.95, grip: 1, nitro: 1, armor: 0.7 }, 6: { engine: 0.55, top: 0.6, grip: 0.72, nitro: 0.7, armor: 0.45 }, 13: { engine: 0.84, top: 0.82, grip: 0.93, nitro: 0.8, armor: 1 }, 14: { engine: 0.5, top: 0.52, grip: 0.7, nitro: 0.6, armor: 0.4 }, 1: { engine: 0.86, top: 0.86, grip: 0.95, nitro: 0.9, armor: 1.1 }, 2: { engine: 0.78, top: 0.76, grip: 0.86, nitro: 0.9, armor: 0.8 }, ...Object.fromEntries(CARS.map((c) => [c.kind, c.mul])) };
 const REACH = 40, EYE = 1.66, UNLOCK = 1.4; // 駭入距離、眼高、解鎖秒數
 let uid = 0;
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -106,12 +106,15 @@ export class Foot {
     c.vox *= k; c.voz *= k; c.voy *= k; if (hyp(c.vox, c.voz) < 0.03) c.vox = c.voz = 0; if (Math.abs(c.voy) < 0.02) c.voy = 0;
   }
   // ---------- 駭入 ----------
+  /** 行駛中的車：駭入期間煞停，解鎖後換成一輛停在原地、可以上的車；車流另外補一輛到遠處 */
+  halt(c, on) { if (c.path === undefined && this.tr.cars.includes(c)) c.halt = on; }
+  seize(c) { if (!this.tr.cars.includes(c)) return c; const q = { x: c.x + c.ox, z: c.z + c.oz, y: c.y, on: c.on, yaw: wrap(c.yaw + c.oy), pitch: c.pitch || 0, kind: c.kind, col: c.col, mass: c.mass, dmg: c.dmg, hp: c.hp }; if (c.dmg) { this.crash.hurt.delete(c); this.crash.hurt.add(q); } c.halt = false; c.place(this.pl.x, this.pl.z, 130, 260); return this.loose(q); }
   can(c) { return !c.own && !c.wreck && !c.open && !(c.wait > this.time); }
-  hack(c) { if (!this.on || this.job || !this.can(c)) return; this.target = c; this.job = { c, t: 0 }; this.audio.sfx('hack'); }
+  hack(c) { if (!this.on || this.job || !this.can(c)) return; this.target = c; this.job = { c, t: 0 }; this.halt(c, true); this.audio.sfx('hack'); }
   blocked(c, d) { const p = this.pl, n = Math.ceil(d / 2), y = Math.abs(p.y) > 2 || Math.abs(c.y || 0) > 2; if (y) return p.on?.id !== (c.on || this.way(c))?.id; for (let i = 1; i < n; i++) { const x = p.x + (c.x - p.x) * i / n, z = p.z + (c.z - p.z) * i / n; for (const s of this.solids.near(x, z)) { if (s.hx < 1.4 || s.hz < 1.4) continue; const dx = x - s.x, dz = z - s.z, a = s.yaw || 0; if (Math.abs(Math.cos(a) * dx - Math.sin(a) * dz) < s.hx && Math.abs(Math.sin(a) * dx + Math.cos(a) * dz) < s.hz) return true; } } return false; }
   scan() {
     const p = this.pl, fx = Math.sin(p.yaw) * Math.cos(this.e), fz = Math.cos(p.yaw) * Math.cos(this.e), fy = Math.sin(this.e), ey = p.y + this.h + EYE; let best = null, bs = 1, near = null, nd = 1.5;
-    for (const c of [...this.tr.parked, ...this.tr.loose]) { const dx = c.x + (c.ox || 0) - p.x, dz = c.z + (c.oz || 0) - p.z; if (Math.abs(dx) > REACH || Math.abs(dz) > REACH) continue; const y = c.y ?? groundY(c.x, c.z), dy = y + 0.75 - ey, d = hyp(dx, dz); if (Math.abs(y - p.y) > 4 || d > REACH) continue;
+    for (const c of [...this.tr.parked, ...this.tr.loose, ...this.tr.cars]) { const dx = c.x + (c.ox || 0) - p.x, dz = c.z + (c.oz || 0) - p.z; if (Math.abs(dx) > REACH || Math.abs(dz) > REACH) continue; const y = c.y ?? groundY(c.x, c.z), dy = y + 0.75 - ey, d = hyp(dx, dz); if (Math.abs(y - p.y) > 4 || d > REACH) continue;
       if (d < 6 && !c.wreck && Math.abs(y - p.y) < 1.5) { const [a, b] = this.local(c, p.x, p.z), h = HS[c.kind], e = hyp(Math.max(0, Math.abs(a) - h[0]), Math.max(0, Math.abs(b) - h[1])); if (e < nd) { nd = e; near = c; } }
       if (!this.can(c)) continue; const a = dx * fx + dy * fy + dz * fz; if (a < 0.5) continue; const off = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - a * a)) / (2 + d * 0.05); if (off < bs && !this.blocked(c, d)) { bs = off; best = c; } }
     this.near = near; if (!this.job) this.target = best;
@@ -124,7 +127,7 @@ export class Foot {
     this.time = time; const p = this.pl, L = this.tr.loose;
     this.reel(dt); for (const c of L) { if (c.drv) this.chauffeur(c, dt); else this.physics(c, dt); if (c.on) c.side = false; else { const f = (v) => { const k = clamp(Math.round(v / P), -N, N); return Math.abs(v - k * P) > (halfW(k) > 10 ? 10.5 : 5.9); }; c.side = f(c.x) && f(c.z); } }
     for (const c of [...L]) if (!c.own && (hyp(c.x - p.x, c.z - p.z) > 260 || (c.wreck && time - c.wreck > 30 && hyp(c.x - p.x, c.z - p.z) > 90) || (L.length > 16 && hyp(c.x - p.x, c.z - p.z) > 90))) { this.crash.hurt.delete(c); this.drop(c); }
-    const J = this.job; if (J) { if (!this.on || J.c.wreck || hyp(J.c.x - p.x, J.c.z - p.z) > REACH + 8) this.job = null; else if ((J.t += dt) >= UNLOCK) { this.job = null; const c = J.c, ok = () => { c.open = true; this.target = null; this.audio.sfx('accept'); this.toast('車門已解鎖'); }; if (!this.breach || !this.play) ok(); else this.breach({ title: NAME[c.kind] || '車輛', level: [8, 11, 7].includes(c.kind) ? 2 : 1, done: (y) => { if (y) return ok(); c.wait = this.time + 8; this.game.crime(0.3); this.toast('觸發防盜警報，8 秒後才能再試'); } }); } }
+    const J = this.job; if (J) { if (!this.on || J.c.wreck || hyp(J.c.x - p.x, J.c.z - p.z) > REACH + 8) { this.halt(J.c, false); this.job = null; } else if ((J.t += dt) >= UNLOCK) { this.job = null; const c = J.c, ok = () => { const o = this.seize(c); o.open = true; this.target = null; this.audio.sfx('accept'); this.toast('車門已解鎖'); }; if (!this.breach || !this.play) ok(); else this.breach({ title: NAME[c.kind] || '車輛', level: [8, 11, 7].includes(c.kind) ? 2 : 1, done: (y) => { if (y) return ok(); this.halt(c, false); c.wait = this.time + 8; this.game.crime(0.3); this.toast('觸發防盜警報，8 秒後才能再試'); } }); } }
   }
   look(dx, dy, k = 0.0026) { k *= this.zoom ?? 1; /* 開瞄具時轉得慢 */ this.pl.yaw = wrap(this.pl.yaw - dx * k); this.e = clamp(this.e - dy * k, -1.35, 1.35); }
   step(dt, i) { // i：{ f 前後, s 左正右負, run, jump }

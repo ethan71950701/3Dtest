@@ -33,20 +33,23 @@ export const GROUND_FRAG = MAT_LIB + COMMON + GB_OUT + /* glsl */ `in vec3 vWp; 
 export const CAR_VERT = /* glsl */ `
 precision highp float; precision highp sampler2D;
 in vec3 position; in vec3 normal; in float mat; in float iId; uniform sampler2D tInst; uniform mat4 uVPj,uVP,uPVP;
-flat out float vMat; out vec3 vN; out vec3 vPl; out vec3 vWp; out float vDm; flat out vec4 vCol; flat out vec4 vEx; out vec4 vCur,vPrev; ${DENT}
+uniform vec3 uCam; out vec3 vVl; flat out float vMat; out vec3 vN; out vec3 vPl; out vec3 vWp; out float vDm; flat out vec4 vCol; flat out vec4 vEx; out vec4 vCur,vPrev; ${DENT}
 void main(){ int k=int(iId+.5); vec4 a[8]; for(int i=0;i<8;i++) a[i]=texelFetch(tInst,ivec2(i,k),0); int fl=int(a[7].y+.5), pt=int(mat+.5)/100, ty=int(a[6].w+.5); vec3 lp=position; vDm=0.;
-  if(pt>0&&((fl>>pt)&1)==1){ vN=vPl=vWp=vec3(0.); vMat=0.; vCol=vEx=vCur=vPrev=vec4(0.); gl_Position=vec4(2.,2.,2.,1.); return; }
+  if(pt>0&&((fl>>pt)&1)==1){ vN=vPl=vWp=vVl=vec3(0.); vMat=0.; vCol=vEx=vCur=vPrev=vec4(0.); gl_Position=vec4(2.,2.,2.,1.); return; }
   vec3 l0=lp; if(ty!=40&&a[7].z+a[7].w>.5){ vec4 d=dent(lp,ty,a[7]); lp+=d.xyz; vDm=d.w; if(pt==1&&(fl&4096)!=0) lp+=vec3(0.,-(.8-l0.x)*.09,.03); else if(pt==3&&(fl&8192)!=0) lp.y+=max(0.,l0.z-(ty==0?.66:1.02))*.24; else if(pt==2&&(fl&16384)!=0) lp+=vec3(0.,-(l0.x+.8)*.09,-.03); lp.y=max(lp.y,.05); }
   vec3 nn=normal; if(int(mat+.5)==51){ vec2 u=normalize(a[1].yz+vec2(1e-5,0.)); lp.yz=vec2(lp.y*u.x-lp.z*u.y,lp.y*u.y+lp.z*u.x); nn.yz=vec2(nn.y*u.x-nn.z*u.y,nn.y*u.y+nn.z*u.x); } // 卡鉗固定在懸吊上，不跟著輪子轉
   vec4 p=vec4(lp,1.); vec3 w=vec3(dot(a[0],p),dot(a[1],p),dot(a[2],p)), q=vec3(dot(a[3],p),dot(a[4],p),dot(a[5],p));
-  vN=vec3(dot(a[0].xyz,nn),dot(a[1].xyz,nn),dot(a[2].xyz,nn)); vMat=float(int(mat+.5)%100); vPl=l0; vWp=w; vCol=a[6]; vEx=a[7]; vCur=uVP*vec4(w,1.); vPrev=uPVP*vec4(q,1.); gl_Position=uVPj*vec4(w,1.); }`;
-export const CAR_FRAG = COMMON + GB_OUT + /* glsl */ `flat in float vMat; in vec3 vN,vPl,vWp; in float vDm; flat in vec4 vCol; flat in vec4 vEx; uniform vec3 uCam;
+  vN=vec3(dot(a[0].xyz,nn),dot(a[1].xyz,nn),dot(a[2].xyz,nn)); vMat=float(int(mat+.5)%100); vPl=l0; vWp=w; { vec3 cw=uCam-vec3(a[0].w,a[1].w,a[2].w); vVl=l0-(a[0].xyz*cw.x+a[1].xyz*cw.y+a[2].xyz*cw.z); } vCol=a[6]; vEx=a[7]; vCur=uVP*vec4(w,1.); vPrev=uPVP*vec4(q,1.); gl_Position=uVPj*vec4(w,1.); }`;
+export const CAR_FRAG = COMMON + GB_OUT + /* glsl */ `in vec3 vVl; flat in float vMat; in vec3 vN,vPl,vWp; in float vDm; flat in vec4 vCol; flat in vec4 vEx; uniform vec3 uCam;
 // 座艙（只有車內視角會畫）：36 螢幕、37 內裝、38 後照鏡、39 燈條。vEx.x = 時速整數 + 轉速小數
 float seg(vec2 p,int d){ if(p.x<0.||p.x>1.||p.y<0.||p.y>1.) return 0.; int m=int[10](119,36,93,109,46,107,123,37,127,111)[d]; vec2 q=vec2(p.x,p.y*1.8); float h=0.,w=.17; bool mx=p.x>.08&&p.x<.92;
   if(mx){ if((m&1)!=0&&q.y>1.8-w) h=1.; if((m&8)!=0&&abs(q.y-.9)<w*.5) h=1.; if((m&64)!=0&&q.y<w) h=1.; } bool up=q.y>.9; if(p.x<w&&(m&(up?2:16))!=0) h=1.; if(p.x>1.-w&&(m&(up?4:32))!=0) h=1.; return h; }
 Surf cabin(int m,vec3 n){ Surf s; s.n=n; s.metal=0.; s.rough=.72; s.alb=vec3(.03,.028,.032); s.emi=vec3(0.); vec3 c=vCol.rgb/max(max(vCol.r,max(vCol.g,vCol.b)),.05);
   if(m==38){ s.alb=vec3(.82); s.metal=1.; s.rough=.012; return s; } if(m==39){ s.emi=c*.9; return s; }
-  if(m==37){ s.emi=vec3(.0016,.0014,.002)*(1.+n.y)+c*.0016*exp(-max(0.,abs(vPl.y+.35)*9.))*smoothstep(-.6,.5,vPl.z); return s; }
+  if(m==37){ // 儀表台上緣是壓紋皮，會映出一點擋風玻璃外的光；中控、門板飾條是鋼琴黑，反射清楚；柱子與椅子是織布
+    float up=smoothstep(.55,.9,n.y),dash=smoothstep(.3,.5,vPl.z)*(1.-smoothstep(-.28,-.2,vPl.y)),fw=length(fwidth(vPl)),k=smoothstep(.004,.0012,fw); bool gl=(abs(vPl.x)<.13&&vPl.z<.75&&vPl.y<-.4)||(vPl.y<-.29&&vPl.y>-.36&&vPl.z<.66)||(dash>.5&&up<.4);
+    if(gl){ s.alb=vec3(.30,.31,.34); s.metal=.93; s.rough=.05; } else if(dash>.5){ vec2 g=vPl.xz*420.; float h=vn(g)-.5,h2=vn(g+vec2(.7,0.))-.5; s.n=normalize(n+vec3(h-h2,0.,vn(g+vec2(0.,.7))-.5-h)*.10*k); s.alb=vec3(.24,.24,.27); s.metal=.9; s.rough=.17; } else if(vPl.y>-.3){ s.rough=.3; s.alb=vec3(.13); s.metal=.8; } else { s.rough=.3; s.alb=vec3(.12,.115,.13); s.metal=.75; }
+    s.emi=vec3(.0016,.0014,.002)*(1.+n.y)+c*.0016*exp(-max(0.,abs(vPl.y+.35)*9.))*smoothstep(-.6,.5,vPl.z); return s; }
   s.alb=vec3(.004); s.rough=.25; float v=floor(vEx.x),r=fract(vEx.x)/.95; vec2 p=vec2(vEx.z*.001-vPl.x,vPl.y); vec3 e=vec3(0.);
   if(p.x<.17){ p.y+=.262; p/=.048; vec2 g=vec2(p.x+1.15,p.y+.42); int k=int(floor(g.x/.77)); if(k>=0&&k<3){ int q=int(v)/(k==0?100:k==1?10:1); if(k==2||q>0) e+=vec3(.95,.93,.96)*seg(vec2((g.x-float(k)*.77)/.58,g.y/1.1),q%10); }
     float x=(p.x+2.9)/5.8; if(x>0.&&x<1.&&abs(p.y+.76)<.09){ float on=step(x,r); e+=(x>.82?vec3(1.,.08,.12):c)*step(.25,fract(x*32.))*mix(.09,1.,on); } if(abs(p.y-.84)<.03) e+=c*.35; if(p.x>1.5&&p.x<2.6&&abs(p.y)<.4) e+=c*.6*step(.4,fract(p.y*4.))*step((p.y+.4)/.8,vEx.w*.01); }
@@ -64,7 +67,7 @@ Surf gunS(int m,vec3 n){ Surf s; s.n=n; s.emi=vec3(0.); s.metal=0.; vec3 c=vCol.
   k+=c1*(al*(1.-.6*s.metal)*(.35+max(dot(N,L1),0.))+f*pow(max(dot(N,normalize(L1+V)),0.),gl)*gl*.09); k+=c2*(al*.5*max(dot(N,L2),0.)+f*pow(max(dot(N,normalize(L2+V)),0.),gl*.5)*gl*.07+mt*fr*.05); k+=c3*(al*.5*max(dot(N,L3),0.)+f*pow(max(dot(N,normalize(L3+V)),0.),gl*.5)*gl*.07+mt*fr*.05);
   if(m!=42&&m!=45&&m!=46) s.emi+=k*.75;
   return s; }
-void main(){ vec3 n=normalize(vN); if(dot(n,uCam-vWp)<0.) n=-n; if(vMat>39.5&&vMat<47.5){ Surf s=gunS(int(vMat+.5),n); put(s,s.n,1.); return; } if(vMat>35.5&&vMat<39.5){ Surf s=cabin(int(vMat+.5),n); put(s,s.n,1.); return; } if(vDm>.02){ vec3 f=normalize(cross(dFdx(vWp),dFdy(vWp))); if(dot(f,n)<0.) f=-f; n=normalize(mix(n,f,min(vDm*1.5,.85))); } int m=int(vMat+.5); Surf s=surfCar(m,vCol.rgb,n,vPl,vEx.x,vEx.y,length(fwidth(vPl))); if(vEx.y>1.5||vDm>0.) wear(s,m,vPl,vEx,vDm); if(m==20||m==21){ vec2 g=vPl.xz*46.+vec2(0.,vPl.y*31.); vec2 q=fract(g)-.5; float d=uRain*step(.86,h21(floor(g)))*smoothstep(.42,.1,length(q)); s.n=normalize(n+vec3(q.x,0.,q.y)*d*.5*smoothstep(9.,3.,length(vWp-uCam))); } if(m==20||m==32){ // 分層車漆：清漆的鏡面交給光追，這裡補底漆的寬亮帶與金屬粉
+void main(){ vec3 n=normalize(vN); if(dot(n,uCam-vWp)<0.) n=-n; if(vMat>39.5&&vMat<47.5){ Surf s=gunS(int(vMat+.5),n); put(s,s.n,1.); return; } if(vMat>35.5&&vMat<39.5){ Surf s=cabin(int(vMat+.5),n); put(s,s.n,1.); return; } if(vDm>.02){ vec3 f=normalize(cross(dFdx(vWp),dFdy(vWp))); if(dot(f,n)<0.) f=-f; n=normalize(mix(n,f,min(vDm*1.5,.85))); } int m=int(vMat+.5); if(m==28) gVl=vVl; Surf s=surfCar(m,vCol.rgb,n,vPl,vEx.x,vEx.y,length(fwidth(vPl))); if(vEx.y>1.5||vDm>0.) wear(s,m,vPl,vEx,vDm); if(m==20||m==21){ vec2 g=vPl.xz*46.+vec2(0.,vPl.y*31.); vec2 q=fract(g)-.5; float d=uRain*step(.86,h21(floor(g)))*smoothstep(.42,.1,length(q)); s.n=normalize(n+vec3(q.x,0.,q.y)*d*.5*smoothstep(9.,3.,length(vWp-uCam))); } if(m==20||m==32){ // 分層車漆：清漆的鏡面交給光追，這裡補底漆的寬亮帶與金屬粉
     vec3 V=normalize(uCam-vWp),R=reflect(-V,s.n); float d=length(vWp-uCam),fl=mix(h21(floor(vPl.xz*420.)+floor(vPl.y*420.)*13.),.5,smoothstep(1.2,4.,d)); vec3 L=volAt(vWp+R*4.5+vec3(0.,1.2,0.)); s.emi+=s.alb*(L*1.5+vec3(.012,.013,.018))*(.82+.36*fl*fl)*(.35+.65*max(dot(s.n,V),0.)); }
   if(m==20||m==21||m==22||m==26||m==48||m==53){ vec3 V=normalize(uCam-vWp); float k=pow(1.-max(dot(s.n,V),0.),3.2); vec3 e=volAt(vWp+s.n*5.+vec3(0.,1.,0.)); s.emi+=(e*2.4+vec3(.03,.055,.075))*k*(m==22||m>=48?.35:1.); } /* 四周霓虹在車身邊緣勾出的輪廓光 */ put(s,s.n,1.+float(int(vEx.y+.5)&1)); }`;
 

@@ -6,7 +6,7 @@ import { groundY } from './vehicles.js';
 import { Scan } from './scan.js';
 
 const NP = 1536, NS = 384, NM = 16; // 粒子、胎痕、標記上限
-const SMOKE = 0, SPRAY = 1, SPARK = 2, FIRE = 3, DARK = 4, GLASS = 5;
+const SMOKE = 0, SPRAY = 1, SPARK = 2, FIRE = 3, DARK = 4, GLASS = 5, SHEET = 11;
 const LIN = /* glsl */ `float LZ(float z){ return 2.*uNear*uFar/(uFar+uNear-(z*2.-1.)*(uFar-uNear)); }`;
 const NOISE = /* glsl */ `float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); } float vn(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }`;
 const VOL = /* glsl */ `vec3 vol(vec3 c){ return textureLod(tVol,vec3((c.x-uVolO.x)*uVolO.z+.5,sqrt(clamp(c.y+.6,0.,239.)/240.),(c.z-uVolO.y)*uVolO.z+.5),0.).rgb; }`;
@@ -16,11 +16,12 @@ const PART_VERT = /* glsl */ `precision highp float; precision highp sampler3D;
 in vec3 position; in vec4 iA,iB,iC; uniform mat4 uVPj; uniform vec3 uCam,uVolO; uniform float uTime; uniform sampler3D tVol; uniform vec4 uTail; out vec2 vU; out vec4 vC; out vec3 vL; flat out int vK;
 ${VOL}
 void main(){ float t=uTime-iA.w; vU=position.xy; vK=int(iC.x+.5); gl_Position=vec4(2.,2.,2.,1.); vC=vec4(0.); vL=vec3(0.); if(t<0.||t>=iB.w) return; float a=t/iB.w;
-  const float KD[11]=float[11](1.7,2.6,.9,2.,1.3,.7,.02,.02,.02,.5,.02), KG[11]=float[11](.55,-4.2,-9.8,2.4,1.1,-9.8,0.,0.,0.,-9.8,0.); bool puff=vK==0||vK==4, shot=vK==6||vK==7, thin=vK==2||vK==5||shot; float k=KD[vK], g=KG[vK]; float e=(1.-exp(-k*t))/k; vec3 p=iA.xyz+iB.xyz*e+vec3(0.,.5*g*t*t,0.); p.y=max(p.y,thin?.02:.06); vec3 vel=iB.xyz*exp(-k*t)+vec3(0.,g*t,0.);
+  const float KD[12]=float[12](1.7,2.6,.9,2.,1.3,.7,.02,.02,.02,.5,.02,.9), KG[12]=float[12](.55,-4.2,-9.8,2.4,1.1,-9.8,0.,0.,0.,-9.8,0.,-9.8); bool puff=vK==0||vK==4, shot=vK==6||vK==7, thin=vK==2||vK==5||shot; float k=KD[vK], g=KG[vK]; float e=(1.-exp(-k*t))/k; vec3 p=iA.xyz+iB.xyz*e+vec3(0.,.5*g*t*t,0.); p.y=max(p.y,thin?.02:.06); vec3 vel=iB.xyz*exp(-k*t)+vec3(0.,g*t,0.);
   if(vK==10){ vec3 q=iA.xyz+iB.xyz*(position.y*.5+.5),ax=normalize(iB.xyz),r=normalize(cross(ax,normalize(uCam-q))); float d=length(uCam-q); gl_Position=uVPj*vec4(q+r*position.x*(iC.y*(1.+a*1.5)*clamp(d*.09,.05,1.)+d*.0013),1.); vU=vec2(position.x,0.); vC=vec4(mix(vec3(.75,.7,1.),vec3(.22,.12,1.),a)*14.*(1.-a)*(1.-a)*iC.w,0.); return; } // 電磁光束：速度欄位是長度向量
   vec3 f=normalize(uCam-p); float d=length(uCam-p);
   if(vK==8){ vec3 r=normalize(cross(vec3(0.,1.,0.),f)),u=cross(f,r); gl_Position=uVPj*vec4(p+f*.03+(r*position.x+u*position.y)*iC.y*(.8+.5*a),1.); vC=vec4(iC.z,1.-a*.6,iC.w,0.); return; } // 槍口火光
   if(vK==9){ float w=t*27.+iC.z*40.; vec3 ax=normalize(vec3(sin(w),cos(w),sin(w*.37+iC.z*9.))),r=normalize(cross(ax,f)); p.y=max(p.y,.02); gl_Position=uVPj*vec4(p+ax*position.y*.0095*iC.y+r*position.x*(.0045*iC.y+d*.0003),1.); vC=vec4((vol(p)*3.+.05)*vec3(1.,.66,.24),0.); vC.a=9.; return; } // 彈殼
+  if(vK==11){ vec3 ax=normalize(vel+vec3(1e-4,1e-3,0.)),r=normalize(cross(ax,f)); float w=iC.y*(.55+1.1*sqrt(a)),l=w*(1.05+min(length(vel)*.07,.9)); p+=ax*position.y*l+r*position.x*w; float fd=smoothstep(0.,.05,a)*smoothstep(1.,.72,a)*smoothstep(.8,2.4,d)*smoothstep(110.,60.,d); vC=vec4(iC.z,a,d,fd*iC.w); vec3 q=p-uTail.xyz; vL=vol(p); vL=mix(vL,vec3(dot(vL,vec3(.3,.55,.15))),.72)*vec3(.88,1.,1.18)*1.15+.006+vec3(1.,.03,.05)*uTail.w*.2/(1.+dot(q,q)*2.2); if(fd<.003) return; gl_Position=uVPj*vec4(p,1.); return; } // 水片
   if(thin){ vec3 ax=normalize(vel+vec3(1e-4)); vec3 r=normalize(cross(ax,f)); float len=shot?4.:.03+length(vel)*.016; p+=ax*position.y*len+r*position.x*(shot?.03+d*.0034:.006+d*.0007); vC=shot?vec4((vK==6?vec3(.25,.95,1.):vec3(1.,.42,.08))*85.*smoothstep(1.,7.,d),0.):vec4((vK==5?vec3(.45,.62,.7)*1.5:mix(vec3(1.,.62,.22),vec3(1.,.16,.02),a)*18.)*(1.-a)*iC.w,0.); }
   else { vec3 r=normalize(cross(vec3(0.,1.,0.),f)),u=cross(f,r); float sz=iC.y*(puff?.35+sqrt(a)*1.9:(vK==3?(.45+sqrt(a)*1.1)*(1.-.45*a):.45+a*2.)); p+=(r*position.x+u*position.y*(puff?.85:(vK==3?1.25:.7)))*sz; float fade=smoothstep(0.,puff?.12:.06,a)*(1.-a)*(1.-a)*smoothstep(1.2,4.2,d)*smoothstep(150.,90.,d); vC=vec4(vec3(iC.z),fade*iC.w);
     vec3 q=p-uTail.xyz; vL=vol(p)*2.3+.016+vec3(1.,.03,.05)*uTail.w*(vK==0?.8:.22)/(1.+dot(q,q)*2.2); vL=mix(vL,vec3(dot(vL,vec3(.3,.55,.15))),puff?.35:.7)*(puff?vec3(1.):vec3(.86,1.,1.2)); if(vK==4) vL=vL*.16+vec3(.05,.014,.003)*(1.-a)*(1.-a); if(vK==3) vL=mix(vec3(1.,.55,.14)*7.,vec3(1.,.13,.01)*2.6,smoothstep(0.,.7,a)); if(fade<.003) return; }
@@ -28,6 +29,9 @@ void main(){ float t=uTime-iA.w; vU=position.xy; vK=int(iC.x+.5); gl_Position=ve
 const PART_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec2 vU; in vec4 vC; in vec3 vL; flat in int vK; out vec4 o; uniform sampler2D gDepth; uniform float uNear,uFar,uTime; ${LIN} ${NOISE}
 void main(){ float dz=LZ(texelFetch(gDepth,ivec2(gl_FragCoord.xy),0).r)-LZ(gl_FragCoord.z); if(dz<=0.) discard;
   if(vK==8){ float l=length(vU),an=atan(vU.y,vU.x),q=vC.x*40.; float st=pow(abs(cos(an*2.5+q)),7.)*.75+pow(abs(cos(an*1.5-q)),14.)*.5; float a=smoothstep(.42,.0,l)*1.5+st*smoothstep(1.,.05,l)*smoothstep(0.,.1,l); a*=.7+.6*vn(vU*6.+q); o=vec4((vC.z>1.5?mix(vec3(.2,.1,1.),vec3(.8,.75,1.),clamp(a*1.1-.2,0.,1.)):mix(vec3(1.,.34,.06),vec3(1.,.86,.6),clamp(a*1.1-.2,0.,1.)))*a*vC.y*11.,0.); return; }
+  if(vK==11){ // 一片薄水：邊緣厚、中間透，越飛越破，最後只剩水絲與水珠
+    float s=vC.x*57.,age=vC.y; vec2 q=vec2(vU.x*2.1+s,vU.y*1.15-s*1.7); q+=(vec2(vn(q*1.7),vn(q*1.7+9.))-.5)*.9; float n=vn(q*1.6)*.46+vn(q*vec2(4.6,2.6))*.32+vn(q*vec2(11.,7.))*.22; float m=(1.-vU.x*vU.x)*(1.-pow(abs(vU.y),2.4)); float h0=n*(.35+.85*m),t=mix(.47,.70,age), w=.05+.004*vC.z;
+    float body=smoothstep(t,t+w,h0), rim=body*smoothstep(t+w*3.4,t+w*.6,h0), dr=smoothstep(.80,.9,vn(q*vec2(17.,13.)))*smoothstep(.12,.5,m)*(.35+age); float a=clamp(body*(.07+.93*rim)+dr*.8,0.,1.)*vC.a*smoothstep(0.,.12,dz); float gl=pow(vn(q*vec2(8.,5.)+3.),6.)*5.; o=vec4(vL*(body*.10+rim*.75+dr*2.4+gl*rim*1.3)*vC.a*smoothstep(0.,.12,dz),a*.32); return; }
   if(vK==9){ float e=1.-vU.x*vU.x; o=vec4(vC.rgb*(.25+1.6*e*e*e),1.); return; }
   if(vK==2||vK==5||vK>5){ float a=(1.-vU.x*vU.x)*(1.-vU.y*vU.y); o=vec4(vC.rgb*a,0.); return; }
   if(vK==3){ float q=vC.x*40.,b=vn(vec2(vU.x*2.2+q,vU.y*1.7-uTime*2.6+q))*.65+vn(vec2(vU.x*5.-q,vU.y*3.6-uTime*4.4))*.35, r=length(vU*vec2(1.+.35*max(vU.y,0.),1.)); float a=smoothstep(.95,.1,r+.9*(b-.42))*min(vC.a*1.6,1.)*smoothstep(0.,.35,dz); o=vec4(vL*a*(.35+b),a*.22); return; }
@@ -80,6 +84,8 @@ export class FX {
     this.nav = new NavLine(E, mat, LIN); this.scan = new Scan(E, mat, LIN);
     this.debt = {}; this.dt = 0.016; this.hit = 0; this.v = [0, 0]; this.last = null;
   }
+  /** 拍照時收起導航線與任務標記 */
+  set tidy(v) { this.clean = v; if (v) this.nav.m.visible = this.mk.m.visible = false; }
   set navMode(v) { this.nav.mode = v; } // 0 關、1 只在彎前、2 全程
   // 地圖尺寸改變時呼叫：輻照體積涵蓋的邊長（公尺）與中心
   setVolume(size, cx = 0, cz = 0) { this.u.uVolO.value.set(cx, cz, 1 / size); }
@@ -124,7 +130,10 @@ export class FX {
       if (sp > 7 && !pl.on && this.puddle) { // 壓過積水：每個輪胎在水窪上就往外掀起一片水牆
         const rn = this.E.U.uRain.value; for (const [k, sx, zr] of [['wl', -1, 1.35], ['wr', 1, 1.35], ['xl', -1, -1.35], ['xr', 1, -1.35]]) { const [wx, wz] = at(sx * 0.85, zr), dep = this.puddle(wx, wz) - (rn > 0.5 ? 0.47 : 0.52); if (dep < 0 || groundY(wx, wz) > 0.05) { this.debt[k] = 0; continue; }
           const v = Math.min(1, (sp - 5) / 24), amt = Math.min(1, 0.45 + dep * 5); this.wet = Math.max(this.wet || 0, v * amt);
-          for (let i = this.rate(k, (zr > 0 ? 170 : 60) * v * amt, dt); i-- > 0;) { const j = Math.random() * dt, o = sx * R(2.2, 6.2) * (0.45 + v * 0.75), f = R(0.3, 0.75); this.part(SPRAY, time - j, wx - pl.vx * j, 0.1, wz - pl.vz * j, pl.vx * f + c * o, R(3.5, 9.5) * (0.4 + v * 0.7), pl.vz * f - s * o, R(0.6, 1.1), R(0.38, 0.8), 1.7); if (i % 3 === 0) this.part(GLASS, time - j, wx, 0.1, wz, pl.vx * f * 0.6 + c * o * 0.9, R(4, 9) * (0.4 + v * 0.7), pl.vz * f * 0.6 - s * o * 0.9, R(0.4, 0.8), 1, 0.13); } }
+          // 水片貼著地往外甩、水珠飛得更高更遠，最後才是一點點薄霧
+          const q = 0.45 + v * 0.75, hi = zr > 0 ? 1 : 0.55; for (let i = this.rate(k, (zr > 0 ? 62 : 22) * (0.35 + 0.65 * v) * amt, dt); i-- > 0;) { const j = Math.random() * dt, u = Math.random(), o = sx * (2.4 + 5.2 * u) * q, f = R(0.35, 0.7); this.part(SHEET, time - j, wx - pl.vx * j + c * sx * 0.12, 0.06, wz - pl.vz * j - s * sx * 0.12, pl.vx * f + c * o, (1.6 + 3.6 * u * R(0.6, 1.1)) * q * hi, pl.vz * f - s * o, R(0.34, 0.68), R(0.2, 0.46), R(0.75, 1.1)); }
+          for (let i = this.rate(k + 'd', (zr > 0 ? 230 : 80) * (0.3 + 0.7 * v) * amt, dt); i-- > 0;) { const j = Math.random() * dt, o = sx * R(1.8, 9) * q, f = R(0.25, 0.8); this.part(GLASS, time - j, wx - pl.vx * j, 0.08, wz - pl.vz * j, pl.vx * f + c * o, R(1.5, 7) * q * hi, pl.vz * f - s * o, R(0.4, 0.95), 1, R(0.05, 0.16)); }
+          for (let i = this.rate(k + 'm', 22 * v * amt, dt); i-- > 0;) { const j = Math.random() * dt, o = sx * R(1, 3.4) * q, f = R(0.3, 0.6); this.part(SPRAY, time - j, wx - pl.vx * j, 0.12, wz - pl.vz * j, pl.vx * f + c * o, R(0.8, 2.6) * q, pl.vz * f - s * o, R(0.5, 0.9), R(0.35, 0.65), 0.5); } }
       }
       if (sp > 9) spray('me', pl.x, pl.z, pl.vx, pl.vz, s, c, sp, 0.86, -1.5, 95);
       const near = (l, tag) => l?.forEach((a, i) => { const v = Math.abs(a.v ?? a.speed ?? 0); if (v < 8 || Math.abs(a.x - pl.x) + Math.abs(a.z - pl.z) > 85) return; const y = a.yaw, sy = Math.sin(y), cy = Math.cos(y); spray(tag + i, a.x + (a.ox || 0), a.z + (a.oz || 0), sy * v, cy * v, sy, cy, v, 0.8, a.kind === 6 ? -3.1 : -1.6, 46); }); near(tr?.cars, 'c'); near(game?.cops, 'k');
@@ -136,8 +145,8 @@ export class FX {
     const m = this.jt.m; m.visible = pl.boosting > 0.02; if (m.visible) { const cp = Math.cos(pl.pitch), q = Math.sin(pl.pitch), cr = Math.cos(pl.roll), r = Math.sin(pl.roll); U.uJ0.value.set(c * cr + s * q * r, -c * r + s * q * cr, s * cp, pl.x); U.uJ1.value.set(cp * r, cp * cr, -q, pl.y); U.uJ2.value.set(-s * cr + c * q * r, s * r + c * q * cr, c * cp, pl.z); U.uJet.value = pl.boosting; { const T = this.E.types[pl.kind]; U.uJP.value.set(...T.jet, 0); } if (!this.jetUp) { this.jetUp = true; this.jt.at.iJ.needsUpdate = true; } }
     // 任務標記
     this.scan.update(game?.gigs?.cones);
-    this.nav.update(dt, pl, this.navOff ? null : game?.nav);
-    const M = game?.markers, k = Math.min(NM, M?.length || 0), b = this.mk; b.m.visible = k > 0; if (k) { const K = { start: 0, check: 1, goal: 2, way: 3 }; for (let i = 0; i < k; i++) { const o = M[i]; b.at.iM.array.set([o.x, o.z, o.r || 4, K[o.kind] ?? 1], i * 4); b.at.iMC.array.set([...(o.col || [0.1, 0.9, 1]), o.y ?? groundY(o.x, o.z)], i * 4); } b.g.instanceCount = k; b.at.iM.needsUpdate = b.at.iMC.needsUpdate = true; }
+    this.nav.update(dt, pl, this.clean ? null : game?.nav);
+    const M = this.clean ? null : game?.markers, k = Math.min(NM, M?.length || 0), b = this.mk; b.m.visible = k > 0; if (k) { const K = { start: 0, check: 1, goal: 2, way: 3 }; for (let i = 0; i < k; i++) { const o = M[i]; b.at.iM.array.set([o.x, o.z, o.r || 4, K[o.kind] ?? 1], i * 4); b.at.iMC.array.set([...(o.col || [0.1, 0.9, 1]), o.y ?? groundY(o.x, o.z)], i * 4); } b.g.instanceCount = k; b.at.iM.needsUpdate = b.at.iMC.needsUpdate = true; }
     this.flush(this.pt, time); this.flush(this.sk, time);
   }
 }

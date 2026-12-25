@@ -86,7 +86,9 @@ export class Driver extends Agent {
     let c = i, s = Math.max(0, t), rem = l - s, d = look, turn = rem; for (let k = i + 1; ; k++) { if (k >= p.length - 1 || k > i + 30) { turn = 1e9; break; } const a = p[k - 1], b = p[k], e = p[k + 1]; if (((b.x - a.x) * (e.x - b.x) + (b.z - a.z) * (e.z - b.z)) / (len(k - 1) * len(k)) < 0.9) break; turn += len(k); } // 高架上的小折角不算彎 while (d > rem && c < p.length - 2 && !this.flip(c + 1)) { d -= rem; c++; s = 0; rem = len(c); }
     const A = p[c], B = p[c + 1], L = len(c), ux = (B.x - A.x) / L, uz = (B.z - A.z) / L, past = this.flip(c + 1), back = this.flip(c), q = Math.min(s + d, past ? L + 16 : L); const up = (past && !A.w) || (back && !B.w) ? 0 : A.w || B.w || p[c + 2]?.w || p[c + 3]?.w, off = up ? Math.min(this.off, 2.8) : this.off, X = A.x + ux * q - uz * off, Z = A.z + uz * q + ux * off; /* 接近匝道先靠內，才對得準入口 */ if (up && (B.w || A.w)) return { x: X, z: Z, turn }; const o = detour(X, Z); return { x: o[0], z: o[1], turn }; // 地面上遇到匝道走外側
   }
-  settle(dt) { this.x += this.ox + this.vox * dt; this.z += this.oz + this.voz * dt; this.yaw = wrap(this.yaw + this.oy + (this.voy || 0) * dt); this.ox = this.oz = this.oy = 0; const k = Math.exp(-dt * 3.2); this.vox *= k; this.voz *= k; this.voy = (this.voy || 0) * k; } // 吸收撞擊位移
+  /** 座標一旦變成無效值就退回上一個正常位置重新找路，不讓一輛車拖垮整個模擬 */
+  sane() { if (Number.isFinite(this.x + this.z + this.yaw + this.v + this.ox + this.oz + (this.vox || 0) + (this.voz || 0))) { this.ok = [this.x, this.z, this.yaw]; return; } const [x, z, yaw] = this.ok || [0, 0, 0]; Object.assign(this, { x, z, yaw, v: 0, ox: 0, oz: 0, oy: 0, vox: 0, voz: 0, voy: 0, on: null, w: null, turn: null, y: undefined, pitch: 0, path: null, goal: null }); }
+  settle(dt) { this.sane(); this.x += this.ox + this.vox * dt; this.z += this.oz + this.voz * dt; this.yaw = wrap(this.yaw + this.oy + (this.voy || 0) * dt); this.ox = this.oz = this.oy = 0; const k = Math.exp(-dt * 3.2); this.vox *= k; this.voz *= k; this.voy = (this.voy || 0) * k; } // 吸收撞擊位移
   walls(dt, solids) { let bump = false; this.w = null; const way = ride(this); this.y = way ? way.h : undefined; this.pitch = way ? -Math.atan(way.k * (Math.sin(this.yaw) * way.tx + Math.cos(this.yaw) * way.tz)) : 0; for (const o of [1.3, 0, -1.3]) { const h = this.on && !way?.w.flat ? rails(this.on, this.x + Math.sin(this.yaw) * o, this.z + Math.cos(this.yaw) * o, 1) : solids.push(this.x + Math.sin(this.yaw) * o, this.z + Math.cos(this.yaw) * o, 1.0); if (h) { this.x += h.nx * h.d; this.z += h.nz * h.d; const vn = (Math.sin(this.yaw) * h.nx + Math.cos(this.yaw) * h.nz) * this.v; if (vn < 0) this.v *= Math.max(0.2, 1 + vn / Math.max(8, Math.abs(this.v)) * 0.8 * Math.min(1, dt * 30)); bump = true; } } return bump; }
   drive(dt, ax, az, vmax, solids, traffic) {
     this.settle(dt); let d = wrap(Math.atan2(ax - this.x, az - this.z) - this.yaw), want = vmax * (1 - 0.72 * Math.min(1, Math.abs(d) / 1.1)); if (this.back > 0) { this.back -= dt; want = -6; d = -d; }
@@ -206,7 +208,7 @@ export class Game {
     if (l && (this.solids.inside(...at(l, S[1]), 1.2) || this.solids.inside(...at(l, S[1] + 14), 1.2))) l = 0; const [tx, tz] = at(l, l ? S[1] : Math.min(S[1], -9 - (i % 6) * 3)), e = (tx - c.x) * s + (tz - c.z) * q, [x, z] = at(l, S[1] + 13); return [x + p.vx * 0.15, z + p.vz * 0.15, clamp(sp + e * 0.8, 3, top + 4)];
   }
   standDown(clear) { const p = this.pl; for (const c of this.cops) { if (c.block) { c.block = 1e-3; c.siren = false; } if (!c.chasing) continue; c.chasing = c.siren = false; if (clear) c.place(p.x, p.z, 150, 260); else { c.leave = 14; const n = this.grid.snap(c.x + (c.x - p.x || 1) * 3, c.z + (c.z - p.z || 1) * 3).n[0]; c.setPath(this.go(c, { x: n[0] * this.P, z: n[1] * this.P }, false)); } } this.heatP = 0; this.bust = this.lost = 0; this.emit('heat', { heat: 0, up: false, text: '' }); }
-  police(dt, time) {
+  police(dt, time) { for (const c of this.cops) c.sane();
     const p = this.pl, h = Math.floor(this.heatP), sp = hyp(p.vx, p.vz), eye = 70 + h * 10; let seen = false, close = 0, idx = 0, rank = 0; this.roadblock(dt); this.wave = Math.max(0, (this.wave || 0) - dt);
     if (h > 1 && (this.ramT = (this.ramT ?? 5) - dt) <= 0) { this.ramT = this.R.range(5, 9) - h * 0.7; const c = this.cops.filter((q) => q.chasing && !q.wreck && q.see).sort((a, b) => hyp(a.x - p.x, a.z - p.z) - hyp(b.x - p.x, b.z - p.z))[0]; if (c && hyp(c.x - p.x, c.z - p.z) < 26) c.ram = 1.8; } // 一星只跟車喊停，二星起才會撞
     for (const c of this.cops) {
@@ -250,10 +252,10 @@ export class Game {
 
   // ---------- 每幀 ----------
   update(dt, time) {
-    if (!(dt > 0)) return; this.time = time; const p = this.pl, sp = hyp(p.vx, p.vz), c = this.cur; this.traffic = [...this.tr.cars, ...this.cops, ...this.rivals, ...(this.tr.loose || [])]; this.traffic.pl = p;
+    if (!(dt > 0)) return; this.time = time; if (this.safe && this.dead <= 0) this.health = 1; /* 關掉車輛損毀：完全不會壞 */ const p = this.pl, sp = hyp(p.vx, p.vz), c = this.cur; this.traffic = [...this.tr.cars, ...this.cops, ...this.rivals, ...(this.tr.loose || [])]; this.traffic.pl = p;
     const n = dt > 0.022 ? 2 : 1; for (let i = 0; i < n; i++) { this.police(dt / n, time); this.race(dt / n); } this.tr.extra = [...this.cops, ...this.rivals];
     this.heal += dt; if (this.heal > 6 && this.heatP < 1) this.health = Math.min(1, this.health + dt * 0.035); if (this.dead > 0) { p.hold = true; this.heal = 0; if ((this.dead -= dt) <= 0) { const fee = Math.min(300, Math.round(this.data.money * 0.08)); this.dead = 0; p.hold = false; this.health = 1; this.emit('repaired', { text: `拖吊完成，維修費 $${fee}` }); this.pay(-fee, '緊急維修'); } }
-    else if (this.health <= 0) { this.fail('車輛損毀'); this.dead = 3; p.hold = true; p.vx *= 0.3; p.vz *= 0.3; this.emit('wrecked', { text: '車輛爆炸' }); } // 先爆炸，三秒後修好
+    else if (this.health <= 0 && !this.safe) { this.fail('車輛損毀'); this.dead = 3; p.hold = true; p.vx *= 0.3; p.vz *= 0.3; this.emit('wrecked', { text: '車輛爆炸' }); } // 先爆炸，三秒後修好
     this.story.update(dt); this.gigs.update(dt, time); this.drifting(dt, sp); this.stunts.update(dt); this.misses(dt, sp); if (this.cur && this.cur === c) this.mission(dt);
     if (this.book && !this.cur) { const m = this.missions.find((q) => q.id === this.book); if (!m) this.clearWaypoint(); else if (!p.foot && this.heatP < 1 && !this.dead && this.dist(m) < 15) this.begin(m.id); }
     else if (this.way && !this.cur && this.dist(this.way) < 14) { this.way = null; this.emit('toast', { text: '已抵達標記地點' }); }
