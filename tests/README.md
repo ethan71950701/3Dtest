@@ -17,6 +17,8 @@ ROOT=/路徑/遊戲 node --import ./hook.mjs flow.mjs /路徑/遊戲
 | tfc.mjs | 車流互撞 |
 | sc.mjs | 甩尾得分 |
 | heli.mjs | 直升機物理 |
+| lifts.mjs | 每座電梯、頂樓欄杆、爛尾樓樓梯 |
+| airwall.mjs | 量空氣牆：後面加 foot 或 car |
 
 ## 瀏覽器測試 `web/`（每個約一分鐘，需要 Playwright 與 Chromium）
 ```
@@ -31,6 +33,7 @@ ROOT=/路徑/遊戲 node rf.js x 1280x720            # 站上車頂、路人搭�
 ROOT=/路徑/遊戲 node gigs.js 0 5                 # 步行委託，0 5 與 5 9
 ROOT=/路徑/遊戲 node shops.js x                  # 走進每一間店、買東西
 ROOT=/路徑/遊戲 node heli.js x                   # 直升機；手把與觸控用 helipad.js x 844x390 touch
+ROOT=/路徑/遊戲 node lifts.js bar:i '' a         # 搭電梯；b 是廣場與開車進入
 ROOT=/路徑/遊戲 node storywalk.js                # 主線的步行段落
 ```
 每行開頭 `OK`／`FAIL`。沒有顯示卡時用軟體算圖，很慢，一次跑兩三個就好；載入逾時不算通過，要重跑。`gpx.js b` 的「準星設導航」偶爾會剛好停在任務圖示上而失敗，重跑即可。
