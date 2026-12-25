@@ -11,6 +11,14 @@ export const CAST = [
   { id: 'm4', src: 'Male_Adult_12', f: 0, gear: 15 },
   { id: 'm5', src: 'Male_Adult_18', f: 0, gear: 6 },
 ];
+// 劇情人物：不混進路人，有人用 people.actor 指名才下載，每人自己一個檔
+export const EXTRA = [
+  { id: 'lu', src: 'Male_Adult_05', f: 0, gear: 4 },
+  { id: 'luo', src: 'Male_Adult_03', f: 0, gear: 4 },
+  { id: 'mai', src: 'Business_Female_02', f: 1, gear: 4, lod: [[3300, 2300, 1012], [1300, 1000, 420], [560, 380, 90]] },
+  { id: 'po', src: 'Female_Adult_13', f: 1, gear: 5 },
+  { id: 'ke', src: 'Business_Male_04', f: 0, gear: 5 },
+];
 // 名稱、檔名、loop 走跑循環／cut 從長片段找最順的一段、每秒影格、長度上限
 export const CLIPS = [
   ['f_walk', 'f_walk_neutral', 'loop', 20], ['f_cool', 'f_walk_cool_01', 'loop', 20], ['f_fast', 'f_walk_fast_01', 'loop', 20], ['f_slow', 'f_walk_stroll_01', 'loop', 20], ['f_run', 'f_run_neutral', 'loop', 24],
