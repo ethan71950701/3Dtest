@@ -33,7 +33,7 @@ export class Foot {
     const c = { x: p.x, z: p.z, y: p.on || fly ? p.y : undefined, on: p.on, yaw: p.yaw, pitch: p.on ? p.pitch : 0, ...(fly ? { spool: this.sky.spool, rot: this.sky.a } : null), kind: p.kind, col: p.stolen || this.gar.col, own: !p.stolen, open: true, taken: true, dmg: p.dmg, hpv: G.health };
     this.loose(c); if (c.own) this.own = c; if (p.dmg) { this.crash.hurt.delete(p); this.crash.hurt.add(c); p.dmg = null; } p.stolen = null; G.health = 1; G.bank();
     const s = Math.sin(p.yaw), q = Math.cos(p.yaw), [hw, hl] = HS[c.kind]; let to = off && [off.x, off.z], side = off?.side || 0; if (!fly) for (const [a, b] of [[hw + 0.7, -0.5], [-hw - 0.7, -0.5], [0, -hl - 0.6], [0, hl + 0.6]]) { const x = p.x + q * a + s * b, z = p.z - s * a + q * b; if (this.free(x, z)) { to = [x, z]; side = Math.abs(a) > hw ? Math.sign(a) : 0; break; } } if (to) [p.x, p.z] = to;
-    p.foot = this; Object.assign(p, { vx: 0, vz: 0, speed: 0, slip: 0, boosting: 0, throttle: 0, brake: 0, rpm: 0, steer: 0, st: 0, yr: 0, dr: 0, dir: 0, hit: 0, pitch: 0, roll: 0, pv: 0, rv: 0, vy: 0 }); this.e = 0; this.h = this.vh = 0; if (fly) { p.y = groundY(p.x, p.z); this.h = Math.max(0, off.y - p.y); } this.air = false; this.jc = 0; this.pull = null; this.lift = 0; this.climb ||= new Climb(this.E.city.prims, this.solids); document.body.classList.add('foot'); this.cut(true); this.lock(); this.roll(c, from, side, false);
+    p.foot = this; Object.assign(p, { vx: 0, vz: 0, speed: 0, slip: 0, boosting: 0, throttle: 0, brake: 0, rpm: 0, steer: 0, st: 0, yr: 0, dr: 0, dir: 0, hit: 0, pitch: 0, roll: 0, pv: 0, rv: 0, vy: 0 }); this.e = 0; this.h = this.vh = 0; if (fly) { p.y = groundY(p.x, p.z); this.h = Math.max(0, off.y - p.y); } this.air = false; this.jc = 0; this.pull = null; this.lift = 0; this.climb ||= new Climb(this.E.city.prims.concat(this.E.city.ghosts || []), this.solids); document.body.classList.add('foot'); this.cut(true); this.lock(); this.roll(c, from, side, false);
   }
   enter(c, now) {
     const p = this.pl, G = this.game; if (c.wreck) return; if (c.kind === HELI && G.cur) return this.toast('任務進行中，直升機先停著'); const from = this.shotAt(), [la, lb] = this.local(c, p.x, p.z), [dw] = HS[c.kind]; c.drv = null; let side = Math.sign(la) || 1; { const y = c.yaw + (c.oy || 0), ok = (k) => this.free(c.x + Math.cos(y) * k * (dw + 0.75) + Math.sin(y) * -0.35, c.z - Math.sin(y) * k * (dw + 0.75) + Math.cos(y) * -0.35); if (c.kind !== HELI && !ok(side)) side = ok(-side) ? -side : 0; } const seen = G.cops.some((k) => !k.wreck && G.sight(k, 90)); this.drop(c); this.job = null; p.foot = null; document.body.classList.remove('foot'); this.unlock();
@@ -42,7 +42,7 @@ export class Foot {
     if (!c.own && !c.taken) { G.crime(seen ? 1.1 : 0.4); if (!seen) this.toast('得手了，沒有人看見'); }
   }
   // ---------- 上下車運鏡 ----------
-  get busy() { return this.talk || (!!this.film && this.film.t < this.film.lock); }
+  get busy() { return this.talk || !!this.game.lifts?.ride || (!!this.film && this.film.t < this.film.lock); }
   get eye() { return EYE; }
   shotAt() { const C = this.E.cam; return { p: C.position.clone(), f: this.v3.set(0, 0, -1).applyQuaternion(C.quaternion).clone(), fov: C.fov }; }
   /** 建立關鍵影格（車身座標，跟著車走）；live 代表「當下真正的鏡頭」，所以頭尾都接得起來 */

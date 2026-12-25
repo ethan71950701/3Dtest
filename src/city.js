@@ -61,7 +61,7 @@ const sat = (q, o) => { const A = q.x0 === undefined ? corners(q) : [[q.x0, q.z0
 layout(P, N, halfW);
 export function buildCity(atlas, seed = 2088) {
   let R = rng(seed);
-  const prims = [], lights = [], solids = [], cables = [], steam = [], sites = [], odd = {}; // sites：特殊街區與地標的位置
+  const prims = [], lights = [], solids = [], cables = [], steam = [], sites = [], odd = {}, lifts = [], ghosts = []; // sites：特殊街區與地標的位置
 
   let grp = 0; // 同一件街道家具共用一個編號：碰到高架或引道時整件拿掉；0 表示逐塊判斷，-1 表示不檢查
   const add = (x, y, z, hx, hy, hz, mat, o = {}) => {
@@ -392,7 +392,7 @@ export function buildCity(atlas, seed = 2088) {
     block(i, j, outer, D, r, cx, cz); if (redo) { for (const [l, n] of redo) l.length = n; const keep = [R, R2]; R = R2 = rng((i + 20) * 977 + (j + 20) * 31); split(r, D); [R, R2] = keep; }
     else { const Q = rng((i + 40) * 7919 + (j + 40) * 104729); if (sites.length === mark[5][1] && Q.chance(outer ? 0.34 : 0.3)) { // 部分街區換成不方正的建築；原本的先照樣生成再丟掉，其他街區的亂數才不會變
       for (const [l, n] of mark) l.length = n; const keep = [R, R2], dist = districtOf(cx, cz), kinds = dist === 'coast' ? ['ruin', 'ruin', 'cross', 'pile'] : dist === 'harbor' ? ['ruin', 'ruin', 'brace', 'cross', 'pair'] : ODD; R = R2 = Q; const kind = kinds[(((i * 3 + j * 5) % kinds.length) + kinds.length) % kinds.length];
-      solids.push({ x: cx, z: cz, hx: (r.x1 - r.x0) / 2, hz: (r.z1 - r.z0) / 2 }); oddBlock(kind, { add, light, cables, MAT, NEON, TILE, storefront, Q, D: { ...D, dens: 0.8 }, r, cx, cz }); (odd[kind] ||= []).push([cx, cz]); [R, R2] = keep; }
+      oddBlock(kind, { add, light, cables, solids, lifts, ghosts, MAT, NEON, TILE, storefront, Q, D: { ...D, dens: 0.8 }, r, cx, cz }); (odd[kind] ||= []).push([cx, cz]); [R, R2] = keep; }
       else { const name = districtOf(cx, cz), p = { corp: 0.45, neontown: 0.82, lotus: 0.78, harbor: 0.6, coast: 0 }[name] * (outer ? 0.6 : 1); if (sites.length === mark[5][1] && Q.chance(p)) { for (const [l, n] of mark) l.length = n; const keep = [R, R2]; R = R2 = Q; solids.push({ x: cx, z: cz, hx: (r.x1 - r.x0) / 2, hz: (r.z1 - r.z0) / 2 }); arch.block(Q, outer ? { ...D, dens: D.dens * 0.7 } : D, name, r, outer); fresh.set(`${i},${j}`, r); [R, R2] = keep; } } }
   }
   for (const [k, r] of fresh) { const [i, j] = k.split(',').map(Number); for (const [di, dj] of [[1, 0], [0, 1]]) { const q = fresh.get(`${i + di},${j + dj}`), S = rng((i + 60) * 6151 + (j + 60) * 3079 + di); if (!q || !S.chance(0.5)) continue; const y = S.range(15, 27), t = S.range(0.15, 0.85), t2 = Math.min(0.9, Math.max(0.1, t + (S.chance(0.5) ? S.range(-0.3, 0.3) : 0))), at = (a, u) => a + u, W = r.z1 - r.z0, L = r.x1 - r.x0;
@@ -614,14 +614,15 @@ export function buildCity(atlas, seed = 2088) {
   const cut = (l, f) => { let n = 0; for (const q of l) if (q.grp > 0 ? !bad.has(q.grp) && !(l === cables && line(q)) : q.grp < 0 || !f(q)) l[n++] = q; l.length = n; };
   cut(prims, box); cut(lights, (q) => hits(q.c[0], q.c[0], q.c[2], q.c[2], q.c[1] - 0.3, q.c[1] + 0.3, 0.5)); cut(cables, line); cut(solids, () => false); cut(steam, (q) => hits(q[0], q[0], q[2], q[2], 0, 0.5, 0.5));
   for (let i = sites.length; i--;) if (sites[i].kind === 'bridge' && hits(sites[i].x - 1, sites[i].x + 1, sites[i].z - 1, sites[i].z + 1, 5, 9, 1)) sites.splice(i, 1);
-  grp = -1; buildWays({ add, light, solids, MAT, NEON, R: R2, tiles: { h: Hh }, halfW, P, N, RAIL_Z, lamp: (x, z) => DISTRICTS[districtOf(x, z)].lamp }); solids.push(...cutBoxes(), ...coilBoxes());
+  grp = -1; buildWays({ add, light, solids, MAT, NEON, R: R2, tiles: { h: Hh }, halfW, P, N, RAIL_Z, lamp: (x, z) => DISTRICTS[districtOf(x, z)].lamp }); solids.push(...cutBoxes().map((q) => ({ ...q, fix: true })), ...coilBoxes().map((q) => ({ ...q, fix: true }))); /* 地下道與螺旋坡道的洞口：這些一定要擋 */
   const holos = placeHolos(prims, P, halfW, N); for (const h of holos) { // 懸浮投影機與全息本身發出的光（照亮四周牆面與霧）
     const c = h.a.map((v, i) => (v * 0.65 + h.b[i] * 0.35)); if (h.kind === 'dancer') { add(h.x, h.y - 7.1, h.z, 2.1, 0.35, 2.1, MAT.METAL, { cyl: true, col: [0.06, 0.06, 0.07] }); add(h.x, h.y - 7.05, h.z, 2.2, 0.1, 2.2, MAT.NEON, { cyl: true, col: h.b, em: 10 }); }
     const y = h.kind === 'dancer' ? h.y + 20 : h.y + 6; for (const [u, k] of [[[6, 0, 0], 0], [[0, 0, 6], 1]]) light([h.x + k * 0.3, y, h.z], u, [0, h.kind === 'dancer' ? 18 : 6, 0], c.map((v) => v * 2.6), { two: true, off: 0.4 }); }
   const scenes = dressStreets({ prims, solids, cables, steam, add, light, MAT, NEON, TILE, rng, P, N, halfW, RAIL_Z, districtOf }); // 最後才加：不影響前面的亂數順序
   clearStairs(decks, prims, solids); // 最後才做，不動到亂數
-  grp = -1; const kerb = (v) => { const k = Math.round(v / P); return Math.abs(v - k * P) - halfW(Math.max(-N, Math.min(N, k))); }, rooms = carveRooms({ prims, solids, add, light, MAT, NEON, TILE, rng, districtOf, edge: (x, z) => Math.min(kerb(x), kerb(z)), hits, rim: RIM }); drawPads({ add, light, MAT, NEON });
-  return { rooms, holos, prims, lights, solids, cables, steam, sites, odd, scenes, decks };
+  fitSolids(prims, solids);
+  grp = -1; const kerb = (v) => { const k = Math.round(v / P); return Math.abs(v - k * P) - halfW(Math.max(-N, Math.min(N, k))); }, rooms = carveRooms({ prims, solids, add, light, MAT, NEON, TILE, rng, districtOf, edge: (x, z) => Math.min(kerb(x), kerb(z)), hits, rim: RIM }); drawPads({ add, light, MAT, NEON }); cityWall({ prims, solids, add, light, MAT, NEON, TILE });
+  return { rooms, ghosts, lifts: lifts.filter((l) => Math.abs(l.x) < RIM - 8 && l.z < RIM - 8), holos, prims, lights, solids, cables, steam, sites, odd, scenes, decks };
 }
 /** 天橋樓梯的動線上不能有東西：擋到的小物件整組拿掉（大樓不動） */
 function clearStairs(decks, prims, solids) {
@@ -630,4 +631,26 @@ function clearStairs(decks, prims, solids) {
   const own = (p) => p.own, small = (p) => (p.hx < 3 && p.hz < 3 && p.hy < 3.2) || (p.hy < 0.8 && Math.min(p.hx, p.hz) < 2.2 && Math.max(p.hx, p.hz) < 14 && p.y - p.hy > 1), /* 也包含長條雨棚與招牌 */ bad = new Map(); for (const p of prims) if (p.y - p.hy < 8.6 && small(p) && !own(p) && hit(p)) (bad.get(p.grp) || bad.set(p.grp, []).get(p.grp)).push(p);
   let n = 0; for (const p of prims) { const g = bad.get(p.grp); if (g && small(p) && !own(p) && p.y < 9 && (g.includes(p) || (p.grp > 0 && g.some((q) => Math.abs(q.x - p.x) + Math.abs(q.z - p.z) < 5 && Math.hypot(q.hx, q.hz) < 2.4)) && !decks.some((d) => Math.abs(d.x - p.x) + Math.abs(d.z - p.z) < 2))) continue; prims[n++] = p; } prims.length = n;
   n = 0; for (const s of solids) { if (!s.up && s.hx < 3 && s.hz < 3 && hit(s)) continue; solids[n++] = s; } solids.length = n;
+}
+
+/** 把「整個街區一大塊」的碰撞換成實際看得到的建築輪廓：不留空氣牆，中庭與小巷走得進去 */
+function fitSolids(prims, solids) {
+  const big = solids.filter((s) => s.hx > 4 && s.hz > 4 && !s.fix && !s.up), C = 60, m = new Map(); if (!big.length) return; for (const s of big) for (let i = Math.floor((s.x - s.hx) / C); i <= Math.floor((s.x + s.hx) / C); i++) for (let j = Math.floor((s.z - s.hz) / C); j <= Math.floor((s.z + s.hz) / C); j++) { const k = i * 4096 + j; (m.get(k) || m.set(k, []).get(k)).push(s); }
+  const got = new Map(big.map((s) => [s, []])); for (const p of prims) {
+    if (p.y - p.hy > 1.1 || p.y + p.hy < 0.75 || p.type > 1.5 || p.mat === MAT.SIGN || p.mat === MAT.NEON || p.mat === MAT.LAMP) continue; const cy = p.type === 1, hz = cy ? p.hx : p.hz; if (Math.min(p.hx, hz) < 0.1) continue; const l = m.get(Math.floor(p.x / C) * 4096 + Math.floor(p.z / C)); if (!l) continue;
+    for (const s of l) { const c = Math.cos(s.yaw || 0), q = Math.sin(s.yaw || 0), dx = p.x - s.x, dz = p.z - s.z; if (Math.abs(c * dx - q * dz) > s.hx + 0.5 || Math.abs(q * dx + c * dz) > s.hz + 0.5) continue; const o = { x: p.x, z: p.z, ...(p.yaw && !cy ? { yaw: p.yaw } : null) }; if (cy && p.hx > 0.6) got.get(s).push({ ...o, hx: p.hx * 0.94, hz: p.hx * 0.42 }, { ...o, hx: p.hx * 0.42, hz: p.hx * 0.94 }, { ...o, hx: p.hx * 0.74, hz: p.hx * 0.74 }); else got.get(s).push({ ...o, hx: p.hx, hz }); break; }
+  }
+  const out = solids.filter((s) => !got.has(s)); for (const l of got.values()) { l.sort((a, b) => b.hx * b.hz - a.hx * a.hz); const keep = []; for (const o of l) if (o.yaw || !keep.some((k) => !k.yaw && Math.abs(o.x - k.x) + o.hx <= k.hx + 0.03 && Math.abs(o.z - k.z) + o.hz <= k.hz + 0.03)) keep.push(o); out.push(...keep); } solids.length = 0; for (const s of out) Array.prototype.push.call(solids, s);
+}
+
+/** 收尾：沒有對應物件的碰撞塊拿掉；地圖邊界沒有建築遮住的地方補一道看得到的隔離牆 */
+function cityWall({ prims, solids, add, light, MAT, NEON, TILE }) {
+  const C = 16, m = new Map(); for (const p of prims) { if (p.y - p.hy > 1.7 || p.y + p.hy < 0.3) continue; const r = p.yaw ? Math.hypot(p.hx, p.hz) : 0, ex = Math.max(p.hx, r), ez = Math.max(p.type === 1 ? p.hx : p.hz, r); if (ex > 300 || ez > 300) continue; for (let i = Math.floor((p.x - ex) / C); i <= Math.floor((p.x + ex) / C); i++) for (let j = Math.floor((p.z - ez) / C); j <= Math.floor((p.z + ez) / C); j++) { const k = i * 4096 + j; (m.get(k) || m.set(k, []).get(k)).push([p.x - ex, p.x + ex, p.z - ez, p.z + ez, p.y + p.hy]); } }
+  const any = (x0, x1, z0, z1, top = 0) => { for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) for (const b of m.get(i * 4096 + j) || []) if (b[4] > top && b[0] < x1 && b[1] > x0 && b[2] < z1 && b[3] > z0) return true; return false; };
+  let n = 0; for (const s of solids) { const r = s.yaw ? Math.hypot(s.hx, s.hz) : 0; if (s.fix || s.up || r || any(s.x - s.hx, s.x + s.hx, s.z - s.hz, s.z + s.hz)) solids[n++] = s; } solids.length = n;
+  const M = RIM + 0.5, L = 6, col = [0.12, 0.12, 0.125]; let k = 0; const seg = (x, z, ax, e) => { const hx = ax ? L / 2 : 0.35, hz = ax ? 0.35 : L / 2; if (z < WATER_Z + 2) return; const nx = ax ? 0 : e, nz = ax ? e : 0; if (any(x - hx * 0.9 - (nx < 0 ? 2 : 0), x + hx * 0.9 + (nx > 0 ? 2 : 0), z - hz * 0.9, z + hz * 0.9 + (nz > 0 ? 2 : 0), 2.2) && cover(x, z, ax)) return;
+    k++; const o = { seed: (k * 0.137) % 1 }; add(x, 1.9, z, hx, 1.75, hz, MAT.CONCRETE, { ...o, col }); add(x, 3.75, z, hx + (ax ? 0 : 0.12), 0.1, hz + (ax ? 0.12 : 0), MAT.DARK, { ...o, col: [0.05, 0.05, 0.055] }); add(x - nx * 0.4, 3.45, z - nz * 0.4, ax ? hx : 0.03, 0.05, ax ? 0.03 : hz, MAT.NEON, { ...o, col: NEON.red, em: 6 }); for (const u of [-1, 1]) add(x + (ax ? u * L / 2 : 0), 2, z + (ax ? 0 : u * L / 2), 0.42, 2, 0.42, MAT.METAL, { ...o, col: [0.16, 0.12, 0.03] });
+    if (k % 4 === 0) { light([x - nx * 0.6, 3.4, z - nz * 0.6], ax ? [hx, 0, 0] : [0, 0, hz], [0, 0.2, 0], NEON.red.map((v) => v * 5), { two: true, off: 0.2 }); add(x - nx * 0.42, 1.9, z - nz * 0.42, ax ? 1.7 : 0.05, 0.85, ax ? 0.05 : 1.7, MAT.SIGN, { ...o, prm: TILE.LAND + (k >> 2) % 4, em: 2, col: [1, 1, 1] }); } };
+  const cover = (x, z, ax) => { for (let u = -L / 2 + 0.3; u < L / 2; u += 0.5) if (!any(x + (ax ? u : -1.6), x + (ax ? u + 0.1 : 1.6), z + (ax ? -1.6 : u), z + (ax ? 1.6 : u + 0.1), 2.2)) return false; return true; };
+  for (let u = -M + L / 2; u < M; u += L) { seg(u, M, 1, 1); seg(M, u, 0, 1); seg(-M, u, 0, -1); }
 }

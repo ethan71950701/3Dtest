@@ -4,7 +4,7 @@ export const STEP = 0.55; // 直接跨得上去的高度
 export class Climb {
   constructor(prims, solids) {
     this.S = solids; this.m = new Map(); for (const p of prims) {
-      if ((p.type !== 0 && p.type !== 1) || SKIP.has(p.mat)) continue; const lo = p.y - p.hy; if ((lo > 60 && Math.min(p.hx, p.hz) < 0.8) || p.y + p.hy < 0.2 || Math.max(p.hx, p.hz) < 0.12) continue; const cy = p.type === 1, r = p.yaw && !cy ? Math.hypot(p.hx, p.hz) : 0, ex = Math.max(p.hx, r) + 0.6, ez = Math.max(cy ? p.hx : p.hz, r) + 0.6;
+      if ((p.type !== 0 && p.type !== 1) || SKIP.has(p.mat)) continue; const lo = p.y - p.hy; if ((lo > 60 && Math.min(p.hx, p.hz) < 0.8 && Math.max(p.hx, p.hz) < 0.9) || p.y + p.hy < 0.2 || Math.max(p.hx, p.hz) < 0.12) continue; const cy = p.type === 1, r = p.yaw && !cy ? Math.hypot(p.hx, p.hz) : 0, ex = Math.max(p.hx, r) + 0.6, ez = Math.max(cy ? p.hx : p.hz, r) + 0.6;
       const b = { x: p.x, z: p.z, hx: cy ? p.hx * 0.92 : p.hx, hz: cy ? p.hx * 0.92 : p.hz, lo, hi: p.y + p.hy, c: p.yaw && !cy ? Math.cos(p.yaw) : 1, s: p.yaw && !cy ? Math.sin(p.yaw) : 0, floor: Math.min(cy ? p.hx : p.hz, p.hx) > 0.14, wall: p.hy > 0.1 && Math.max(p.hx, p.hz) > 0.16 && p.mat !== 11 };
       for (let i = Math.floor((p.x - ex) / CELL); i <= Math.floor((p.x + ex) / CELL); i++) for (let j = Math.floor((p.z - ez) / CELL); j <= Math.floor((p.z + ez) / CELL); j++) { const k = i * 4096 + j, l = this.m.get(k); if (l) l.push(b); else this.m.set(k, [b]); } }
   }
