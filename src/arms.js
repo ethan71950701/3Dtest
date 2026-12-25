@@ -18,9 +18,11 @@ export class Arms {
     const n = $('dn'); for (let i = 0; i < 14; i++) { const e = document.createElement('b'); n.append(e); this.nums.push({ e, t: 9 }); } const d = $('hd2'); for (let i = 0; i < 4; i++) { const e = document.createElement('i'); d.append(e); this.marks.push({ e, t: 9, c: null }); }
     $('gs').innerHTML = FOOT.map((w) => `<span>${icon(w.id)}</span>`).join(''); this.gs = [...$('gs').children];
   }
-  get hot() { return this.game.heatP >= 1; }
+  get hot() { return this.game.heatP >= 1 || this.game.gigs.hot; }
   get w() { return this.pl.foot ? FOOT[this.fi] : CAR[this.ci]; }
-  enemies() { return this.game.cops.filter((c) => !c.wreck && (c.chasing || c.block > 0.01)); }
+  enemies() { const L = this.game.cops.filter((c) => !c.wreck && (c.chasing || c.block > 0.01)); return this.pl.foot ? L.concat(this.foes()) : L; }
+  /** 步行任務的無人機 */
+  foes() { return this.game.gigs.foes.filter((d) => !d.wreck && d.mode !== 'gone'); }
   y(c) { return c.y ?? groundY(c.x, c.z); }
   get fx() { return this.E.fx; }
   // ---------- 切換、換彈 ----------
@@ -43,8 +45,8 @@ export class Arms {
   }
   /** 射線：車子用貼合車身的方盒判定。回傳打到的車（近到遠）與終點距離；pierce 可穿牆穿車 */
   ray(o, d, max, pierce) {
-    let wall = max, solid = false; if (d[1] < -1e-3) { const g = this.pl.on ? this.pl.y : groundY(o[0], o[2]), t = (g - o[1]) / d[1]; if (t > 0 && t < wall) { wall = t; solid = true; } } if (!pierce) for (let t = 0.6; t < wall; t += 0.6) if (o[1] + d[1] * t < 14 && this.solids.inside(o[0] + d[0] * t, o[2] + d[2] * t, 0)) { wall = t; solid = true; break; }
-    const hits = []; for (const c of this.foot.all()) {
+    let wall = max, solid = false; if (d[1] < -1e-3) { const g = this.pl.on ? this.pl.y : groundY(o[0], o[2]), t = (g - o[1]) / d[1]; if (t > 0 && t < wall) { wall = t; solid = true; } } if (!pierce && !(this.pl.on && this.pl.y < -2)) /* 地下不必管樓上的建築 */ for (let t = 0.6; t < wall; t += 0.6) if (o[1] + d[1] * t < 14 && this.solids.inside(o[0] + d[0] * t, o[2] + d[2] * t, 0)) { wall = t; solid = true; break; }
+    const hits = []; for (const c of [...this.foot.all(), ...this.foes()]) {
       if (c.wreck) continue; const x = o[0] - c.x - (c.ox || 0), y = o[1] - this.y(c) - 0.12, z = o[2] - c.z - (c.oz || 0); if (hyp(x, z) > wall + 5) continue; const a = c.yaw + (c.oy || 0), s = Math.sin(a), k = Math.cos(a), O = [k * x - s * z, y, s * x + k * z], D = [k * d[0] - s * d[2], d[1], s * d[0] + k * d[2]], H = HS[c.kind], lo = [-H[0], 0, -H[1]], hi = [H[0], TALL[c.kind] || 1.32, H[1]]; let t0 = 0.05, t1 = wall;
       for (let i = 0; i < 3 && t0 <= t1; i++) { if (Math.abs(D[i]) < 1e-6) { if (O[i] < lo[i] || O[i] > hi[i]) t1 = -1; continue; } const p = (lo[i] - O[i]) / D[i], q = (hi[i] - O[i]) / D[i]; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); } if (t0 <= t1) hits.push({ c, t: t0, crit: O[2] + D[2] * t0 < -H[1] * 0.72 && O[1] + D[1] * t0 < 0.85 }); /* 車尾下半是油箱 */ }
     hits.sort((a, b) => a.t - b.t); if (!pierce && hits.length) { hits.length = 1; wall = hits[0].t; } return { t: wall, hits, solid: solid && !(hits.length && !pierce) };
@@ -75,8 +77,8 @@ export class Arms {
   /** 電磁光束：主光束加幾段錯開的電弧 */
   beam(a, b) { const d = b.map((v, i) => v - a[i]), l = hyp(...d) || 1; this.fx.part(BEAM, this.time, ...a, ...d, 0.42, 0.045, 1); for (let i = 0, n = Math.min(14, l / 2.2); i < n; i++) { const q = (i + Math.random()) / n, j = () => rnd(-0.16, 0.16); this.fx.part(BEAM, this.time, a[0] + d[0] * q + j(), a[1] + d[1] * q + j(), a[2] + d[2] * q + j(), d[0] / l * 1.2 + j(), d[1] / l * 1.2 + j(), d[2] / l * 1.2 + j(), rnd(0.15, 0.4), 0.012, 0.7); } }
   damage(c, k, x, z, crit = false, at = null) { // 打到無辜的車也算犯罪
-    const cop = this.game.cops.includes(c); if (cop && !c.chasing && !c.block) this.game.setHeat(Math.max(2.1, this.game.heatP)); else if (!cop && !this.game.rivals.includes(c)) { if (c === this.foot.own) k *= 0.3; else this.game.crime(k * 1.2); }
-    this.crash.shoot(c, k, x, z); const dead = !!c.wreck; this.hm = dead ? 0.55 : 0.22; this.hk = dead; this.hc = crit; this.audio.sfx(dead ? 'kill' : crit ? 'crit' : 'tick'); const n = this.nums.reduce((a, b) => (b.t > a.t ? b : a)); Object.assign(n, { t: 0, p: at || [x, this.y(c) + 1, z], j: rnd(-26, 26) }); n.e.textContent = dead ? '擊毀' : Math.round(k * 1000 * rnd(0.93, 1.07)); n.e.className = dead ? 'dead' : crit ? 'crit' : '';
+    const cop = this.game.cops.includes(c); if (c.foe) { k *= c.armor; } else if (cop && !c.chasing && !c.block) this.game.setHeat(Math.max(2.1, this.game.heatP)); else if (!cop && !this.game.rivals.includes(c)) { if (c === this.foot.own) k *= 0.3; else this.game.crime(k * 1.2); }
+    if (c.foe) this.game.gigs.hit(c, k / c.armor); else this.crash.shoot(c, k, x, z); const dead = !!c.wreck; this.hm = dead ? 0.55 : 0.22; this.hk = dead; this.hc = crit; this.audio.sfx(dead ? 'kill' : crit ? 'crit' : 'tick'); const n = this.nums.reduce((a, b) => (b.t > a.t ? b : a)); Object.assign(n, { t: 0, p: at || [x, this.y(c) + 1, z], j: rnd(-26, 26) }); n.e.textContent = dead ? '擊毀' : Math.round(k * 1000 * rnd(0.93, 1.07)); n.e.className = dead ? 'dead' : crit ? 'crit' : '';
   }
   /** 自己中彈：方向指示、畫面故障、震動 */
   struck(c) { const m = this.marks.find((q) => q.c === c && q.t < 1.2) || this.marks.reduce((a, b) => (b.t > a.t ? b : a)); m.c = c; m.t = 0; if (this.time - (this.ht ?? -9) > 1.3) { this.ht = this.time; this.hurt = 0.85; } else this.hurt = Math.max(this.hurt, 0.16); /* 連續中彈只有第一發強烈故障，避免一直閃 */ this.punch = Math.max(this.punch, 0.45); this.audio.sfx('hurt'); }
@@ -95,7 +97,7 @@ export class Arms {
   /** 二星起警察會開槍：短點放、有間隔，離得遠或你開得快就不容易打中 */
   police(dt) {
     const G = this.game, p = this.pl, h = Math.floor(G.heatP); if (h < 2 || G.dead > 0 || p.hold) return; let n = 0; const sp = hyp(p.vx, p.vz);
-    for (const c of this.enemies()) { const d = hyp(c.x - p.x, c.z - p.z); c.gun ??= rnd(1.5, 3); if (!c.see || d > 48 || Math.abs(this.y(c) - p.y) > 3) { c.gun = Math.max(c.gun, 0.6); continue; } if (n >= GUNS[h]) continue; n++; c.gun -= dt; if (c.gun > 0) continue; if (c.gun < -0.75) { c.gun = rnd(1.8, 3.2); continue; } if ((c.sh = (c.sh || 0) - dt) > 0) continue; c.sh = 0.13;
+    for (const c of this.enemies()) { if (c.foe) continue; const d = hyp(c.x - p.x, c.z - p.z); c.gun ??= rnd(1.5, 3); if (!c.see || d > 48 || Math.abs(this.y(c) - p.y) > 3) { c.gun = Math.max(c.gun, 0.6); continue; } if (n >= GUNS[h]) continue; n++; c.gun -= dt; if (c.gun > 0) continue; if (c.gun < -0.75) { c.gun = rnd(1.8, 3.2); continue; } if ((c.sh = (c.sh || 0) - dt) > 0) continue; c.sh = 0.13;
       const hit = Math.random() < (0.55 - d * 0.007) * (1 - Math.min(sp / 75, 0.45)), s = Math.sin(c.yaw), q = Math.cos(c.yaw), a = [c.x + q * 0.95 + s * 0.4, this.y(c) + 1.15, c.z - s * 0.95 + q * 0.4], m = hit ? 0.5 : 2, e = [p.x + rnd(-m, m), p.y + rnd(0.4, 1.2), p.z + rnd(-m, m)]; this.tracer(COPS, a, e); this.fx.flash(...a, this.time, 0.5, 0.4, [1, 0.6, 0.25]); this.audio.gun('pistol', this.side(c, { far: clamp(d / 55, 0.15, 1), g: 0.55 })); if (!hit) { if (Math.random() < 0.5) this.sparks(e[0], p.y + 0.05, e[2], 2); if (Math.random() < 0.35) this.audio.sfx('whiz'); continue; }
       const k = c.elite ? 1.4 : 1; this.struck(c); if (p.foot) this.foot.shot(0.035 * k); else { G.health = clamp(G.health - 0.014 * k * p.mul.armor * (G.cur?.m.type === 'chase' ? 0.6 : 1), 0, 1); G.heal = 0; this.sparks(...e, 2); this.crash.graze(e[0], e[2]); this.audio.sfx('ping'); } }
   }
