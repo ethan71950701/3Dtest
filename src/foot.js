@@ -20,7 +20,7 @@ export class Foot {
   get on() { return !!this.pl.foot; }
 
   // ---------- 上下車 ----------
-  use() { if (this.busy || this.game.gigs.press()) return; if (!this.on) return this.leave(); const c = this.near; if (c && (c.own || c.open)) return this.enter(c); const t = c || this.target; if (t) this.hack(t); else this.toast('附近沒有能開的車'); }
+  use() { if (this.busy || this.game.gigs.press()) return; if (!this.on) return this.leave(); const c = this.near; if (c && (c.own || c.open)) return this.enter(c); const t = c || this.target; if (t) this.hack(t); else this.toast('附近沒有能開的車，可以叫自己的車過來'); }
   /** 下車：還在動就先自動煞停；再按一次取消 */
   leave() { const p = this.pl, G = this.game; if (this.brake) { this.brake = 0; return; } if (G.cur && !G.cur.walk) return this.toast('任務中不能下車'); if (G.dead > 0 || p.hold) return; if (hyp(p.vx, p.vz) > 3) { this.brake = 1e-3; return; } this.exit(); }
   /** 自動煞停：每幀在物理之前呼叫；回傳 true 代表接管油門 */
