@@ -154,3 +154,12 @@ export function buildGrid(bounds, count, aligned, cell = 60, cover = [-661, -661
   const data = new Uint32Array(N * 8 * 4); for (const [at, t] of parts) for (let o = 0; o < 8; o++) data.set(t.data.subarray(o * t.nodeCount * 4, (o + 1) * t.nodeCount * 4), (o * N + at) * 4);
   return { data, cells, nodeCount: N, nx, nz, cell, ...q };
 }
+
+/** 在另一個執行緒建，主執行緒同時做別的。這個檔案本身就是工作者的程式；開不了工作者（或太久沒回應）就在原地算 */
+export function buildGridAsync(...a) {
+  return new Promise((ok) => {
+    let w, t, done = 0; const end = (r) => { if (done) return; done = 1; clearTimeout(t); w?.terminate(); ok(r || buildGrid(...a)); };
+    try { w = new Worker(import.meta.url, { type: 'module' }); w.onmessage = (e) => end(e.data); w.onerror = (e) => { e.preventDefault?.(); end(); }; w.postMessage({ grid: a }); t = setTimeout(end, 60000); } catch { end(); }
+  });
+}
+if (typeof document === 'undefined' && typeof self !== 'undefined' && self.postMessage && typeof WorkerGlobalScope !== 'undefined') self.onmessage = (e) => { if (e.data?.grid) { const r = buildGrid(...e.data.grid); self.postMessage(r, [r.data.buffer, r.cells.buffer]); } };

@@ -8,7 +8,7 @@ import * as S from './shaders/passes.js';
 import { HOLES } from './ways.js';
 import { makeAtlas } from './atlas.js';
 import { buildCity, rng, P, N, HALF, WATER_Z, WATER_Y, SEA_Z, EXT, halfW, MAT } from './city.js';
-import { buildGrid } from './bvh.js';
+import { buildGridAsync } from './bvh.js';
 import { buildCars, TYPES } from './carmesh.js';
 import { FX } from './fx.js';
 import { Daylight, heights, openness, always } from './daylight.js';
@@ -53,7 +53,7 @@ export class Engine {
     const gl = this.gl, mob = /Adreno|Mali|Immortalis|Xclipse|PowerVR|Maleoon/i.test(this.gpu.name); if (mob || !gl.getExtension('KHR_parallel_shader_compile')) return;
     const split = this.split ?? (this.gpu.api === 'Direct3D 11' || /Windows/.test(navigator.userAgent)), F = S.FS_VERT, cs = new THREE.Scene(), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
     // 重的排前面：先開始的先編完
-    for (const [v, f] of [[S.PRIM_VERT, S.PRIM_FRAG], ...(split ? [S.RT3GP_FRAG, S.RT3X_FRAG, S.RT3W_FRAG, S.RT3_FRAG, S.RT3G_FRAG, S.RT1_FRAG] : [S.RT_FRAG]).map((f) => [F, f]), [S.GROUND_VERT, S.GROUND_FRAG], [S.CAR_VERT, S.CAR_FRAG], [S.MESH_VERT, S.MESH_FRAG], ...(split ? [S.RT2S_FRAG, S.RT2G_FRAG, S.RT3D_FRAG] : []).map((f) => [F, f]), ...[S.COMPOSITE_FRAG, S.FOG_FRAG, S.SKY_FRAG, S.TEMPORAL_FRAG, S.ATROUS_FRAG, S.TAA_FRAG, S.FINAL_FRAG].map((f) => [F, f])]) { const q = new THREE.Mesh(g, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: v, fragmentShader: f })); q.frustumCulled = false; cs.add(q); }
+    for (const [v, f] of [[S.PRIM_VERT, S.PRIM_FRAG], ...(split ? [S.RT3GP_FRAG, S.RT3X_FRAG, S.RT3W_FRAG, S.RT3_FRAG, S.RT3G_FRAG, S.RT1_FRAG] : [S.RT_FRAG]).map((f) => [F, f]), [S.GROUND_VERT, S.GROUND_FRAG], [S.CAR_VERT, S.CAR_FRAG], [S.MESH_VERT, S.MESH_FRAG], ...(split ? [S.RT2S_FRAG, S.RT2G_FRAG, S.RT3D_FRAG] : []).map((f) => [F, f]), ...[S.COMPOSITE_FRAG, S.FOG_FRAG, S.SKY_FRAG, S.TEMPORAL_FRAG, S.ATROUS_FRAG, S.TAA_FRAG, S.FINAL_FRAG].map((f) => [F, f])]) { const q = new THREE.Mesh(g, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: v, fragmentShader: S.slim(f) })); q.frustumCulled = false; cs.add(q); }
     this.r.compile(cs, new THREE.Camera()); this.pre = cs; this.preF = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
   }
   /** 趁處理器在算城市，先把場景幾何「同時輸出四張圖」的版本編出來（D3D 要到第一次畫才會編）。只在顯示卡那頭已經有空時才問，免得反過來卡住這邊 */
@@ -67,11 +67,12 @@ export class Engine {
   async build(progress) {
     const say = async (p, s) => { progress(p, s); await tick(); this.nudge(); };
     await say(0.05, '繪製霓虹招牌'); const atlas = makeAtlas(); const at = this.atlasTex = new THREE.CanvasTexture(atlas.canvas); at.flipY = false; at.generateMipmaps = true; at.minFilter = THREE.LinearMipmapLinearFilter; at.colorSpace = THREE.NoColorSpace;
-    await say(0.15, '生成城市'); await paint(); this.preheat(); /* 要排在招牌之後：畫招牌也用顯示卡，會被編譯擋住（GTX 1060 量到 1.7 變 20 秒）；接下來的城市與 BVH 只用處理器，可以同時進行 */ const city = this.city = buildCity(atlas); const rt = city.prims.filter((p) => p.rt), pd = new Float32Array(rt.length * 16), bd = new Float32Array(rt.length * 6);
+    await say(0.13, '送出著色器'); await paint(); this.preheat(); /* 要排在招牌之後：畫招牌也用顯示卡，會被編譯擋住（GTX 1060 量到 1.7 變 20 秒）；接下來的城市與 BVH 只用處理器，可以同時進行 */ await say(0.15, '生成城市'); const city = this.city = buildCity(atlas); const rt = city.prims.filter((p) => p.rt), pd = new Float32Array(rt.length * 16), bd = new Float32Array(rt.length * 6);
     rt.forEach((p, i) => { pd.set([p.x, p.y, p.z, p.mat, p.hx, p.hy, p.hz, p.seed, Math.cos(p.yaw), Math.sin(p.yaw), p.type, p.prm, p.r, p.g, p.b, p.em], i * 16); const c = Math.abs(Math.cos(p.yaw)), s = Math.abs(Math.sin(p.yaw)), ex = c * p.hx + s * p.hz, ez = s * p.hx + c * p.hz, ey = rise(p); bd.set([p.x - ex, p.y - ey, p.z - ez, p.x + ex, p.y + ey, p.z + ez], i * 6); });
-    await say(0.3, '建立光追加速結構（BVH）'); const bvh = buildGrid(bd, rt.length, rt.map((p) => !p.type && Math.min(Math.abs(Math.sin(p.yaw)), Math.abs(Math.cos(p.yaw))) < 1e-6), 30, [-HALF - 60, SEA_Z, HALF + 60, HALF + 60]); const cars = this.cars = buildCars();
+    await say(0.3, '組裝車輛'); const grid = buildGridAsync(bd, rt.length, rt.map((p) => !p.type && Math.min(Math.abs(Math.sin(p.yaw)), Math.abs(Math.cos(p.yaw))) < 1e-6), 30, [-HALF - 60, SEA_Z, HALF + 60, HALF + 60]); await tick(); const cars = this.cars = buildCars();
     await say(0.45, `分配 ${city.lights.length.toLocaleString()} 盞面光源`); const L = prepLights(city.lights), ld = new Float32Array(L.length * 16); L.forEach((l, i) => ld.set([...l.c, l.two, ...l.u, l.off, ...l.v, 0, ...l.col, always(l, city.rooms) ? 1 : 0], i * 16)); const cells = buildCells(L);
     await say(0.6, '計算城市輻照體積'); const hm = heights(city.prims), vol = new THREE.Data3DTexture(buildVolume(L, THREE.DataUtils.toHalfFloat, openness(hm)), VOL[0], VOL[1], VOL[2]); vol.format = THREE.RGBAFormat; vol.type = HF; vol.minFilter = vol.magFilter = THREE.LinearFilter; vol.needsUpdate = true;
+    await say(0.63, '建立光追加速結構（BVH）'); const bvh = await grid; // 另一個執行緒從組裝車輛時就開始算
     this.stats = { prims: rt.length, all: city.prims.length, nodes: bvh.nodeCount, lights: L.length, tris: cars.tris.length / 12 };
     this.SKY = new THREE.WebGLRenderTarget(512, 128, { type: HF, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, depthBuffer: false, generateMipmaps: false }); this.instData = new Float32Array(8 * 700 * 4); /* 640 列之後是行人的膠囊 */ this.instTex = new THREE.DataTexture(this.instData, 8, 700, THREE.RGBAFormat, THREE.FloatType);
     const v2 = () => new THREE.Vector2(), v3 = () => new THREE.Vector3(), v4 = () => new THREE.Vector4(), m4 = () => new THREE.Matrix4(), u = (value) => ({ value });
@@ -81,7 +82,7 @@ export class Engine {
       g0: u(null), g1: u(null), g2: u(null), g3: u(null), gDepth: u(null), tD: u(null), tS: u(null), tG: u(null), hD: u(null), hS: u(null), hG: u(null), tC: u(null), tH: u(null), tB: u(null), uReset: u(1), uMaxD: u(40), uMaxS: u(18), uNear: u(NEAR), uFar: u(FAR), uStep: u(1), uFogL: u(0.35), uFl: u([v4(), v4()]), uFlC: u([v3(), v3()]), uHurt: u(v2()), uBolt: u(v4()), uLens: u(v4()), uLens2: u(v4()), uRg: u(new THREE.Matrix3()), uGl: u(0), uFog: u(0.0062), uFogN: u(10), uView: u(0), uPx: u(v2()), uFirst: u(0), uMix: u(0.6), uExp: u(1.38), uMb: u(0), uMbR: u(0.02), uDof: u(v3()), uSs: u(v3()), uMbT: u(new THREE.Vector2(1, 1)), tMb: u(null), tMv: u(null), uHit: u(0), uSplit: u(0),
       uSun: u(new THREE.Vector4(0, 1, 0, 0)), uSunC: u(v3()), uAmb: u(v3()), uSkyZ: u(v3()), uSkyH: u(v3()), uSkyC: u(v3()), uLit: u(new THREE.Vector4(1, 1, 1, 0)), tSun: u(null), tC1: u(null), uSh: u(v4()), uGr: u(0), uBl: u(0) }; this.day = new Daylight(this, hm); U.tSun.value = this.day.src; // 日夜
     const need = (src) => Object.fromEntries(Object.entries(U).filter(([k]) => new RegExp(`\\b${k}\\b`).test(src)));
-    const mat = (vs, fs, o = {}, extra = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vs, fragmentShader: fs, uniforms: { ...need(vs + fs), ...extra }, ...o });
+    const mat = (vs, fs, o = {}, extra = {}) => { fs = S.slim(fs); return new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vs, fragmentShader: fs, uniforms: { ...need(vs + fs), ...extra }, ...o }); };
     this.mk = mat; const fs = (f, o = {}, e) => mat(S.FS_VERT, f, { depthTest: false, depthWrite: false, ...o }, e);
     loadShops(this.q.flex ? 768 : 1024).then((t) => { U.tShop.value.dispose(); U.tShop.value = t; U.uShop.value = 1; }).catch((e) => { console.warn('店內貼圖載入失敗', e); window.NHLOG?.log('警告', '店內貼圖載入失敗 ' + e); }); await say(0.66, '烘焙路面與牆面材質'); U.tMat.value = bakeMats(this.r, this.q.flex ? 2 : 4); await say(0.7, '組裝幾何'); this.buildScene(mat);
     const dbg = this.gl.getExtension('WEBGL_debug_renderer_info'), d3d = /Direct3D|D3D/i.test((dbg && this.gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || '') || /Windows/.test(navigator.userAgent), mob = /Adreno|Mali|Immortalis|Xclipse|PowerVR|Maleoon/i.test(this.gpu.name), lite = (f) => fs(mob ? S.half(f) : f);

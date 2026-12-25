@@ -1,6 +1,20 @@
 import { MAT_LIB } from './mats.js';
 import { COMMON, TRACE, DEFS, DENT } from './scene.js';
 
+/** 送進顯示卡前瘦身：去掉註解、空白、`if(false)` 的內容與沒用到的函式。每支原本都帶著整份共用程式（約 60 KB），瘦身後編譯與傳送都快很多 */
+const slimmed = new Map(); export function slim(src) {
+  if (slimmed.has(src)) return slimmed.get(src);
+  const close = (s, i) => { let d = 0; for (; i < s.length; i++) if (s[i] === '{') d++; else if (s[i] === '}' && --d === 0) return i; return -1; };
+  let s = src.replace(/\/\*[^]*?\*\//g, ' ').replace(/\/\/.*$/gm, '').split('\n').map((l) => l.trim().replace(/\s+/g, ' ')).filter(Boolean).join('\n').replace(/\bfalse(\|\|false)+\b/g, 'false').replace(/\((false)\)&&/g, 'false&&');
+  for (let i = 0; (i = s.indexOf('if(false){', i)) >= 0; i += 11) { const e = close(s, i + 9); if (e > 0) s = s.slice(0, i + 10) + s.slice(e); }
+  for (let again = true; again;) { // 反覆刪掉沒人呼叫的函式，直到沒有為止
+    again = false; const F = [], n = {}; let i = 0, d = 0; for (const w of s.match(/[A-Za-z_]\w*/g)) n[w] = (n[w] || 0) + 1;
+    const re = /(?:^|(?<=[;}\n]))[ ]*(?:void|bool|float|int|uint|[iuv]+ec[234]|mat[234]|[A-Z]\w*) (\w+)\([^(){};]*\) ?\{|[{}]/g; let m; while ((m = re.exec(s))) { if (m[0] === '{') d++; else if (m[0] === '}') d--; else { const e = close(s, re.lastIndex - 1); if (d === 0 && m[1] !== 'main') F.push([m[1], m.index, e + 1]); if (d === 0) re.lastIndex = e + 1; else d++; } }
+    const own = {}; for (const [k, a, b] of F) own[k] = (own[k] || 0) + s.slice(a, b).match(new RegExp(`\\b${k}\\b`, 'g')).length;
+    for (const [k, a, b] of F.reverse()) if (n[k] === own[k]) { const t = s.slice(a, b), pp = t.match(/^#.*$/gm); if (pp && (pp.filter((l) => /^#if/.test(l)).length !== pp.filter((l) => /^#endif/.test(l)).length)) continue; s = s.slice(0, a) + s.slice(b); again = true; }
+  }
+  slimmed.set(src, s); return s;
+}
 export const FS_VERT = /* glsl */ `in vec3 position; out vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
 
 const GB_OUT = /* glsl */ `

@@ -99,11 +99,11 @@ export const TYPES = [
   { name: 'heli', nose: [1.15, 3.0], eye: [1.75, 1.5] }, { name: 'rotor' }, { name: 'lift' }, { name: 'wing' }, // 16、17：直升機與旋翼（heli.js）
 ];
 
-function smoothNormals(p, crease = 0.82) {
-  const n = p.length / 9, fn = new Float32Array(n * 3), map = new Map(), out = new Float32Array(p.length), K = (i) => `${Math.round(p[i] * 500)},${Math.round(p[i + 1] * 500)},${Math.round(p[i + 2] * 500)}`;
-  for (let t = 0; t < n; t++) { const o = t * 9, ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2], bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2]; fn[t * 3] = ay * bz - az * by; fn[t * 3 + 1] = az * bx - ax * bz; fn[t * 3 + 2] = ax * by - ay * bx; for (let v = 0; v < 3; v++) { const k = K(o + v * 3); (map.get(k) || map.set(k, []).get(k)).push(t); } }
-  const L = (t) => Math.hypot(fn[t * 3], fn[t * 3 + 1], fn[t * 3 + 2]) || 1e-9;
-  for (let t = 0; t < n; t++) for (let v = 0; v < 3; v++) { const i = t * 9 + v * 3; let x = 0, y = 0, z = 0; const lt = L(t); for (const q of map.get(K(i))) { const lq = L(q), d = (fn[t * 3] * fn[q * 3] + fn[t * 3 + 1] * fn[q * 3 + 1] + fn[t * 3 + 2] * fn[q * 3 + 2]) / (lt * lq); if (d > crease) { x += fn[q * 3]; y += fn[q * 3 + 1]; z += fn[q * 3 + 2]; } } const l = Math.hypot(x, y, z) || 1; out[i] = x / l; out[i + 1] = y / l; out[i + 2] = z / l; }
+function smoothNormals(p, crease = 0.82) { // 位置相同的頂點共用法線；用整數編號代替字串，省下一半以上的時間
+  const m = p.length / 3, n = m / 3, fn = new Float32Array(m), len = new Float64Array(n), map = new Map(), id = new Int32Array(m), next = new Int32Array(m).fill(-1), head = [], tail = [], out = new Float32Array(p.length), Q = (v) => Math.round(v * 500) + 65536;
+  for (let t = 0; t < n; t++) { const o = t * 9, ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2], bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2], x = fn[t * 3] = ay * bz - az * by, y = fn[t * 3 + 1] = az * bx - ax * bz, z = fn[t * 3 + 2] = ax * by - ay * bx; len[t] = Math.sqrt(x * x + y * y + z * z) || 1e-9; }
+  for (let v = 0; v < m; v++) { const o = v * 3, k = (Q(p[o]) * 131072 + Q(p[o + 1])) * 131072 + Q(p[o + 2]); let g = map.get(k); if (g === undefined) { map.set(k, g = head.length); head.push(v); } else next[tail[g]] = v; tail[g] = v; id[v] = g; }
+  for (let v = 0; v < m; v++) { const t = (v / 3 | 0) * 3, fx = fn[t], fy = fn[t + 1], fz = fn[t + 2], c = crease * len[t / 3]; let x = 0, y = 0, z = 0; for (let e = head[id[v]]; e >= 0; e = next[e]) { const u = e / 3 | 0, q = u * 3, a = fn[q], b = fn[q + 1], d = fn[q + 2]; if (fx * a + fy * b + fz * d > c * len[u]) { x += a; y += b; z += d; } } const l = Math.sqrt(x * x + y * y + z * z) || 1, i = v * 3; out[i] = x / l; out[i + 1] = y / l; out[i + 2] = z / l; }
   return out;
 }
 export const pack = (S) => { const pos = new Float32Array(S.p), normal = smoothNormals(pos), mat = new Float32Array(S.m.length * 3); S.m.forEach((m, i) => mat.fill(m, i * 3, i * 3 + 3)); return { pos, normal, mat }; };
