@@ -41,7 +41,7 @@ export class Gigs {
   }
   /** 目前離現場多遠；不同層算很遠 */
   away() { const p = this.g.pl, h = this.home; return hyp(p.x - h.x, p.z - h.z) + (Math.abs(p.y - h.y) > 3.5 ? 100 : 0); }
-  spawn(route, o = {}) { const p = route[0], id = ++uid, d = { id: 'g' + id, foe: true, kind: RIG, piece: 'DRONE', hp: 1, armor: 2.3, mode: 'patrol', route, ri: 1, wait: 0, look: 0, x: p.x, z: p.z, y: p.y + 1.9, gy: p.y, alt: 1.9, on: p.on, yaw: p.face || 0, base: p.face || 0, pitch: 0, roll: 0, vx: 0, vz: 0, ph: Math.random() * 6, side: id % 2 ? 1 : -1, gun: rnd(1.6, 2.8), burst: 0, sh: 0, eye: 0, lost: 0, flash: 0, stuck: 0, fresh: true, ...o }; this.foes.push(d); return d; }
+  spawn(route, o = {}) { const p = route[0], id = ++uid, d = { id: 'g' + id, foe: true, kind: RIG, piece: 'DRONE', hp: 1, armor: 2.3, mode: 'patrol', route, ri: route.length > 1 ? 1 : 0, /* 只有一個點就守在那裡 */ wait: 0, look: 0, x: p.x, z: p.z, y: p.y + 1.9, gy: p.y, alt: 1.9, on: p.on, yaw: p.face || 0, base: p.face || 0, pitch: 0, roll: 0, vx: 0, vz: 0, ph: Math.random() * 6, side: id % 2 ? 1 : -1, gun: rnd(1.6, 2.8), burst: 0, sh: 0, eye: 0, lost: 0, flash: 0, stuck: 0, fresh: true, ...o }; this.foes.push(d); return d; }
   wipe() { this.g.dens?.cur && this.g.dens.sleep(this.g.dens.cur); this.foes = []; this.pts = []; this.fx = []; this.cones = []; this.job = null; this.count = 0; this.ping = 0; this.shut(); }
   shut() { if (!this.brk) return; this.brk = null; this.ui?.breachClose?.(); }
   /** game.fail 呼叫：機具飛走，留下重試提示；已完成的點保留 */
