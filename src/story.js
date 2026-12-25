@@ -228,6 +228,6 @@ export class Story {
     const [who, text] = split(x); this.line = { who, text }; this.left = Math.max(2.2, 1 + text.length * 0.15); this.put(who, text); this.onUi('line', this.line);
   }
   /** 結局之後：回到最後的抉擇，或整個重來（保留已解鎖的結局） */
-  rewind(all) { if (this.g.cur) return false; const ends = this.s.ends; this.clear(); this.g.missions = this.g.missions.filter((q) => !q.story); if (all) { Object.assign(this.s, this.own(FRESH()), { ends }); this.wait = 3; } else { this.s.i = STEPS.length - 1; this.s.end = null; this.s.called = true; this.g.clearWaypoint(); this.unlock(); } this.save(); return true; }
+  rewind(all) { if (this.g.cur) return false; const ends = this.s.ends; this.clear(); this.g.missions = this.g.missions.filter((q) => !q.story); if (all) { const f = this.s.f, mine = new Set(['ask', 'told', 'holt', 'more', 'keep', 'fox', 'gu', 'debt', 'hua', 'bro', 'read', 'dad', 'voice', 'egg', 'all', 'lv']), keep = {}; for (const k in f) if (!mine.has(k) && !/^x_[sn]\d+$/.test(k)) keep[k] = f[k]; /* 主線重來，做過的委託與交情留著 */ Object.assign(this.s, FRESH(), { ends, f: keep }); this.own(this.s); this.wait = 3; } else { this.s.i = STEPS.length - 1; this.s.end = null; this.s.called = true; this.g.clearWaypoint(); this.unlock(); } this.save(); return true; }
 }
 const split = (s) => { const i = s.indexOf(':'); return [s.slice(0, i), s.slice(i + 1)]; };
