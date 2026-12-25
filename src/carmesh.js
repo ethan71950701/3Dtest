@@ -61,21 +61,6 @@ function canopy(S, o, hi) { const n = hi ? 34 : 12, rows = [], Y = key(o.y), Wt 
 const builders = {
   // 0：玩家座駕「VANTA R」，見 hero.js
   hero: heroBuilder({ key, inner, M }),
-  // 6：貨櫃卡車（三軸）
-  truck(S, hi) {
-    body(S, { z0: 1.7, z1: 3.5, wf: 2.65, r: 0.5, sill: 0.42, seams: [1.98, 3.22], w: [[1.7, 1.18], [3.1, 1.18], [3.5, 1.08]], hood: [[1.7, 1.78], [3.0, 1.74], [3.5, 1.5]], sh: [[1.7, 1.68], [3.0, 1.64], [3.5, 1.42]] }, hi);
-    canopy(S, { z0: 1.62, z1: 3.42, y: [[1.62, 3.02], [2.5, 3.04], [2.95, 2.88], [3.42, 1.54]], wt: [[1.62, 1.0], [2.95, 0.98], [3.42, 1.0]], wb: [[1.62, 1.16], [3.42, 1.06]], base: [[1.62, 1.64], [3.42, 1.48]], mat: (k, z) => (z < 2.05 || (k < 2 && z < 2.85) || (k === 2 && z > 2.78 && z < 2.92) ? M.PAINT : M.GLASS) }, hi);
-    S.box(0, 0.66, -0.9, 0.5, 0.12, 2.7, M.BLACK); S.box(0, 2.2, -1.1, 1.2, 1.12, 2.5, M.BLACK); S.box(0, 3.14, 2.02, 0.86, 0.12, 0.34, M.BLACK, { taper: 0.8 });
-    S.box(1.21, 1.2, -1.1, 0.025, 0.025, 2.35, M.GLOW, { mirror: true }); S.box(1.21, 3.18, -1.1, 0.025, 0.025, 2.35, M.GLOW, { mirror: true }); S.box(1.21, 2.2, -2.95, 0.025, 0.75, 0.05, M.GLOW, { mirror: true }); S.box(1.21, 2.2, -2.72, 0.025, 0.75, 0.05, M.GLOW, { mirror: true }); S.box(1.215, 2.2, -0.7, 0.016, 0.83, 1.78, M.SCREEN, { mirror: true });
-    S.box(0.92, 0.82, -3.63, 0.16, 0.06, 0.03, M.TAIL, { mirror: true }); S.box(0.98, 3.22, -3.62, 0.1, 0.025, 0.035, M.TAIL, { mirror: true }); S.box(0, 0.82, -3.6, 1.12, 0.1, 0.025, M.BLACK); S.box(0, 0.82, -3.635, 0.2, 0.052, 0.022, M.PLATE);
-    S.box(0.8, 0.98, 3.52, 0.17, 0.05, 0.04, M.HEAD, { mirror: true }); S.box(0, 1.24, 3.53, 0.62, 0.014, 0.035, M.HEAD); S.pt = 1; S.box(0, 0.52, 3.5, 1.06, 0.13, 0.09, M.BLACK); S.pt = 0; S.box(0, 3.09, 2.56, 0.7, 0.02, 0.05, M.AMBER);
-    if (hi) {
-      for (let i = 0; i < 9; i++) S.box(1.205, 2.2, 1.05 - i * 0.42, 0.018, 0.9, 0.035, M.BLACK, { mirror: true }); for (const x of [-0.6, 0.6]) S.cylY(x, 2.2, -3.63, 0.018, 1.02, 6, M.RIM); S.box(0, 2.2, -3.605, 0.008, 1.05, 0.012, M.RIM);
-      for (let i = 0; i < 5; i++) S.box(0, 0.76 + i * 0.075, 3.515, 0.56, 0.014, 0.03, M.RIM); for (const s of [-1, 1]) { S.cylZ(s * 0.86, 0.68, 0.75, 0.27, 0.62, 16, M.RIM, M.BLACK); S.cylY(s * 1.06, 2.35, 1.5, 0.055, 0.98, 10, M.RIM, M.BLACK); }
-      S.pt = [7, 8]; S.box(1.33, 2.12, 3.02, 0.05, 0.24, 0.05, M.BLACK, { mirror: true }); S.box(1.2, 2.3, 3.04, 0.12, 0.014, 0.018, M.BLACK, { mirror: true }); S.pt = 0; S.box(1.12, 0.5, 2.0, 0.1, 0.03, 0.18, M.BLACK, { mirror: true }); for (const z of [0.9, -0.6]) S.box(1.21, 1.12, z, 0.03, 0.022, 0.07, M.AMBER, { mirror: true });
-      S.box(1.0, 0.72, -3.42, 0.2, 0.18, 0.012, M.BLACK, { mirror: true }); S.cylY(0.75, 3.5, 1.75, 0.006, 0.4, 5, M.BLACK);
-    }
-  },
   // 3：浮空車
   av(S, hi) {
     const n = hi ? 40 : 14, rows = [], W = key([[-3.4, 0.7], [-2, 1.25], [0, 1.45], [2.2, 1.1], [3.4, 0.4]]), T = key([[-3.4, 1.3], [-1.5, 1.85], [0.6, 1.9], [2, 1.35], [3.4, 0.75]]), B = key([[-3.4, 0.8], [-1.5, 0.35], [1.5, 0.3], [3.4, 0.55]]);
@@ -103,7 +88,7 @@ Object.assign(builders, garageBuilders({ key, inner, M }), fleetBuilders({ key, 
 });
 export const TYPES = [
   { name: 'hero', rim: 'y', wf: 1.42, wr: -1.38, tx: 0.86, r: 0.37, tw: 0.15, jet: [0.27, 0.5, -2.42], eye: [1.06, 0.62] }, { name: 'sedan', rim: 'five', dish: 0.03, wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12, jet: [0.5, 0.32, -2.3], eye: [1.2, 0.6] }, { name: 'van', rim: 'eight', dish: 0.03, wf: 1.75, wr: -2.1, tx: 0.86, r: 0.42, tw: 0.15, jet: [0.6, 0.35, -3], eye: [1.75, 1.5] }, { name: 'av' }, { name: 'train' },
-  { name: 'police', rim: 'five', dish: 0.03, wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12 }, { name: 'truck', wf: 2.65, wr: -2.05, ax: [-3.1], tx: 1.0, r: 0.5, tw: 0.17 },
+  { name: 'police', rim: 'five', dish: 0.03, wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12 }, { name: 'truck', rim: 'eight', dish: 0.04, wf: 2.65, wr: -2.05, ax: [-3.1], tx: 1.0, r: 0.5, tw: 0.17 },
   ...GARAGE_TYPES, // 7–11：車庫車款
   { name: 'turret' }, // 12：車頂砲塔，跟車一樣用實例畫，倒影裡也看得到
   ...FLEET_TYPES, // 13 無人計程車、14 公車

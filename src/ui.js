@@ -107,7 +107,7 @@ export class UI {
   // ---------- 街頭挑戰 ----------
   /** 結果：照相閃光、成績、星等；三秒後自己消失，不擋操作 */
   stunt(d) {
-    const { q } = d, e = $('stunt'); this.set('stt', `${q.kind.name}　${q.name}`); if (!d.fail) { this.stuntVal(q, d.value, d.stars); this.h.audio?.sfx?.(d.fresh ? 'complete' : 'checkpoint'); if (q.type === 'trap') { const f = $('shot'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); } }
+    const { q } = d, e = $('stunt'); { const t = $('toast'), r = t.getBoundingClientRect(); e.style.marginTop = ''; const o = r.bottom + 8 - e.getBoundingClientRect().top; if (t.classList.contains('on') && o > 0) e.style.marginTop = o + 'px'; } /* 提示折成兩行時往下讓 */ this.set('stt', `${q.kind.name}　${q.name}`); if (!d.fail) { this.stuntVal(q, d.value, d.stars); this.h.audio?.sfx?.(d.fresh ? 'complete' : 'checkpoint'); if (q.type === 'trap') { const f = $('shot'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); } }
     this.set('stn', d.fail || (d.fresh ? `獲得 ${d.fresh} 顆新星　+${cash(PAY.slice(d.stars - d.fresh, d.stars).reduce((a, b) => a + b, 0))}` : d.record ? '刷新個人最佳' : `最佳 ${num(d.best)}${d.next ? `　下一顆星 ${num(d.next)}` : ''}`));
     e.className = `on${d.fail ? ' bad' : d.fresh || d.record ? ' new' : ''}`; void e.offsetWidth; e.classList.add('pop'); this.sl = false; clearTimeout(this.st); this.st = setTimeout(() => { if (!this.sl) e.classList.remove('on'); }, d.fail ? 1800 : 3200);
   }
