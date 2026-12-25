@@ -1,4 +1,5 @@
 import { News } from './news.js';
+import { Horn } from './horn.js';
 import { Guide } from './navline.js';
 import { Foot } from './foot.js';
 import { Intro, SPOT } from './intro.js';
@@ -36,7 +37,7 @@ let free = store.get('nh-free') !== '0'; /* 自由視角：轉到哪停在哪，
 function recenter() { const n = Math.round(look.a / (2 * Math.PI)) * 2 * Math.PI; look.a -= n; look.ta = look.te = 0; look.tz = 1; look.home = true; }
 /** 臨界阻尼彈簧：慢起慢收、不會衝過頭，換目標時速度連續。st 約為到位時間的四分之一 */
 function damp(o, k, st, dt) { const v = 'v' + k, x = o[k] - o['t' + k], w = 2 / st, q = (o[v] + w * x) * dt, f = Math.exp(-w * dt); o[v] = (o[v] - w * q) * f; o[k] = o['t' + k] + (x + q) * f; }
-const saved = (k, d) => { const v = store.get(k); return v === null || v === '' || isNaN(+v) ? d : +v; }; let blur = saved('nh-blur', 1), crash = null, news = null, dmgOn = !!saved('nh-dmg', 1), nav = saved('nh-nav', 2), assist = saved('nh-help', saved('nh-assist', 1) ? 2 : 0), autoGas = !!saved('nh-gas', 0); // 路面導航 0 關 1 彎前 2 全程
+const saved = (k, d) => { const v = store.get(k); return v === null || v === '' || isNaN(+v) ? d : +v; }; let blur = saved('nh-blur', 1), crash = null, news = null, horn = null, dmgOn = !!saved('nh-dmg', 1), nav = saved('nh-nav', 2), assist = saved('nh-help', saved('nh-assist', 1) ? 2 : 0), autoGas = !!saved('nh-gas', 0); // 路面導航 0 關 1 彎前 2 全程
 const audio = new Audio(), keys = {}, touch = { steer: 0, g: 0, r: 0, h: 0, b: 0 };
 const toast = (s, ms) => ui.toast(s, ms);
 
@@ -54,7 +55,7 @@ async function boot() {
   foot = ui.foot = new Foot({ E, pl, tr, solids, game, crash, audio, gar, toast, touch: ui.touch, kbd: (k) => ui.kbd(k), auto: () => auto, view: () => camMode, cut: (soft) => { if (!soft) cut = true; cam.init = false; look.reset(); prev.delete('pl'); } });
   foot.breach = (o) => ui.breach(o); foot.play = !!saved('nh-hg', 1);
   arms = new Arms({ E, pl, tr, solids, game, crash, audio, foot, toast, touch: ui.touch }); game.gigs.link({ ui, foot, arms, crash, audio, E });
-  news = new News({ game, store, audio });
+  news = new News({ game, store, audio }); horn = new Horn({ E, tr, pl, audio, big: new Set(TYPES.flatMap((t, i) => (['bus', 'truck', 'van'].includes(t.name) ? [i] : []))) });
   { const f = game.onEvent; game.onEvent = (t, d) => { if (t === 'warp') { cut = true; cam.init = false; setAuto(false); return; } if (t === 'repaired') { crash.repair(); foot.home(); } f(t, d); if (t === 'wrecked' && dmgOn) crash.explode(pl); }; } master = new Master({ E, touch: isTouch, draw: () => draw(1 / 60), cam: () => [freeCam, wx, gar.car, gar.c, gar.a, gar.p, gar.f, gar.preset], say: (s, k) => ui.photoSay(s, k) }); try { await E.warm((p, s, n) => ui.loading(p, s, n), () => draw(1 / 60)); } catch (e) { console.error(e); } ui.ready(); last = 0; requestAnimationFrame(loop); people = new People({ E, tr, pl, touch: isTouch, game }); setTimeout(() => people.set(crowd), 1500); /* 進遊戲後才在背景下載 */ window.__nh = { E, pl, tr, api, people, ui, game, crash, foot, arms, master };
 }
 /** 換上目前選的車；換車時車況維持不變，但外觀損傷與零件跟著舊車留下 */
@@ -282,7 +283,7 @@ function sim(dt) {
   else { const n = Math.max(1, Math.ceil(dt / 0.009)), inp = input(dt); if (foot?.busy) { inp.steer = inp.throttle = 0; inp.hand = inp.boost = false; } else if (foot?.stopping(dt)) { inp.throttle = 0; inp.hand = inp.boost = false; } if (!pl.foot) for (let i = 0; i < n; i++) pl.step(dt / n, inp); if (!pl.foot) tr.collide(pl); }
   if (playing) foot?.world(dt, time); guard('行人', () => people?.step(dt, time)); tr.step(dt, time, pl);
   if (fly && (pl.foot || auto)) land(true); if (fly && (Object.values(keys).some(Boolean) || Object.values(touch).some(Boolean) || pad.now.some(Boolean) || pad.stick(0)[2] > 0.3)) land();
-  if (playing && !fly) { game?.update(dt, time); arms?.step(dt, time, trigger()); crash?.update(dt, time); if (!auto) guard('新聞', () => news?.update(dt)); }
+  if (playing && !fly) { game?.update(dt, time); arms?.step(dt, time, trigger()); crash?.update(dt, time); if (!auto) guard('新聞', () => { news?.update(dt); horn?.update(dt); }); }
   E.fx?.update(dt, time, { pl, tr, game: playing ? game : null });
 }
 // 實例表：前 uRtN 列會進入光追場景
