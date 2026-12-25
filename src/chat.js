@@ -30,7 +30,7 @@ export class Chat {
   constructor(o) { Object.assign(this, o); this.left = 0; this.last = []; this.who = null; const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); this.el = document.createElement('div'); this.el.id = 'say'; this.el.hidden = true; document.getElementById('hud').append(this.el); }
   /** 面前最近的路人 */
   find() {
-    const p = this.pl; if (!p.foot || this.foot.busy || this.foot.h > 1.2) return null; const s = Math.sin(p.yaw), c = Math.cos(p.yaw); let b = null, bd = REACH; for (const q of this.people.list) { if (!q.on || q.fear > 0 || q.mode === 'dodge' || q.mode === 'roam' || Math.abs(q.y - p.y) > 1.2) continue; const x = q.x - p.x, z = q.z - p.z, d = hyp(x, z); if (d < bd && d > 0.05 && (x * s + z * c) / d > 0.62) { b = q; bd = d; } } return b;
+    const p = this.pl; if (!p.foot || this.foot.busy || this.foot.h > 1.2) return null; const s = Math.sin(p.yaw), c = Math.cos(p.yaw); let b = null, bd = REACH; for (const q of this.people.list) { if (!q.on || q.foe || q.fear > 0 || q.mode === 'dodge' || q.mode === 'roam' || Math.abs(q.y - p.y) > 1.2) continue; const x = q.x - p.x, z = q.z - p.z, d = hyp(x, z); if (d < bd && d > 0.05 && (x * s + z * c) / d > 0.62) { b = q; bd = d; } } return b;
   }
   get prompt() { if (this.left > 1.2) return null; const q = this.find(); return q ? { t: '搭話', k: 'say', p: q } : null; }
   mood(q) { const v = (q.seed * 7.31) % 1; return v < 0.36 ? 'n' : v < 0.76 ? 'm' : 'y'; }

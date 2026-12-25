@@ -2,8 +2,8 @@
 import { ext } from './extrude.js';
 
 export const RIG = 15; // TYPES 裡的索引
-export const PIECE = { DRONE: [1, 2, 3], TERM: [4], CRATE: [5], BEACON: [6], SENTRY: [7], TOWER: [8] };
-const ALL = 0b111111110;
+export const PIECE = { DRONE: [1, 2, 3], TERM: [4], CRATE: [5], BEACON: [6], SENTRY: [7], TOWER: [8], RIFLE: [9] };
+const ALL = 0b1111111110;
 /** 只露出指定零件的損傷資料，格式和 damage.js 的 Damage 相同 */
 export const only = (ids) => ({ ex: ALL & ~ids.reduce((s, i) => s | (1 << i), 0), pack: () => 0, gone: () => false, wheels: 0, lamps: 0, burn: 0 });
 
@@ -59,5 +59,7 @@ export const rigBuilder = ({ M }) => (S, hi) => {
     for (const y of [1.35, 1.62, 1.89, 2.16]) { S.cylY(0, y, 0, 0.34 - (y - 1.35) * 0.16, 0.028, 26, G.SHELL, G.DARK); S.cylY(0, y - 0.04, 0, 0.3 - (y - 1.35) * 0.16, 0.012, 26, M.GLOW); } for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.785, c = Math.cos(a), s = Math.sin(a); S.cylY(c * 0.62, 0.06, s * 0.62, 0.08, 0.06, 12, G.SHELL); S.box(c * 0.45, 0.1, s * 0.45, 0.13, 0.03, 0.13, M.BLACK); }
     for (const [x, z] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { S.box(x * 0.275, 0.5, z * 0.275, x ? 0.012 : 0.13, 0.2, z ? 0.012 : 0.13, M.CARBON); S.box(x * 0.285, 0.74, z * 0.285, x ? 0.006 : 0.1, 0.012, z ? 0.006 : 0.1, M.GLOW); } S.cylY(0, 2.6, 0, 0.04, 0.06, 12, M.GLOW);
   }
+  // ---------- 9 手下的步槍：原點在握把，槍口朝 +z ----------
+  pt(9); const Gs = hi ? G.DARK : M.BLACK; S.box(0, 0.07, 0.12, 0.024, 0.045, 0.2, Gs); S.box(0, 0.075, 0.42, 0.018, 0.026, 0.14, Gs); S.box(0, 0.08, 0.6, 0.009, 0.009, 0.1, M.RIM); S.box(0, -0.02, 0, 0.016, 0.055, 0.022, Gs, { rx: 0.25 }); S.box(0, -0.03, 0.17, 0.014, 0.075, 0.028, M.RIM, { rx: -0.18 }); S.box(0, 0.045, -0.2, 0.016, 0.04, 0.12, Gs); S.box(0, 0.135, 0.1, 0.014, 0.018, 0.05, Gs); S.box(0.025, 0.08, 0.12, 0.002, 0.008, 0.12, M.GLOW, mir); S.box(0, 0.136, 0.152, 0.009, 0.01, 0.002, M.TAIL);
   S.pt = S.cur = 0;
 };

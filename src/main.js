@@ -6,6 +6,7 @@ import { Heli, HELI, ROTOR, rotors } from './heli.js';
 import { Lifts } from './lifts.js';
 import { Zips } from './zips.js';
 import { Dens } from './dens.js';
+import { Ware } from './ware.js';
 import { WING } from './wing.js';
 import { Guide } from './navline.js';
 import { Foot } from './foot.js';
@@ -64,7 +65,7 @@ async function boot() {
   foot.breach = (o) => ui.breach(o); foot.play = !!saved('nh-hg', 1);
   arms = new Arms({ E, pl, tr, solids, game, crash, audio, foot, toast, touch: ui.touch }); game.gigs.link({ ui, foot, arms, crash, audio, E }); game.dispatch.link({ foot, crash });
   news = new News({ game, store, audio }); horn = new Horn({ E, tr, pl, audio, big: new Set(TYPES.flatMap((t, i) => (['bus', 'truck', 'van'].includes(t.name) ? [i] : []))) });
-  lifts = game.lifts = new Lifts({ game, pl, foot, audio, E, store, toast }); sky = foot.sky = game.sky = new Heli({ prims: E.city.prims, pl, tr }); zips = game.zips = new Zips({ game, pl, foot, audio, toast }); dens = game.dens = new Dens({ game, pl, foot, audio, store, toast, lifts, sky }); sky.say = toast; sky.onBang = (k) => { audio.crash?.(0.3 + k * 0.6); game.bump(k, null); };
+  lifts = game.lifts = new Lifts({ game, pl, foot, audio, E, store, toast }); sky = foot.sky = game.sky = new Heli({ prims: E.city.prims, pl, tr }); zips = game.zips = new Zips({ game, pl, foot, audio, toast }); dens = game.dens = new Dens({ game, pl, foot, audio, store, toast, lifts, sky }); ware = game.ware = new Ware({ game, pl, foot, audio, store, toast, E }); sky.say = toast; sky.onBang = (k) => { audio.crash?.(0.3 + k * 0.6); game.bump(k, null); };
   { const f = game.onEvent; game.onEvent = (t, d) => { if (t === 'warp') { cut = true; cam.init = false; setAuto(false); return; } if (t === 'repaired') { crash.repair(); foot.home(); } f(t, d); if (t === 'wrecked' && dmgOn) crash.explode(pl); }; } master = new Master({ E, touch: isTouch, draw: () => draw(1 / 60), cam: () => [freeCam, wx, E.day.mode, gar.car, gar.c, gar.a, gar.p, gar.f, gar.preset], say: (s, k) => ui.photoSay(s, k) }); try { await E.warm((p, s, n) => ui.loading(p, s, n), () => draw(1 / 60)); } catch (e) { console.error(e); } ui.ready(); last = 0; requestAnimationFrame(loop); people = new People({ E, tr, pl, touch: isTouch, game }); game.meet.link({ people, foot, E }); game.chat = new Chat({ game, people, pl, foot, audio, E }); game.inside = new Inside({ game, people, pl, foot, audio, E, chat: game.chat, ui, toast }); setTimeout(() => people.set(crowd), 1500); /* 進遊戲後才在背景下載 */ window.__nh = { E, pl, tr, api, people, ui, game, crash, foot, arms, master };
 }
 /** 換上目前選的車；換車時車況維持不變，但外觀損傷與零件跟著舊車留下 */
@@ -78,7 +79,7 @@ function weatherFx(dt) {
   const cabin = cabOn(); storm.update(ui.frozen ? 0 : dt, { rain: E.U.uRain.value, covered: covered(), cabin, m: camM, ex: cabin ? seat(pl.kind)[0] : 0, sp: Math.abs(pl.speed), off: !playing || freeCam || ui.frozen || camMode === 1 && !cabin && !pl.foot });
 }
 /** 開場運鏡：車子放回大道起點，鏡頭從高空飛下來；按任何鍵就跳過 */
-let hourT = 15; /* 自動時段：每 15 秒記住時刻，下次從這裡接著走 */ let sky = null, lifts = null, zips = null, dens = null; /* 直升機、電梯、滑索、據點 */ let fly = null, flyDt = 0 /* 真實經過的秒數：幀數低時運鏡不會被拖長 */, flyOn = saved('nh-fly', matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1);
+let hourT = 15; /* 自動時段：每 15 秒記住時刻，下次從這裡接著走 */ let sky = null, lifts = null, zips = null, dens = null, ware = null; /* 直升機、電梯、滑索、據點 */ let fly = null, flyDt = 0 /* 真實經過的秒數：幀數低時運鏡不會被拖長 */, flyOn = saved('nh-fly', matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1);
 function takeoff() { if (!flyOn || E.gpu.soft && !api.fly) return; pl.x = SPOT.x; pl.z = SPOT.z; pl.yaw = SPOT.yaw; pl.y = 0; pl.on = null; pl.vx = pl.vz = pl.vy = pl.speed = pl.pitch = pl.roll = 0; for (const c of tr.cars) if (Math.hypot(c.x - pl.x, c.z - pl.z) < 45) c.place(pl.x, pl.z, 130, 260); document.body.classList.add('fly'); fly = new Intro(() => { fly = null; document.body.classList.remove('fly'); }); }
 const land = (now) => { if (!fly) return; if (now) fly.finish(); else if (fly.skip(E.cam)) { cut = true; cam.init = false; } };
 function start(full) { if (playing || !E?.city) return; if (full) fullscreen(true); playing = true; calib = 70; ui.start(); audio.start(); ui.applyVol(); setAuto(false); takeoff(); camMode = CAMI[saved('nh-cam', 0)] ?? 0; cut = true; cam.init = false; if (E.gpu.soft) ui.toast('沒有用到顯示卡，會非常慢。請開啟瀏覽器的「硬體加速」', 9000); }
@@ -211,6 +212,7 @@ const ACT = {
   home: () => { if (playing && !pl.foot && !freeCam) recenter(); },
   /** F：做眼前這件事。通話選項 → 失敗重試 → 互動／上車／下車 */
   f: () => { if (!foot || !playing) return; if (ui.choose()) return; const idle = pl.foot ? !foot.talk && !game.gigs.prompt && !foot.near && !foot.target : true; if (idle && game.state.near) return ACT.again(); ACT.leave(); },
+  q: () => { if (playing) ware?.fire(); }, // 步行：慢門突觸
   hand: () => { if (!foot || !playing) return; const q = game.gigs.prompt; if (pl.foot && !foot.busy && (!q || q.k === 'meet' || q.k === 'say') && !foot.near && !foot.target && game.state.near) return ACT.again(); if (auto) setAuto(false); foot.use(true); },
   leave: () => { if (!foot || !playing) return; if (auto) setAuto(false); foot.use(); },
   wp: () => { if (playing) arms?.cycle(1); }, stow: () => { if (playing) arms?.stow(); },
@@ -248,6 +250,7 @@ addEventListener('pointermove', (e) => {
 });
 for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(n, dragEnd); addEventListener('blur', () => dragEnd());
 let whT = 0; addEventListener('wheel', (e) => { if (ui.frozen) return; if (pl?.foot) { if (playing && Math.abs(e.deltaY) > 3 && e.timeStamp - whT > 140) { whT = e.timeStamp; arms.cycle(Math.sign(e.deltaY)); } return; } const k = 1 + e.deltaY * 0.001; if (camMode === 2) orbit.d = clamp(orbit.d * k, 3.4, 26); else { look.home = false; look.ta = look.a; look.te = look.e; look.tz = clamp(look.tz * k, 0.6, 4); look.t = 0; } }, { passive: true });
+$('tz').addEventListener('pointerdown', (e) => { e.preventDefault(); ACT.q(); });
 for (const [id, k] of [['tg', 'g'], ['tr', 'r'], ['th', 'h'], ['tb', 'b']]) { const b = $(id), s = (v) => (e) => { e.preventDefault(); touch[k] = v; b.classList.toggle('on', !!v); if (v && auto) setAuto(false); }; b.addEventListener('pointerdown', s(1)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, s(0)); }
 $('tf').onclick = () => { $('tf').blur(); if (!pl.foot || foot.near || foot.target || game.gigs.prompt) ACT.f(); else foot.recall(); };
 { // 機槍鍵：按住射擊；點一下切換自動射擊（鎖定到警車就開火）
@@ -300,14 +303,16 @@ function input(dt) { // 轉向為正 = 左轉（yaw 增加）
 
 // ---------- 模擬 ----------
 function sim(dt) {
+  const real = dt;
   time += dt; if (playing) { E.day.step(dt); if (!E.day.mode && (hourT -= dt) < 0) { hourT = 15; store.set('nh-hour', E.day.hour.toFixed(2)); } } turns = playing && !pl.foot && !sky?.on && !auto && game?.nav ? guide.next(pl, game.nav) : []; ui.turns = turns; if (cruise && (pl.foot || auto || foot?.busy)) setCruise(0);
   if (pl.foot && lifts?.ride) lifts.step(dt, walk); else if (pl.foot && zips?.ride) zips.step(dt, walk); else if (pl.foot) foot.step(dt, foot.busy ? { f: 0, s: 0 } : walk(dt));
   else if (auto) { auto.step(dt, time, tr.cars, null, !playing); autoK = Math.min(1, autoK + dt * 0.8); const k = autoK * autoK * (3 - 2 * autoK), ox = pl.x, oz = pl.z, oy = pl.yaw; pl.x = lerp(pl.x, auto.x, k); pl.z = lerp(pl.z, auto.z, k); pl.yaw = angLerp(pl.yaw, auto.yaw, Math.min(1, k * dt * 14)); if (cut && autoK === 1) pl.yaw = auto.yaw; pl.vx = (pl.x - ox) / dt; pl.vz = (pl.z - oz) / dt; pl.speed = auto.v; pl.steer = clamp(Math.atan2(Math.sin(pl.yaw - oy), Math.cos(pl.yaw - oy)) / dt * 2.8 / Math.max(auto.v, 3), -0.5, 0.5); pl.y = lerp(pl.y, auto.y ?? groundY(pl.x, pl.z), auto.on || pl.on ? k : 1); pl.on = auto.on ? { ...auto.on } : null; pl.vy = 0; pl.pitch = lerp(pl.pitch, auto.pitch || 0, 0.08); pl.roll *= 0.95; pl.slip = 0; pl.brake = auto.brake; pl.throttle = 0.4; pl.rpm = 0.3 + (pl.speed / 17) * 0.25; pl.gear = 2; pl.boosting = 0; pl.hit = 0; pl.spin += pl.speed / 0.37 * dt; }
   else if (sky?.on) sky.step(dt, foot?.busy ? { turn: 0, f: 0, up: 0 } : lift(dt));
   else { const n = Math.max(1, Math.ceil(dt / 0.009)), inp = input(dt); if (foot?.busy) { inp.steer = inp.throttle = 0; inp.hand = inp.boost = false; } else if (foot?.stopping(dt)) { inp.throttle = 0; inp.hand = inp.boost = false; } if (!pl.foot) for (let i = 0; i < n; i++) pl.step(dt / n, inp); if (!pl.foot) tr.collide(pl); }
+  if (playing && ware) dt = ware.pace(dt); /* 慢門：玩家照常，世界變慢 */
   if (playing) { sky?.update(dt, foot); foot?.world(dt, time); } guard('行人', () => people?.step(dt, time)); tr.step(dt, time, pl);
   if (fly && (pl.foot || auto)) land(true); if (fly && (Object.values(keys).some(Boolean) || Object.values(touch).some(Boolean) || pad.now.some(Boolean) || pad.stick(0)[2] > 0.3)) land();
-  if (playing && !fly) { game?.update(dt, time); if (!sky?.on) arms?.step(dt, time, trigger()); crash?.update(dt, time); if (!auto) guard('新聞', () => { news?.update(dt); horn?.update(dt); game?.chat?.update(dt); }); game?.inside?.update(dt); lifts?.update(dt); dens?.update(dt); }
+  if (playing && !fly) { game?.update(dt, time); if (!sky?.on) arms?.step(ware?.k ? real : dt, time, trigger()); crash?.update(dt, time); if (!auto) guard('新聞', () => { news?.update(dt); horn?.update(dt); game?.chat?.update(dt); }); game?.inside?.update(dt); lifts?.update(dt); dens?.update(dt); }
   E.fx?.update(dt, time, { pl, tr, game: playing ? game : null });
 }
 // 實例表：前 uRtN 列會進入光追場景

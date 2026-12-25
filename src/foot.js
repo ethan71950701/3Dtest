@@ -140,7 +140,7 @@ export class Foot {
   }
   look(dx, dy, k = 0.0026) { k *= this.zoom ?? 1; /* 開瞄具時轉得慢 */ this.pl.yaw = wrap(this.pl.yaw - dx * k); this.e = clamp(this.e - dy * k, -1.35, 1.35); }
   step(dt, i) { // i：{ f 前後, s 左正右負, run, jump }
-    if (this.wing) return this.wing.step(dt, i); const p = this.pl, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n, m = hyp(i.f, i.s), top = i.run && i.f > 0.2 ? 7.4 * (this.game.inside?.run ?? 1) : 3.4, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), g = m > 0.05 ? Math.min(1, m) * top / m : 0, wx = (sy * i.f + cy * i.s) * g, wz = (cy * i.f - sy * i.s) * g; this.safe -= dt; p.hit = Math.max(0, p.hit - dt * 2.4); if (this.safe < this.game.rep.early - 4) this.hp = Math.min(1, this.hp + dt * 0.12 * this.game.rep.mend);
+    if (this.wing) return this.wing.step(dt, i); const p = this.pl, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n, m = hyp(i.f, i.s), top = i.run && i.f > 0.2 ? 7.4 * (this.game.inside?.run ?? 1) : 3.4, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), g = m > 0.05 ? Math.min(1, m) * top / m : 0, wx = (sy * i.f + cy * i.s) * g, wz = (cy * i.f - sy * i.s) * g; this.safe -= dt; p.hit = Math.max(0, p.hit - dt * 2.4); if (this.safe < this.game.rep.early - 4) this.hp = Math.min(1, this.hp + dt * 0.12 * this.game.rep.mend * (this.game.ware?.has('heart') ? 2 : 1));
     this.carry(); for (let a = 0; a < n; a++) {
       if (this.pull) { this.hoist(h); continue; } const air = this.air, k = 1 - Math.exp(-h * (air ? 2.2 : 11)); p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k; if (i.jump && !this.jumped) this.jump(wx, wz, m); const x0 = p.x, z0 = p.z; p.x += p.vx * h; p.z += p.vz * h;
       const w = ride(p); if (p.on && !w?.w.flat) { for (let t = 0; t < 2; t++) { const b = rails(p.on, p.x, p.z, 0.42); if (b) this.stop(b); } } else { for (let t = 0; t < 3; t++) { const b = this.climb.push(p.x, p.z, p.y + this.h, 0.34); if (b) this.stop(b); } const L = RIM - 0.6; if (Math.abs(p.x) > L) this.stop({ nx: -Math.sign(p.x), nz: 0, d: Math.abs(p.x) - L }); if (p.z > L) this.stop({ nx: 0, nz: -1, d: p.z - L }); if (p.z < WATER_Z + 1.4) this.stop({ nx: 0, nz: 1, d: WATER_Z + 1.4 - p.z }); }
@@ -155,8 +155,8 @@ export class Foot {
   }
   /** 跳：地上一次、空中再一次；面前有搆得到的邊緣就直接攀上去 */
   jump(wx, wz, m) {
-    this.jumped = true; const p = this.pl, up = p.on && Math.abs(p.y) > 1; if (this.air && (this.jc > 1 || this.vh < -3) && this.gap() > 5) { this.wing = new Wing(this); return; } if (this.jc > 1) return; if (!up && this.grab(m > 0.2 ? wx : Math.sin(p.yaw), m > 0.2 ? wz : Math.cos(p.yaw), this.air ? 2.05 : 1.75)) return;
-    this.vh = this.jc ? 5.7 : 5.1; if (this.jc) this.audio.sfx('leap'); this.jc++; this.air = true; if (this.h <= 0) this.h = 0.001;
+    this.jumped = true; const p = this.pl, up = p.on && Math.abs(p.y) > 1; if (this.air && (this.jc > (this.game.ware?.has('legs') ? 2 : 1) || this.vh < -3) && this.gap() > 5) { this.wing = new Wing(this); return; } if (this.jc > (this.game.ware?.has('legs') ? 2 : 1)) return; if (!up && this.grab(m > 0.2 ? wx : Math.sin(p.yaw), m > 0.2 ? wz : Math.cos(p.yaw), this.air ? 2.05 : 1.75)) return;
+    this.vh = (this.jc ? 5.7 : 5.1) * (this.game.ware?.has('legs') ? 1.24 : 1); if (this.jc) this.audio.sfx('leap'); this.jc++; this.air = true; if (this.h <= 0) this.h = 0.001;
   }
   /** 腳下離最近的落腳處多高 */
   gap() { const p = this.pl, y = p.y + this.h; return p.on && Math.abs(p.y) > 1 ? this.h : y - this.climb.floor(p.x, p.z, y + 0.1, p.y); }
@@ -165,7 +165,7 @@ export class Foot {
     const p = this.pl, l = hyp(wx, wz); if (l < 0.2 || this.pull) return false; const g = this.climb.ledge(p.x, p.z, wx / l, wz / l, p.y + this.h, reach, p.y); if (!g) return false; const d = g[2] - p.y - this.h; this.pull = { t: 0, T: 0.22 + d * 0.17, a: [p.x, p.z, p.y + this.h], b: g }; p.vx = p.vz = 0; this.vh = 0; this.audio.sfx('grab'); return true;
   }
   hoist(h) { const p = this.pl, q = this.pull, [a, b] = [q.a, q.b]; q.t += h; const u = Math.min(1, q.t / q.T), e = smooth(0, 0.72, u), f = smooth(0.5, 1, u); p.x = a[0] + (b[0] - a[0]) * f; p.z = a[1] + (b[1] - a[1]) * f; const y = a[2] + (b[2] - a[2]) * e; p.y += (groundY(p.x, p.z) - p.y) * Math.min(1, h * 18); this.h = Math.max(0.001, y - p.y); this.bob *= 0.98; if (u >= 1) { this.pull = null; this.air = false; this.jc = 0; this.vh = 0; } }
-  land(H) { const v = -this.vh; this.h = H; this.vh = 0; this.air = false; this.jc = 0; this.lift -= Math.min(0.28, v * 0.022); this.audio.sfx('step'); if (v > 12.5) { this.safe = 0; this.fell = true; this.hurt(Math.min(0.75, (v - 12) * 0.075)); this.fell = false; } } // 約五公尺半以上才會受傷
+  land(H) { const v = -this.vh; this.h = H; this.vh = 0; this.air = false; this.jc = 0; this.lift -= Math.min(0.28, v * 0.022); this.audio.sfx('step'); if (v > (this.game.ware?.has('legs') ? 17 : 12.5)) { this.safe = 0; this.fell = true; this.hurt(Math.min(0.75, (v - 12) * 0.075)); this.fell = false; } } // 約五公尺半以上才會受傷
   stop(b) { const p = this.pl; p.x += b.nx * b.d; p.z += b.nz * b.d; const v = p.vx * b.nx + p.vz * b.nz; if (v < 0) { p.vx -= b.nx * v; p.vz -= b.nz * v; } }
   /** 車身表面的高度：第一次用到才從模型算出每 20 公分一格的高度圖，引擎蓋、車頂、後車廂都能站 */
   skin(kind) {
@@ -185,10 +185,10 @@ export class Foot {
       const y = c.yaw + (c.oy || 0), s = Math.sin(y), q = Math.cos(y), sx = Math.sign(a) || 1, sz = Math.sign(b) || 1, [nx, nz, d] = ox < oz ? [q * sx, -s * sx, ox] : [s * sz, q * sz, oz]; this.stop({ nx, nz, d }); const v = c.parked ? 0 : c.v || 0, vn = (s * nx + q * nz) * v; if (vn > 3 && !c.own) { p.vx = nx * vn * 0.8; p.vz = nz * vn * 0.8; this.vh = Math.min(3.5, vn * 0.25); this.air = true; this.jc = 1; this.h = Math.max(this.h, 0.01); this.hurt(vn / (this.game.cops.includes(c) ? 40 : 24)); } }
   }
   hurt(k) {
-    if (!this.on || this.safe > 0 || k < 0.05) return; this.safe = 0.7; k *= this.game.inside?.tough ?? 1; this.hp -= k; this.pl.hit = clamp(0.3 + k, 0, 1); this.audio.crash?.(0.3 + k * 0.4); if (this.hp > 0 || this.spare()) return;
+    if (!this.on || this.safe > 0 || k < 0.05) return; this.safe = 0.7; k *= (this.game.inside?.tough ?? 1) * (this.game.ware?.has('heart') ? 0.7 : 1); this.hp -= k; this.pl.hit = clamp(0.3 + k, 0, 1); this.audio.crash?.(0.3 + k * 0.4); if (this.hp > 0 || this.spare()) return;
     this.down(this.fell ? '你從高處摔了下來' : '你被撞倒了');
   }
-  shot(k) { if (!this.on) return; this.hp -= k * (this.game.inside?.tough ?? 1); this.safe = Math.min(this.safe, 0); this.pl.hit = Math.max(this.pl.hit, 0.3); if (this.hp <= 0 && !this.spare()) this.down('你中彈倒下了'); }
+  shot(k) { if (!this.on) return; this.hp -= k * (this.game.inside?.tough ?? 1) * (this.game.ware?.has('heart') ? 0.7 : 1); this.safe = Math.min(this.safe, 0); this.pl.hit = Math.max(this.pl.hit, 0.3); if (this.hp <= 0 && !this.spare()) this.down('你中彈倒下了'); }
   /** 柯醫師的備用心跳：倒下前先救一次，三分鐘後才能再用 */
   spare() { if (this.time < (this.ready ?? 0) || !this.game.rep.friend('ke')) return false; this.ready = this.time + 180; this.hp = 0.4; this.safe = 1.2; this.toast('備用心跳啟動。柯醫師：下一顆要等三分鐘', 3200); return true; }
   down(why) {
@@ -200,6 +200,7 @@ export class Foot {
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
 
   hud(cam) {
+    this.game.ware?.hud(cam);
     const p = this.pl, on = this.on, G = this.game, set = (id, h) => { if ($(id).hidden !== h) $(id).hidden = h; }; set('foot', !on); if (this.tkc !== !!this.talk) document.body.classList.toggle('meet', this.tkc = !!this.talk);
     const s = G.state, near = this.near, gp = on && !this.film ? G.gigs.prompt : null, idle = (!G.cur || G.cur.walk) && !(G.dead > 0) && hyp(p.vx, p.vz) < 1.5, txt = this.film || this.talk ? '' : gp ? gp.t : on ? (this.job ? '' : near ? (near.kind === HELI ? '登機' : near.own || near.open ? '上車' : this.can(near) ? '解鎖車門' : '') : this.target ? '解鎖車門' : '') : idle && !s.near && !this.auto() ? (this.sky?.on ? (this.sky.down ? '下機' : '') : '下車') : ''; if (this.touch) { const n = gp ? gp.t : !on ? (this.brake ? '停車中' : '下車') : near && !this.job && (near.own || near.open) ? '上車' : this.target ? '解鎖' : this.own?.drv ? Math.round(hyp(this.own.x - p.x, this.own.z - p.z) / 5) * 5 + ' m' : '叫車'; if (n !== this.tn) { this.tn = n; $('tf').textContent = n; } $('tf').classList.toggle('on', !!this.brake); $('tf').classList.toggle('gp', !!gp); } if (txt !== this.ut) { this.ut = txt; $('use').hidden = !txt; $('use').innerHTML = txt && `${this.kbd(on && (gp?.k === 'meet' || gp?.k === 'say') ? 'say' : on ? 'f' : 'out')}${txt}`; } G.gigs.hud(); if (!on) return;
     const c = gp || G.gigs.job || G.gigs.brk ? null : this.target, J = this.job; set('tgt', !c); set('hack', !c); $('fhp').style.width = this.hp * 100 + '%'; if (!c) return;
