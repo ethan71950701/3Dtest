@@ -485,7 +485,7 @@ export class UI {
       const A = this.h.act, foot = !!this.pl.foot, st = this.game?.story, G = this.game; if (st?.choice) { if (hit(B.U) || hit(B.D)) return this.aimReply((this.ri || 0) + (hit(B.U) ? -1 : 1)); if (hit(B.X)) return void this.choose(); }
       if (hit(B.MENU)) return this.openMenu(); if (hit(B.VIEW)) return this.openMenu('map');
       if ((hit(B.L3) && GP.b(B.R3)) || (hit(B.R3) && GP.b(B.L3))) return A('b'); if (hit(B.R3) && !foot) A('home'); if (!foot) { if (hit(B.L3)) this.lt = 1; if (GP.b(B.R3)) this.lt = 0; if (this.lt && !GP.b(B.L3)) { this.lt = 0; A('t'); } } /* 放開才發射，才不會跟 L3+R3 拍照打架 */ { const w = B.Y; if (hit(w)) this.wt = 0; if (GP.b(w) && this.wt < 9) { this.wt += dt; if (this.wt > 0.45) { this.wt = 9; A('stow'); } } else if (GP.was[w] && !GP.b(w) && this.wt < 9) { this.wt = 9; A('wp'); } } // 點一下換武器，按住收起
-      if (hit(B.X)) { if (G?.gigs.prompt?.k === 'meet') A('f'); else st?.skip(); } // X 只管說話：跳過這句，或開口交談
+      if (hit(B.X)) { if (['meet', 'say'].includes(G?.gigs.prompt?.k)) A('f'); else st?.skip(); } // X 只管說話：跳過這句，或開口交談
       if (hit(B.A) && !foot && G?.state.near) A('again'); if (hit(B.B)) A(foot ? 'hand' : 'leave'); // B 動手：上車、下車、解鎖、入侵、打開
       if (!st?.choice) { if (hit(B.U) && !foot) A('v'); if (hit(B.D)) this.dt = 0; if (GP.b(B.D) && this.dt < 9) { this.dt += dt; if (!foot && this.dt > 0.5) { this.dt = 9; A('x'); } } else if (GP.was[B.D] && !GP.b(B.D) && this.dt < 9) { this.dt = 9; A(foot ? 'x' : 'z'); } } // 下：車子的事。點一下自動駕駛或叫車，按住回到路上
       if (hit(B.L)) A('n'); if (hit(B.R) && !foot) A('c');
