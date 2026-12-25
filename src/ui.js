@@ -225,6 +225,7 @@ export class UI {
       for (const m of G.markers || []) { if (m.kind === 'start' || m.kind === 'way' || m.kind === 'gate') continue; const p = at(m.x, m.z); if (!inb(p)) continue; g.strokeStyle = css(m.col); g.lineWidth = 5; g.beginPath(); g.arc(p[0], p[1], Math.max(8, (m.r || 6) * z), 0, 7); g.stroke(); }
       if (!G.state.type) for (const q of G.stunts.list) { const p = at(q.x, q.z); if (inb(p)) this.badge(g, q, p[0], p[1], 17, G.stunts.live?.q === q); }
       if (!G.state.type && !G.state.mode) for (const m of G.missions || []) { const p = at(m.x, m.z); if (inb(p)) this.icon(g, kd(m), p[0], p[1], 24, m.id === G.state.near?.id); }
+      { const D = G.dispatch, q = D?.car; if (q && !D.stop) { const o = this.edge(at(q.x, q.z), cx, cy); this.arrow(g, o[0], o[1], o[2] ?? a - q.yaw + Math.PI, 19, '#ff8a1e'); } } // 街頭通報的贓車：在框外也標方向
       (G.cops || []).forEach((q, i) => { const p = at(q.x, q.z), idle = q.siren === false, o = idle ? [...p, null] : this.edge(p, cx, cy); if (idle && !inb(p)) return; this.arrow(g, o[0], o[1], o[2] ?? a - q.yaw + Math.PI, idle ? 13 : 17, idle || (i + (performance.now() / 350 | 0)) % 2 ? '#4d8bff' : R); });
     }
     if (G?.gigs.foes.length) { g.fillStyle = R; for (const q of G.gigs.foes) { if (q.wreck) continue; const p = at(q.x, q.z); if (inb(p)) { g.beginPath(); g.arc(p[0], p[1], 6, 0, 7); g.fill(); } } }
