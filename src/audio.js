@@ -74,6 +74,7 @@ const STATIONS = [NIGHT, RAIN, RUST, LANTERN];
 
 // ---------- 一次性音效：[延遲, 音高(MIDI), 長度, 選項] ----------
 const SFX = {
+  left: [[0, 81, 0.12, { type: 'triangle', g: 0.2 }], [0.11, 76, 0.2, { type: 'triangle', g: 0.2 }]], right: [[0, 76, 0.12, { type: 'triangle', g: 0.2 }], [0.11, 81, 0.2, { type: 'triangle', g: 0.2 }]],
   start: [[0, 45, 0.5, { type: 'sawtooth', g: 0.2, cut: 1600, rev: 0.3 }], [0.12, 57, 0.4, { type: 'square', g: 0.12, cut: 2400 }], [0.24, 64, 0.4, { type: 'square', g: 0.12, cut: 2800 }], [0.36, 69, 0.9, { type: 'square', g: 0.14, cut: 3600, rev: 0.4 }]],
   checkpoint: [[0, 76, 0.16, { type: 'triangle', g: 0.3 }], [0.08, 83, 0.4, { type: 'triangle', g: 0.3, rev: 0.3 }]],
   complete: [[0, 64, 0.2, { type: 'square', g: 0.13, cut: 3000 }], [0.11, 69, 0.2, { type: 'square', g: 0.13, cut: 3000 }], [0.22, 73, 0.2, { type: 'square', g: 0.13, cut: 3200 }], [0.33, 76, 1.1, { type: 'square', g: 0.14, cut: 3600, rev: 0.45 }], [0.33, 69, 1.1, { type: 'sawtooth', g: 0.1, cut: 2200, rev: 0.45 }], [0.33, 45, 0.9, { type: 'sawtooth', g: 0.2, cut: 700 }]],

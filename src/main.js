@@ -1,3 +1,4 @@
+import { Guide } from './navline.js';
 import { Foot } from './foot.js';
 import { Intro, SPOT } from './intro.js';
 import { Arms, TURRET } from './arms.js';
@@ -34,7 +35,7 @@ let free = store.get('nh-free') !== '0'; /* 自由視角：轉到哪停在哪，
 function recenter() { const n = Math.round(look.a / (2 * Math.PI)) * 2 * Math.PI; look.a -= n; look.ta = look.te = 0; look.tz = 1; look.home = true; }
 /** 臨界阻尼彈簧：慢起慢收、不會衝過頭，換目標時速度連續。st 約為到位時間的四分之一 */
 function damp(o, k, st, dt) { const v = 'v' + k, x = o[k] - o['t' + k], w = 2 / st, q = (o[v] + w * x) * dt, f = Math.exp(-w * dt); o[v] = (o[v] - w * q) * f; o[k] = o['t' + k] + (x + q) * f; }
-const saved = (k, d) => { const v = store.get(k); return v === null || v === '' || isNaN(+v) ? d : +v; }; let blur = saved('nh-blur', 1), crash = null, dmgOn = !!saved('nh-dmg', 1), nav = saved('nh-nav', 2), assist = !!saved('nh-assist', 1), autoGas = !!saved('nh-gas', 0); // 路面導航 0 關 1 彎前 2 全程
+const saved = (k, d) => { const v = store.get(k); return v === null || v === '' || isNaN(+v) ? d : +v; }; let blur = saved('nh-blur', 1), crash = null, dmgOn = !!saved('nh-dmg', 1), nav = saved('nh-nav', 2), assist = saved('nh-help', saved('nh-assist', 1) ? 2 : 0), autoGas = !!saved('nh-gas', 0); // 路面導航 0 關 1 彎前 2 全程
 const audio = new Audio(), keys = {}, touch = { steer: 0, g: 0, r: 0, h: 0, b: 0 };
 const toast = (s, ms) => ui.toast(s, ms);
 
@@ -47,7 +48,7 @@ async function boot() {
     if (document.fonts) await Promise.race([Promise.all(['700 80px "Chakra Petch"', '900 80px "Noto Sans TC"'].map((f) => document.fonts.load(f, '霓虹 NEON'))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
     await E.build((p, s, n) => ui.loading(p, s, n));
   } catch (e) { console.error(e); ui.failed('無法啟動：' + e.message + '。請用較新的 Chrome、Edge、Firefox 或 Safari，並開啟硬體加速。'); return; }
-  solids = new Solids(E.city.solids); pl = new Player(solids); pl.assist = assist; useCar(); E.fx.navMode = nav; pl.onHit = (k) => audio.crash(k); tr = new Traffic(isTouch ? 26 : 44, solids); if (!cars) tr.setTraffic(false, pl); pl.x = -243; pl.z = -185; pl.yaw = 0; /* 開場正對大道盡頭的全息舞者 */ cin = { t: 'rel', a: [3.2, 0.95, -8.2], b: [2, 1.5, -6.6], l: [innerHeight < 520 ? 24 : 7, innerHeight > innerWidth ? -1 : 5.5, 30], f: 60, len: 8.5 }; setAuto(true, true);
+  solids = new Solids(E.city.solids); pl = new Player(solids); pl.assist = !!assist; useCar(); E.fx.navMode = nav; pl.onHit = (k) => audio.crash(k); tr = new Traffic(isTouch ? 26 : 44, solids); if (!cars) tr.setTraffic(false, pl); pl.x = -243; pl.z = -185; pl.yaw = 0; /* 開場正對大道盡頭的全息舞者 */ cin = { t: 'rel', a: [3.2, 0.95, -8.2], b: [2, 1.5, -6.6], l: [innerHeight < 520 ? 24 : 7, innerHeight > innerWidth ? -1 : 5.5, 30], f: 60, len: 8.5 }; setAuto(true, true);
   game = E.game = new Game({ pl, tr, solids, P, N, store }); game.safe = !dmgOn; game.stunts.auto = () => !!auto; useCar(); gar.ends = () => game.data.story.ends; ui.attach({ E, pl, tr, game }); crash = new Crash({ E, pl, tr, solids, game, audio }); crash.on = dmgOn; pl.onDent = (...a) => { if (playing && !auto) crash.bump(...a); };
   foot = ui.foot = new Foot({ E, pl, tr, solids, game, crash, audio, gar, toast, touch: ui.touch, kbd: (k) => ui.kbd(k), auto: () => auto, view: () => camMode, cut: (soft) => { if (!soft) cut = true; cam.init = false; look.reset(); prev.delete('pl'); } });
   foot.breach = (o) => ui.breach(o); foot.play = !!saved('nh-hg', 1);
@@ -167,7 +168,7 @@ const OPTS = [
   { k: 'lk', name: '視角回正', list: () => ['手動', '自動'], get: () => +!free, set: (i) => { free = !i; store.set('nh-free', free ? 1 : 0); if (!free) recenter(); } },
   { k: 'tg', name: '手把扳機', list: () => ['自動' + (pad.g ? (pad.mode ? '' : pad.linear() ? '（線性）' : '（微動）') : ''), '線性', '微動'], get: () => pad.mode, set: (i) => { pad.mode = i; store.set('nh-trig', i); } },
   { k: 'l', name: '路面導航', list: () => ['關', '彎前', '全程'], get: () => nav, set: (i) => { nav = i; store.set('nh-nav', i); if (E?.fx) E.fx.navMode = i; } },
-  { k: 'j', name: '駕駛輔助', list: ONOFF, get: () => +assist, set: (i) => { assist = !!i; store.set('nh-assist', i); if (pl) pl.assist = assist; } },
+  { k: 'j', name: '過彎輔助', list: () => ['關', '路口過彎', '過彎＋提前煞車'], get: () => assist, set: (i) => { assist = i; store.set('nh-help', i); if (pl) pl.assist = !!assist; } },
   ...(isTouch ? [{ k: 'u', name: '自動油門', list: ONOFF, get: () => +autoGas, set: (i) => { autoGas = !!i; store.set('nh-gas', i); } }] : []),
   { k: 'o', name: '車輛損毀', list: ONOFF, get: () => +dmgOn, set: (i) => { dmgOn = !!i; store.set('nh-dmg', i); if (game) { game.safe = !dmgOn; if (!dmgOn) game.health = 1; } if (crash) { crash.on = dmgOn; if (!dmgOn) crash.clear(); } } },
   { k: 'bolt', name: '閃電', list: ONOFF, get: () => saved('nh-bolt', 1), set: (i) => { store.set('nh-bolt', i); if (storm) storm.bolt = i; } },
@@ -261,16 +262,18 @@ function walk(dt) { // 步行輸入：s 為正 = 左
   if (pad.g) { const [x, y, m] = pad.stick(0), [u, v, q] = pad.stick(1); f -= y; s -= x; if (pad.hit(B.L3)) sprint = !sprint; if (m < 0.2) sprint = false; run ||= sprint || m > 0.97; jump ||= pad.b(B.A); if (q) foot.look(u * q * dt * 3.4, v * q * dt * 2.4, 1); }
   return { f, s, run, jump };
 }
+const guide = new Guide(); let turns = [];
 function input(dt) { // 轉向為正 = 左轉（yaw 增加）
   let st = (keys.a || keys.arrowleft ? 1 : 0) - (keys.d || keys.arrowright ? 1 : 0) + touch.steer, th = (keys.w || keys.arrowup || touch.g || touch.b ? 1 : 0) - (keys.s || keys.arrowdown || touch.r ? 1 : 0), hand = keys[' '] || touch.h, boost = keys.shift || touch.b;
   if (pad.g) { const ax = pad.g.axes[0] || 0; if (Math.abs(ax) > 0.1) st -= Math.sign(ax) * Math.pow((Math.abs(ax) - 0.1) / 0.9, 1.5); th += pad.trig(B.RT, dt) - pad.trig(B.LT, dt); hand ||= pad.b(B.A); boost ||= pad.b(B.LB); }
   if (cruise) th = cruising(th, hand); else if (autoGas && ui.touch && !th && !keys.s) th = 1;
-  return { steer: clamp(st, -1, 1), throttle: clamp(th, -1, 1), hand, boost, wet: E.U.uWet.value };
+  const t = assist > 1 && playing ? turns[0] : null; // 導航的下一個彎太近又太快時先幫忙煞；按氮氣就不管
+  return { steer: clamp(st, -1, 1), throttle: clamp(th, -1, 1), hand, boost, wet: E.U.uWet.value, free: game?.cur?.m.type === 'drift', limit: t && (t.k === 'turn' || t.k === 'u') && t.d < 160 ? Math.sqrt((t.k === 'u' ? 100 : 560) + 40 * Math.max(0, t.d - 12)) : 0 };
 }
 
 // ---------- 模擬 ----------
 function sim(dt) {
-  time += dt; if (cruise && (pl.foot || auto || foot?.busy)) setCruise(0);
+  time += dt; turns = playing && !pl.foot && !auto && game?.nav ? guide.next(pl, game.nav) : []; ui.turns = turns; if (cruise && (pl.foot || auto || foot?.busy)) setCruise(0);
   if (pl.foot) foot.step(dt, foot.busy ? { f: 0, s: 0 } : walk(dt));
   else if (auto) { auto.step(dt, time, tr.cars, null, !playing); autoK = Math.min(1, autoK + dt * 0.8); const k = autoK * autoK * (3 - 2 * autoK), ox = pl.x, oz = pl.z, oy = pl.yaw; pl.x = lerp(pl.x, auto.x, k); pl.z = lerp(pl.z, auto.z, k); pl.yaw = angLerp(pl.yaw, auto.yaw, Math.min(1, k * dt * 14)); if (cut && autoK === 1) pl.yaw = auto.yaw; pl.vx = (pl.x - ox) / dt; pl.vz = (pl.z - oz) / dt; pl.speed = auto.v; pl.steer = clamp(Math.atan2(Math.sin(pl.yaw - oy), Math.cos(pl.yaw - oy)) / dt * 2.8 / Math.max(auto.v, 3), -0.5, 0.5); pl.y = lerp(pl.y, auto.y ?? groundY(pl.x, pl.z), auto.on || pl.on ? k : 1); pl.on = auto.on ? { ...auto.on } : null; pl.vy = 0; pl.pitch = lerp(pl.pitch, auto.pitch || 0, 0.08); pl.roll *= 0.95; pl.slip = 0; pl.brake = auto.brake; pl.throttle = 0.4; pl.rpm = 0.3 + (pl.speed / 17) * 0.25; pl.gear = 2; pl.boosting = 0; pl.hit = 0; pl.spin += pl.speed / 0.37 * dt; }
   else { const n = Math.max(1, Math.ceil(dt / 0.009)), inp = input(dt); if (foot?.busy) { inp.steer = inp.throttle = 0; inp.hand = inp.boost = false; } else if (foot?.stopping(dt)) { inp.throttle = 0; inp.hand = inp.boost = false; } if (!pl.foot) for (let i = 0; i < n; i++) pl.step(dt / n, inp); if (!pl.foot) tr.collide(pl); }
