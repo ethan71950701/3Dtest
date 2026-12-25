@@ -80,7 +80,7 @@ export class Story {
   put(who, text, kind) { this.s.log.push(kind ? [who, text, kind] : [who, text]); if (this.s.log.length > 200) this.s.log.splice(0, 40); }
   say(x, r) { this.q.push(...LINES(x, this.s.f, r)); }
   clear() { this.q = []; this.line = this.choice = this.after = null; this.left = 0; this.ring = 0; this.onUi('quiet'); }
-  unlock(quiet) { const m = this.step, g = this.g; if (!m || g.missions.includes(m)) return; g.missions.unshift(m); if (!g.cur && !g.way) g.setWaypoint(m.x, m.z); if (!quiet) this.onUi('unlock', m); }
+  unlock(quiet) { const m = this.step, g = this.g; if (!m || g.missions.includes(m)) return; g.missions.unshift(m); if (!quiet) this.onUi('unlock', m); }
   /** 打斷目前的對話；上一個任務的收尾（簡訊、結局）照樣送達 */
   cut() { const f = this.after, call = this.calling; this.calling = false; this.clear(); if (f && !call) f(); }
   /** 支線：接案來電、途中對話、結尾與訊息。看過結尾之後重玩就不再重播 */

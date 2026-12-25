@@ -1,5 +1,5 @@
 // 版本顯示與檢查更新。每次上線都要改 VERSION（同一天第幾版），再跑 node tools/stamp.mjs
-export const VERSION = '2026.12.25-18';
+export const VERSION = '2026.12.25-19';
 
 const say = { idle: '點我檢查更新', busy: '檢查中…', ok: '已是最新版', fail: '現在查不到，請確認網路', load: '更新中…' };
 let state = 'idle', latest = '';
