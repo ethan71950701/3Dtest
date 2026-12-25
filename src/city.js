@@ -2,6 +2,7 @@
 // 同一份圖元同時給光柵化（instancing）與光追（BVH）使用，所以反射裡看到的就是真實幾何。
 import { carveRooms } from './rooms.js';
 import { drawPads } from './heli.js';
+import { drawZips } from './zips.js';
 import { TILE } from './atlas.js';
 
 export const P = 120;           // 街區間距
@@ -621,7 +622,7 @@ export function buildCity(atlas, seed = 2088) {
   const scenes = dressStreets({ prims, solids, cables, steam, add, light, MAT, NEON, TILE, rng, P, N, halfW, RAIL_Z, districtOf }); // 最後才加：不影響前面的亂數順序
   clearStairs(decks, prims, solids); // 最後才做，不動到亂數
   fitSolids(prims, solids);
-  grp = -1; const kerb = (v) => { const k = Math.round(v / P); return Math.abs(v - k * P) - halfW(Math.max(-N, Math.min(N, k))); }, rooms = carveRooms({ prims, solids, add, light, MAT, NEON, TILE, rng, districtOf, edge: (x, z) => Math.min(kerb(x), kerb(z)), hits, rim: RIM }); drawPads({ add, light, MAT, NEON }); cityWall({ prims, solids, add, light, MAT, NEON, TILE });
+  grp = -1; const kerb = (v) => { const k = Math.round(v / P); return Math.abs(v - k * P) - halfW(Math.max(-N, Math.min(N, k))); }, rooms = carveRooms({ prims, solids, add, light, MAT, NEON, TILE, rng, districtOf, edge: (x, z) => Math.min(kerb(x), kerb(z)), hits, rim: RIM }); drawPads({ add, light, MAT, NEON }); drawZips({ add, light, cables, MAT, NEON }); cityWall({ prims, solids, add, light, MAT, NEON, TILE });
   return { rooms, ghosts, lifts: lifts.filter((l) => Math.abs(l.x) < RIM - 8 && l.z < RIM - 8), holos, prims, lights, solids, cables, steam, sites, odd, scenes, decks };
 }
 /** 天橋樓梯的動線上不能有東西：擋到的小物件整組拿掉（大樓不動） */

@@ -335,6 +335,6 @@ export class Game {
     if (c?.open) { c.open.forEach((o, i) => k.push({ x: o.pts[0].x, z: o.pts[0].z, r: 9, col: i === c.aim ? COL.story : COL.delivery, kind: 'goal', name: o.name })); return; }
     if (m) { const z = c.pts[c.i + 1]; if (t) k.push({ x: t.x, z: t.z, y: t.y, r: race ? 11 : 7, col: z || m.story ? COL.check : COL[m.type], kind: z ? 'check' : 'goal' }); if (z && race) k.push({ x: z.x, z: z.z, y: z.y, r: 8, col: COL.check.map((v) => v * 0.3), kind: c.pts[c.i + 2] ? 'check' : 'goal' }); return; }
     { const a = !this.meet.talk && this.meet.actor; if (a?.p) k.push({ x: a.p.x, z: a.p.z, y: a.p.y, r: 1.1, col: COL.story, kind: 'goal' }); } // 等著見面的人
-    if (t) k.push({ x: t.x, z: t.z, r: 6, col: COL.way, kind: 'way' }); this.dispatch.marks(k); this.stunts.marks(k, 16 - k.length); // 16：fx.js 的標記上限
+    if (t) k.push({ x: t.x, z: t.z, r: 6, col: COL.way, kind: 'way' }); this.dens?.marks(k); this.dispatch.marks(k); this.stunts.marks(k, 16 - k.length); // 16：fx.js 的標記上限
   }
 }

@@ -1,0 +1,40 @@
+// 頂樓幫派據點：無人機巡邏、哨戒砲守著一箱貨。潛入開箱酬勞較高；驚動了會有增援，拿到貨之後要離開頂樓（跳下去、滑索、直升機都行）才算數。
+// 敵人沿用 gigs.js 的無人機；這裡管哪些頂樓是據點、平台上站得住的範圍、箱子與流程。
+import { RIG, PIECE, only } from './rig.js';
+import { districtOf } from './city.js';
+const hyp = Math.hypot, KEY = 'nh-dens', CRATE = only(PIECE.CRATE), REACH = 2.4, AWAY = 45, GOLD = [1, 0.62, 0.05], OFF = [0.05, 0.06, 0.07];
+export const GANGS = { corp: ['白噪', '他們偷的是資料，賣的是安靜。'], neontown: ['鏽牙會', '收保護費收到連販賣機都有份。'], harbor: ['鐵鴉', '碼頭少一個貨櫃，他們就多一間倉庫。'], lotus: ['紙傘幫', '下雨天才出門，出門就沒好事。'], coast: ['退潮', '海水退了，他們就去撿別人的東西。'] };
+export class Dens {
+  /** o：game pl foot audio store toast lifts sky */
+  constructor(o) {
+    Object.assign(this, o); let n = 0; this.list = this.lifts.list.filter((l) => /交叉|鋼架|疊樓|爛尾/.test(l.name) && n++ % 2 === 0).map((l, i) => ({ l, id: i, x: l.x, y: l.y1, z: l.z, gang: GANGS[districtOf(l.x, l.z)] || GANGS.neontown, lvl: 1 + i % 3, state: 'idle', spots: null, crate: null }));
+    this.done = new Set(); try { const s = JSON.parse(o.store?.get(KEY) || '[]'); if (Array.isArray(s)) for (const k of s) if (this.list.some((d) => d.l.key === k)) this.done.add(k); } catch { /* 存檔壞掉就重來 */ } this.cur = null; this.t = 0; this.busy = null; }
+  save() { this.store?.set(KEY, JSON.stringify([...this.done])); }
+  feet() { return this.pl.y + (this.pl.foot?.h || 0); }
+  cleared(d) { return this.done.has(d.l.key); }
+  /** 平台上從電梯走得到、四周有空間的點 */
+  survey(d) {
+    const S = this.sky, l = d.l, out = [], seen = new Set(), q = [[0, 0]], C = 1.3; S.ready(); while (q.length) { const [i, j] = q.pop(), k = i * 999 + j; if (seen.has(k) || Math.abs(i) > 17 || Math.abs(j) > 17) continue; seen.add(k); const x = l.x + i * C, z = l.z + j * C; if (i || j) { if (Math.abs(S.floor(x, z, d.y + 0.6, 0.05) - d.y) > 0.4 || S.hit(x, z, 0.5, d.y + 0.55, d.y + 2)) continue; } q.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); out.push([x, z]); }
+    d.set = new Set(out.map(([x, z]) => `${Math.round((x - l.x) / C)},${Math.round((z - l.z) / C)}`)); d.inside = (x, z) => d.set.has(`${Math.round((x - l.x) / C)},${Math.round((z - l.z) / C)}`); const core = out.filter(([x, z]) => [[C, 0], [-C, 0], [0, C], [0, -C]].every(([a, b]) => d.inside(x + a, z + b))); d.spots = core.length > 8 ? core : out; }
+  wake(d) {
+    if (!d.spots) this.survey(d); const G = this.game.gigs, l = d.l, L = d.spots.slice().sort((a, b) => hyp(b[0] - l.x, b[1] - l.z) - hyp(a[0] - l.x, a[1] - l.z)); if (L.length < 6) { this.done.add(l.key); return; } const c = L[0]; d.crate = { x: c[0], z: c[1], yaw: Math.atan2(l.x - c[0], l.z - c[1]), open: false }; d.state = 'on'; d.alarm = false; d.wave = 0; this.cur = d;
+    const pick = () => d.spots[Math.floor(Math.random() * d.spots.length)], pt = (q) => ({ x: q[0], z: q[1], y: d.y, on: null, face: Math.random() * 6 }), o = { den: d, roof: true };
+    for (let i = 0; i < 1 + d.lvl; i++) { const a = L[Math.floor(L.length * (0.1 + 0.25 * i)) % L.length]; G.spawn([pt(a), pt(pick()), pt(pick())], o); }
+    if (d.lvl > 1) { const far = L.find((q) => { const e = hyp(q[0] - c[0], q[1] - c[1]); return e > 3.5 && e < 11 && hyp(q[0] - l.x, q[1] - l.z) > 5; }); /* 哨戒砲守在貨箱附近 */ if (far) G.spawn([pt(far)], { ...o, piece: 'SENTRY', still: true, armor: 1.3, alt: 0, wait: 1e9 }); }
+    this.toast(`${d.gang[0]}的據點。${d.gang[1]}`, 4600); }
+  live(d) { return this.game.gigs.foes.filter((f) => f.den === d && !f.wreck && f.mode !== 'gone'); }
+  /** gigs.js 呼叫：據點的守衛發現玩家 */
+  alarmed(d) { if (!d || d.alarm) return; d.alarm = true; this.audio?.sfx('heat'); this.toast('被發現了！清光守衛，或甩開他們再開箱', 3200); }
+  more(d) { const G = this.game.gigs, p = this.pl, n = d.lvl + 1; for (let i = 0; i < n; i++) { const a = i / n * 6.28 + 1, q = d.spots[Math.floor(Math.random() * d.spots.length)]; G.spawn([{ x: q[0], z: q[1], y: d.y, on: null, face: a }], { den: d, roof: true, mode: 'hunt', eye: 1, alt: 9, gun: 1.8 + Math.random() * 2 }); } this.audio?.sfx('heat'); void p; }
+  get prompt() { const d = this.cur, p = this.pl, c = d?.crate; if (!c || c.open || !p.foot || this.busy || this.foot.film || this.foot.air || Math.abs(this.feet() - d.y) > 0.9 || hyp(c.x - p.x, c.z - p.z) > REACH) return null; return this.live(d).some((f) => f.mode === 'hunt') ? { t: '守衛還在，開不了', k: 'wait' } : { t: '撬開貨箱', k: 'den', p: d }; }
+  press(d) { const ui = this.game.gigs.ui, win = () => this.loot(d); if (!ui?.breach) { win(); return true; } this.busy = d; ui.breach({ title: `${d.gang[0]}的貨箱`, level: d.lvl, ease: this.game.rep.hack, done: (ok) => { this.busy = null; if (this.cur !== d) return; if (ok) win(); else for (const f of this.live(d)) this.game.gigs.alarm(f); } }); return true; }
+  loot(d) { d.crate.open = true; d.state = 'run'; this.audio?.sfx('shard'); this.toast('貨到手了。離開頂樓！跳下去、滑索，或搭電梯', 4600); if (d.alarm || d.lvl > 1) this.more(d); }
+  finish(d) { const quiet = !d.alarm, n = Math.round((500 + 350 * d.lvl) * (quiet ? 1.5 : 1)), G = this.game; this.done.add(d.l.key); d.state = 'idle'; this.cur = null; for (const f of this.live(d)) f.mode = 'gone'; G.pay(n, `${d.gang[0]}的貨`); G.addRep(20 + 10 * d.lvl); this.audio?.sfx('complete'); const k = this.list.filter((q) => this.cleared(q)).length; this.toast(`據點清除 ${k}／${this.list.length}　${quiet ? '沒有人發現，酬勞 +50%' : '硬闖成功'}`, 4800); if (k === this.list.length) { G.pay(8000, '全部據點'); this.done.clear(); this.toast('所有據點都清過一輪，他們又搬回來了', 5200); } this.save(); }
+  sleep(d) { d.state = 'idle'; d.crate = null; this.cur = null; this.game.gigs.foes = this.game.gigs.foes.filter((f) => f.den !== d); }
+  update(dt) {
+    if ((this.t -= dt) > 0) return; this.t = 0.2; const p = this.pl, G = this.game, y = p.foot ? this.feet() : p.y, d = this.cur;
+    if (d) { const r = hyp(d.x - p.x, d.z - p.z), off = r > AWAY || y < d.y - 14; if (d.state === 'run') { if (off && p.foot && !(G.dead > 0)) return this.finish(d); if (r > 260) this.finish(d); } else if (r > 95 || y < d.y - 40 || G.cur) this.sleep(d); if (this.fail) { this.fail = false; if (this.cur) this.sleep(d); } return; }
+    this.fail = false; if (G.cur || this.lifts.ride || y < 14) { const R = this.lifts.ride; if (!R || G.cur || R.b < R.a || R.t / R.T < 0.45) return; } for (const q of this.list) if (!this.cleared(q) && hyp(q.x - p.x, q.z - p.z) < 30 && (this.lifts.ride?.l === q.l || Math.abs(y - q.y) < 16)) return this.wake(q); }
+  items(cx, cz) { const L = []; for (const d of this.list) { const c = d.crate, r = hyp(d.x - cx, d.z - cz); if (!c || r > 200) continue; L.push({ k: 'dn' + d.id, t: RIG, x: c.x, y: d.y, z: c.z, yaw: c.yaw, pitch: 0, roll: 0, col: c.open ? OFF : GOLD, brake: 0, d: r, dmg: CRATE, fresh: false }); } return L; }
+  marks(k) { const d = this.cur; if (d?.crate && !d.crate.open && !this.live(d).some((f) => f.mode === 'hunt')) k.push({ x: d.crate.x, z: d.crate.z, y: d.y, r: 1.2, col: [0.5, 0.34, 0.03], kind: 'check' }); }
+}

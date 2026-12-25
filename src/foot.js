@@ -3,6 +3,7 @@ import { Climb, STEP } from './climb.js';
 import * as THREE from 'three';
 import { P, N, rng, RIM, WATER_Z, halfW } from './city.js';
 import { HELI } from './heli.js';
+import { Wing } from './wing.js';
 import { ride, rails, groundY, pose } from './vehicles.js';
 import { surface, probe, at, cutAt } from './ways.js';
 import { HS } from './damage.js';
@@ -36,13 +37,13 @@ export class Foot {
     p.foot = this; Object.assign(p, { vx: 0, vz: 0, speed: 0, slip: 0, boosting: 0, throttle: 0, brake: 0, rpm: 0, steer: 0, st: 0, yr: 0, dr: 0, dir: 0, hit: 0, pitch: 0, roll: 0, pv: 0, rv: 0, vy: 0 }); this.e = 0; this.h = this.vh = 0; if (fly) { p.y = groundY(p.x, p.z); this.h = Math.max(0, off.y - p.y); } this.air = false; this.jc = 0; this.pull = null; this.lift = 0; this.climb ||= new Climb(this.E.city.prims.concat(this.E.city.ghosts || []), this.solids); document.body.classList.add('foot'); this.cut(true); this.lock(); this.roll(c, from, side, false);
   }
   enter(c, now) {
-    const p = this.pl, G = this.game; if (c.wreck) return; if (c.kind === HELI && G.cur) return this.toast('任務進行中，直升機先停著'); const from = this.shotAt(), [la, lb] = this.local(c, p.x, p.z), [dw] = HS[c.kind]; c.drv = null; let side = Math.sign(la) || 1; { const y = c.yaw + (c.oy || 0), ok = (k) => this.free(c.x + Math.cos(y) * k * (dw + 0.75) + Math.sin(y) * -0.35, c.z - Math.sin(y) * k * (dw + 0.75) + Math.cos(y) * -0.35); if (c.kind !== HELI && !ok(side)) side = ok(-side) ? -side : 0; } const seen = G.cops.some((k) => !k.wreck && G.sight(k, 90)); this.drop(c); this.job = null; p.foot = null; document.body.classList.remove('foot'); this.unlock();
+    const p = this.pl, G = this.game; if (c.wreck) return; this.wing = null; if (c.kind === HELI && G.cur) return this.toast('任務進行中，直升機先停著'); const from = this.shotAt(), [la, lb] = this.local(c, p.x, p.z), [dw] = HS[c.kind]; c.drv = null; let side = Math.sign(la) || 1; { const y = c.yaw + (c.oy || 0), ok = (k) => this.free(c.x + Math.cos(y) * k * (dw + 0.75) + Math.sin(y) * -0.35, c.z - Math.sin(y) * k * (dw + 0.75) + Math.cos(y) * -0.35); if (c.kind !== HELI && !ok(side)) side = ok(-side) ? -side : 0; } const seen = G.cops.some((k) => !k.wreck && G.sight(k, 90)); this.drop(c); this.job = null; p.foot = null; document.body.classList.remove('foot'); this.unlock();
     Object.assign(p, { x: c.x + (c.ox || 0), z: c.z + (c.oz || 0), yaw: wrap(c.yaw + (c.oy || 0)), kind: c.kind, on: this.real(c), vx: 0, vz: 0, vy: 0, speed: 0, hit: 0, stolen: c.own ? null : c.col, dmg: c.dmg || null }); p.y = p.on ? probe(p.on, p.x, p.z).h : groundY(p.x, p.z); if (c.kind === HELI) this.sky.board(c);
     if (c.dmg) { this.crash.hurt.delete(c); this.crash.hurt.add(p); } G.health = c.hpv ?? 1; p.base = c.own ? this.gar.spec.mul : MUL[c.kind]; G.applyUpgrades(); if (c.own) this.own = null; if (now) { this.film = null; this.audio.sfx('door'); this.cut(); } else { this.cut(true); this.roll(p, from, side, true, la, lb); }
     if (!c.own && !c.taken) { G.crime(seen ? 1.1 : 0.4); if (!seen) this.toast('得手了，沒有人看見'); }
   }
   // ---------- 上下車運鏡 ----------
-  get busy() { return this.talk || !!this.game.lifts?.ride || (!!this.film && this.film.t < this.film.lock); }
+  get busy() { return this.talk || !!this.game.lifts?.ride || !!this.game.zips?.ride || (!!this.film && this.film.t < this.film.lock); }
   get eye() { return EYE; }
   shotAt() { const C = this.E.cam; return { p: C.position.clone(), f: this.v3.set(0, 0, -1).applyQuaternion(C.quaternion).clone(), fov: C.fov }; }
   /** 建立關鍵影格（車身座標，跟著車走）；live 代表「當下真正的鏡頭」，所以頭尾都接得起來 */
@@ -139,14 +140,14 @@ export class Foot {
   }
   look(dx, dy, k = 0.0026) { k *= this.zoom ?? 1; /* 開瞄具時轉得慢 */ this.pl.yaw = wrap(this.pl.yaw - dx * k); this.e = clamp(this.e - dy * k, -1.35, 1.35); }
   step(dt, i) { // i：{ f 前後, s 左正右負, run, jump }
-    const p = this.pl, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n, m = hyp(i.f, i.s), top = i.run && i.f > 0.2 ? 7.4 * (this.game.inside?.run ?? 1) : 3.4, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), g = m > 0.05 ? Math.min(1, m) * top / m : 0, wx = (sy * i.f + cy * i.s) * g, wz = (cy * i.f - sy * i.s) * g; this.safe -= dt; p.hit = Math.max(0, p.hit - dt * 2.4); if (this.safe < this.game.rep.early - 4) this.hp = Math.min(1, this.hp + dt * 0.12 * this.game.rep.mend);
+    if (this.wing) return this.wing.step(dt, i); const p = this.pl, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n, m = hyp(i.f, i.s), top = i.run && i.f > 0.2 ? 7.4 * (this.game.inside?.run ?? 1) : 3.4, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), g = m > 0.05 ? Math.min(1, m) * top / m : 0, wx = (sy * i.f + cy * i.s) * g, wz = (cy * i.f - sy * i.s) * g; this.safe -= dt; p.hit = Math.max(0, p.hit - dt * 2.4); if (this.safe < this.game.rep.early - 4) this.hp = Math.min(1, this.hp + dt * 0.12 * this.game.rep.mend);
     this.carry(); for (let a = 0; a < n; a++) {
       if (this.pull) { this.hoist(h); continue; } const air = this.air, k = 1 - Math.exp(-h * (air ? 2.2 : 11)); p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k; if (i.jump && !this.jumped) this.jump(wx, wz, m); const x0 = p.x, z0 = p.z; p.x += p.vx * h; p.z += p.vz * h;
       const w = ride(p); if (p.on && !w?.w.flat) { for (let t = 0; t < 2; t++) { const b = rails(p.on, p.x, p.z, 0.42); if (b) this.stop(b); } } else { for (let t = 0; t < 3; t++) { const b = this.climb.push(p.x, p.z, p.y + this.h, 0.34); if (b) this.stop(b); } const L = RIM - 0.6; if (Math.abs(p.x) > L) this.stop({ nx: -Math.sign(p.x), nz: 0, d: Math.abs(p.x) - L }); if (p.z > L) this.stop({ nx: 0, nz: -1, d: p.z - L }); if (p.z < WATER_Z + 1.4) this.stop({ nx: 0, nz: 1, d: WATER_Z + 1.4 - p.z }); }
       if (!p.on && this.climb.solid(p.x, p.z, p.y + this.h, -0.02) && !this.climb.solid(x0, z0, p.y + this.h, -0.02)) { p.x = x0; p.z = z0; p.vx = p.vz = 0; } // 夾在岸邊與牆之間：退回原位
       const y = w ? w.h : groundY(p.x, p.z), y0 = p.y; p.y += (y - p.y) * Math.min(1, h * 18); if (this.h > 0) this.h = Math.max(0, this.h - (p.y - y0)); // 腳的高度 = 路面 + h
       const feet = p.y + this.h, up = w && !w.w.flat, dk = this.h > 0.2 || this.air ? this.under() : null, base = up ? p.y : Math.max(this.climb.floor(p.x, p.z, feet + (this.vh > 0 ? 0.05 : STEP), p.y), dk && dk.top <= feet + (this.vh > 0 ? 0.05 : STEP) ? dk.top : p.y, p.y), H = base - p.y;
-      if (this.air) { this.vh -= 14 * h; const o = this.h; this.h += this.vh * h; if (this.vh > 0 && !up && this.climb.room(p.x, p.z, feet + 1.5, feet + 1.78, 0.1)) this.vh = 0; if (this.vh <= 0 && this.h <= H && o >= H - STEP) this.land(H); else if (m > 0.3 && this.vh < 2.5 && !up) this.grab(wx, wz, 1.95); }
+      if (this.air) { if (!this.told && this.vh < -5 && this.gap() > 9) { this.told = true; this.toast('再按一次跳，張開滑翔翼', 2600); } this.vh -= 14 * h; const o = this.h; this.h += this.vh * h; if (this.vh > 0 && !up && this.climb.room(p.x, p.z, feet + 1.5, feet + 1.78, 0.1)) this.vh = 0; if (this.vh <= 0 && this.h <= H && o >= H - STEP) this.land(H); else if (m > 0.3 && this.vh < 2.5 && !up) this.grab(wx, wz, 1.95); }
       else if (this.h - H > 0.6) { this.air = true; this.vh = 0; this.jc = 1; } /* 走出邊緣 */ else { const d = H - this.h; this.h = H; this.lift -= d; }
     }
     this.lift *= Math.exp(-dt * 13); if (!i.jump) this.jumped = false; this.cars(); { const u = !this.air && !this.pull && this.h > 0.3 ? this.under() : null; this.deck = u && Math.abs(u.top - p.y - this.h) < 0.12 ? { c: u.c, a: u.a, b: u.b, yaw: u.c.yaw + (u.c.oy || 0) } : null; }  p.speed = hyp(p.vx, p.vz);
@@ -154,9 +155,11 @@ export class Foot {
   }
   /** 跳：地上一次、空中再一次；面前有搆得到的邊緣就直接攀上去 */
   jump(wx, wz, m) {
-    this.jumped = true; const p = this.pl, up = p.on && Math.abs(p.y) > 1; if (this.jc > 1) return; if (!up && this.grab(m > 0.2 ? wx : Math.sin(p.yaw), m > 0.2 ? wz : Math.cos(p.yaw), this.air ? 2.05 : 1.75)) return;
+    this.jumped = true; const p = this.pl, up = p.on && Math.abs(p.y) > 1; if (this.air && (this.jc > 1 || this.vh < -3) && this.gap() > 5) { this.wing = new Wing(this); return; } if (this.jc > 1) return; if (!up && this.grab(m > 0.2 ? wx : Math.sin(p.yaw), m > 0.2 ? wz : Math.cos(p.yaw), this.air ? 2.05 : 1.75)) return;
     this.vh = this.jc ? 5.7 : 5.1; if (this.jc) this.audio.sfx('leap'); this.jc++; this.air = true; if (this.h <= 0) this.h = 0.001;
   }
+  /** 腳下離最近的落腳處多高 */
+  gap() { const p = this.pl, y = p.y + this.h; return p.on && Math.abs(p.y) > 1 ? this.h : y - this.climb.floor(p.x, p.z, y + 0.1, p.y); }
   /** 攀上邊緣：先往上拉、再往前翻 */
   grab(wx, wz, reach) {
     const p = this.pl, l = hyp(wx, wz); if (l < 0.2 || this.pull) return false; const g = this.climb.ledge(p.x, p.z, wx / l, wz / l, p.y + this.h, reach, p.y); if (!g) return false; const d = g[2] - p.y - this.h; this.pull = { t: 0, T: 0.22 + d * 0.17, a: [p.x, p.z, p.y + this.h], b: g }; p.vx = p.vz = 0; this.vh = 0; this.audio.sfx('grab'); return true;
@@ -189,9 +192,9 @@ export class Foot {
   /** 柯醫師的備用心跳：倒下前先救一次，三分鐘後才能再用 */
   spare() { if (this.time < (this.ready ?? 0) || !this.game.rep.friend('ke')) return false; this.ready = this.time + 180; this.hp = 0.4; this.safe = 1.2; this.toast('備用心跳啟動。柯醫師：下一顆要等三分鐘', 3200); return true; }
   down(why) {
-    const G = this.game, gig = !!G.cur?.walk, fee = gig ? 0 : Math.min(200, Math.round(G.data.money * 0.08)); if (gig) G.fail(why); this.hp = 1; this.vh = this.h = 0; this.air = false; this.pull = null; G.standDown(true); if (!this.own) return; this.bring(); this.enter(this.own, true); if (!gig) this.toast(fee ? `${why}，醫療費 $${fee}` : why, 3500); if (fee) G.pay(-fee, '醫療費');
+    const G = this.game, gig = !!G.cur?.walk, fee = gig ? 0 : Math.min(200, Math.round(G.data.money * 0.08)); if (gig) G.fail(why); this.hp = 1; this.wing = null; if (G.dens) G.dens.fail = true; this.vh = this.h = 0; this.air = false; this.pull = null; G.standDown(true); if (!this.own) return; this.bring(); this.enter(this.own, true); if (!gig) this.toast(fee ? `${why}，醫療費 $${fee}` : why, 3500); if (fee) G.pay(-fee, '醫療費');
   }
-  camera(C) { const p = this.pl, b = this.bob, a = this.phase * Math.PI, y = p.y + this.h + (this.lift || 0) + EYE + Math.abs(Math.sin(a)) * 0.055 * b - 0.03 * b, sw = Math.sin(a) * 0.03 * b, s = Math.sin(p.yaw), c = Math.cos(p.yaw), k = Math.cos(this.e), h = p.hit * 0.06; C.position.set(p.x + c * sw + Math.sin(this.time * 61) * h, y + Math.sin(this.time * 73) * h, p.z - s * sw); C.up.set(c * sw * 0.18, 1, -s * sw * 0.18); C.lookAt(C.position.x + s * k, C.position.y + Math.sin(this.e), C.position.z + c * k); C.up.set(0, 1, 0); C.fov = 70 + 7 * clamp((p.speed - 3.4) / 4, 0, 1) - (this.lean || 0); }
+  camera(C) { const p = this.pl, b = this.bob, a = this.phase * Math.PI, y = p.y + this.h + (this.lift || 0) + EYE + Math.abs(Math.sin(a)) * 0.055 * b - 0.03 * b, sw = Math.sin(a) * 0.03 * b, s = Math.sin(p.yaw), c = Math.cos(p.yaw), k = Math.cos(this.e), h = p.hit * 0.06; C.position.set(p.x + c * sw + Math.sin(this.time * 61) * h, y + Math.sin(this.time * 73) * h, p.z - s * sw); C.up.set(c * sw * 0.18, 1, -s * sw * 0.18); C.lookAt(C.position.x + s * k, C.position.y + Math.sin(this.e), C.position.z + c * k); if (this.wing) { const r = this.wing.roll * 0.5; C.up.set(-Math.cos(p.yaw) * Math.sin(r), Math.cos(r), Math.sin(p.yaw) * Math.sin(r)); C.lookAt(C.position.x + s * k, C.position.y + Math.sin(this.e), C.position.z + c * k); } C.up.set(0, 1, 0); C.fov = 70 + 7 * clamp((p.speed - 3.4) / 4, 0, 1) - (this.lean || 0); }
   /** 滑鼠鎖定；不支援（內嵌頁、手機）時改用拖曳環視 */
   lock() { if (this.touch || document.body.classList.contains('pad')) return; try { $('gl').requestPointerLock?.()?.catch?.(() => {}); } catch { /* 改用拖曳 */ } }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }

@@ -18,6 +18,8 @@ export class Gigs {
   link(o) { Object.assign(this, o); /* ui foot arms crash audio E */ }
   get cur() { const c = this.g.cur; return c?.walk ? c : null; }
   get hot() { return !!this.g.pl.foot && this.foes.some((d) => !d.wreck && d.mode === 'hunt'); }
+  /** 腳的高度：屋頂上 pl.y 仍是地面 */
+  feet() { const p = this.g.pl; return p.y + (p.foot?.h || 0); }
   toast(text) { this.g.emit('toast', { text }); }
   say(i, text) { this.g.emit('checkpoint', { i, n: this.pts.length, text }); }
 
@@ -28,7 +30,7 @@ export class Gigs {
   /** 被車子或攤位擋住就往旁邊挪 */
   fit(p, r = 0.9) { if (this.free(p, r)) return p; for (let d = 0.8; d < 9; d += 0.8) for (let k = 0; k < 10; k++) { const a = k * 0.628 + d, q = { ...p, x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d }; if (!this.free(q, r)) continue; q.y = p.on ? p.y : groundY(q.x, q.z); return q; } return p; }
   /** 兩點之間有沒有遮蔽：地面看建築與攤位，立體道路看柱子；貨箱太矮不算 */
-  los(a, b) { const dx = b.x - a.x, dz = b.z - a.z, l = hyp(dx, dz) || 1e-6; if (a.on || b.on) { for (const p of POSTS) { if (p.id !== (a.on || b.on).id) continue; const t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (l * l), 0, 1); if (hyp(a.x + dx * t - p.x, a.z + dz * t - p.z) < p.r) return false; } return true; } for (let i = 1, n = Math.ceil(l / 0.6); i < n; i++) if (this.g.solids.inside(a.x + dx * i / n, a.z + dz * i / n, 0)) return false; return true; }
+  los(a, b) { if (a.roof || b.roof) { const S = this.g.sky, y0 = (a.y ?? 0) + 0.8, y1 = this.feet() + 1.3, d = hyp(b.x - a.x, b.z - a.z), n = Math.ceil(d / 0.8); for (let i = 1; i < n; i++) { const t = i / n, y = y0 + (y1 - y0) * t; if (S?.hit(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, 0.08, y - 0.05, y + 0.05)) return false; } return true; } const dx = b.x - a.x, dz = b.z - a.z, l = hyp(dx, dz) || 1e-6; if (a.on || b.on) { for (const p of POSTS) { if (p.id !== (a.on || b.on).id) continue; const t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (l * l), 0, 1); if (hyp(a.x + dx * t - p.x, a.z + dz * t - p.z) < p.r) return false; } return true; } for (let i = 1, n = Math.ceil(l / 0.6); i < n; i++) if (this.g.solids.inside(a.x + dx * i / n, a.z + dz * i / n, 0)) return false; return true; }
 
   // ---------- 開始、失敗、重試 ----------
   start(c, keep) {
@@ -39,7 +41,7 @@ export class Gigs {
   /** 目前離現場多遠；不同層算很遠 */
   away() { const p = this.g.pl, h = this.home; return hyp(p.x - h.x, p.z - h.z) + (Math.abs(p.y - h.y) > 3.5 ? 100 : 0); }
   spawn(route, o = {}) { const p = route[0], id = ++uid, d = { id: 'g' + id, foe: true, kind: RIG, piece: 'DRONE', hp: 1, armor: 2.3, mode: 'patrol', route, ri: 1, wait: 0, look: 0, x: p.x, z: p.z, y: p.y + 1.9, gy: p.y, alt: 1.9, on: p.on, yaw: p.face || 0, base: p.face || 0, pitch: 0, roll: 0, vx: 0, vz: 0, ph: Math.random() * 6, side: id % 2 ? 1 : -1, gun: rnd(1.6, 2.8), burst: 0, sh: 0, eye: 0, lost: 0, flash: 0, stuck: 0, fresh: true, ...o }; this.foes.push(d); return d; }
-  wipe() { this.foes = []; this.pts = []; this.fx = []; this.cones = []; this.job = null; this.count = 0; this.ping = 0; this.shut(); }
+  wipe() { this.g.dens?.cur && this.g.dens.sleep(this.g.dens.cur); this.foes = []; this.pts = []; this.fx = []; this.cones = []; this.job = null; this.count = 0; this.ping = 0; this.shut(); }
   shut() { if (!this.brk) return; this.brk = null; this.ui?.breachClose?.(); }
   /** game.fail 呼叫：機具飛走，留下重試提示；已完成的點保留 */
   failed(c) { this.shut(); this.job = null; this.retry = { id: c.m.id, t: AGAIN, keep: { wave: c.wave, done: c.armed ? [] : this.pts.filter((p) => p.done).map((p) => p.i) } }; for (const d of this.foes) d.mode = 'gone'; if (this.g.heatP >= 1) this.g.standDown(false); }
@@ -52,7 +54,7 @@ export class Gigs {
   get prompt() { const a = this.prompt0; return a || this.job || this.brk || this.foot?.film || this.foot?.near ? a : this.g.chat?.prompt || null; }
   get prompt0() {
     const w = !this.foot?.film && this.g.meet?.prompt; if (w) return w;
-    if (!this.job && !this.brk && !this.foot?.film) { const s = this.g.shards?.prompt; if (s) return s; const i = this.g.inside?.prompt || this.g.lifts?.prompt; if (i) return i; }
+    if (!this.job && !this.brk && !this.foot?.film) { const s = this.g.shards?.prompt; if (s) return s; const i = this.g.inside?.prompt || this.g.dens?.prompt || this.g.zips?.prompt || this.g.lifts?.prompt; if (i) return i; }
     const c = this.cur, p = this.g.pl; if (!c || !p.foot || c.stage !== 'work' || this.job || this.brk || this.foot?.film) return null; const m = c.m;
     if (c.armed) return this.count ? null : this.clearOf() ? { t: '引爆', k: 'boom' } : null;
     let best = null, bd = REACH; for (const q of this.pts) { if (q.done || q.seen) continue; const d = hyp(q.x - p.x, q.z - p.z); if (d < bd && Math.abs(q.y - p.y) < 2) { bd = d; best = q; } }
@@ -60,7 +62,7 @@ export class Gigs {
     return m.kind === 'find' && !this.foot?.near ? { t: '掃描', k: 'scan' } : null;
   }
   press() {
-    if (this.g.meet?.talk || this.g.meet?.prompt) return this.g.meet.press(); const a = this.prompt; if (!a) return !!this.job; if (a.k === 'say') return this.g.chat.press(a.p); if (a.k === 'lift') return this.g.lifts.press(a); if (a.k === 'shop') return this.g.inside.press(a.p); if (a.k === 'shard') return this.g.shards.press(a.p); if (a.k === 'wait') { this.audio?.sfx('dry'); return true; } if (a.k === 'scan') { this.pulse(); return true; } if (a.k === 'boom') { this.boom(); return true; }
+    if (this.g.meet?.talk || this.g.meet?.prompt) return this.g.meet.press(); const a = this.prompt; if (!a) return !!this.job; if (a.k === 'say') return this.g.chat.press(a.p); if (a.k === 'zip') return this.g.zips.press(a); if (a.k === 'den') return this.g.dens.press(a.p); if (a.k === 'lift') return this.g.lifts.press(a); if (a.k === 'shop') return this.g.inside.press(a.p); if (a.k === 'shard') return this.g.shards.press(a.p); if (a.k === 'wait') { this.audio?.sfx('dry'); return true; } if (a.k === 'scan') { this.pulse(); return true; } if (a.k === 'boom') { this.boom(); return true; }
     const c = this.cur, m = c.m; if (m.kind === 'hack') { if (this.foes.some((d) => !d.wreck && d.mode === 'hunt')) { this.toast('先甩開無人機'); this.audio?.sfx('dry'); return true; }
       if (this.ui?.breach) { const p = a.p; this.brk = p; this.ui.breach({ title: '保全終端', level: m.level || 1, ease: this.g.rep.hack, done: (ok) => { if (this.brk !== p) return; this.brk = null; if (ok) this.finish(p); else this.trip(p); } }); return true; } }
     this.job = { p: a.p, t: 0, T: { hack: 3.2, find: 0.7, plant: 1.8 }[m.kind], name: { hack: '入侵終端', find: '打開貨箱', plant: '裝設裝置' }[m.kind] }; this.audio?.sfx('hack'); return true;
@@ -85,25 +87,25 @@ export class Gigs {
   kill(d) { d.wreck = this.time || 1e-3; const E = this.E, y = d.y + 0.7; E.fx.blast(d.x, y, d.z, this.time, 0.34); this.audio?.sfx('explode'); if (this.crash) { const c = { ...d, own: false, v: 0, col: d.col || C.hot }, D = this.crash.dmg(c); this.crash.hurt.delete(c); D.burn = 1; for (const i of PIECE[d.piece]) this.crash.drop(c, D, i, rnd(2, 4)); this.crash.flash = { x: d.x, y: y + 0.6, z: d.z, t: 0.35 }; } }
   /** 警報：全部轉為追擊。clear 的無人機本來就是敵對的 */
   alarm(src) {
-    const c = this.cur, L = this.foes.filter((d) => !d.wreck && d.mode !== 'gone'); if (!L.length) return; const was = L.some((d) => d.mode === 'hunt'); for (const d of L) if (d === src || hyp(d.x - src.x, d.z - src.z) < 45) { d.mode = 'hunt'; d.lost = 0; d.eye = 1; d.check = null; d.gun = Math.max(d.gun, 1.1); }
-    if (was || !c || c.m.kind === 'clear') return; c.alarms++; this.shut(); this.job = null; this.audio?.sfx('heat'); this.toast('被發現了，躲開視線或擊落它們'); if (c.alarms === 1) this.g.story.on('checkpoint', { i: 'alarm' });
+    const c = this.cur, L = this.foes.filter((d) => !d.wreck && d.mode !== 'gone'); if (!L.length) return; const was = L.some((d) => d.mode === 'hunt'); for (const d of L) if (d.den === src.den && (d === src || hyp(d.x - src.x, d.z - src.z) < 45)) { d.mode = 'hunt'; d.lost = 0; d.eye = 1; d.check = null; d.gun = Math.max(d.gun, 1.1); }
+    if (src.den) return this.g.dens?.alarmed(src.den); if (was || !c || c.m.kind === 'clear') return; c.alarms++; this.shut(); this.job = null; this.audio?.sfx('heat'); this.toast('被發現了，躲開視線或擊落它們'); if (c.alarms === 1) this.g.story.on('checkpoint', { i: 'alarm' });
   }
   /** 掃描範圍內、沒有遮蔽才算看見 */
-  sees(d) { const p = this.g.pl; if (!p.foot) return false; const dx = p.x - d.x, dz = p.z - d.z, l = hyp(dx, dz); return l < SEE && Math.abs(p.y - d.gy) < 2.5 && (l < 0.8 || Math.abs(wrap(Math.atan2(dx, dz) - d.yaw)) < HALF) && this.los(d, p); }
+  sees(d) { const p = this.g.pl; if (!p.foot) return false; const dx = p.x - d.x, dz = p.z - d.z, l = hyp(dx, dz); return l < SEE && Math.abs(this.feet() - d.gy) < 2.5 && (l < 0.8 || Math.abs(wrap(Math.atan2(dx, dz) - d.yaw)) < HALF) && this.los(d, p); }
   fly(d, dt) {
     const G = this.g, p = G.pl, l = hyp(p.x - d.x, p.z - d.z), T = this.time; d.flash = Math.max(0, d.flash - dt); let gx = d.x, gz = d.z, v = 0, yaw = d.yaw, alt = d.want ?? 1.9;
     if (d.mode === 'gone') { d.alt += dt * 5; if (d.on && d.alt > 4.4 && G.pl.y < -3) d.dead = true; }
     else if (d.mode === 'patrol') {
-      const see = this.cur && this.sees(d); d.eye = clamp(d.eye + (see ? dt / (0.55 + 0.75 * l / SEE) : -dt * 0.6), 0, 1); if (d.eye >= 1) this.alarm(d); if (see && d.eye > 0.15) yaw = Math.atan2(p.x - d.x, p.z - d.z);
+      const see = (this.cur || d.den) && this.sees(d); d.eye = clamp(d.eye + (see ? dt / (0.55 + 0.75 * l / SEE) : -dt * 0.6), 0, 1); if (d.eye >= 1) this.alarm(d); if (see && d.eye > 0.15) yaw = Math.atan2(p.x - d.x, p.z - d.z);
       else { const q = d.check || d.route[d.ri]; if (d.wait > 0) { d.wait -= dt; yaw = d.base + Math.sin((2.4 - d.wait) * 2.1) * 0.85; if (d.wait <= 0) { d.ri = (d.ri + 1) % d.route.length; d.check = null; d.stuck = 0; } } else { const e = hyp(q.x - d.x, q.z - d.z); gx = q.x; gz = q.z; v = 2.1; yaw = d.base = Math.atan2(gx - d.x, gz - d.z); d.stuck += dt; if (e < 0.7 || d.stuck > 16) d.wait = 2.4; } }
     } else {
-      const see = l < 34 && Math.abs(p.y - d.gy) < 3 && this.los(d, p), clear = this.cur?.m.kind === 'clear'; d.lost = see ? 0 : d.lost + dt; if (!clear && d.lost > 5.5) { d.mode = 'patrol'; d.eye = 0; d.stuck = 0; if (!this.hot) this.toast('無人機跟丟了'); return; }
+      const see = l < 34 && Math.abs(this.feet() - d.gy) < (d.roof ? 7 : 3) && this.los(d, p), clear = this.cur?.m.kind === 'clear'; if (d.roof && !d.den.inside(p.x, p.z) && l > 60) d.lost += dt; d.lost = see ? 0 : d.lost + dt; if (!clear && d.lost > 5.5) { d.mode = 'patrol'; d.eye = 0; d.stuck = 0; if (!this.hot) this.toast('無人機跟丟了'); return; }
       const a = Math.atan2(d.x - p.x, d.z - p.z) + d.side * 0.35, r = d.still ? 0 : see ? 8.5 + 1.8 * Math.sin(T * 0.7 + d.ph) : 3; gx = p.x + Math.sin(a) * r; gz = p.z + Math.cos(a) * r; v = d.still ? 0 : l > 16 ? 6.5 : 3.6; alt = d.still ? 0 : 1.7 + 0.5 * Math.sin(T * 0.9 + d.ph * 2); yaw = Math.atan2(p.x - d.x, p.z - d.z); this.fire(d, dt, l, see);
     }
     const e = hyp(gx - d.x, gz - d.z), k = 1 - Math.exp(-dt * 2.6), w = v * clamp(e / 1.6, 0, 1) / (e || 1), ax = (gx - d.x) * w - d.vx, az = (gz - d.z) * w - d.vz; d.vx += ax * k; d.vz += az * k; if (d.still) d.vx = d.vz = 0; d.x += d.vx * dt; d.z += d.vz * dt;
     for (const o of this.foes) { if (o === d || o.wreck || d.still) continue; const x = d.x - o.x, z = d.z - o.z, m = hyp(x, z); if (m < 2.4 && m > 1e-3) { d.x += x / m * (2.4 - m) * dt * 3; d.z += z / m * (2.4 - m) * dt * 3; } }
-    if (d.mode !== 'gone') { const b = d.on ? rails(d.on, d.x, d.z, 0.75) : G.solids.push(d.x, d.z, 0.75); if (b) { d.x += b.nx * b.d; d.z += b.nz * b.d; if (Math.random() < dt * 0.8) d.side *= -1; } d.alt += (alt - d.alt) * (1 - Math.exp(-dt * 2)); }
-    if (!d.on && !d.still) d.gy += (groundY(d.x, d.z) - d.gy) * Math.min(1, dt * 4); const s = Math.sin(d.yaw), c = Math.cos(d.yaw), q = d.still ? 0 : 1, m = 1 - Math.exp(-dt * 5); d.y = d.gy + d.alt + Math.sin(T * 1.8 + d.ph) * 0.07 * q; d.yaw = wrap(d.yaw + clamp(wrap(yaw - d.yaw) * 4, -2.6, 2.6) * dt); d.pitch += (clamp((ax * s + az * c) * 0.07 + (d.mode === 'patrol' ? 0.1 : 0), -0.35, 0.35) * q - d.pitch) * m; d.roll += (clamp((ax * c - az * s) * -0.08, -0.4, 0.4) * q - d.roll) * m;
+    if (d.roof && d.mode !== 'gone' && !d.den.inside(d.x, d.z)) { d.x -= d.vx * dt * 1.02; d.z -= d.vz * dt * 1.02; d.vx *= -0.3; d.vz *= -0.3; if (Math.random() < dt * 3) d.side *= -1; } /* 不飛出平台 */ if (d.mode !== 'gone') { const b = d.roof ? null : d.on ? rails(d.on, d.x, d.z, 0.75) : G.solids.push(d.x, d.z, 0.75); if (b) { d.x += b.nx * b.d; d.z += b.nz * b.d; if (Math.random() < dt * 0.8) d.side *= -1; } d.alt += (alt - d.alt) * (1 - Math.exp(-dt * 2)); }
+    if (!d.on && !d.still && !d.roof) d.gy += (groundY(d.x, d.z) - d.gy) * Math.min(1, dt * 4); const s = Math.sin(d.yaw), c = Math.cos(d.yaw), q = d.still ? 0 : 1, m = 1 - Math.exp(-dt * 5); d.y = d.gy + d.alt + Math.sin(T * 1.8 + d.ph) * 0.07 * q; d.yaw = wrap(d.yaw + clamp(wrap(yaw - d.yaw) * 4, -2.6, 2.6) * dt); d.pitch += (clamp((ax * s + az * c) * 0.07 + (d.mode === 'patrol' ? 0.1 : 0), -0.35, 0.35) * q - d.pitch) * m; d.roll += (clamp((ax * c - az * s) * -0.08, -0.4, 0.4) * q - d.roll) * m;
   }
   /** 開火：先亮燈預告，再打三發；最多兩架同時射擊，跑動時比較打不中 */
   fire(d, dt, l, see) {
@@ -118,7 +120,7 @@ export class Gigs {
     this.time = time; const G = this.g, p = G.pl, c = this.cur; if (this.retry && !G.cur && (this.retry.t -= dt) <= 0) this.retry = null; if (G.cur && !c) this.retry = null; this.ping = Math.max(0, this.ping - dt);
     for (const f of this.fx) f.k += dt / 1.5; this.fx = this.fx.filter((f) => f.k < 1); for (const d of this.foes) if (!d.wreck) this.fly(d, dt); this.foes = this.foes.filter((d) => !d.dead && !(d.wreck && time - d.wreck > 0.2) && !(d.mode === 'gone' && d.alt > 24)); for (const q of this.pts) q.lock = Math.max(0, q.lock - dt);
     if (c) { this.props(); this.stage(c, dt); } else if (this.pts.length && this.away() > 90) this.pts = [];
-    if (!c && !this.retry) for (const d of this.foes) d.mode = 'gone';
+    if (!c && !this.retry) for (const d of this.foes) if (!d.den) d.mode = 'gone';
     this.cones = [...this.fx]; for (const d of this.foes) if (!d.wreck && d.mode === 'patrol' && hyp(d.x - p.x, d.z - p.z) < 75) this.cones.push({ x: d.x, y: d.gy, z: d.z, yaw: d.yaw, r: SEE, a: HALF, h: d.y - d.gy + 0.68, col: d.eye > 0.1 ? C.warn : C.calm, k: 0.55 + 0.6 * d.eye });
   }
   /** 機具擋人 */
@@ -160,7 +162,7 @@ export class Gigs {
   }
   /** 準星下方的小面板：進度、掃描結果、偵測程度 */
   hud() {
-    const e = (this.el ||= Object.fromEntries(['gig', 'gx', 'gd', 'gu', 'ga2'].map((i) => [i, document.getElementById(i)]))), p = this.g.pl, c = this.cur, J = this.job, set = (el, k, v) => { if (el[k] !== v) el[k] = v; }; let v = null; const eye = c && p.foot ? this.foes.reduce((m, d) => (!d.wreck && d.mode === 'patrol' ? Math.max(m, d.eye) : m), 0) : 0;
+    const e = (this.el ||= Object.fromEntries(['gig', 'gx', 'gd', 'gu', 'ga2'].map((i) => [i, document.getElementById(i)]))), p = this.g.pl, c = this.cur, J = this.job, set = (el, k, v) => { if (el[k] !== v) el[k] = v; }; let v = null; const eye = (c || this.g.dens?.cur) && p.foot ? this.foes.reduce((m, d) => (!d.wreck && d.mode === 'patrol' ? Math.max(m, d.eye) : m), 0) : 0;
     if (eye > 0.06) v = ['被掃描到', '快離開光照範圍', eye, 'warn']; else if (J) v = [J.name, Math.round(clamp(J.t / J.T, 0, 1) * 100) + '%', J.t / J.T, ''];
     else if (this.ping > 0 && c?.m.kind === 'find' && c.stage === 'work' && p.foot && this.near) { const d = hyp(this.near.x - p.x, this.near.z - p.z); v = [d < 7 ? '訊號很強' : d < 18 ? '訊號中等' : '訊號微弱', Math.round(d) + ' m', clamp(1 - d / 45, 0.06, 1), 'scan']; e.ga2.style.transform = `rotate(${(-wrap(Math.atan2(this.near.x - p.x, this.near.z - p.z) - p.yaw) * 57.3).toFixed(0)}deg)`; }
     set(e.gig, 'hidden', !v); if (!v) return; set(e.gig, 'className', v[3]); set(e.gx, 'textContent', v[0]); set(e.gd, 'textContent', v[1]); e.gu.style.width = Math.round(clamp(v[2], 0, 1) * 100) + '%';
