@@ -146,7 +146,7 @@ export class FX {
     // 任務標記
     this.scan.update(game?.gigs?.cones);
     this.nav.update(dt, pl, this.clean ? null : game?.nav);
-    const M = this.clean ? null : game?.markers, k = Math.min(NM, M?.length || 0), b = this.mk; b.m.visible = k > 0; if (k) { const K = { start: 0, check: 1, goal: 2, way: 3 }; for (let i = 0; i < k; i++) { const o = M[i]; b.at.iM.array.set([o.x, o.z, o.r || 4, K[o.kind] ?? 1], i * 4); b.at.iMC.array.set([...(o.col || [0.1, 0.9, 1]), o.y ?? groundY(o.x, o.z)], i * 4); } b.g.instanceCount = k; b.at.iM.needsUpdate = b.at.iMC.needsUpdate = true; }
+    const M = this.clean ? null : [...(game?.markers || []), ...(game?.shards?.marks || [])], k = Math.min(NM, M?.length || 0), b = this.mk; b.m.visible = k > 0; if (k) { const K = { start: 0, check: 1, goal: 2, way: 3 }; for (let i = 0; i < k; i++) { const o = M[i]; b.at.iM.array.set([o.x, o.z, o.r || 4, K[o.kind] ?? 1], i * 4); b.at.iMC.array.set([...(o.col || [0.1, 0.9, 1]), o.y ?? groundY(o.x, o.z)], i * 4); } b.g.instanceCount = k; b.at.iM.needsUpdate = b.at.iMC.needsUpdate = true; }
     this.flush(this.pt, time); this.flush(this.sk, time);
   }
 }

@@ -1,4 +1,5 @@
 // 下車步行（第一人稱）與車輛駭入。玩家本體沿用 pl：步行時 pl.foot 指向這裡，車子留在 tr.loose。
+import { Climb, STEP } from './climb.js';
 import * as THREE from 'three';
 import { P, N, rng, RIM, WATER_Z, halfW } from './city.js';
 import { ride, rails, groundY, pose } from './vehicles.js';
@@ -29,7 +30,7 @@ export class Foot {
     const c = { x: p.x, z: p.z, y: p.on ? p.y : undefined, on: p.on, yaw: p.yaw, pitch: p.on ? p.pitch : 0, kind: p.kind, col: p.stolen || this.gar.col, own: !p.stolen, open: true, taken: true, dmg: p.dmg, hpv: G.health };
     this.loose(c); if (c.own) this.own = c; if (p.dmg) { this.crash.hurt.delete(p); this.crash.hurt.add(c); p.dmg = null; } p.stolen = null; G.health = 1; G.bank();
     const s = Math.sin(p.yaw), q = Math.cos(p.yaw), [hw, hl] = HS[c.kind]; let to = null, side = 0; for (const [a, b] of [[hw + 0.7, -0.5], [-hw - 0.7, -0.5], [0, -hl - 0.6], [0, hl + 0.6]]) { const x = p.x + q * a + s * b, z = p.z - s * a + q * b; if (this.free(x, z)) { to = [x, z]; side = Math.abs(a) > hw ? Math.sign(a) : 0; break; } } if (to) [p.x, p.z] = to;
-    p.foot = this; Object.assign(p, { vx: 0, vz: 0, speed: 0, slip: 0, boosting: 0, throttle: 0, brake: 0, rpm: 0, steer: 0, st: 0, yr: 0, dr: 0, dir: 0, hit: 0, pitch: 0, roll: 0, pv: 0, rv: 0, vy: 0 }); this.e = 0; this.h = this.vh = 0; document.body.classList.add('foot'); this.cut(true); this.lock(); this.roll(c, from, side, false);
+    p.foot = this; Object.assign(p, { vx: 0, vz: 0, speed: 0, slip: 0, boosting: 0, throttle: 0, brake: 0, rpm: 0, steer: 0, st: 0, yr: 0, dr: 0, dir: 0, hit: 0, pitch: 0, roll: 0, pv: 0, rv: 0, vy: 0 }); this.e = 0; this.h = this.vh = 0; this.air = false; this.jc = 0; this.pull = null; this.lift = 0; this.climb ||= new Climb(this.E.city.prims, this.solids); document.body.classList.add('foot'); this.cut(true); this.lock(); this.roll(c, from, side, false);
   }
   enter(c, now) {
     const p = this.pl, G = this.game; if (c.wreck) return; const from = this.shotAt(), [la, lb] = this.local(c, p.x, p.z), [dw] = HS[c.kind]; c.drv = null; let side = Math.sign(la) || 1; { const y = c.yaw + (c.oy || 0), ok = (k) => this.free(c.x + Math.cos(y) * k * (dw + 0.75) + Math.sin(y) * -0.35, c.z - Math.sin(y) * k * (dw + 0.75) + Math.cos(y) * -0.35); if (!ok(side)) side = ok(-side) ? -side : 0; } const seen = G.cops.some((k) => !k.wreck && G.sight(k, 90)); this.drop(c); this.job = null; p.foot = null; document.body.classList.remove('foot'); this.unlock();
@@ -115,7 +116,7 @@ export class Foot {
   scan() {
     const p = this.pl, fx = Math.sin(p.yaw) * Math.cos(this.e), fz = Math.cos(p.yaw) * Math.cos(this.e), fy = Math.sin(this.e), ey = p.y + this.h + EYE; let best = null, bs = 1, near = null, nd = 1.5;
     for (const c of [...this.tr.parked, ...this.tr.loose, ...this.tr.cars]) { const dx = c.x + (c.ox || 0) - p.x, dz = c.z + (c.oz || 0) - p.z; if (Math.abs(dx) > REACH || Math.abs(dz) > REACH) continue; const y = c.y ?? groundY(c.x, c.z), dy = y + 0.75 - ey, d = hyp(dx, dz); if (Math.abs(y - p.y) > 4 || d > REACH) continue;
-      if (d < 6 && !c.wreck && Math.abs(y - p.y) < 1.5) { const [a, b] = this.local(c, p.x, p.z), h = HS[c.kind], e = hyp(Math.max(0, Math.abs(a) - h[0]), Math.max(0, Math.abs(b) - h[1])); if (e < nd) { nd = e; near = c; } }
+      if (d < 6 && !c.wreck && Math.abs(y - p.y) < 1.5) { const [a, b] = this.local(c, p.x, p.z), h = HS[c.kind], e = hyp(Math.max(0, Math.abs(a) - h[0]), Math.max(0, Math.abs(b) - h[1])); if (e < nd && this.h < 1.6) { nd = e; near = c; } }
       if (!this.can(c)) continue; const a = dx * fx + dy * fy + dz * fz; if (a < 0.5) continue; const off = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - a * a)) / (2 + d * 0.05); if (off < bs && !this.blocked(c, d)) { bs = off; best = c; } }
     this.near = near; if (!this.job) this.target = best;
   }
@@ -133,28 +134,42 @@ export class Foot {
   step(dt, i) { // i：{ f 前後, s 左正右負, run, jump }
     const p = this.pl, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n, m = hyp(i.f, i.s), top = i.run && i.f > 0.2 ? 7.4 : 3.4, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), g = m > 0.05 ? Math.min(1, m) * top / m : 0, wx = (sy * i.f + cy * i.s) * g, wz = (cy * i.f - sy * i.s) * g; this.safe -= dt; p.hit = Math.max(0, p.hit - dt * 2.4); if (this.safe < -4) this.hp = Math.min(1, this.hp + dt * 0.12);
     for (let a = 0; a < n; a++) {
-      const air = this.h > 0 || this.vh > 0, k = 1 - Math.exp(-h * (air ? 1.6 : 11)); p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k; if (i.jump && !air && !this.jumped) { this.vh = 4.9; this.jumped = true; } const x0 = p.x, z0 = p.z; p.x += p.vx * h; p.z += p.vz * h;
-      const w = ride(p); if (p.on && !w?.w.flat) { for (let t = 0; t < 2; t++) { const b = rails(p.on, p.x, p.z, 0.42); if (b) this.stop(b); } } else { for (let t = 0; t < 2; t++) { const b = this.solids.push(p.x, p.z, 0.4); if (b) this.stop(b); } const L = RIM - 0.6; if (Math.abs(p.x) > L) this.stop({ nx: -Math.sign(p.x), nz: 0, d: Math.abs(p.x) - L }); if (p.z > L) this.stop({ nx: 0, nz: -1, d: p.z - L }); if (p.z < WATER_Z + 1.4) this.stop({ nx: 0, nz: 1, d: WATER_Z + 1.4 - p.z }); }
-      if (!p.on && this.solids.inside(p.x, p.z, -0.02) && !this.solids.inside(x0, z0, -0.02)) { p.x = x0; p.z = z0; p.vx = p.vz = 0; } // 夾在岸邊與牆之間：退回原位
-      const y = w ? w.h : groundY(p.x, p.z); p.y += (y - p.y) * Math.min(1, h * 18); if (air) { this.vh -= 14 * h; this.h += this.vh * h; if (this.h <= 0) { this.h = this.vh = 0; this.audio.sfx('step'); } }
+      if (this.pull) { this.hoist(h); continue; } const air = this.air, k = 1 - Math.exp(-h * (air ? 2.2 : 11)); p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k; if (i.jump && !this.jumped) this.jump(wx, wz, m); const x0 = p.x, z0 = p.z; p.x += p.vx * h; p.z += p.vz * h;
+      const w = ride(p); if (p.on && !w?.w.flat) { for (let t = 0; t < 2; t++) { const b = rails(p.on, p.x, p.z, 0.42); if (b) this.stop(b); } } else { for (let t = 0; t < 3; t++) { const b = this.climb.push(p.x, p.z, p.y + this.h, 0.34); if (b) this.stop(b); } const L = RIM - 0.6; if (Math.abs(p.x) > L) this.stop({ nx: -Math.sign(p.x), nz: 0, d: Math.abs(p.x) - L }); if (p.z > L) this.stop({ nx: 0, nz: -1, d: p.z - L }); if (p.z < WATER_Z + 1.4) this.stop({ nx: 0, nz: 1, d: WATER_Z + 1.4 - p.z }); }
+      if (!p.on && this.climb.solid(p.x, p.z, p.y + this.h, -0.02) && !this.climb.solid(x0, z0, p.y + this.h, -0.02)) { p.x = x0; p.z = z0; p.vx = p.vz = 0; } // 夾在岸邊與牆之間：退回原位
+      const y = w ? w.h : groundY(p.x, p.z), y0 = p.y; p.y += (y - p.y) * Math.min(1, h * 18); if (this.h > 0) this.h = Math.max(0, this.h - (p.y - y0)); // 腳的高度 = 路面 + h
+      const feet = p.y + this.h, up = w && !w.w.flat, base = up ? p.y : Math.max(this.climb.floor(p.x, p.z, feet + (this.vh > 0 ? 0.05 : STEP), p.y), p.y), H = base - p.y;
+      if (this.air) { this.vh -= 14 * h; const o = this.h; this.h += this.vh * h; if (this.vh > 0 && !up && this.climb.room(p.x, p.z, feet + 1.5, feet + 1.78, 0.1)) this.vh = 0; if (this.vh <= 0 && this.h <= H && o >= H - STEP) this.land(H); else if (m > 0.3 && this.vh < 2.5 && !up) this.grab(wx, wz, 1.95); }
+      else if (this.h - H > 0.6) { this.air = true; this.vh = 0; this.jc = 1; } /* 走出邊緣 */ else { const d = H - this.h; this.h = H; this.lift -= d; }
     }
-    if (!i.jump) this.jumped = false; this.cars(); p.speed = hyp(p.vx, p.vz);
-    const v = p.speed; if (this.h <= 0 && v > 0.6) { const o = this.phase; this.phase += v * dt / (v > 5 ? 1.25 : 0.82); if (Math.floor(this.phase) !== Math.floor(o)) this.audio.sfx('step'); } this.bob += ((this.h > 0 ? 0 : clamp(v / 7.4, 0, 1)) - this.bob) * Math.min(1, dt * 7); this.scan();
+    this.lift *= Math.exp(-dt * 13); if (!i.jump) this.jumped = false; if (this.h < 1.3) this.cars(); p.speed = hyp(p.vx, p.vz);
+    const v = p.speed; if (!this.air && !this.pull && v > 0.6) { const o = this.phase; this.phase += v * dt / (v > 5 ? 1.25 : 0.82); if (Math.floor(this.phase) !== Math.floor(o)) this.audio.sfx('step'); } this.bob += ((this.air ? 0 : clamp(v / 7.4, 0, 1)) - this.bob) * Math.min(1, dt * 7); this.scan();
   }
+  /** 跳：地上一次、空中再一次；面前有搆得到的邊緣就直接攀上去 */
+  jump(wx, wz, m) {
+    this.jumped = true; const p = this.pl, up = p.on && Math.abs(p.y) > 1; if (this.jc > 1) return; if (!up && this.grab(m > 0.2 ? wx : Math.sin(p.yaw), m > 0.2 ? wz : Math.cos(p.yaw), this.air ? 2.05 : 1.75)) return;
+    this.vh = this.jc ? 5.7 : 5.1; if (this.jc) this.audio.sfx('leap'); this.jc++; this.air = true; if (this.h <= 0) this.h = 0.001;
+  }
+  /** 攀上邊緣：先往上拉、再往前翻 */
+  grab(wx, wz, reach) {
+    const p = this.pl, l = hyp(wx, wz); if (l < 0.2 || this.pull) return false; const g = this.climb.ledge(p.x, p.z, wx / l, wz / l, p.y + this.h, reach, p.y); if (!g) return false; const d = g[2] - p.y - this.h; this.pull = { t: 0, T: 0.22 + d * 0.17, a: [p.x, p.z, p.y + this.h], b: g }; p.vx = p.vz = 0; this.vh = 0; this.audio.sfx('grab'); return true;
+  }
+  hoist(h) { const p = this.pl, q = this.pull, [a, b] = [q.a, q.b]; q.t += h; const u = Math.min(1, q.t / q.T), e = smooth(0, 0.72, u), f = smooth(0.5, 1, u); p.x = a[0] + (b[0] - a[0]) * f; p.z = a[1] + (b[1] - a[1]) * f; const y = a[2] + (b[2] - a[2]) * e; p.y += (groundY(p.x, p.z) - p.y) * Math.min(1, h * 18); this.h = Math.max(0.001, y - p.y); this.bob *= 0.98; if (u >= 1) { this.pull = null; this.air = false; this.jc = 0; this.vh = 0; } }
+  land(H) { const v = -this.vh; this.h = H; this.vh = 0; this.air = false; this.jc = 0; this.lift -= Math.min(0.28, v * 0.022); this.audio.sfx('step'); if (v > 12.5) { this.safe = 0; this.fell = true; this.hurt(Math.min(0.75, (v - 12) * 0.075)); this.fell = false; } } // 約五公尺半以上才會受傷
   stop(b) { const p = this.pl; p.x += b.nx * b.d; p.z += b.nz * b.d; const v = p.vx * b.nx + p.vz * b.nz; if (v < 0) { p.vx -= b.nx * v; p.vz -= b.nz * v; } }
   cars() { // 車身是方塊，人是圓；被移動中的車頂到會受傷
     const p = this.pl; for (const c of this.all()) { if (Math.abs(c.x - p.x) + Math.abs(c.z - p.z) > 9 || Math.abs((c.y || 0) - p.y) > 2) continue; const [a, b] = this.local(c, p.x, p.z), H = HS[c.kind], ox = H[0] + 0.36 - Math.abs(a), oz = H[1] + 0.36 - Math.abs(b); if (ox <= 0 || oz <= 0) continue;
-      const y = c.yaw + (c.oy || 0), s = Math.sin(y), q = Math.cos(y), sx = Math.sign(a) || 1, sz = Math.sign(b) || 1, [nx, nz, d] = ox < oz ? [q * sx, -s * sx, ox] : [s * sz, q * sz, oz]; this.stop({ nx, nz, d }); const v = c.parked ? 0 : c.v || 0, vn = (s * nx + q * nz) * v; if (vn > 3 && !c.own) { p.vx = nx * vn * 0.8; p.vz = nz * vn * 0.8; this.vh = Math.min(3.5, vn * 0.25); this.h = Math.max(this.h, 0.01); this.hurt(vn / (this.game.cops.includes(c) ? 40 : 24)); } }
+      const y = c.yaw + (c.oy || 0), s = Math.sin(y), q = Math.cos(y), sx = Math.sign(a) || 1, sz = Math.sign(b) || 1, [nx, nz, d] = ox < oz ? [q * sx, -s * sx, ox] : [s * sz, q * sz, oz]; this.stop({ nx, nz, d }); const v = c.parked ? 0 : c.v || 0, vn = (s * nx + q * nz) * v; if (vn > 3 && !c.own) { p.vx = nx * vn * 0.8; p.vz = nz * vn * 0.8; this.vh = Math.min(3.5, vn * 0.25); this.air = true; this.jc = 1; this.h = Math.max(this.h, 0.01); this.hurt(vn / (this.game.cops.includes(c) ? 40 : 24)); } }
   }
   hurt(k) {
     if (!this.on || this.safe > 0 || k < 0.05) return; this.safe = 0.7; this.hp -= k; this.pl.hit = clamp(0.3 + k, 0, 1); this.audio.crash?.(0.3 + k * 0.4); if (this.hp > 0) return;
-    this.down('你被撞倒了');
+    this.down(this.fell ? '你從高處摔了下來' : '你被撞倒了');
   }
   shot(k) { if (!this.on) return; this.hp -= k; this.safe = Math.min(this.safe, 0); this.pl.hit = Math.max(this.pl.hit, 0.3); if (this.hp <= 0) this.down('你中彈倒下了'); }
   down(why) {
-    const G = this.game, gig = !!G.cur?.walk, fee = gig ? 0 : Math.min(200, Math.round(G.data.money * 0.08)); if (gig) G.fail(why); this.hp = 1; this.vh = this.h = 0; G.standDown(true); if (!this.own) return; this.bring(); this.enter(this.own, true); if (!gig) this.toast(fee ? `${why}，醫療費 $${fee}` : why, 3500); if (fee) G.pay(-fee, '醫療費');
+    const G = this.game, gig = !!G.cur?.walk, fee = gig ? 0 : Math.min(200, Math.round(G.data.money * 0.08)); if (gig) G.fail(why); this.hp = 1; this.vh = this.h = 0; this.air = false; this.pull = null; G.standDown(true); if (!this.own) return; this.bring(); this.enter(this.own, true); if (!gig) this.toast(fee ? `${why}，醫療費 $${fee}` : why, 3500); if (fee) G.pay(-fee, '醫療費');
   }
-  camera(C) { const p = this.pl, b = this.bob, a = this.phase * Math.PI, y = p.y + this.h + EYE + Math.abs(Math.sin(a)) * 0.055 * b - 0.03 * b, sw = Math.sin(a) * 0.03 * b, s = Math.sin(p.yaw), c = Math.cos(p.yaw), k = Math.cos(this.e), h = p.hit * 0.06; C.position.set(p.x + c * sw + Math.sin(this.time * 61) * h, y + Math.sin(this.time * 73) * h, p.z - s * sw); C.up.set(c * sw * 0.18, 1, -s * sw * 0.18); C.lookAt(C.position.x + s * k, C.position.y + Math.sin(this.e), C.position.z + c * k); C.up.set(0, 1, 0); C.fov = 70 + 7 * clamp((p.speed - 3.4) / 4, 0, 1); }
+  camera(C) { const p = this.pl, b = this.bob, a = this.phase * Math.PI, y = p.y + this.h + (this.lift || 0) + EYE + Math.abs(Math.sin(a)) * 0.055 * b - 0.03 * b, sw = Math.sin(a) * 0.03 * b, s = Math.sin(p.yaw), c = Math.cos(p.yaw), k = Math.cos(this.e), h = p.hit * 0.06; C.position.set(p.x + c * sw + Math.sin(this.time * 61) * h, y + Math.sin(this.time * 73) * h, p.z - s * sw); C.up.set(c * sw * 0.18, 1, -s * sw * 0.18); C.lookAt(C.position.x + s * k, C.position.y + Math.sin(this.e), C.position.z + c * k); C.up.set(0, 1, 0); C.fov = 70 + 7 * clamp((p.speed - 3.4) / 4, 0, 1); }
   /** 滑鼠鎖定；不支援（內嵌頁、手機）時改用拖曳環視 */
   lock() { if (this.touch || document.body.classList.contains('pad')) return; try { $('gl').requestPointerLock?.()?.catch?.(() => {}); } catch { /* 改用拖曳 */ } }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }

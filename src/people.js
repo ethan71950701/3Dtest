@@ -97,7 +97,7 @@ export class People {
         else { p.scan = (p.scan ?? rnd(0.3)) - dt; if (p.scan < 0) { p.scan = 0.22; this.ahead(p); } const L = this.len(p), go = p.dir > 0 ? L - p.u : p.u; if (go < 6 && p.plan === undefined) p.plan = !run && this.over(p) ? 1 : 0; if (p.plan && go < 0.55) { p.wait = 1; v = 0; } else if (!p.plan && go <= p.l) { p.e = (p.e + p.dir + 4) % 4; p.u = p.dir > 0 ? p.l : this.len(p) - p.l; p.plan = undefined; } }
         if (this.near(p)) v *= 0.35; p.sv = damp(p.sv ?? v, v, 6, dt); p.u += p.dir * p.sv * dt; const m = 0.75 * dt * clamp(p.sv, 0, 1.6); p.l += clamp(p.L - p.l, -m, m); const [x, z] = this.path(p); p.x += clamp(x - p.x, -0.3, 0.3); p.z += clamp(z - p.z, -0.3, 0.3); }
     }
-    if (pl.foot) { const dx = p.x - pl.x, dz = p.z - pl.z, d = hyp(dx, dz); if (d < 0.62 && d > 0.01) { p.x = pl.x + dx / d * 0.62; p.z = pl.z + dz / d * 0.62; } }
+    if (pl.foot && pl.foot.h < 1.5) { const dx = p.x - pl.x, dz = p.z - pl.z, d = hyp(dx, dz); if (d < 0.62 && d > 0.01) { p.x = pl.x + dx / d * 0.62; p.z = pl.z + dz / d * 0.62; } }
     const mx = p.x - ox, mz = p.z - oz, d = p.d = hyp(mx, mz); p.v = damp(p.v, d / dt, 10, dt); if (d / dt > 0.35 && p.mode !== 'stand') face = Math.atan2(mx, mz); if (face !== null) { const w = wrap(face - p.yaw), k = (p.mode === 'dodge' ? 14 : p.fear > 0 ? 8 : 4.5) * dt; p.yaw += clamp(w, -k, k); } const gy = groundY(p.x, p.z); p.y += clamp(gy - p.y, -1.1 * dt, 1.1 * dt); if (Math.abs(gy - p.y) > 0.4) p.y = gy;
   }
   /** 離開站立的位置，改沿人行道走 */

@@ -50,6 +50,7 @@ export class Gigs {
   // ---------- 互動 ----------
   /** 目前可以按的動作：{ t 文字, p 對象 }。鍵盤 E／F、手把 X、觸控右側按鈕共用 */
   get prompt() {
+    if (!this.job && !this.brk && !this.foot?.film) { const s = this.g.shards?.prompt; if (s) return s; }
     const c = this.cur, p = this.g.pl; if (!c || !p.foot || c.stage !== 'work' || this.job || this.brk || this.foot?.film) return null; const m = c.m;
     if (c.armed) return this.count ? null : this.clearOf() ? { t: '引爆', k: 'boom' } : null;
     let best = null, bd = REACH; for (const q of this.pts) { if (q.done || q.seen) continue; const d = hyp(q.x - p.x, q.z - p.z); if (d < bd && Math.abs(q.y - p.y) < 2) { bd = d; best = q; } }
@@ -57,7 +58,7 @@ export class Gigs {
     return m.kind === 'find' && !this.foot?.near ? { t: '掃描', k: 'scan' } : null;
   }
   press() {
-    const a = this.prompt; if (!a) return !!this.job; if (a.k === 'wait') { this.audio?.sfx('dry'); return true; } if (a.k === 'scan') { this.pulse(); return true; } if (a.k === 'boom') { this.boom(); return true; }
+    const a = this.prompt; if (!a) return !!this.job; if (a.k === 'shard') return this.g.shards.press(a.p); if (a.k === 'wait') { this.audio?.sfx('dry'); return true; } if (a.k === 'scan') { this.pulse(); return true; } if (a.k === 'boom') { this.boom(); return true; }
     const c = this.cur, m = c.m; if (m.kind === 'hack') { if (this.foes.some((d) => !d.wreck && d.mode === 'hunt')) { this.toast('先甩開無人機'); this.audio?.sfx('dry'); return true; }
       if (this.ui?.breach) { const p = a.p; this.brk = p; this.ui.breach({ title: '保全終端', level: m.level || 1, done: (ok) => { if (this.brk !== p) return; this.brk = null; if (ok) this.finish(p); else this.trip(p); } }); return true; } }
     this.job = { p: a.p, t: 0, T: { hack: 3.2, find: 0.7, plant: 1.8 }[m.kind], name: { hack: '入侵終端', find: '打開貨箱', plant: '裝設裝置' }[m.kind] }; this.audio?.sfx('hack'); return true;
@@ -150,7 +151,7 @@ export class Gigs {
   marks(k) { const c = this.cur, t = c.goal; if (t && c.stage !== 'work') k.push({ x: t.x, z: t.z, y: t.y, r: c.stage === 'back' || c.stage === 'leave' && this.g.pl.foot ? 2.6 : 7, col: C.done, kind: 'goal' }); else if (c.stage === 'work' && c.m.kind !== 'clear' && c.m.kind !== 'find' && !c.armed) for (const q of this.pts) if (!q.done) k.push({ x: q.x, z: q.z, y: q.y, r: 1.5, col: q === this.near ? [0.5, 0.42, 0.03] : [0.2, 0.17, 0.02], kind: 'check' }); }
   /** 實例表：無人機與機具。鏡頭在 (cx, cz) */
   items(cx, cz) {
-    const L = [], put = (o, id, piece, col, y, fresh) => { const d = hyp(o.x - cx, o.z - cz); if (d < 220) L.push({ k: id, t: RIG, x: o.x, y, z: o.z, yaw: o.yaw, pitch: o.pitch || 0, roll: o.roll || 0, col, brake: 0, d, dmg: SHOW[piece], fresh }); };
+    const L = this.g.shards?.items(cx, cz) || [], put = (o, id, piece, col, y, fresh) => { const d = hyp(o.x - cx, o.z - cz); if (d < 220) L.push({ k: id, t: RIG, x: o.x, y, z: o.z, yaw: o.yaw, pitch: o.pitch || 0, roll: o.roll || 0, col, brake: 0, d, dmg: SHOW[piece], fresh }); };
     for (const d of this.foes) { if (d.wreck) continue; const w = d.burst || (d.mode === 'hunt' && d.gun < 0.45) ? 1.3 : 0.5, b = d.mode === 'hunt' ? C.hot : d.eye > 0.1 ? C.warn : C.calm; put(d, d.id, d.piece, d.flash > 0 ? [1.5, 1.4, 1.3] : (d.col = b).map((v) => v * w), d.y, d.fresh); d.fresh = false; }
     for (const q of this.pts) { if (q.gone || q.piece === 'BEACON' && !q.done) continue; const c = q.piece === 'CRATE' ? (q.done ? C.done : q.seen ? C.off : C.calm) : q.lock > 0 ? C.hot : q.done ? C.done : C.calm; put(q, 'q' + q.id, q.piece, c.map((v) => v * 0.7), q.y, false); if (q.done && q.piece === 'TOWER') put({ x: q.x + Math.sin(q.yaw) * 0.72, z: q.z + Math.cos(q.yaw) * 0.72, yaw: q.yaw }, 'b' + q.id, 'BEACON', C.hot, q.y, false); }
     return L;

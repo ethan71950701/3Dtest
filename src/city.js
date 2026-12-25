@@ -526,7 +526,7 @@ export function buildCity(atlas, seed = 2088) {
 
   // ---- 街道家具 ----
   grp = 1;
-  const bridges = new Set();
+  const bridges = new Set(), decks = [];
   for (let ax = 0; ax < 2; ax++) for (let k = -N; k <= N; k++) for (let j = -N; j < N; j++) {
     const w = halfW(k), s0 = j * P + halfW(j) + 9, s1 = (j + 1) * P - halfW(j + 1) - 9;
     const put = (a, s) => (ax ? [s, k * P + a] : [k * P + a, s]);
@@ -589,8 +589,8 @@ export function buildCity(atlas, seed = 2088) {
       void fr;
     }
     grp++; if (!rail && bridges.has(`${ax},${k},${j}`)) { // 人行天橋
-      const s = s0 + L * 0.315, y = 6.5, c = NEON[R2.pick(D.neon)]; B(0, y, s, w + 4.1, 0.2, 1.5, MAT.CONCRETE, { col: [0.1, 0.1, 0.105] }); for (const q of [-1, 1]) { B(0, y + 0.75, s + q * 1.46, w + 4.1, 0.5, 0.04, MAT.GLASS, { col: [0.04, 0.05, 0.05] }); B(0, y + 1.3, s + q * 1.46, w + 4.1, 0.05, 0.07, MAT.DARK); B(0, y - 0.26, s + q * 1.2, w + 3, 0.05, 0.06, MAT.NEON, { col: c, em: 8 }); B(q * (w + 3.3), y / 2, s, 0.3, y / 2 - 0.1, 0.5, MAT.CONCRETE, { col: [0.1, 0.1, 0.105] }); } { const [x, z] = put(0, s); light([x, y - 0.4, z], ax ? [0.6, 0, 0] : [w, 0, 0], ax ? [0, 0, w] : [0, 0, 0.6], c.map((v) => v * 7)); } B(0, y + 2.9, s, w + 4.1, 0.05, 1.6, MAT.CLOTH, { col: [0.05, 0.06, 0.07] }); for (let q = -3; q <= 3; q++) B(q * (w + 3.8) / 3, y + 2, s + 1.42, 0.05, 0.9, 0.05, MAT.DARK, { rt: false });
-      for (const e of [-1, 1]) { for (let i = 0; i < 13; i++) B(e * (w + 3.45), y - 0.25 - i * 0.49, s + 1.8 + i * 0.62, 0.62, 0.07, 0.36, MAT.CONCRETE, { col: [0.11, 0.11, 0.11], rt: i % 2 === 0 }); Sd(e * (w + 3.45), s + 5.4, 0.65, 4.6); Sd(e * (w + 3.3), s, 0.35, 0.55); } const f = ax ? 0 : 2; for (const g of [f, f + 1]) { const [x, z] = put(0, s + (g === f ? 1.52 : -1.52)); flat(g, x, y + 0.2, z, 6.4, 1.6, Hh(), 4.5); }
+      const n0 = prims.length, s = s0 + L * 0.315, y = 6.5; { const [x, z] = put(0, s); decks.push({ x, z, y: y + 0.2, ax, w }); } const c = NEON[R2.pick(D.neon)]; B(0, y, s, w + 4.1, 0.2, 1.5, MAT.CONCRETE, { col: [0.1, 0.1, 0.105] }); for (const q of [-1, 1]) { const wr = q > 0 ? w + 2.75 : w + 4.1; /* 樓梯那一側的兩端留開口 */ B(0, y + 0.75, s + q * 1.46, wr, 0.5, 0.04, MAT.GLASS, { col: [0.04, 0.05, 0.05] }); B(0, y + 1.3, s + q * 1.46, wr, 0.05, 0.07, MAT.DARK); B(0, y - 0.26, s + q * 1.2, w + 3, 0.05, 0.06, MAT.NEON, { col: c, em: 8 }); B(q * (w + 3.3), y / 2, s, 0.3, y / 2 - 0.1, 0.5, MAT.CONCRETE, { col: [0.1, 0.1, 0.105] }); } { const [x, z] = put(0, s); light([x, y - 0.4, z], ax ? [0.6, 0, 0] : [w, 0, 0], ax ? [0, 0, w] : [0, 0, 0.6], c.map((v) => v * 7)); } B(0, y + 2.9, s, w + 4.1, 0.05, 1.6, MAT.CLOTH, { col: [0.05, 0.06, 0.07] }); for (let q = -3; q <= 3; q++) B(q * (w + 4.05) / 3, y + 2, s + 1.42, 0.05, 0.9, 0.05, MAT.DARK, { rt: false });
+      for (const e of [-1, 1]) { for (let i = 0; i < 13; i++) B(e * (w + 3.45), y - 0.25 - i * 0.49, s + 1.8 + i * 0.62, 0.62, 0.07, 0.36, MAT.CONCRETE, { col: [0.11, 0.11, 0.11], rt: i % 2 === 0 }); { const [x, z] = put(e * (w + 3.45), s + 5.4), [hx, hz] = dim(0.65, 4.6); solids.push({ x, z, hx, hz, up: true }); /* 車與路人擋住，玩家可以走上去 */ const g = { col: [0.07, 0.07, 0.075], seed: 0.5, slope: -0.79, yaw: ax ? Math.PI / 2 : 0 }; for (const o of [-0.66, 0.66]) for (const [dy, hy, m] of [[-0.12, 0.13, MAT.DARK], [0.98, 0.03, MAT.METAL]]) { const [X, Z] = put(e * (w + 3.45) + o, s + 5.52); add(X, y - 0.25 - 6 * 0.49 + dy, Z, 0.035, hy, 3.95, m, g); } const E1 = { seed: 0.5 }; B(e * (w + 4.08), y + 0.75, s, 0.04, 0.5, 1.46, MAT.GLASS, { col: [0.04, 0.05, 0.05], ...E1 }); B(e * (w + 4.08), y + 1.3, s, 0.07, 0.05, 1.46, MAT.DARK, E1); } Sd(e * (w + 3.3), s, 0.35, 0.55); } const f = ax ? 0 : 2; for (const g of [f, f + 1]) { const [x, z] = put(0, s + (g === f ? 1.52 : -1.52)); flat(g, x, y + 0.2, z, 6.4, 1.6, Hh(), 4.5); } for (let i = n0; i < prims.length; i++) prims[i].own = true;
     }
   }
   // ---- 路口：號誌 ----
@@ -617,5 +617,14 @@ export function buildCity(atlas, seed = 2088) {
     const c = h.a.map((v, i) => (v * 0.65 + h.b[i] * 0.35)); if (h.kind === 'dancer') { add(h.x, h.y - 7.1, h.z, 2.1, 0.35, 2.1, MAT.METAL, { cyl: true, col: [0.06, 0.06, 0.07] }); add(h.x, h.y - 7.05, h.z, 2.2, 0.1, 2.2, MAT.NEON, { cyl: true, col: h.b, em: 10 }); }
     const y = h.kind === 'dancer' ? h.y + 20 : h.y + 6; for (const [u, k] of [[[6, 0, 0], 0], [[0, 0, 6], 1]]) light([h.x + k * 0.3, y, h.z], u, [0, h.kind === 'dancer' ? 18 : 6, 0], c.map((v) => v * 2.6), { two: true, off: 0.4 }); }
   const scenes = dressStreets({ prims, solids, cables, steam, add, light, MAT, NEON, TILE, rng, P, N, halfW, RAIL_Z, districtOf }); // 最後才加：不影響前面的亂數順序
-  return { holos, prims, lights, solids, cables, steam, sites, odd, scenes };
+  clearStairs(decks, prims, solids); // 最後才做，不動到亂數
+  return { holos, prims, lights, solids, cables, steam, sites, odd, scenes, decks };
+}
+/** 天橋樓梯的動線上不能有東西：擋到的小物件整組拿掉（大樓不動） */
+function clearStairs(decks, prims, solids) {
+  const m = new Map(), key = (x, z) => Math.floor(x / 24) * 4096 + Math.floor(z / 24); for (const d of decks) for (const e of [1, -1]) { const x = d.ax ? d.x + 5.6 : d.x + e * (d.w + 3.45), z = d.ax ? d.z + e * (d.w + 3.45) : d.z + 5.6, hx = d.ax ? 6.6 : 1.05, hz = d.ax ? 1.05 : 6.6; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = key(x + i * 24, z + j * 24); (m.get(k) || m.set(k, []).get(k)).push({ x, z, hx, hz, d }); } }
+  const hit = (p) => { const l = m.get(key(p.x, p.z)); if (!l) return false; for (const q of l) { if (Math.abs(p.x - q.x) > q.hx + p.hx || Math.abs(p.z - q.z) > q.hz + p.hz) continue; if (p.y === undefined) return true; const at = q.d.ax ? p.x - q.d.x : p.z - q.d.z, h = q.d.ax ? p.hx : p.hz, Y = (v) => 6.7 - (Math.max(1.4, Math.min(9.6, v)) - 1.1) * 0.79; if (p.y - p.hy < Y(at - h) + 1.9 && p.y + p.hy > Math.max(0.2, Y(at + h) - 0.5)) return true; } return false; };
+  const own = (p) => p.own, small = (p) => (p.hx < 3 && p.hz < 3 && p.hy < 3.2) || (p.hy < 0.8 && Math.min(p.hx, p.hz) < 2.2 && Math.max(p.hx, p.hz) < 14 && p.y - p.hy > 1), /* 也包含長條雨棚與招牌 */ bad = new Map(); for (const p of prims) if (p.y - p.hy < 8.6 && small(p) && !own(p) && hit(p)) (bad.get(p.grp) || bad.set(p.grp, []).get(p.grp)).push(p);
+  let n = 0; for (const p of prims) { const g = bad.get(p.grp); if (g && small(p) && !own(p) && p.y < 9 && (g.includes(p) || (p.grp > 0 && g.some((q) => Math.abs(q.x - p.x) + Math.abs(q.z - p.z) < 5 && Math.hypot(q.hx, q.hz) < 2.4)) && !decks.some((d) => Math.abs(d.x - p.x) + Math.abs(d.z - p.z) < 2))) continue; prims[n++] = p; } prims.length = n;
+  n = 0; for (const s of solids) { if (!s.up && s.hx < 3 && s.hz < 3 && hit(s)) continue; solids[n++] = s; } solids.length = n;
 }

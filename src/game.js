@@ -1,5 +1,6 @@
 // 玩法層：街頭競速、限時快遞、甩尾挑戰、警方追緝、金錢／聲望／升級。
 // 只處理邏輯，不碰 DOM 與渲染；畫面端讀 state / markers / route / cops，並接 onEvent。
+import { Shards } from './shards.js';
 import { halfW, rng } from './city.js';
 import { Agent, ride, rails } from './vehicles.js';
 import { WAYS, BY, probe, at, slice, detour, around } from './ways.js';
@@ -90,7 +91,7 @@ export class Driver extends Agent {
   sane() { if (Number.isFinite(this.x + this.z + this.yaw + this.v + this.ox + this.oz + (this.vox || 0) + (this.voz || 0))) { this.ok = [this.x, this.z, this.yaw]; return; } const [x, z, yaw] = this.ok || [0, 0, 0]; Object.assign(this, { x, z, yaw, v: 0, ox: 0, oz: 0, oy: 0, vox: 0, voz: 0, voy: 0, on: null, w: null, turn: null, y: undefined, pitch: 0, path: null, goal: null }); }
   settle(dt) { this.sane(); this.x += this.ox + this.vox * dt; this.z += this.oz + this.voz * dt; this.yaw = wrap(this.yaw + this.oy + (this.voy || 0) * dt); this.ox = this.oz = this.oy = 0; const k = Math.exp(-dt * 3.2); this.vox *= k; this.voz *= k; this.voy = (this.voy || 0) * k; } // 吸收撞擊位移
   walls(dt, solids) { let bump = false; this.w = null; const way = ride(this); this.y = way ? way.h : undefined; this.pitch = way ? -Math.atan(way.k * (Math.sin(this.yaw) * way.tx + Math.cos(this.yaw) * way.tz)) : 0; for (const o of [1.3, 0, -1.3]) { const h = this.on && !way?.w.flat ? rails(this.on, this.x + Math.sin(this.yaw) * o, this.z + Math.cos(this.yaw) * o, 1) : solids.push(this.x + Math.sin(this.yaw) * o, this.z + Math.cos(this.yaw) * o, 1.0); if (h) { this.x += h.nx * h.d; this.z += h.nz * h.d; const vn = (Math.sin(this.yaw) * h.nx + Math.cos(this.yaw) * h.nz) * this.v; if (vn < 0) this.v *= Math.max(0.2, 1 + vn / Math.max(8, Math.abs(this.v)) * 0.8 * Math.min(1, dt * 30)); bump = true; } } return bump; }
-  drive(dt, ax, az, vmax, solids, traffic) {
+  drive(dt, ax, az, vmax, solids, traffic) { this.free = true; // 離開了車流的軌道，要重新安排位置才能恢復巡邏
     this.settle(dt); let d = wrap(Math.atan2(ax - this.x, az - this.z) - this.yaw), want = vmax * (1 - 0.72 * Math.min(1, Math.abs(d) / 1.1)); if (this.back > 0) { this.back -= dt; want = -6; d = -d; }
     const dv = want - this.v; this.v += clamp(dv * 3, -26, 15) * dt; this.brake += ((dv < -2 ? 1 : 0) - this.brake) * Math.min(1, dt * 8);
     const rate = Math.min(2.4, 24 / Math.max(6, Math.abs(this.v))) * clamp(Math.abs(this.v) / 4, 0, 1); this.yaw = wrap(this.yaw + clamp(d * 4.5, -rate, rate) * dt);
@@ -115,7 +116,7 @@ export class Game {
     this.used = []; this.missions = DEF.map((d) => this.place(d));
     this.state = { money: 0, rep: 0, level: 1, mode: null, title: '', objective: '', timeLeft: null, elapsed: null, score: null, combo: 1, progress: null, heat: 0, near: null, target: null, distance: null, health: 1, place: null, racers: null, countdown: 0, type: null, repNext: 0, wanted: null };
     this.markers = []; this.nav = null; this.route = []; this.cops = []; this.rivals = []; this.way = null; this.cur = null; this.heatP = 0; this.lost = 0; this.bust = 0; this.health = 1; this.heal = 0; this.dead = 0; this.rb = 6; this.known = { x: 0, z: 0 }; this.knownK = 0; this.met = 0; this.rt = 0; this.mt = 0; this.time = 0; this.dr = { cur: 0, t: 0, idle: 0, combo: 1 }; this.nm = new Map(); this.chain = 0; this.chainT = 0; this.traffic = [];
-    for (let i = 0; i < 3; i++) this.cops.push(new Cop(rng(900 + i * 17), POLICE())); tr.extra = []; pl.onBump = (imp, car) => this.bump(imp, car); this.stunts = new Stunts(this); this.gigs = new Gigs(this); this.story = new Story(this); /* 主線一定要最後：有進度的存檔會立刻設導航點，用到前面兩個 */ this.publish();
+    for (let i = 0; i < 3; i++) this.cops.push(new Cop(rng(900 + i * 17), POLICE())); tr.extra = []; pl.onBump = (imp, car) => this.bump(imp, car); this.stunts = new Stunts(this); this.gigs = new Gigs(this); this.shards = new Shards(this, store); this.story = new Story(this); /* 主線一定要最後：有進度的存檔會立刻設導航點，用到前面兩個 */ this.publish();
   }
 
   // ---------- 位置 ----------
@@ -227,6 +228,7 @@ export class Game {
         } else if (c.path?.length > 1) c.follow(dt, top, this.solids, this.traffic, 11.5 + h * 0.5 + (c.elite ? 1 : 0));
         if (d < 10.5 && lvl) close++;
       } else if (c.leave > 0) { c.leave -= dt; if (c.path?.length > 1) c.follow(dt, 14, this.solids, this.traffic); if (d > 170 || (c.leave <= 0 && !this.sight(c, 130))) { c.leave = 0; c.place(p.x, p.z, 150, 260); c.vmax = 12; } else c.leave = Math.max(c.leave, 0.5); }
+      else if (c.free) { c.leave = 0.5; } // 剛從追逐脫身：先走「離開」流程，看不到之後才重新安排
       else { // 巡邏：看到超速就起念頭
         if (d > 280) { c.place(p.x, p.z, 120, 260); c.vmax = 12; } c.step(dt, time, this.tr.cars, p); if (c.rt <= 0) { c.rt = 0.3; c.see = this.sight(c, 55); } if (c.see && sp > 36 && h === 0) this.crime(dt * 0.45);
         if (!h && this.cops.length > 3 && idx > 3 && d > 90 && !c.see) c.dead = true;
@@ -256,7 +258,7 @@ export class Game {
     const n = dt > 0.022 ? 2 : 1; for (let i = 0; i < n; i++) { this.police(dt / n, time); this.race(dt / n); } this.tr.extra = [...this.cops, ...this.rivals];
     this.heal += dt; if (this.heal > 6 && this.heatP < 1) this.health = Math.min(1, this.health + dt * 0.035); if (this.dead > 0) { p.hold = true; this.heal = 0; if ((this.dead -= dt) <= 0) { const fee = Math.min(300, Math.round(this.data.money * 0.08)); this.dead = 0; p.hold = false; this.health = 1; this.emit('repaired', { text: `拖吊完成，維修費 $${fee}` }); this.pay(-fee, '緊急維修'); } }
     else if (this.health <= 0 && !this.safe) { this.fail('車輛損毀'); this.dead = 3; p.hold = true; p.vx *= 0.3; p.vz *= 0.3; this.emit('wrecked', { text: '車輛爆炸' }); } // 先爆炸，三秒後修好
-    this.story.update(dt); this.gigs.update(dt, time); this.drifting(dt, sp); this.stunts.update(dt); this.misses(dt, sp); if (this.cur && this.cur === c) this.mission(dt);
+    this.story.update(dt); this.gigs.update(dt, time); this.shards.update(dt); this.drifting(dt, sp); this.stunts.update(dt); this.misses(dt, sp); if (this.cur && this.cur === c) this.mission(dt);
     if (this.book && !this.cur) { const m = this.missions.find((q) => q.id === this.book); if (!m) this.clearWaypoint(); else if (!p.foot && this.heatP < 1 && !this.dead && this.dist(m) < 15) this.begin(m.id); }
     else if (this.way && !this.cur && this.dist(this.way) < 14) { this.way = null; this.emit('toast', { text: '已抵達標記地點' }); }
     this.publish(dt);
