@@ -48,7 +48,7 @@ export class Engine {
 
   utex(data, w = 2048) { const n = data.length / 4, h = Math.max(1, Math.ceil(n / w)), d = new Uint32Array(w * h * 4); d.set(data); const t = new THREE.DataTexture(d, w, h, THREE.RGBAIntegerFormat, THREE.UnsignedIntType); t.internalFormat = 'RGBA32UI'; t.needsUpdate = true; return t; }
 
-  /** 電腦：一開始就把著色器送去背景編譯，和產生城市同時進行。之後正式的材質原始碼相同，three 會直接沿用編好的程式 */
+  /** 電腦：招牌畫好就把著色器送去背景編譯，和產生城市同時進行。之後正式的材質原始碼相同，three 會直接沿用編好的程式 */
   preheat() {
     const gl = this.gl, mob = /Adreno|Mali|Immortalis|Xclipse|PowerVR|Maleoon/i.test(this.gpu.name); if (mob || !gl.getExtension('KHR_parallel_shader_compile')) return;
     const split = this.split ?? (this.gpu.api === 'Direct3D 11' || /Windows/.test(navigator.userAgent)), F = S.FS_VERT, cs = new THREE.Scene(), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
@@ -58,9 +58,9 @@ export class Engine {
   }
 
   async build(progress) {
-    const say = async (p, s) => { progress(p, s); await tick(); }; this.preheat();
+    const say = async (p, s) => { progress(p, s); await tick(); };
     await say(0.05, '繪製霓虹招牌'); const atlas = makeAtlas(); const at = this.atlasTex = new THREE.CanvasTexture(atlas.canvas); at.flipY = false; at.generateMipmaps = true; at.minFilter = THREE.LinearMipmapLinearFilter; at.colorSpace = THREE.NoColorSpace;
-    await say(0.15, '生成城市'); const city = this.city = buildCity(atlas); const rt = city.prims.filter((p) => p.rt), pd = new Float32Array(rt.length * 16), bd = new Float32Array(rt.length * 6);
+    await say(0.15, '生成城市'); await paint(); this.preheat(); /* 要排在招牌之後：畫招牌也用顯示卡，會被編譯擋住（GTX 1060 量到 1.7 變 20 秒）；接下來的城市與 BVH 只用處理器，可以同時進行 */ const city = this.city = buildCity(atlas); const rt = city.prims.filter((p) => p.rt), pd = new Float32Array(rt.length * 16), bd = new Float32Array(rt.length * 6);
     rt.forEach((p, i) => { pd.set([p.x, p.y, p.z, p.mat, p.hx, p.hy, p.hz, p.seed, Math.cos(p.yaw), Math.sin(p.yaw), p.type, p.prm, p.r, p.g, p.b, p.em], i * 16); const c = Math.abs(Math.cos(p.yaw)), s = Math.abs(Math.sin(p.yaw)), ex = c * p.hx + s * p.hz, ez = s * p.hx + c * p.hz, ey = rise(p); bd.set([p.x - ex, p.y - ey, p.z - ez, p.x + ex, p.y + ey, p.z + ez], i * 6); });
     await say(0.3, '建立光追加速結構（BVH）'); const bvh = buildGrid(bd, rt.length, rt.map((p) => !p.type && Math.min(Math.abs(Math.sin(p.yaw)), Math.abs(Math.cos(p.yaw))) < 1e-6), 30, [-HALF - 60, SEA_Z, HALF + 60, HALF + 60]); const cars = this.cars = buildCars();
     await say(0.45, `分配 ${city.lights.length.toLocaleString()} 盞面光源`); const L = prepLights(city.lights), ld = new Float32Array(L.length * 16); L.forEach((l, i) => ld.set([...l.c, l.two, ...l.u, l.off, ...l.v, 0, ...l.col, always(l, city.rooms) ? 1 : 0], i * 16)); const cells = buildCells(L);
