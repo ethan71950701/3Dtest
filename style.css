@@ -1,7 +1,7 @@
 :root{--y:#fcee0a;--c:#25e6f0;--r:#ff3350;--rt:#ff6b80;--ink:#f1eff0;--dim:#aca6ab;--bg:#070608;--pan:#0d0b0e;--line:#4a454b;--cut:12px;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%}body{margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:500 16px/1.5 "Chakra Petch","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
-#gl,#sky{position:fixed;inset:0;width:100%;height:100%;display:block}#sky{transition:opacity .8s;pointer-events:none}#sky.off{opacity:0}
+#gl,#sky{position:fixed;inset:0;width:100%;height:100%;display:block}#sky{transition:opacity 1.1s;pointer-events:none;overflow:hidden;background:#070608}#sky img,#sky video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#sky video{opacity:0;transition:opacity .4s}#sky video.on{opacity:1}#sky.off{opacity:0}
 h1,h2,h3,p,dl,dd,ul,figure,pre{margin:0;padding:0}ul{list-style:none}button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;text-align:inherit}kbd{font:600 13px/1 "Chakra Petch",sans-serif;color:var(--y)}em,i{font-style:normal}
 /* 共用切角：右下角切一刀，1px 細線沿著切口走 */
 .k{--cp:polygon(0 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%);position:relative;isolation:isolate;background:var(--line);clip-path:var(--cp)}

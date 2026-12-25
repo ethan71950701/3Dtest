@@ -6,7 +6,7 @@
 <meta name="claude:search" content="在瀏覽器裡開車的賽博朋克夜城遊戲。玩家駕駛楔形跑車穿過雨中的霓虹街道，跟著有來電對話與三個結局的主線劇情，也接競速、送貨、甩尾與躲避警車的任務，也能看地圖設定導航、改裝車輛、聽電台或播放自己的音樂、用拍照模式取景。畫面偏暗、高對比，濕路面有即時光線追蹤的倒影、陰影與反彈光。類型是開放城市的街頭賽車，支援鍵盤、觸控與手把。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;500;600;700&family=Noto+Sans+TC:wght@500;900&display=swap">
-<link rel="stylesheet" href="style.css?v=2026.12.25-7">
+<link rel="stylesheet" href="style.css?v=2026.12.25-8">
 <script>
 /* 錯誤日誌：最先執行，連程式檔下載失敗也記得到。只存在這台裝置（nh-log），保留這次與上一次 */
 (function () {
@@ -23,11 +23,20 @@
   ['error', 'warn'].forEach(function (n) { var f = console[n]; console[n] = function () { try { log(n === 'error' ? '錯誤' : '警告', [].map.call(arguments, why).join(' ')); } catch (e) {} f.apply(console, arguments); }; });
 })();
 </script>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./src/arch.js":"./src/arch.js?v=2026.12.25-7","./src/arms.js":"./src/arms.js?v=2026.12.25-7","./src/atlas.js":"./src/atlas.js?v=2026.12.25-7","./src/audio.js":"./src/audio.js?v=2026.12.25-7","./src/bvh.js":"./src/bvh.js?v=2026.12.25-7","./src/cabin.js":"./src/cabin.js?v=2026.12.25-7","./src/carmesh.js":"./src/carmesh.js?v=2026.12.25-7","./src/carmodels.js":"./src/carmodels.js?v=2026.12.25-7","./src/cast.js":"./src/cast.js?v=2026.12.25-7","./src/city.js":"./src/city.js?v=2026.12.25-7","./src/damage.js":"./src/damage.js?v=2026.12.25-7","./src/engine.js":"./src/engine.js?v=2026.12.25-7","./src/extrude.js":"./src/extrude.js?v=2026.12.25-7","./src/fleet.js":"./src/fleet.js?v=2026.12.25-7","./src/foot.js":"./src/foot.js?v=2026.12.25-7","./src/fx.js":"./src/fx.js?v=2026.12.25-7","./src/game.js":"./src/game.js?v=2026.12.25-7","./src/garage.js":"./src/garage.js?v=2026.12.25-7","./src/gigdata.js":"./src/gigdata.js?v=2026.12.25-7","./src/gigs.js":"./src/gigs.js?v=2026.12.25-7","./src/guns.js":"./src/guns.js?v=2026.12.25-7","./src/hack.js":"./src/hack.js?v=2026.12.25-7","./src/hero.js":"./src/hero.js?v=2026.12.25-7","./src/holo.js":"./src/holo.js?v=2026.12.25-7","./src/intro.js":"./src/intro.js?v=2026.12.25-7","./src/lighting.js":"./src/lighting.js?v=2026.12.25-7","./src/main.js":"./src/main.js?v=2026.12.25-7","./src/navline.js":"./src/navline.js?v=2026.12.25-7","./src/oddblocks.js":"./src/oddblocks.js?v=2026.12.25-7","./src/pad.js":"./src/pad.js?v=2026.12.25-7","./src/people.js":"./src/people.js?v=2026.12.25-7","./src/photo.js":"./src/photo.js?v=2026.12.25-7","./src/props.js":"./src/props.js?v=2026.12.25-7","./src/rig.js":"./src/rig.js?v=2026.12.25-7","./src/scan.js":"./src/scan.js?v=2026.12.25-7","./src/shaders/mats.js":"./src/shaders/mats.js?v=2026.12.25-7","./src/shaders/passes.js":"./src/shaders/passes.js?v=2026.12.25-7","./src/shaders/people.js":"./src/shaders/people.js?v=2026.12.25-7","./src/shaders/scene.js":"./src/shaders/scene.js?v=2026.12.25-7","./src/shell.js":"./src/shell.js?v=2026.12.25-7","./src/side.js":"./src/side.js?v=2026.12.25-7","./src/storm.js":"./src/storm.js?v=2026.12.25-7","./src/story.js":"./src/story.js?v=2026.12.25-7","./src/stunts.js":"./src/stunts.js?v=2026.12.25-7","./src/ui.js":"./src/ui.js?v=2026.12.25-7","./src/vehicles.js":"./src/vehicles.js?v=2026.12.25-7","./src/version.js":"./src/version.js?v=2026.12.25-7","./src/waygeo.js":"./src/waygeo.js?v=2026.12.25-7","./src/ways.js":"./src/ways.js?v=2026.12.25-7"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./src/arch.js":"./src/arch.js?v=2026.12.25-8","./src/arms.js":"./src/arms.js?v=2026.12.25-8","./src/atlas.js":"./src/atlas.js?v=2026.12.25-8","./src/audio.js":"./src/audio.js?v=2026.12.25-8","./src/bvh.js":"./src/bvh.js?v=2026.12.25-8","./src/cabin.js":"./src/cabin.js?v=2026.12.25-8","./src/carmesh.js":"./src/carmesh.js?v=2026.12.25-8","./src/carmodels.js":"./src/carmodels.js?v=2026.12.25-8","./src/cast.js":"./src/cast.js?v=2026.12.25-8","./src/city.js":"./src/city.js?v=2026.12.25-8","./src/damage.js":"./src/damage.js?v=2026.12.25-8","./src/engine.js":"./src/engine.js?v=2026.12.25-8","./src/extrude.js":"./src/extrude.js?v=2026.12.25-8","./src/fleet.js":"./src/fleet.js?v=2026.12.25-8","./src/foot.js":"./src/foot.js?v=2026.12.25-8","./src/fx.js":"./src/fx.js?v=2026.12.25-8","./src/game.js":"./src/game.js?v=2026.12.25-8","./src/garage.js":"./src/garage.js?v=2026.12.25-8","./src/gigdata.js":"./src/gigdata.js?v=2026.12.25-8","./src/gigs.js":"./src/gigs.js?v=2026.12.25-8","./src/guns.js":"./src/guns.js?v=2026.12.25-8","./src/hack.js":"./src/hack.js?v=2026.12.25-8","./src/hero.js":"./src/hero.js?v=2026.12.25-8","./src/holo.js":"./src/holo.js?v=2026.12.25-8","./src/intro.js":"./src/intro.js?v=2026.12.25-8","./src/lighting.js":"./src/lighting.js?v=2026.12.25-8","./src/main.js":"./src/main.js?v=2026.12.25-8","./src/navline.js":"./src/navline.js?v=2026.12.25-8","./src/oddblocks.js":"./src/oddblocks.js?v=2026.12.25-8","./src/pad.js":"./src/pad.js?v=2026.12.25-8","./src/people.js":"./src/people.js?v=2026.12.25-8","./src/photo.js":"./src/photo.js?v=2026.12.25-8","./src/props.js":"./src/props.js?v=2026.12.25-8","./src/rig.js":"./src/rig.js?v=2026.12.25-8","./src/scan.js":"./src/scan.js?v=2026.12.25-8","./src/shaders/mats.js":"./src/shaders/mats.js?v=2026.12.25-8","./src/shaders/passes.js":"./src/shaders/passes.js?v=2026.12.25-8","./src/shaders/people.js":"./src/shaders/people.js?v=2026.12.25-8","./src/shaders/scene.js":"./src/shaders/scene.js?v=2026.12.25-8","./src/shell.js":"./src/shell.js?v=2026.12.25-8","./src/side.js":"./src/side.js?v=2026.12.25-8","./src/storm.js":"./src/storm.js?v=2026.12.25-8","./src/story.js":"./src/story.js?v=2026.12.25-8","./src/stunts.js":"./src/stunts.js?v=2026.12.25-8","./src/ui.js":"./src/ui.js?v=2026.12.25-8","./src/vehicles.js":"./src/vehicles.js?v=2026.12.25-8","./src/version.js":"./src/version.js?v=2026.12.25-8","./src/waygeo.js":"./src/waygeo.js?v=2026.12.25-8","./src/ways.js":"./src/ways.js?v=2026.12.25-8"}}</script>
 </head>
 <body>
 <canvas id="gl"></canvas>
-<canvas id="sky" aria-hidden="true"></canvas>
+<div id="sky" aria-hidden="true"></div>
+<script>
+/* 載入時的背景短片：遊戲自己算圖、事先錄好，不佔用顯示卡運算。先出現第一格圖片，影片能播了再接上；省流量或減少動態效果時只放圖片 */
+(function () {
+  var d = document.getElementById('sky'), k = innerHeight > innerWidth ? 'tall' : 'wide', still = matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.connection && navigator.connection.saveData);
+  var i = new Image(); i.alt = ''; i.src = 'assets/intro/' + k + '.webp'; d.append(i); if (still) return;
+  var v = document.createElement('video'); v.muted = v.loop = v.autoplay = v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = 'assets/intro/' + k + '.mp4';
+  v.onplaying = function () { v.className = 'on'; if (window.NHLOG) NHLOG.log('短片', '開始播放'); }; v.onerror = function () { v.remove(); }; d.append(v); var p = v.play(); if (p && p.catch) p.catch(function () {});
+})();
+</script>
 <div id="flybar"><span class="fly-k">按任意鍵跳過</span><span class="fly-t">點一下跳過</span></div>
 <div id="hud" hidden>
   <div id="place"><b id="pz"></b><span id="pe"></span></div>
@@ -72,6 +81,6 @@
   </div>
   <p id="sys" aria-hidden="true"></p>
 </main>
-<script type="module" src="src/main.js?v=2026.12.25-7"></script>
+<script type="module" src="src/main.js?v=2026.12.25-8"></script>
 </body>
 </html>

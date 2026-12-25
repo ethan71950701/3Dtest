@@ -36,7 +36,7 @@ export class UI {
     const load = (k, d) => { try { return { ...d, ...JSON.parse(h.store.get(k) || '{}') }; } catch { return d; } }; this.wait = null; this.dl = null; try { Promise.resolve(window.claude?.use?.('downloads')).then((d) => { this.dl = d || null; }, () => {}); } catch { /* 一般網頁沒有這項能力 */ }
     this.vol = load('nh-vol', { master: 0.8, music: 0.8, sfx: 0.8, rain: 0.5, ...h.audio?.vol }); this.parts = load('nh-hud', { map: 1, speed: 1, mission: 1, pop: 1 }); this.applyParts();
     $('go').onclick = () => h.start(false); $('gofs').onclick = () => h.start(true); for (const [id, tab] of [['goset', 'set'], ['gohelp', 'help']]) $(id).onclick = () => { h.start(false); this.openMenu(tab); }; this.glOn = h.store.get('nh-gl') !== '0'; this.titleGlitch(); $('fs').onclick = () => { h.fullscreen(); $('fs').blur(); }; $('gear2').onclick = () => this.openMenu(); $('cru').onclick = () => { $('cru').blur(); this.h.act('v'); }; $('near').onclick = () => { $('near').blur(); this.h.act('e'); }; $('card').onclick = () => this.hideCard();
-    $('perf').hidden = !this.perf; this.buildMenu(); this.buildPhoto(); this.buildMusic(); this.skyline(); addEventListener('resize', () => { if (this.frozen) h.wake(); if (this.mode === 'menu' && this.tab === 'map') this.drawBig(); });
+    $('perf').hidden = !this.perf; this.buildMenu(); this.buildPhoto(); this.buildMusic(); addEventListener('resize', () => { if (this.frozen) h.wake(); if (this.mode === 'menu' && this.tab === 'map') this.drawBig(); });
   }
 
   // ---------- 開場 ----------
@@ -50,12 +50,8 @@ export class UI {
   showLog() { let d = $('logv'); if (!d) { d = document.createElement('section'); d.id = 'logv'; d.setAttribute('aria-label', '錯誤日誌'); d.innerHTML = '<header><b>錯誤日誌</b><button class="k pri" type="button">複製</button><button class="k" type="button">關閉</button></header><pre tabindex="0"></pre>'; document.body.append(d); const [c, x] = d.querySelectorAll('button'), p = d.querySelector('pre'); x.onclick = () => { d.hidden = true; }; c.onclick = async () => { try { await navigator.clipboard.writeText(p.textContent); c.textContent = '已複製'; } catch { getSelection().selectAllChildren(p); let ok = false; try { ok = document.execCommand('copy'); } catch { /* 不支援 */ } c.textContent = ok ? '已複製' : '請長按選取複製'; } setTimeout(() => { c.textContent = '複製'; }, 2500); }; } d.querySelector('pre').textContent = window.NHLOG?.text() || '沒有紀錄'; d.hidden = false; }
   loadText() { const L = this.steps || [], f = (v) => (v / 1000).toFixed(1), g = {}; for (const q of L) { const k = q.s.replace(/ ?\d+／\d+.*/, '').replace(/[\d,]+ /, ''); g[k] = (g[k] || 0) + q.ms; } return `載入時間：共 ${f(L.length ? L.at(-1).t : 0)} 秒\n\n各階段\n${Object.entries(g).filter(([, v]) => v > 50).map(([k, v]) => `${f(v)} 秒　${k}`).join('\n')}\n\n最久的幾步\n${[...L].sort((a, b) => b.ms - a.ms).slice(0, 8).map((q) => `${f(q.ms)} 秒　${q.s}${q.name ? `（${q.name}）` : ''}`).join('\n')}\n\n${this.E.gpu.name}`; }
   /** 全部準備好才換成主選單 */
-  ready() { clearInterval(this.lt); window.NHLOG?.log('載入', `完成，顯示卡 ${this.E.gpu.name}　畫質 ${this.E.preset}　輸出 ${this.E.ow}×${this.E.oh}`); $('load').hidden = true; $('menu').hidden = false; $('sky').classList.add('off'); if (this.dev === 'pad') this.first(); }
+  ready() { clearInterval(this.lt); window.NHLOG?.log('載入', `完成，顯示卡 ${this.E.gpu.name}　畫質 ${this.E.preset}　輸出 ${this.E.ow}×${this.E.oh}`); $('load').hidden = true; $('menu').hidden = false; { const d = $('sky'); d?.classList.add('off'); setTimeout(() => { const v = d?.querySelector('video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); } d?.remove(); }, 1300); } /* 淡出後整個拿掉，不留著佔記憶體 */ if (this.dev === 'pad') this.first(); }
   failed(s) { clearInterval(this.lt); this.logButton(); window.NHLOG?.log('錯誤', s); $('msg').textContent = s; $('load').classList.add('bad'); this.set('pct', ''); }
-  skyline() { // 引擎載入前的靜態夜景剪影
-    const c = $('sky'), w = c.width = Math.min(1600, innerWidth), h = c.height = Math.min(1000, innerHeight), g = c.getContext('2d'); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; g.fillStyle = '#0a0709'; g.fillRect(0, 0, w, h);
-    for (let l = 0; l < 3; l++) for (let x = -20; x < w;) { const bw = 34 + rnd() * 80, bh = h * (0.2 + rnd() * rnd() * (0.62 - l * 0.13)); g.fillStyle = ['#1c0d15', '#140910', '#0b0508'][l]; g.fillRect(x, h - bh, bw, bh); const col = [C, '#ff2a6d', '#ffb35c', Y][Math.floor(rnd() * 4)]; for (let i = 0; i < bw * bh / 1500; i++) { g.globalAlpha = 0.12 + rnd() * 0.35; g.fillStyle = rnd() < 0.7 ? '#ffb87a' : col; g.fillRect(x + 4 + Math.floor(rnd() * (bw - 10) / 7) * 7, h - bh + 6 + Math.floor(rnd() * bh / 9) * 9, 4, 3); } if (rnd() < 0.3) { g.globalAlpha = 0.8; g.fillStyle = col; g.fillRect(x + bw * 0.3, h - bh * 0.85, 3, bh * 0.35); } g.globalAlpha = 1; x += bw + rnd() * 6; }
-  }
   /** 引擎與世界就緒後呼叫一次；game 也可以之後再用 bind() 補上 */
   attach({ E, pl, tr, game = null }) {
     this.E = E; this.pl = pl; this.tr = tr; this.base = this.drawBase(); this.applyVol();
@@ -64,7 +60,7 @@ export class UI {
     if (game) this.bind(game);
   }
   bind(game) { this.game = game; if (game.story) { game.story.onUi = (k, d) => this.talk(k, d); $('call').onclick = (e) => { const b = e.target.closest('button'); if (b) { b.blur(); this.reply(+b.dataset.n); } else game.story.skip(); }; } game.onEvent = (t, d) => this.event(t, d); const s = game.state; this.cash = s.money; if (s.rep > 0) { $('save').hidden = false; $('save').textContent = `上次進度　${cash(s.money)}　聲望等級 ${s.level ?? 1}`; } }
-  start() { this.glitch(0.8); this.mode = 'drive'; $('intro').classList.add('off'); setTimeout(() => { $('intro').hidden = true; $('sky').remove(); }, 500); $('hud').hidden = $('tools').hidden = false; $('touch').hidden = !this.touch; document.activeElement?.blur(); GP.swallow(); }
+  start() { this.glitch(0.8); this.mode = 'drive'; $('intro').classList.add('off'); setTimeout(() => { $('intro').hidden = true; $('sky')?.remove(); }, 500); $('hud').hidden = $('tools').hidden = false; $('touch').hidden = !this.touch; document.activeElement?.blur(); GP.swallow(); }
   // ---------- 目前使用的裝置 ----------
   get touch() { return this.dev === 'touch'; }
   hint(k) { const h = HINT[k]; if (!h) return this.dev === 'kb' ? k.toUpperCase() : ''; return this.dev === 'pad' ? glyph(h[1]) : this.touch ? h[2] || '' : h[0]; }
