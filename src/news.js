@@ -1,5 +1,6 @@
 // 路況與新聞快報：自由行駛時偶爾播一則，內容看玩家做過的事（支線、主線進度、聲望）。只有字幕與提示音，不打斷操作。
-// need(f, g)：f 是劇情旗標（x_<任務> 表示做完），g 是 Game；沒寫 need 的是墊檔。看過的記在存檔，墊檔可以重播。
+// need(f, g)：f 是劇情旗標（x_<任務> 表示做完），g 是 Game；沒寫 need 的是墊檔；at 是只在哪個時段播（late＝深夜，night 含深夜）。看過的記在存檔，墊檔可以重播。
+import { hours } from './hours.js';
 const DJ = '大聲公夜播', NW = '霓港快報', TR = '路況中心';
 const past = (id) => (f, g) => { const S = g.story, i = S.steps.findIndex((m) => m.id === id); return i >= 0 && S.s.i > i; };
 export const NEWS = [
@@ -42,10 +43,23 @@ export const NEWS = [
   { id: 'z1', by: TR, t: ['目前雨勢穩定，也就是說，不會停。'] },
   { id: 'z2', by: TR, t: ['中央大道車流正常。有一台車逆向，他說是大家逆向。'] },
   { id: 'z3', by: NW, t: ['市府宣布今日空氣品質「可以呼吸」，較昨日進步。'] },
-  { id: 'z4', by: DJ, t: ['現在時間，很晚。還在開車的朋友，前面有滷叔的攤子。'] },
+  { id: 'z4', at: 'night', by: DJ, t: ['現在時間，很晚。還在開車的朋友，前面有滷叔的攤子。'] },
   { id: 'z5', by: NW, t: ['VANTA 提醒您：購車前請詳閱合約。', '全文共四百頁。第四十一條在第三百九十八頁。'] },
   { id: 'z6', by: TR, t: ['高架列車誤點四分鐘。站務員說，是列車在看海。'] },
-  { id: 'z7', by: DJ, t: ['有聽眾問我為什麼都不睡。', '因為你也還沒睡啊。'] },
+  { id: 'z7', at: 'night', by: DJ, t: ['有聽眾問我為什麼都不睡。', '因為你也還沒睡啊。'] },
+  // ---------- 時段 ----------
+  { id: 'm1', at: 'dawn', by: TR, t: ['早安。環城快速道路目前順暢，請把握接下來的十分鐘。'] },
+  { id: 'm2', at: 'dawn', by: NW, t: ['清潔隊今晨在霓虹町掃出四百把雨傘。', '其中三百九十把是壞的。另外十把，也快了。'] },
+  { id: 'm3', at: 'dawn', by: DJ, t: ['天亮了，我的班結束了。接班的人還沒來。', '所以，早安，還是我。'] },
+  { id: 'm4', at: 'dawn', by: NW, t: ['氣象單位表示今天會有日出。', '能不能看到，要看你住幾樓。'] },
+  { id: 'n1', at: 'day', by: TR, t: ['日間巡邏已加強，超速請三思。', '第三思的時候，他們通常已經在你後面了。'] },
+  { id: 'n2', at: 'day', by: NW, t: ['天際中樞午休人潮出現，電梯平均等候十一分鐘。', '午休三十分鐘。請自行計算。'] },
+  { id: 'n3', at: 'day', by: NW, t: ['有民眾檢舉太陽過亮，影響招牌收看。', '市府表示會轉達。'] },
+  { id: 'e1', at: 'dusk', by: TR, t: ['下班車潮出現，中央大道回堵。', '前面沒有事故。前面只是也有人要回家。'] },
+  { id: 'e2', at: 'dusk', by: DJ, t: ['招牌開始亮了，一面一面的。', '最後亮的那一面是我們電台。燈管老了，請給它一點時間。'] },
+  { id: 'l1', at: 'late', by: DJ, t: ['這個時間還在聽的，我大概都認識。', '第四個路口等紅燈的那位，沒有車，你可以走了。……好，你很守規矩。'] },
+  { id: 'l2', at: 'late', by: NW, t: ['深夜新聞：沒有新聞。', '編輯要我念滿十五秒。謝謝收聽。'] },
+  { id: 'l3', at: 'late', by: TR, t: ['目前路上車輛很少，警車也很少。', '這不是建議，這是路況。'] },
 ];
 
 const CSS = `#news{position:absolute;left:22px;bottom:24px;max-width:min(430px,calc(100vw - 340px));padding:7px 16px 8px 12px;background:rgba(9,8,11,.78);border-left:3px solid var(--y);clip-path:polygon(0 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%);pointer-events:none;text-shadow:none;animation:open .18s steps(1)}#news[hidden]{display:none}#news b{display:block;color:var(--y);font-size:13px;letter-spacing:.08em}#news p{margin:1px 0 0;font-size:15px;line-height:1.45}#hud:has(#call:not([hidden])) #news,.foot.touch #news,.no-pop #news{display:none}.touch #news{left:50%;transform:translateX(-50%);bottom:12px;max-width:calc(100vw - 370px)}.touch #news p{font-size:14px}@media(max-width:700px){.touch #news{bottom:auto;top:304px;max-width:calc(100vw - 24px);width:max-content}}`;
@@ -60,7 +74,8 @@ export class News {
   /** 沒播過的優先（最近發生的排前面）；都播過了就放墊檔，不重複上一則 */
   pick() {
     const g = this.game, f = g.story.s.f, ok = (n) => { try { return !n.need || n.need(f, g); } catch { return false; } }, fresh = NEWS.filter((n) => n.need && !this.seen.has(n.id) && ok(n)); if (fresh.length) return fresh[Math.floor(Math.random() * fresh.length)];
-    const z = NEWS.filter((n) => !n.need && n.id !== this.last); return z[Math.floor(Math.random() * z.length)];
+    const w = hours.period, now = NEWS.filter((n) => n.at && n.id !== this.last && (n.at === 'late' ? hours.late : n.at === w));
+    const z = NEWS.filter((n) => !n.need && !n.at && n.id !== this.last).concat(now, w === 'night' ? [] : now); return z[Math.floor(Math.random() * z.length)];
   }
   play(n) { const t = typeof n.t === 'function' ? n.t(this.game.story.s.f) : n.t; this.last = n.id; this.q = [...t]; this.el.firstChild.textContent = n.by; if (n.need) { this.seen.add(n.id); this.store.set('nh-newsed', JSON.stringify([...this.seen])); } this.audio?.sfx?.('ui'); this.next(); }
   next() { const s = this.q.shift(); if (s === undefined) return this.stop(); this.el.lastChild.textContent = s; this.left = Math.max(3.4, 1.4 + s.length * 0.16); this.el.hidden = false; }
