@@ -268,7 +268,7 @@ function input(dt) { // 轉向為正 = 左轉（yaw 增加）
   if (pad.g) { const ax = pad.g.axes[0] || 0; if (Math.abs(ax) > 0.1) st -= Math.sign(ax) * Math.pow((Math.abs(ax) - 0.1) / 0.9, 1.5); th += pad.trig(B.RT, dt) - pad.trig(B.LT, dt); hand ||= pad.b(B.A); boost ||= pad.b(B.LB); }
   if (cruise) th = cruising(th, hand); else if (autoGas && ui.touch && !th && !keys.s) th = 1;
   const t = assist > 1 && playing ? turns[0] : null; // 導航的下一個彎太近又太快時先幫忙煞；按氮氣就不管
-  return { steer: clamp(st, -1, 1), throttle: clamp(th, -1, 1), hand, boost, wet: E.U.uWet.value, free: game?.cur?.m.type === 'drift', limit: t && (t.k === 'turn' || t.k === 'u') && t.d < 160 ? Math.sqrt((t.k === 'u' ? 100 : 560) + 40 * Math.max(0, t.d - 12)) : 0 };
+  return { steer: clamp(st, -1, 1), throttle: clamp(th, -1, 1), hand, boost, wet: E.U.uWet.value, free: game?.cur?.m.type === 'drift', limit: t && (t.k === 'turn' || t.k === 'u') && t.d < 240 ? Math.sqrt((t.k === 'u' ? 120 : 480) + 26 * Math.max(0, t.d - 14)) : 0 };
 }
 
 // ---------- 模擬 ----------
