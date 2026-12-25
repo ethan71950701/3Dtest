@@ -1,5 +1,5 @@
-// 版本顯示與檢查更新。每次上線都要改 VERSION（同一天第幾版）
-export const VERSION = '2026.12.25-5';
+// 版本顯示與檢查更新。每次上線都要改 VERSION（同一天第幾版），再跑 node tools/stamp.mjs
+export const VERSION = '2026.12.25-6';
 
 const say = { idle: '點我檢查更新', busy: '檢查中…', ok: '已是最新版', fail: '現在查不到，請確認網路', load: '更新中…' };
 let state = 'idle', latest = '';
@@ -19,4 +19,4 @@ async function update() {
   const all = await Promise.allSettled([...urls].map((u) => fetch(u, { cache: 'reload' }).then((r) => { if (!r.ok) throw r.status; return r.arrayBuffer(); }))); if (all.some((r) => r.status === 'rejected')) return set('fail'); location.reload();
 }
 addEventListener('click', (e) => { if (e.target.closest?.('.ver')) state === 'new' ? update() : check(); });
-paint(); check();
+window.NHLOG?.log('版本', VERSION); paint(); check();

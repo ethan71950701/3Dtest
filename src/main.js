@@ -39,6 +39,8 @@ const audio = new Audio(), keys = {}, touch = { steer: 0, g: 0, r: 0, h: 0, b: 0
 const toast = (s, ms) => ui.toast(s, ms);
 
 // ---------- 啟動 ----------
+// 載入途中出錯一定要讓人看到，不能停在最後一句話
+for (const t of ['error', 'unhandledrejection']) addEventListener(t, (e) => { const m = e.reason?.message || e.message; if (m && !window.__nh) ui.failed(`載入時出錯：${m}。請重新整理；還是不行的話，把這個畫面截圖給我`); });
 async function boot() {
   try {
     hz = await probeHz(); E = new Engine($('gl')); const saved = store.get('nh-q'); E.setQuality(PRESETS[saved] ? saved : isTouch ? 'low' : 'medium'); E.res = res; { const s = store.get('nh-split'); if (s) E.split = s === '1'; }

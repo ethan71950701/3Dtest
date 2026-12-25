@@ -6,8 +6,24 @@
 <meta name="claude:search" content="在瀏覽器裡開車的賽博朋克夜城遊戲。玩家駕駛楔形跑車穿過雨中的霓虹街道，跟著有來電對話與三個結局的主線劇情，也接競速、送貨、甩尾與躲避警車的任務，也能看地圖設定導航、改裝車輛、聽電台或播放自己的音樂、用拍照模式取景。畫面偏暗、高對比，濕路面有即時光線追蹤的倒影、陰影與反彈光。類型是開放城市的街頭賽車，支援鍵盤、觸控與手把。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;500;600;700&family=Noto+Sans+TC:wght@500;900&display=swap">
-<link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<link rel="stylesheet" href="style.css?v=2026.12.25-6">
+<script>
+/* 錯誤日誌：最先執行，連程式檔下載失敗也記得到。只存在這台裝置（nh-log），保留這次與上一次 */
+(function () {
+  var K = 'nh-log', t0 = Date.now(), old = '', L = [], last = '', rep = 0, tm = 0; try { old = localStorage.getItem(K) || ''; } catch (e) {}
+  function save() { tm = 0; try { localStorage.setItem(K, L.join('\n').slice(-9000)); } catch (e) {} }
+  function log(k, s) { s = String(s == null ? '' : s).replace(/\s+/g, ' ').slice(0, 420); if (k + s === last) { if (++rep > 3) return; } else { last = k + s; rep = 0; } L.push('+' + ((Date.now() - t0) / 1000).toFixed(1) + 's ' + k + ' ' + s); if (L.length > 160) L.splice(12, 1); if (k === '錯誤') save(); else tm = tm || setTimeout(save, 400); }
+  var why = function (e) { return e && e.stack ? (e.message + ' @ ' + e.stack) : e; };
+  window.NHLOG = { log: log, text: function () { return '【這次】\n' + L.join('\n') + (old ? '\n\n【上一次】\n' + old : ''); } };
+  log('開始', new Date().toLocaleString() + ' ' + navigator.userAgent + ' 螢幕 ' + innerWidth + 'x' + innerHeight + '@' + (window.devicePixelRatio || 1) + ' 記憶體 ' + (navigator.deviceMemory || '?') + 'GB' + (window.self !== window.top ? ' 內嵌' : ''));
+  addEventListener('error', function (e) { var t = e.target; if (t && t !== window && (t.src || t.href)) log('錯誤', '下載失敗 ' + (t.src || t.href)); else log('錯誤', e.error ? why(e.error) : e.message + ' ' + (e.filename || '') + ':' + (e.lineno || '')); }, true);
+  addEventListener('unhandledrejection', function (e) { log('錯誤', why(e.reason)); });
+  addEventListener('webglcontextlost', function () { log('錯誤', '顯示卡中斷連線'); }, true);
+  document.addEventListener('visibilitychange', function () { log('畫面', document.hidden ? '切到背景' : '回到前景'); if (document.hidden) save(); });
+  ['error', 'warn'].forEach(function (n) { var f = console[n]; console[n] = function () { try { log(n === 'error' ? '錯誤' : '警告', [].map.call(arguments, why).join(' ')); } catch (e) {} f.apply(console, arguments); }; });
+})();
+</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./src/arch.js":"./src/arch.js?v=2026.12.25-6","./src/arms.js":"./src/arms.js?v=2026.12.25-6","./src/atlas.js":"./src/atlas.js?v=2026.12.25-6","./src/audio.js":"./src/audio.js?v=2026.12.25-6","./src/bvh.js":"./src/bvh.js?v=2026.12.25-6","./src/cabin.js":"./src/cabin.js?v=2026.12.25-6","./src/carmesh.js":"./src/carmesh.js?v=2026.12.25-6","./src/carmodels.js":"./src/carmodels.js?v=2026.12.25-6","./src/cast.js":"./src/cast.js?v=2026.12.25-6","./src/city.js":"./src/city.js?v=2026.12.25-6","./src/damage.js":"./src/damage.js?v=2026.12.25-6","./src/engine.js":"./src/engine.js?v=2026.12.25-6","./src/extrude.js":"./src/extrude.js?v=2026.12.25-6","./src/fleet.js":"./src/fleet.js?v=2026.12.25-6","./src/foot.js":"./src/foot.js?v=2026.12.25-6","./src/fx.js":"./src/fx.js?v=2026.12.25-6","./src/game.js":"./src/game.js?v=2026.12.25-6","./src/garage.js":"./src/garage.js?v=2026.12.25-6","./src/gigdata.js":"./src/gigdata.js?v=2026.12.25-6","./src/gigs.js":"./src/gigs.js?v=2026.12.25-6","./src/guns.js":"./src/guns.js?v=2026.12.25-6","./src/hack.js":"./src/hack.js?v=2026.12.25-6","./src/hero.js":"./src/hero.js?v=2026.12.25-6","./src/holo.js":"./src/holo.js?v=2026.12.25-6","./src/intro.js":"./src/intro.js?v=2026.12.25-6","./src/lighting.js":"./src/lighting.js?v=2026.12.25-6","./src/main.js":"./src/main.js?v=2026.12.25-6","./src/navline.js":"./src/navline.js?v=2026.12.25-6","./src/oddblocks.js":"./src/oddblocks.js?v=2026.12.25-6","./src/pad.js":"./src/pad.js?v=2026.12.25-6","./src/people.js":"./src/people.js?v=2026.12.25-6","./src/photo.js":"./src/photo.js?v=2026.12.25-6","./src/props.js":"./src/props.js?v=2026.12.25-6","./src/rig.js":"./src/rig.js?v=2026.12.25-6","./src/scan.js":"./src/scan.js?v=2026.12.25-6","./src/shaders/mats.js":"./src/shaders/mats.js?v=2026.12.25-6","./src/shaders/passes.js":"./src/shaders/passes.js?v=2026.12.25-6","./src/shaders/people.js":"./src/shaders/people.js?v=2026.12.25-6","./src/shaders/scene.js":"./src/shaders/scene.js?v=2026.12.25-6","./src/shell.js":"./src/shell.js?v=2026.12.25-6","./src/side.js":"./src/side.js?v=2026.12.25-6","./src/storm.js":"./src/storm.js?v=2026.12.25-6","./src/story.js":"./src/story.js?v=2026.12.25-6","./src/stunts.js":"./src/stunts.js?v=2026.12.25-6","./src/ui.js":"./src/ui.js?v=2026.12.25-6","./src/vehicles.js":"./src/vehicles.js?v=2026.12.25-6","./src/version.js":"./src/version.js?v=2026.12.25-6","./src/waygeo.js":"./src/waygeo.js?v=2026.12.25-6","./src/ways.js":"./src/ways.js?v=2026.12.25-6"}}</script>
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -46,7 +62,7 @@
 <main id="intro">
   <div class="box">
     <h1 class="logo" aria-label="霓港 2088"><span class="lg" data-t="霓港" aria-hidden="true">霓港</span><span class="yr" data-t="2088" aria-hidden="true">2088</span><small aria-hidden="true">NEON HARBOR</small></h1>
-    <div id="load"><div id="bar"><i></i></div><div id="lr"><span id="msg">載入中</span><b id="pct">000</b></div></div>
+    <div id="load"><div id="bar"><i></i></div><div id="lr"><span id="msg">載入中</span><b id="pct">000</b></div><button id="llog" class="k" type="button" hidden>看日誌</button></div>
     <div id="menu" hidden>
       <p id="save" hidden></p>
       <div id="starts"><button id="go" class="mi" data-t="開始駕駛">開始駕駛</button><button id="gofs" class="mi" data-t="全螢幕開始">全螢幕開始</button><button id="goset" class="mi" data-t="設定">設定</button><button id="gohelp" class="mi" data-t="操作說明">操作說明</button></div>
@@ -56,6 +72,6 @@
   </div>
   <p id="sys" aria-hidden="true"></p>
 </main>
-<script type="module" src="src/main.js"></script>
+<script type="module" src="src/main.js?v=2026.12.25-6"></script>
 </body>
 </html>
