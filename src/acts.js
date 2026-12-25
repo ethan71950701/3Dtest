@@ -17,7 +17,7 @@ export const MIX = {
 /** 一個人待著時輪流做的事 */
 export const MENU = {
   shop: ['look', 'listen', 'look', 'wait', 'text', 'photo'], guard: ['wait', 'listen', 'look'], bus: ['wait', 'text', 'look', 'listen', 'wave'], wall: ['wait', 'text', 'drink', 'look', 'listen', 'drink'], squat: ['crouch'], drunk: ['drunk'], mach: ['fix', 'drink', 'look', 'drink'], box: ['fix', 'crouch', 'fix', 'look'], car: ['crouch'], hood: ['cook', 'cook', 'look'], works: ['fix', 'talk', 'look', 'listen'],
-  cook: ['cook', 'cook', 'talk', 'wave', 'cook', 'excite'], sell: ['excite', 'listen', 'wave', 'talk', 'look', 'clap'], eat: ['wait', 'listen', 'talk', 'text', 'drink', 'look', 'laugh', 'drink'], queue: ['wait', 'text', 'look', 'listen'],
+  cook: ['cook', 'cook', 'talk', 'wave', 'cook', 'excite'], sell: ['excite', 'listen', 'wave', 'talk', 'look', 'clap'], eat: ['wait', 'listen', 'talk2', 'text', 'drink', 'look', 'laugh', 'drink'], queue: ['wait', 'text', 'look', 'listen'],
 };
 /** 兩手都要用、不能撐傘的動作 */
 export const BUSY = new Set(['sit', 'sit2', 'dance', 'dance2', 'photo', 'clap', 'cheer', 'fix', 'cook', 'crouch', 'drunk', 'excite', 'angry', 'wave']);
@@ -27,6 +27,8 @@ export function places(city) {
   const map = new Map(), S = new Solids(city.solids.filter((s) => !s.up)), way = (x, z) => around(x, z).some((q) => !q.end && abs(q.lat) < q.hw + 0.7 && q.h < 2.4 && q.h > -9);
   const put = (kind, o) => { if (abs(o.x) > HALF || abs(o.z) > HALF || way(o.x, o.z)) return; const k = cellOf(o.x, o.z); let c = map.get(k); if (!c) map.set(k, c = {}); (c[kind] ||= []).push({ kind, who: null, ...o }); };
   const open = (x, z, dx, dz, r) => !S.inside(x + dx * r, z + dz * r, 0.02), dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  /** 從 (x, z) 往外走得出去，不是卡在兩個攤位中間 */
+  const exit = (x, z, dx, dz) => { for (const r of [0.4, 0.9, 1.5]) if (S.inside(x + dx * r, z + dz * r, 0.3)) return false; return true; };
   /** 離路緣多遠（人行道 0～4.2）；在街廓裡面會更大 */
   const kerb = (x, z) => { const f = (v) => { const k = Math.round(v / P); return abs(v - k * P) - halfW(max(-N, min(N, k))); }; return min(f(x), f(z)); };
   for (const p of city.prims) {
@@ -46,11 +48,11 @@ export function places(city) {
       else if (near(b, 1.4) && near(a, 0.55) && !yw) { const n0 = thin ? [1, 0] : [0, 1], e = kerb(p.x + n0[0], p.z + n0[1]) < kerb(p.x, p.z) ? 1 : -1, n = [n0[0] * e, n0[1] * e]; for (const s of [-1, 1]) put('vend', { x: p.x + (thin ? 0 : s * 1.78) - n[0] * 0.05, z: p.z + (thin ? s * 1.78 : 0) - n[1] * 0.05, yaw: atan2(n[0], n[1]) - s * (thin ? n[0] : -n[1]) * 0.5, menu: 'sell', twin: true }); } // 路邊小吃攤：後面是牆，老闆站在攤子旁
       else if (near(p.hx, 3.1) && near(p.hz, 0.22)) put('vend', { x: p.x - sin(yw) * 0.57, z: p.z - cos(yw) * 0.57, yaw: yw, menu: 'cook', cover: true }); continue; }
     if (m === MAT.METAL && near(p.hy, 0.47) && near(p.hx, 1.45) && near(p.hz, 0.34)) { put('vend', { x: p.x - sin(yw) * 0.48, z: p.z - cos(yw) * 0.48, yaw: yw, menu: 'sell', cover: true }); continue; } // 夜市攤
-    if (m === MAT.NEON && p.prm === 2 && p.y > 1 && p.y < 1.8 && a < 0.04 && b > 0.4 && b < 0.46) { const n0 = yw ? [sin(yw), cos(yw)] : thin ? [1, 0] : [0, 1], e = open(p.x, p.z, n0[0], n0[1], 0.3) ? 1 : -1; put('mach', { x: p.x + n0[0] * e * 0.52, z: p.z + n0[1] * e * 0.52, yaw: atan2(-n0[0] * e, -n0[1] * e) }); continue; } // 販賣機：面對發光的面板
-    if (m === MAT.FRAME && abs(bot) < 0.02 && ((near(a, 0.26) && near(b, 0.36) && top > 1) || (near(a, 0.3) && near(b, 0.7) && near(p.hy, 0.7)))) { const n0 = yw ? [sin(yw), cos(yw)] : thin ? [1, 0] : [0, 1], e = kerb(p.x + n0[0], p.z + n0[1]) < kerb(p.x, p.z) ? 1 : -1, d = a + 0.42; put('box', { x: p.x + n0[0] * e * d, z: p.z + n0[1] * e * d, yaw: atan2(-n0[0] * e, -n0[1] * e) }); continue; } // 配電箱
+    if (m === MAT.NEON && p.prm === 2 && p.y > 1 && p.y < 1.8 && a < 0.04 && b > 0.4 && b < 0.46) { const n0 = yw ? [sin(yw), cos(yw)] : thin ? [1, 0] : [0, 1], e = open(p.x, p.z, n0[0], n0[1], 0.3) ? 1 : -1; if (exit(p.x + n0[0] * e * 0.52, p.z + n0[1] * e * 0.52, n0[0] * e, n0[1] * e)) put('mach', { x: p.x + n0[0] * e * 0.52, z: p.z + n0[1] * e * 0.52, yaw: atan2(-n0[0] * e, -n0[1] * e) }); continue; } // 販賣機：面對發光的面板
+    if (m === MAT.FRAME && abs(bot) < 0.02 && ((near(a, 0.26) && near(b, 0.36) && top > 1) || (near(a, 0.3) && near(b, 0.7) && near(p.hy, 0.7)))) { const n0 = yw ? [sin(yw), cos(yw)] : thin ? [1, 0] : [0, 1], e = kerb(p.x + n0[0], p.z + n0[1]) < kerb(p.x, p.z) ? 1 : -1, d = a + 0.42; if (exit(p.x + n0[0] * e * d, p.z + n0[1] * e * d, n0[0] * e, n0[1] * e)) put('box', { x: p.x + n0[0] * e * d, z: p.z + n0[1] * e * d, yaw: atan2(-n0[0] * e, -n0[1] * e) }); continue; } // 配電箱
     if (m === MAT.STORE && !yw && bot < 0.3 && top > 3) for (const [fx, fz] of dirs) { // 店面：格子與店種跟材質的算法一致，拉下鐵門的不算
       const L = 2 * (fx ? p.hz : p.hx), n = max(1, floor(L / 5.2)), cs = L / n, out = fx ? p.hx : p.hz, sd = p.seed * 61 + floor(fx * 3 + fz * 7 + 0.5); if (L > 130) continue; for (let k = 0; k < n; k++) { const u = (k + 0.5) * cs - L / 2, x = p.x + fx * (out + 0.55) + fz * u, z = p.z + fz * (out + 0.55) - fx * u, l = kerb(x, z); if (l < 2.6 || l > 4.4 || S.inside(x, z, 0.24)) continue; const hh = h11(k * 7.3 + sd * 3.1); if (hh < 0.36) continue; const type = floor(h11(hh * 53) * 7.999);
-        for (const e of [-0.9, 0.8]) put('shop', { x: x + fz * e, z: z - fx * e, yaw: atan2(-fx, -fz), type }); if (type === 2 || type >= 4 && type < 7) put('guard', { x: x + fz * (cs / 2 - 0.1), z: z - fx * (cs / 2 - 0.1), yaw: atan2(fx, fz) }); if (type === 2 || type === 3) put('stage', { x: x + fx * 0.75, z: z + fz * 0.75, yaw: atan2(fx, fz) }); } }
+        for (const e of [-0.9, 0.8]) if (!S.inside(x + fz * e, z - fx * e, 0.24) && exit(x + fz * e, z - fx * e, fx, fz)) put('shop', { x: x + fz * e, z: z - fx * e, yaw: atan2(-fx, -fz), type }); if ((type === 2 || type >= 4 && type < 7) && exit(x + fz * (cs / 2 - 0.1), z - fx * (cs / 2 - 0.1), fx, fz)) put('guard', { x: x + fz * (cs / 2 - 0.1), z: z - fx * (cs / 2 - 0.1), yaw: atan2(fx, fz) }); if (type === 2 || type === 3) put('stage', { x: x + fx * 0.75, z: z + fz * 0.75, yaw: atan2(fx, fz) }); } }
   }
   for (const s of city.scenes || []) if (s.kind === 'works') { const f = s.ax ? [0, -s.e] : [-s.e, 0], t = [f[1], -f[0]]; for (const u of [-2.4, 0.5, 2.9]) put('box', { x: s.x + t[0] * u + f[0] * 0.62, z: s.z + t[1] * u + f[1] * 0.62, yaw: atan2(-f[0], -f[1]), menu: 'works' }); } // 施工圍籬前的工人
   return map;
@@ -63,7 +65,7 @@ export function crew(kind, c, t, n) {
   else if (kind === 'argue') S = face([at(-0.52, 0, 0), at(0.52, 0.1, 1), ...(Math.random() < 0.6 ? [at(0.1, 0.95, 2)] : [])], ...c);
   else if (kind === 'photo') { const w = Math.random() < 0.5 ? 1 : -1, d = rnd(1.35, 1.1); S = [at(-d * w, -0.1, 0), at(d * w, 0.1, 1), ...(Math.random() < 0.55 ? [at(d * w, -0.5, 2)] : [])]; const m = at(d * w, -0.1); face([S[0]], m.x, m.z); face(S.slice(1), S[0].x, S[0].z); }
   else { S = [at(-0.95, -0.15, 0), at(0.15, 0.35, 1), at(1.2, -0.1, 2), at(-2.15, 0.25, 5), at(2.4, 0.3, 6)]; face(S.slice(0, 3), c[0] - n[0] * 0.8, c[1] - n[1] * 0.8); face(S.slice(3), ...c); }
-  return { kind, slots: S, t: 0, age: 0, lead: 0 };
+  const g = { kind, slots: S, t: 0, age: 0, lead: 0, live: 0 }; for (const s of S) s.g = g; return g;
 }
 /** 過一陣子換一輪：誰說話、誰笑、誰拍照 */
 export function turns(g) {
@@ -71,6 +73,6 @@ export function turns(g) {
   if (live.length === 1 && g.kind !== 'dance') { live[0].act = pick(['wait', 'text', 'look']); if (g.age > 12) live[0].hold = Math.min(live[0].hold, rnd(9, 3)); return; }
   g.lead = (g.lead + 1 + floor(Math.random() * (live.length - 1))) % live.length; const joke = Math.random() < 0.3;
   live.forEach((p, i) => { const r = p.at.role, L = i === g.lead;
-    p.act = g.kind === 'talk' ? (L ? pick(['talk', 'talk', 'excite']) : joke ? 'laugh' : pick(['listen', 'listen', 'wait', 'look'])) : g.kind === 'argue' ? (r === 2 ? pick(['look', 'listen']) : L || Math.random() < 0.35 ? 'angry' : 'listen') : g.kind === 'photo' ? (r ? pick(['cheer', 'wave', 'laugh', 'listen', 'cheer']) : Math.random() < 0.72 ? 'photo' : 'text') : r < 5 ? pick(['dance', 'dance2', 'dance', 'dance2', 'cheer']) : pick(['clap', 'clap', 'cheer', 'dance2', 'look']);
+    p.act = g.kind === 'talk' ? (L ? pick(['talk', 'talk2', 'talk2', 'excite']) : joke ? 'laugh' : pick(['listen', 'listen', 'wait', 'look'])) : g.kind === 'argue' ? (r === 2 ? pick(['look', 'listen']) : L || Math.random() < 0.35 ? 'angry' : 'listen') : g.kind === 'photo' ? (r ? pick(['cheer', 'wave', 'laugh', 'listen', 'cheer']) : Math.random() < 0.72 ? 'photo' : 'text') : r < 5 ? pick(['dance', 'dance2', 'dance', 'dance2', 'cheer']) : pick(['clap', 'clap', 'cheer', 'dance2', 'look']);
     if (p.umb && BUSY.has(p.act)) p.umb = false; });
 }

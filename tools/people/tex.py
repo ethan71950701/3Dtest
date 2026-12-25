@@ -24,7 +24,7 @@ STY = dict(
   lu=dict(top=(.020, .024, .022), leg=(.030, .024, .020), shoe=(.05, .03, .016), waist=.80, wrist=.56, gt=.70, gl=.78, lines=['piping', 'hem'], vest=(.150, .062, .016)),
   luo=dict(top=(.030, .040, .058), leg=(.016, .017, .021), shoe=(.02, .02, .022), waist=.78, wrist=.575, gt=.72, gl=.74, lines=['lapel', 'cuff'], red=.30),
   mai=dict(top=(.024, .022, .026), leg=(.017, .016, .018), shoe=(.02, .018, .016), waist=.86, wrist=.53, gt=.62, gl=.70, lines=['lapel', 'cuff']),
-  po=dict(top=(.028, .030, .034), leg=(.022, .024, .030), shoe=(.028, .02, .018), waist=.93, wrist=.475, gt=.58, gl=.76, lines=['side', 'spine', 'sole'], bare=.20, white=1),
+  po=dict(top=(.028, .030, .034), leg=(.022, .024, .030), shoe=(.028, .02, .018), waist=.93, wrist=.475, gt=.58, gl=.76, lines=['side', 'spine', 'sole'], bare=.20, white=1, age='Male_Adult_03'),
   ke=dict(top=(.044, .050, .048), leg=(.017, .018, .019), shoe=(.02, .02, .02), waist=.90, wrist=.56, gt=.66, gl=.72, lines=['cuff', 'collar']),
 )
 FEM = lambda pid: pid[0] == 'f' or pid in ('mai', 'po')
@@ -52,6 +52,7 @@ def atlas(p, k):
     a = np.zeros((H, W, 3), np.float32) + (.5 if k == 'normal' else 0)
     if k == 'normal': a[..., 2] = 1
     a[:1024] = load(p, 'body_' + k, (1024, 1024)); a[1024:, :640] = load(p, 'head_' + k, (640, 512)); return a
+blur = lambda a, r: np.asarray(Image.fromarray(a.astype(np.float32), 'F').resize((max(a.shape[1] // r, 1), max(a.shape[0] // r, 1)), Image.BOX).resize((a.shape[1], a.shape[0]), Image.BICUBIC), np.float32)
 ss = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
 for pid, p in SRC.items():
     if ONLY and pid not in ONLY: continue
@@ -78,8 +79,13 @@ for pid, p in SRC.items():
     if white.any(): out[white] = L[white] * .30; rough[white] = .75
     if red.any(): out[red] = L[red] * S.get('red', .45)
     sk = skin | (head & skinc); out[sk] = np.power(np.maximum(L[sk], 1e-4), 1.06) * .88; rough[sk] = .5; hr = head & ~skinc; out[hr] = L[hr] * .8; rough[hr] = .5
-    if 'white' in S:  # 金髮改成白髮：髮色的綠比膚色高
-        g = np.asarray(Image.fromarray((np.clip(C[..., 1] / np.maximum(C[..., 0], .05), 0, 1) * 255).astype(np.uint8)).resize((W // 4, H // 4), Image.BOX).resize((W, H), Image.BILINEAR), np.float32) / 255; k = ss(.79, .84, g) * head * ss(1.52, 1.56, Y); k = k[..., None]; out = out * (1 - k) + np.repeat(np.power(lum, .8)[..., None], 3, 2) * np.array((.96, 1., 1.06)) * k
+    if 'white' in S:  # 金髮改成灰白：依頭部貼圖的攤法圈出頭髮（扣掉耳朵），避免誤染皮膚
+        yy, xx = np.mgrid[0:512, 0:640]; u, v = xx / 640, yy / 512; ear = lambda x: ss(1.25, .95, np.hypot((u - x) / .055, (v - .368) / .07)); k = np.maximum(ss(.012, -.012, u - (.455 - (v - .04) * .53)), ss(-.012, .012, u - (.55 + np.maximum(v - .08, 0) * .72))) * ss(.50, .43, v) * (1 - np.maximum(ear(.25), ear(.755)))
+        k = np.maximum(k, ss(-.01, .01, u - (.715 - (v - .67) * .53)) * ss(.64, .66, v)); hairy = np.zeros((H, W)); hairy[1024:, :640] = k; k = hairy[..., None]; out = out * (1 - k) + np.power(lum, .9)[..., None] * np.array((.80, .86, .94)) * k
+    if 'age' in S:  # 變老：借一位年長者臉上的紋路（同一種貼圖攤法，五官位置相同），腮紅與飽和度降低
+        o = lin(load(S['age'], 'head_color', (640, 512))) @ np.array([.2126, .7152, .0722]); d = np.clip(o / np.maximum(blur(o, 14), 1e-3), .45, 1.35); yy, xx = np.mgrid[0:512, 0:640]; u, v = xx / 640, yy / 512; e = lambda x, y, a, b: np.clip(1.6 - np.hypot((u - x) / a, (v - y) / b), 0, 1)
+        m = ss(.31, .36, u) * ss(.69, .64, u) * ss(.12, .17, v) * ss(.64, .58, v) * (1 - np.maximum(np.maximum(e(.43, .275, .035, .022), e(.57, .275, .035, .022)), np.maximum(e(.5, .355, .03, .014), e(.5, .405, .05, .016)))); m = m * (1 - hairy[1024:, :640]); q = out[1024:, :640]; q *= (1 + (np.power(d, 1.7) - 1) * m)[..., None]
+        y = (q @ np.array([.2126, .7152, .0722]))[..., None]; sk1 = (1 - hairy[1024:, :640])[..., None]; q[...] = q * (1 - sk1) + (q * .60 + y * .40 * np.array((1.12, .99, .90))) * .90 * sk1
     eye = np.zeros_like(head); eye[1024 + 425:1024 + 512, 100:240] = True; eye &= head; rough[eye] = .12; out[eye] = L[eye] * .9
     sp = atlas(p, 'specular').mean(2); rough = np.clip(rough - sp * np.where(sk, .35, .5) + .03, .1, .95); metal = body & ~skin & (sp > .5); rough[metal] = .3
     E = np.zeros((H, W), np.float32); cl = body & ~skin & cov; w = .0045
@@ -110,12 +116,14 @@ for pid, p in SRC.items():
         if k == 'green': E = np.maximum(E, np.where(green & cl & ((Y > .55)), .85, 0))
     dark = E > .02; out[dark] = out[dark] * (1 - E[dark])[:, None] + E[dark][:, None] * .75; rough[dark] = .4
     A = 1 - E * .92; rgb = np.power(np.clip(out, 0, 1), 1 / 2.2); rgb[1024:, 640:] = np.power(lin(hair[..., :3]) * .8, 1 / 2.2); al = hair[..., 3]; hc = rgb[1024:, 640:]
-    if 'white' in S: hc[...] = np.power(np.clip(np.power(lin(hair[..., :3]) @ np.array([.2126, .7152, .0722]), .8), 0, 1), 1 / 2.2)[..., None]
+    if 'white' in S: hc[...] = np.power(np.clip(np.power(lin(hair[..., :3]) @ np.array([.2126, .7152, .0722]), .9)[..., None] * np.array((.80, .86, .94)), 0, 1), 1 / 2.2)
     if pid == 'mai':  # 眼鏡貼圖放進右下角空位（bake.mjs 的 glass）
         g = load(p, 'glasses_opacity_color', (92, 82), 'RGBA'); x0, y0 = int(384 * .76), int(512 * .83); hc[y0:y0 + 82, x0:x0 + 92] = np.power(lin(g[..., :3]) * .5, 1 / 2.2); al[y0:y0 + 82, x0:x0 + 92] = g[..., 3]
     if al.max() > 0:  # 鏤空處填入髮色，遠處縮圖才不會發黑
         avg = (hc * al[..., None]).sum((0, 1)) / al.sum(); hc[...] = hc * al[..., None] + avg * (1 - al[..., None])
     A[1024:, 640:] = np.clip(al * 1.15, 0, 1); rough[1024:, 640:] = .5
     im = Image.fromarray((np.dstack([rgb, A]) * 255 + .5).astype(np.uint8), 'RGBA'); im.save(f'{OUT}/{pid}.webp', quality=72, alpha_quality=70, method=6, exact=True)
-    n = atlas(p, 'normal'); n = np.dstack([n[..., 0], n[..., 1], rough]); Image.fromarray((np.clip(n, 0, 1) * 255 + .5).astype(np.uint8)).resize((512, 768), Image.BOX).save(f'{OUT}/{pid}n.webp', quality=78, method=6)
+    n = atlas(p, 'normal')
+    if 'age' in S: o = load(S['age'], 'head_normal', (640, 512)); n[1024:, :640, :2] += (o[..., :2] - .5) * (m * .9)[..., None]
+    n = np.dstack([n[..., 0], n[..., 1], rough]); Image.fromarray((np.clip(n, 0, 1) * 255 + .5).astype(np.uint8)).resize((512, 768), Image.BOX).save(f'{OUT}/{pid}n.webp', quality=78, method=6)
     im.convert('RGB').resize((256, 384)).save(f'{TRI}/{pid}_c.png'); print(pid, os.path.getsize(f'{OUT}/{pid}.webp') >> 10, os.path.getsize(f'{OUT}/{pid}n.webp') >> 10, 'KB 發光', round(float(E.sum())))
