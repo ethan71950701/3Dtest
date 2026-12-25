@@ -62,6 +62,8 @@ export function dressStreets({ prims, solids, cables, steam, add, light, MAT, NE
     (w) => { for (let i = 0; i < 6; i++) { const u = -w + 0.35 + i * (w * 2 - 0.7) / 5, c = NEON[Q.pick(['cyan', 'pink', 'green', 'yellow', 'white'])]; B(u, 1.12, 1.2, 0.17, 0.12, 0.06, MAT.DARK, { col: DK }); B(u, 1.13, 1.265, 0.14, 0.085, 0.01, MAT.NEON, { col: c, em: 1.6 }); if (i % 2) B(u, 1.0, 1.46, 0.12, 0.025, 0.07, MAT.METAL, { col: ST }); } for (let i = 0; i < 4; i++) B(-0.9 + i * 0.6, 1.7, 0.5, 0.05, 0.16, 0.05, MAT.NEON, { cyl: true, col: NEON[Q.pick(['cyan', 'pink', 'purple', 'green'])], em: 2.2 }); }, // 二手電子
     (w) => { for (let i = 0; i < 9; i++) { const u = -w + 0.3 + i * (w * 2 - 0.6) / 8; B(u, 1.75, 1.75, 0.12, 0.26 + Q() * 0.04, 0.02, MAT.CLOTH, { col: Q.pick([...PAL, CREAM]) }); if (i % 2) B(u, 1.03, 1.32, 0.17, 0.05, 0.2, MAT.CLOTH, { col: Q.pick(PAL) }); } B(0, 2.06, 1.75, w - 0.1, 0.015, 0.015, MAT.DARK, { col: ST }); }, // 布料
   ];
+  /** 客人站的位置（面向攤位），給 people.js 用 */
+  const crowd = (d, ...us) => { for (const u of us) { const [x, z] = S.at(U + u, d); scenes.crowd.push({ x, z, yaw: S.yaw + Math.PI }); } }; scenes.crowd = [];
   let board = 0; const market = (kind) => {
     const w = 1.45, c = Q.pick(PAL), warm = Q.chance(0.72) ? NEON.warm : NEON[Q.pick(['cyan', 'pink', 'green'])];
     B(0, 0.47, 1.3, w, 0.47, 0.34, MAT.METAL, { col: [0.12, 0.075, 0.05], rt: true }); B(0, 0.96, 1.32, w + 0.06, 0.025, 0.4, MAT.DARK, { col: [0.16, 0.12, 0.08] }); for (let i = 0; i < 4; i++) B(-w * 0.75 + i * w / 2, 0.55, 1.655, w / 4 - 0.02, 0.36, 0.012, MAT.CLOTH, { col: i % 2 ? dim(CREAM, 0.6) : dim(c, 0.8) });
@@ -71,14 +73,14 @@ export function dressStreets({ prims, solids, cables, steam, add, light, MAT, NE
     for (const u of [-0.75, 0.75]) { B(u, 2.32, 1.35, 0.008, 0.2, 0.008, MAT.DARK, { col: INK }); B(u, 2.1, 1.35, 0.075, 0.07, 0.075, MAT.LAMP, { cyl: true, col: warm, em: 13 }); B(u, 2.19, 1.35, 0.15, 0.02, 0.15, MAT.DARK, { cyl: true, col: DK }); } down(0, 2.02, 1.35, 0.95, 0.2, warm, 75, 0.12);
     lantern(-w - 0.02, 1.95, 2.2, Q.chance(0.6) ? NEON.red : NEON.orange, 0.13, 5); if (Q.chance(0.75)) { sign(0, 3.1, 1.2, 2.2, 0.55, TILE.HORI + [11, 10, 4, 1, 15, 5, 2][board++ % 7], 3.2); for (const u of [-0.9, 0.9]) B(u, 2.75, 1.2, 0.02, 0.14, 0.02, MAT.DARK, { col: ST }); }
     if (kind === 0) for (const u of [-0.9, -0.1, 0.7]) stool(u, 2.05); else if (Q.chance(0.6)) crates(w - 0.35, 2.0, Q.int(1, 2));
-    S.solid(U, 1.15, w + 0.05, 0.85); S.take(U, w + 0.25, 0.25, 2.5, G, 3.6);
+    S.solid(U, 1.15, w + 0.05, 0.85); S.take(U, w + 0.25, 0.25, 2.5, G, 3.6); crowd(2.75, -0.95, 0, 0.95);
   };
   /** 路段上依序找空位 */
   const scan = (s, hu, d0, d1, h, step, fn, u0 = s.u0, u1 = s.u1) => { const l = []; for (let u = u0 + hu; u <= u1 - hu; u += 0.4) if (s.ok(u, hu, d0, d1, G + 0.08, G + h)) { l.push(u); if (fn) { S = s; U = u; fn(l.length - 1); } u += step - 0.4; } return l; };
 
   // ---- 麵攤轉角：吧檯、暖簾、排煙管與大燈籠 ----
   const noodle = () => {
-    const w = 3.1, warm = NEON.warm; B(0, 0.5, 1.45, w, 0.5, 0.22, MAT.METAL, { col: [0.13, 0.06, 0.035], rt: true }); B(0, 1.03, 1.5, w + 0.08, 0.035, 0.36, MAT.CLOTH, { col: [0.2, 0.1, 0.045], rt: true }); for (let i = 0; i < 12; i++) B(-w + 0.26 + i * 0.507, 0.5, 1.68, 0.22, 0.42, 0.015, MAT.CLOTH, { col: i % 2 ? [0.15, 0.07, 0.035] : [0.11, 0.05, 0.028] });
+    const w = 3.1, warm = NEON.warm; crowd(2.8, -2.2, -1.1, 0, 1.1, 2.2); B(0, 0.5, 1.45, w, 0.5, 0.22, MAT.METAL, { col: [0.13, 0.06, 0.035], rt: true }); B(0, 1.03, 1.5, w + 0.08, 0.035, 0.36, MAT.CLOTH, { col: [0.2, 0.1, 0.045], rt: true }); for (let i = 0; i < 12; i++) B(-w + 0.26 + i * 0.507, 0.5, 1.68, 0.22, 0.42, 0.015, MAT.CLOTH, { col: i % 2 ? [0.15, 0.07, 0.035] : [0.11, 0.05, 0.028] });
     B(0, 1.45, 0.34, w, 1.3, 0.04, MAT.CLOTH, { col: [0.24, 0.13, 0.07], rt: true }); for (const u of [-w, w]) { B(u, 1.45, 0.85, 0.05, 1.3, 0.55, MAT.CLOTH, { col: [0.13, 0.03, 0.025], rt: true }); B(u, 1.3, 2.1, 0.05, 1.3, 0.05, MAT.CLOTH, { col: [0.13, 0.03, 0.025] }); }
     B(0, 2.76, 1.3, w + 0.25, 0.06, 1.05, MAT.DARK, { col: [0.05, 0.035, 0.03], rt: true }); for (let i = 0; i < 9; i++) B(-w + 0.35 + i * 0.68, 2.8, 1.35, 0.03, 0.05, 1.12, MAT.DARK, { col: [0.09, 0.05, 0.035] }); B(0, 2.66, 2.34, w + 0.2, 0.025, 0.02, MAT.NEON, { col: NEON.red, em: 6 });
     for (let i = 0; i < 9; i++) if (i !== 4) B(-w + 0.35 + i * 0.68, 2.36, 2.2, 0.3, 0.26, 0.012, MAT.CLOTH, { col: i % 2 ? [0.02, 0.05, 0.13] : [0.26, 0.025, 0.02] }); // 暖簾
