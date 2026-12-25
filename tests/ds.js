@@ -15,5 +15,5 @@ q=await ev(()=>{const{pl,foot,game,E}=__nh;const h=game.shards.list.filter(q=>!q
 q=await ev(()=>{const{pl,foot,game}=__nh;const d=DK;foot.hp=1;foot.safe=0;pl.x=d.x+3;pl.z=d.z-2.2;pl.y=0;foot.h=6.9;foot.air=true;foot.vh=0;foot.jc=1;IDLE(90);const a=foot.hp;foot.hp=1;foot.safe=0;foot.h=12;foot.air=true;foot.vh=0;IDLE(120);return[+a.toFixed(2),+foot.hp.toFixed(2),!!pl.foot]});T('從天橋跳下受輕傷、更高較重',q[0]<1&&q[0]>.6&&q[1]<q[0],q);
 await ev(()=>{const{pl,foot}=__nh,d=DK;pl.x=d.x+d.w+3.45;pl.z=d.z+13;pl.y=.15;foot.h=0;foot.air=false;pl.yaw=Math.PI-.25;foot.e=.22;IDLE(4);D(10)});await p.screenshot({path:'ds1.png'});
 await ev(()=>{const{pl,foot,game}=__nh;const s=game.shards.list[18];s.got=false;pl.x=s.x+3.2;pl.z=s.z+5.4;pl.y=.15;foot.h=0;foot.air=false;pl.yaw=Math.atan2(s.x-pl.x,s.z-pl.z);foot.e=.3;IDLE(4);D(10);s.got=true});await p.screenshot({path:'ds2.png'});
-await ev(()=>{const{ui}=__nh;ui.openMenu('jobs');document.querySelector('.shd').open=true});await p.screenshot({path:'ds3.png'});
+await ev(()=>{const{ui}=__nh;ui.openMenu('jobs');document.querySelector('.shd').scrollIntoView()});await p.screenshot({path:'ds3.png'});
 console.log('錯誤',errs.filter(e=>!/Failed to load|GL Driver|KHR/.test(e)).slice(0,3).join('\n'),'失敗',bad);await b.close();process.exit()})();

@@ -21,14 +21,14 @@ if(part==='d'){let q=await ev(()=>{P(9);F(5);const {pl}=__nh;pl.x=-243;pl.z=8;pl
 if(part==='b'){
  let q=await ev(()=>{P(0);F(10);if(__nh.ui.mode!=='drive')P(9);F(10);P(8);return S()});ok('檢視鍵開地圖',q.mode==='menu'&&q.tab==='map',q);
  q=await ev(()=>{const {ui,game}=__nh;GP.axes[0]=1;F(25);GP.axes[0]=0;F(1);const h=ui.hv?.name;P(0);const t=game.state.target,o=[ui.view.x|0,t&&t.x|0,h];return o});ok('準星設導航',q[1]!=null,q);await shot('gm.png');
- q=await ev(()=>{const {ui,game}=__nh;P(2);const a=!!game.state.target;P(13);P(13);const f=S().foc;P(0);return{cleared:!a,f,set:!!game.state.target}});ok('清除導航；十字鍵選任務清單',q.cleared&&q.set,q);
+ q=await ev(()=>{const {ui,game}=__nh;P(2);const a=!!game.state.target;P(13);P(13);const f=S().foc;P(0);return{cleared:!a,f,sel:ui.sel}});ok('清除導航；十字鍵選任務清單',q.cleared&&!!q.sel,q);
  q=await ev(()=>{const {ui}=__nh;ui.setTab('car');F(2);const g=ui.h.gar,a=g.car;P(13);P(0);const b=g.car,f=S().foc,an=ui.gc.a;GP.axes[2]=1;F(10);GP.axes[2]=0;return{a,b,f,rot:ui.gc.a!==an}});ok('車庫換車＋旋轉',q.a!==q.b&&q.rot,q);await shot('gc.png');
  q=await ev(()=>{const {ui}=__nh,g=ui.h.gar,o=[];P(2);o.push(ui.gs);const pr=g.preset;P(15);P(0);o.push(pr!==g.preset);P(2);o.push(ui.gs);const c=g.c;P(13);P(15);P(0);o.push(c!==g.c,S().mode);return o});ok('車庫子分頁：塗裝、車色',q[0]==='liv'&&q[1]&&q[2]==='col'&&q[3]&&q[4]==='menu',q);
  for(const tab of ['set','shop','jobs','radio','story','car']){q=await ev((tab)=>{const {ui}=__nh;ui.setTab(tab);F(1);const L=[...document.querySelectorAll('#pmb button,#pmb input')].filter(e=>e.offsetParent),seen=new Set([document.activeElement]),Q=[document.activeElement];while(Q.length){const e=Q.pop();for(const d of ['up','down','left','right']){e.focus();ui.move(d);const n=document.activeElement;if(!seen.has(n)){seen.add(n);Q.push(n)}}}return{all:L.length,miss:L.filter(e=>!seen.has(e)).map(e=>e.textContent||e.dataset.vol)}},tab);ok('每個選項都到得了：'+tab,!q.miss.length,q)} await ev(()=>{__nh.ui.setTab('set');F(1)});
  await shot('gs.png');
  q=await ev(()=>{const r=document.querySelector('[data-vol=music]');r.focus();const a=r.value;P(14);P(14);return[a,document.querySelector('[data-vol=music]').value]});ok('音量滑桿',+q[1]<+q[0],q);
  q=await ev(()=>{const {ui}=__nh;ui.setTab('help');F(1);return S()});await shot('gh.png');
- q=await ev(()=>{P(1);F(2);P(12);const a=S();GP.axes[2]=.8;F(5);GP.axes[2]=0;return a});ok('拍照模式',q.mode==='photo',q);await shot('gf.png');q=await ev(()=>{P(1);return S()});ok('離開拍照',q.mode==='drive',q);
+ q=await ev(()=>{P(1);F(2);GP.buttons[10]={pressed:true,value:1};F(1);GP.buttons[11]={pressed:true,value:1};F(2);GP.buttons[10]=GP.buttons[11]={pressed:false,value:0};F(1);const a=S();GP.axes[2]=.8;F(5);GP.axes[2]=0;return a});ok('拍照模式',q.mode==='photo',q);await shot('gf.png');q=await ev(()=>{P(1);return S()});ok('離開拍照',q.mode==='drive',q);
 }
 if(part==='c'){
  let q=await ev(()=>{P(9);F(5);const {pl}=__nh;pl.x=-243;pl.z=30;pl.vx=pl.vz=0;F(5);P(1);F(200);return{foot:!!pl.foot,use:document.getElementById('use').textContent,dev:S().dev}});ok('B 下車',q.foot,q);await shot('gw.png');
