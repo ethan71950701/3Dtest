@@ -74,6 +74,8 @@ export class Meet {
     this.talk = false; this.foot.talk = false; const id = this.id, a = this.actor; if (!done) { this.g.story.cut(); return; } this.met.add(id); this.act(a, 'wave'); setTimeout(() => this.act(a, 'wait'), 2600); this.leave(a); this.actor = null;
     const m = this.g.missions.find((q) => q.id === id); if (m?.type === 'walk' && !m.go) this.g.begin(id); // 走路就能到的任務，談完直接開始
   }
+  /** 閒站著的人不要擠在談話的地方 */
+  room(at) { const T = this.people, p = this.g.pl; for (const q of T.list) { if (!q.on || hyp(q.x - at.x, q.z - at.z) > 4.6) continue; if (hyp(q.x - p.x, q.z - p.z) > 26 && !T.sees(q.x, q.z)) q.on = false; else if (q.mode === 'stand' && !q.wild) T.leave(q); } }
   clear() { if (this.talk) { this.talk = false; this.foot.talk = false; } this.leave(this.actor); this.leave(this.drop); this.actor = this.drop = null; this.id = null; this.late = 0; }
 
   // ---------- 每幀 ----------
@@ -82,11 +84,12 @@ export class Meet {
     // 起點的中間人
     if (this.id && !this.talk) {
       const m = g.missions.find((q) => q.id === this.id), d = m ? hyp(m.x - p.x, m.z - p.z) : 1e9; if (m && !this.actor && d < SHOW) { const at = this.curb(m); if (at) { this.bye = this.bye.filter((b) => b.key !== 'meet' || (this.people.fire('meet'), false)); this.actor = this.put('meet', this.spec(this.id)[0], at); } else this.late = 99; }
-      if (this.actor) { this.live(this.actor); this.act(this.actor, d < 30 && d > 9 && !p.foot ? 'wave' : 'wait'); }
+      if (this.actor) { this.live(this.actor); if ((this.tick = (this.tick || 0) - dt) < 0) { this.tick = 0.6; this.room(this.actor.at); } this.act(this.actor, d < 30 && d > 9 && !p.foot ? 'wave' : 'wait'); }
       if (d < 40 && !this.actor?.p && (this.late += dt) > 9) { const L = SIDES[this.id]; this.met.add(this.id); if (L) S.say(SIDE[this.id].call); } // 人物載不到：改回電話說完
     }
     if (this.talk) { if (!p.foot || g.heatP >= 1 || g.dead > 0 || !this.actor) this.stop(false); else if (!S.busy) this.stop(true); else this.frame(dt); }
     this.k = damp(this.k, this.talk ? 1 : 0, 5, dt); if (this.foot) { this.foot.talk = this.talk; this.foot.lean = this.k * 27; }
+    if (this.E) { const K = this.E.U.uKey.value; if (this.talk && this.actor?.p) { const a = this.actor.p, s = Math.sin(p.yaw), q = Math.cos(p.yaw); K.set(a.x - s * 0.75 + q * 0.55, (a.y || 0) + 2.05, a.z - q * 0.75 - s * 0.55, this.k * 0.62); } else K.w = this.k * 0.62; }
     // 等著收貨的人
     const c = g.cur, w = c && !c.open && DROPS[c.m.id]?.[c.i], q = w && c.pts[c.i]; if (this.drop && this.drop.n !== (c ? c.m.id + c.i : '')) { this.leave(this.drop); this.drop = null; }
     if (w && q && !q.w && !this.drop && hyp(q.x - p.x, q.z - p.z) < SHOW) { const at = this.corner(q); if (at) { this.people.fire('drop'); this.bye = this.bye.filter((b) => b.key !== 'drop'); this.drop = this.put('drop', w, at); this.drop.n = c.m.id + c.i; } }
