@@ -1,6 +1,7 @@
 // 玩家車輛物理、車流 AI、浮空車、單軌列車
 import { P, N, EDGE, RIM, HALF, WATER_Z, halfW, rng, RAIL_Z, RAIL_Y } from './city.js';
 import { WAYS, BY, POSTS, FOOT, LANE, FORKS, CROSS, COIL, probe, around, enter, surface, at, cutAt } from './ways.js';
+import { hours } from './hours.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -178,7 +179,7 @@ const CABS = [0xe0a010, 0xd8d8d2].map(srgb), BUSES = [0x7a1420, 0x12405c, 0xb8b8
 const NE = [0xff2a6d, 0x05d9e8, 0xfcd80a, 0xff6a00, 0xa13df0].map(srgb);
 
 export class Traffic {
-  constructor(n, solids, seed = 7) { const R = rng(seed); this.R = R; this.cars = []; let big = false; for (let i = 0; i < n; i++) { const a = new Agent(R, R.chance(0.24) ? 2 : R.chance(0.13) ? 6 : 1); a.col = a.kind === 6 ? R.pick(NE) : a.kind === 2 ? R.pick([...NE, ...PAINTS]) : R.pick(PAINTS); a.vmax *= a.kind === 1 ? 1 : 0.85; if (a.kind === 1 && i % 4 === 1) a.kind = [8, 10, 9, 7][(i >> 2) % 4]; else if (a.kind === 1 && i % 3 === 0) { a.kind = 13; a.col = CABS[i % 2]; } else if (a.kind === 6 && (big = !big)) { a.kind = 14; a.col = BUSES[i % 3]; a.mass = 3; } if (a.kind === 6) a.mass = 2; this.cars.push(a); }
+  constructor(n, solids, seed = 7) { const R = rng(seed); this.R = R; this.max = n; this.rest = []; this.tt = 0; this.cars = []; let big = false; for (let i = 0; i < n; i++) { const a = new Agent(R, R.chance(0.24) ? 2 : R.chance(0.13) ? 6 : 1); a.col = a.kind === 6 ? R.pick(NE) : a.kind === 2 ? R.pick([...NE, ...PAINTS]) : R.pick(PAINTS); a.vmax *= a.kind === 1 ? 1 : 0.85; if (a.kind === 1 && i % 4 === 1) a.kind = [8, 10, 9, 7][(i >> 2) % 4]; else if (a.kind === 1 && i % 3 === 0) { a.kind = 13; a.col = CABS[i % 2]; } else if (a.kind === 6 && (big = !big)) { a.kind = 14; a.col = BUSES[i % 3]; a.mass = 3; } if (a.kind === 6) a.mass = 2; this.cars.push(a); }
     this.cars.forEach((c, i) => { c.id = i; c.peers = this.cars; }); for (const c of this.cars) if (this.cars.some((o) => o.id < c.id && Math.abs(o.x - c.x) + Math.abs(o.z - c.z) < 13)) c.place(0, 0);
     this.parked = []; for (let t = 0; t < 2800 && this.parked.length < 230; t++) { const ax = R.int(0, 1), k = R.int(-N, N), j = R.int(-N, N - 1), side = R.chance(0.5) ? 1 : -1, w = halfW(k); if (w < 10) continue; const s = j * P + R.range(26, 94), a = side * (w - 1.35), x = ax ? s : k * P + a, z = ax ? k * P + a : s; if (this.parked.some((c) => Math.hypot(c.x - x, c.z - z) < 7) || around(x, z).some((q) => Math.abs(q.h) < 1 && Math.abs(q.lat) < q.hw + 3.5 && (!q.end || q.w.coil))) continue; this.parked.push({ x, z, yaw: ax ? (side > 0 ? Math.PI / 2 : -Math.PI / 2) : (side > 0 ? Math.PI : 0), kind: R.chance(0.2) ? 2 : this.parked.length % 5 === 2 ? 8 + (this.parked.length / 5 | 0) % 3 : 1, col: R.pick(PAINTS), brake: -0.2, parked: true, ox: 0, oz: 0, oy: 0, vox: 0, voz: 0 }); }
     for (const w of WAYS) if (w.hall) for (let s = w.hall[0] + 12; s < Math.min(w.hall[1], w.L + 9) - 12; s += 5.8) for (const e of [-1, 1]) { if (R.chance(0.42)) continue; const q = at(w.id, s, e * 11.9), T = Math.atan2(q.tx, q.tz) + (e > 0 ? Math.PI / 2 : -Math.PI / 2); this.parked.push({ x: q.x, z: q.z, y: q.y, yaw: T, kind: R.pick([1, 2, 8, 9, 10, 7]), col: R.pick([...PAINTS, ...NE]), brake: -0.2, parked: true, ox: 0, oz: 0, oy: 0, vox: 0, voz: 0 }); } // 地下大廳的停車格
@@ -186,6 +187,12 @@ export class Traffic {
     this.avs = []; for (let i = 0; i < 40; i++) this.avs.push({ axis: R.int(0, 1), k: R.int(-N, N), dir: R.chance(0.5) ? 1 : -1, h: R.pick([30, 44, 60, 78]) + R.range(-3, 3), off: R.range(-5, 5), s: R.range(-HALF, HALF), v: R.range(16, 30), kind: 3, col: R.pick(PAINTS), ph: R() * 6 }); this.trainS = -200; }
   /** 路上車輛開關：收起來的車先存著，打開時放回原位；太靠近玩家的車流重新找位置 */
   setTraffic(on, pl) { if (on === !this.off) return; this.off = !on; if (!on) { this.stash = [this.cars, this.parked]; this.cars = []; this.parked = []; return; } const near = (c) => Math.hypot(c.x - pl.x, c.z - pl.z); [this.cars, this.parked] = this.stash; this.stash = null; for (const c of this.cars) if (near(c) < 60) c.place(pl.x, pl.z, 130, 260); this.parked = this.parked.filter((c) => near(c) > 6); }
+  /** 依時段增減車輛：只在鏡頭看不到的地方收走或放出來；now 為真（剛載入、畫面全黑）時一次到位 */
+  tide(pl, now) {
+    if (this.off) return; const want = Math.round(this.max * hours.cars), L = this.cars, dist = (c) => Math.hypot(c.x - pl.x, c.z - pl.z);
+    while (L.length > want) { const i = L.findIndex((c) => !c.halt && !c.wreck && (now || (dist(c) > 110 && !hours.sees(c.x, c.z)))); if (i < 0) break; this.rest.push(L[i]); const e = L.pop(); if (i < L.length) { L[i] = e; e.fresh = true; } if (!now) break; }
+    while (L.length < want && this.rest.length) { const c = this.rest.pop(); c.place(pl.x, pl.z, now ? 45 : 130, 260); if (!now && hours.sees(c.x, c.z)) { this.rest.unshift(c); break; } L.push(c); if (!now) break; }
+  }
   /** 車與車的實體碰撞：前後方向退回自己的車道位置，左右方向推開後會慢慢回正 */
   separate(all, dt) {
     const L = all.filter((c) => c.ox !== undefined); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
@@ -197,6 +204,7 @@ export class Traffic {
   step(dt, time, pl) {
     const lo = [...(this.loose?.filter((c) => !c.side) || []), ...this.parked.filter((c) => c.mv && Math.abs(c.x - pl.x) + Math.abs(c.z - pl.z) < 300)], all = this.extra?.length || lo.length ? this.cars.concat(this.extra || [], lo) : this.cars; // extra：警車與競速對手（由 game.js 提供）
     for (const c of this.cars) { const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d > 270 || (c.wreck && d > 110 && time - c.wreck > 30)) c.place(pl.x, pl.z, 130, 260); c.step(dt, time, all, pl); }
+    if ((this.tt -= dt) < 0) { this.tide(pl, this.ebb === undefined); this.ebb = 1; this.tt = 0.3; }
     this.separate(all, dt);
     for (const a of this.avs) { a.s += a.v * dt; if (a.s > HALF + 40) { a.s = -HALF - 40; a.fresh = true; } const r = a.s * a.dir, bob = Math.sin(time * 0.8 + a.ph) * 0.5; a.x = a.axis ? r : a.k * P + a.off; a.z = a.axis ? a.k * P + a.off : r; a.y = a.h + bob; a.yaw = a.axis ? (a.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (a.dir > 0 ? 0 : Math.PI); a.roll = Math.sin(time * 0.6 + a.ph) * 0.05; }
     this.trainS += 21 * dt; if (this.trainS > HALF + 120) { this.trainS = -HALF - 120; this.trainFresh = true; }

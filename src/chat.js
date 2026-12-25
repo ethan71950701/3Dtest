@@ -1,5 +1,6 @@
 // 路人搭話：靠近任何一個路人都能講兩句。不鎖鏡頭、不進劇情紀錄；語氣看個性、正在做的事、地區、天氣、你的名聲，連續煩同一個人會不耐煩。
 import { districtOf } from './city.js';
+import { hours } from './hours.js';
 const hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), REACH = 2.1;
 /** 個性：n 冷淡或沒禮貌、m 普通、y 友善 */
 const MOOD = {
@@ -18,6 +19,14 @@ const PLACE = {
   corp: ['識別證呢？沒有的話，走快一點。', '我十分鐘後要開會，開會討論為什麼會這麼多。', '這裡連樹都是租的。'], neontown: ['這裡的燈從來不關。我窗簾換了四次。', '觀光客？往那邊拍比較好看。'], lotus: ['皮夾收好。我是好心才講。', '你最好不要問我住哪裡。', '這裡只要不看人就沒事。你一直在看人。'],
   harbor: ['海風很鹹，車子容易鏽，你要常洗。', '碼頭晚上不要亂走，吊車看不到你。', '船誤點了。它沒說為什麼。'], coast: ['聽得到海嗎？要很安靜才聽得到。', '摩天輪以前會轉的。真的。'],
 };
+/** 只在某個時段說的話 */
+const HOUR = {
+  dawn: ['早。……你是剛起床，還是還沒睡？', '第一班車永遠比我早一分鐘走。', '這個時間醒著的，不是送報的，就是後悔的。', '招牌還沒關，太陽已經來了，兩個都不肯讓。', '我掃街。你們晚上很會丟。', '早餐還沒好。急什麼，天才剛亮。', '清晨最安靜。你一講話就不安靜了。'],
+  day: ['我午休只有二十分鐘，你已經用掉一分鐘。', '白天的霓虹看起來好累，跟我一樣。', '好亮。我忘了這座城市有天空。', '我在上班。站在這裡也算上班。', '酒吧還沒開。我只是剛好路過，第三次。', '太陽出來了，灰塵也看得到了。', '下午還有一個會，討論上午那個會。', '警察白天很勤勞。你開慢一點。'],
+  dusk: ['下班了。明天的事，明天的我會恨我。', '天空這個顏色是免費的，快看。', '再十分鐘招牌就全亮了，我每天都等。', '塞車塞成這樣，不如用走的。我就是用走的。', '麵攤開始排隊了，我聞得到。', '白天的人要回家，晚上的人剛出門。我兩個都是。'],
+};
+/** 天亮之後說不通的話 */
+const DARK = new Set(['你也睡不著？', '祝你今天順利。剩兩個小時也算今天。', '明天要早起。我每天都這樣講。', '你知道現在幾點嗎？……算了，知道也不會早睡。']);
 const RAIN = ['下成這樣你還有心情聊天？', '我褲管全濕了。', '氣象說不會下雨。氣象每天都這樣說。'];
 const FAME = ['等等……你是不是那個開車的？', '我聽過你。廣播一直在講。', '你本人比較矮。', '我表弟很崇拜你。我叫他不要學。'];
 const WANTED = ['我什麼都沒看到！', '警察在找的不會是你吧？', '拜託不要站在我旁邊。', '往那邊跑，他們剛走。'];
@@ -35,10 +44,10 @@ export class Chat {
   get prompt() { if (this.left > 1.2) return null; const q = this.find(); return q ? { t: '搭話', k: 'say', p: q } : null; }
   mood(q) { const v = (q.seed * 7.31) % 1; return v < 0.36 ? 'n' : v < 0.76 ? 'm' : 'y'; }
   line(q) {
-    const m = this.mood(q), n = (q.said = (q.said || 0) + 1), g = this.game, R = Math.random, get = (L) => { const F = L.filter((x) => !this.last.includes(x)), A = F.length ? F : L, x = A[Math.floor(R() * A.length)]; this.last.push(x); if (this.last.length > 24) this.last.shift(); return x; };
+    const m = this.mood(q), n = (q.said = (q.said || 0) + 1), day = hours.period, g = this.game, R = Math.random, get = (L) => { const F = L.filter((x) => !this.last.includes(x) && (day === 'night' || !DARK.has(x))), A = F.length ? F : L, x = A[Math.floor(R() * A.length)]; this.last.push(x); if (this.last.length > 24) this.last.shift(); return x; };
     if (n > 1) return get(AGAIN[m][Math.min(n - 2, 2)]); if (g.heatP >= 1) return get(WANTED);
     const act = q.at?.kind === 'guard' ? 'guard' : q.at?.kind === 'vend' ? 'cook' : q.text || q.act === 'text' ? 'text' : q.arm === 'drink' ? 'drink' : q.seat ? 'sit' : { dance2: 'dance', stagger: 'drunk', excite: 'laugh' }[q.act] || q.act; if (DOING[act] && (q.mode !== 'walk' || act === 'text') && R() < 0.85) return get(DOING[act]);
-    if (g.state.level >= 4 && R() < 0.16) return get(FAME); if (this.E.U.uRain.value > 0.3 && !q.umb && R() < 0.14) return get(RAIN); if (R() < 0.24) return get(PLACE[districtOf(q.x, q.z)] || MOOD.m); return get(MOOD[m]);
+    if (g.state.level >= 4 && R() < 0.16) return get(FAME); if (this.E.U.uRain.value > 0.3 && !q.umb && R() < 0.14) return get(RAIN); if (HOUR[day] && R() < 0.3) return get(HOUR[day]); if (R() < 0.24) return get(PLACE[districtOf(q.x, q.z)] || MOOD.m); return get(MOOD[m]);
   }
   press(q) {
     const t = this.line(q), m = this.mood(q), n = q.said, T = Math.max(2.4, 1.2 + t.length * 0.13); this.el.innerHTML = '<b>路人</b><span></span>'; this.el.lastChild.textContent = t; this.el.hidden = false; this.left = T; this.who = q; this.audio?.sfx?.('talk');

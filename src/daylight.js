@@ -60,6 +60,8 @@ export class Daylight {
   }
   /** 0 自動、1 清晨、2 白天、3 黃昏、4 夜晚 */
   set(m) { this.mode = m; if (m) { this.hour = FIX[m][0]; this.tick = FIX[m][0]; } this.E.reset = 1; }
+  /** 時間直接跳到某個時刻（休息用），只在自動變化時有意義 */
+  skip(h) { this.hour = this.tick = h; this.E.reset = 1; }
   step(dt) { // 固定時段時太陽不動，只有時鐘在範圍內慢慢走
     if (!this.mode) { this.hour = (this.hour + dt * PACE) % 24; this.tick = this.hour; return; }
     const [, a, b] = FIX[this.mode]; this.tick += dt * PACE / 10; if (this.tick > b) this.tick = a;

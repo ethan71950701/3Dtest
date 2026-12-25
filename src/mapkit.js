@@ -1,5 +1,6 @@
 // 地圖上的東西：圖形、名稱、說明，以及哪些要顯示。大地圖、小地圖、圖示說明和點下去的卡片都從這裡拿，新增一種圖示只要改這裡。
 import { SHOP } from './inside.js';
+import { hours } from './hours.js';
 import { PADS } from './heli.js';
 const Y = '#fcee0a', C = '#25e6f0', R = '#ff3350', W = '#f1eff0', DIM = '#7b747a', BG = '#070608', KEY = 'nh-mapf';
 /** 24×24 的線條圖形，畫布與網頁共用 */
@@ -18,7 +19,7 @@ export const LAYERS = [
   { id: 'job', name: '委託', col: Y, shape: 'dia', on: 1, glyph: 'delivery', desc: '賺錢和聲望的工作，點下去可以直接接。灰色是聲望還不夠。' },
   { id: 'den', name: '幫派據點', col: R, shape: 'cir', on: 1, desc: '頂樓有守衛和貨箱。搶到貨、離開頂樓就有錢。灰色是清過了。' },
   { id: 'heli', name: '直升機', col: Y, shape: 'cir', on: 1, desc: '停機坪，走過去就能開。' },
-  { id: 'shop', name: '店家', col: C, shape: 'sq', on: 0, glyph: 'konbini', desc: '走得進去的店：補體力、買消息、裝義體、解除通緝。' },
+  { id: 'shop', name: '店家', col: C, shape: 'sq', on: 0, glyph: 'konbini', desc: '走得進去的店：補體力、買消息、裝義體、解除通緝。灰色是還沒開門。' },
   { id: 'top', name: '觀景大樓', col: C, shape: 'cir', on: 0, desc: '有電梯上頂樓，第一次到有 $150。灰色是去過了。' },
   { id: 'stunt', name: '街頭挑戰', col: C, shape: 'sq', on: 0, desc: '開車經過就開始計分，測速、甩尾、均速都有，拿星星換錢。' },
   { id: 'shard', name: '記憶碎片', col: C, shape: 'cir', on: 0, desc: '收集品，藏在天橋和屋頂，要下車去拿。' },
@@ -36,7 +37,7 @@ export class MapKit {
     const G = ui.game, L = [], add = (layer, id, x, z, glyph, name, desc, o = {}) => { if (all || this.on[layer]) L.push({ poi: true, id: 'p:' + id, layer, x, z, glyph, name, desc, col: BY[layer].col, ...o }); }; if (!G) return L;
     for (const q of G.shards?.list || []) if (!q.got) add('shard', 'sh' + q.id, q.x, q.z, 'shard', '記憶碎片', q.node ? '在天橋上，走樓梯上去駭入。' : '在屋頂上，要爬上去拿。');
     for (const l of G.lifts?.list || []) if (!G.dens?.list.some((d) => d.l === l)) { const s = G.lifts.seen.has(l.key); add('top', 'lf' + l.id, l.x, l.z, 'top', l.name, `走進發光的電梯框就能上到 ${Math.round(l.y1)} 公尺高的頂樓。${s ? '已經去過。' : '第一次到有 $150。'}`, { dim: s }); }
-    for (const [i, r] of (ui.E?.city?.rooms || []).entries()) add('shop', 'rm' + i, r.door.x, r.door.z, r.type, SHOP[r.type].name, SHOP[r.type].what);
+    for (const [i, r] of (ui.E?.city?.rooms || []).entries()) add('shop', 'rm' + i, r.door.x, r.door.z, r.type, SHOP[r.type].name, SHOP[r.type].what + (hours.open(r.type) ? '' : `現在打烊，${hours.opens(r.type)} 開門。`), { dim: !hours.open(r.type) });
     for (const q of G.meet?.homes || []) add('who', 'hm' + q.id, q.x, q.z, 'who', q.name, '平常待在這個轉角，走過去可以聊天。');
     for (const q of G.stunts?.list || []) add('stunt', '', q.x, q.z, 'stunt', q.name, '', { id: '*' + q.id, src: q, stars: q.stars });
     PADS.forEach((q, i) => add('heli', 'pd' + i, q[0], q[1], 'heli', '停機坪', '走到直升機旁邊就能登機，免費。'));
