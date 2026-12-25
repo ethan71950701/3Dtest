@@ -110,4 +110,6 @@ def render(name,samples=72,exp=1):
     for k in (os.environ.get('V')or'BMSFC'):
         for q in s.objects:
             if q.get('side'):q.hide_render=k!='S'
+            elif q.type=='MESH':
+                P=[q.matrix_world@Vector(c)for c in q.bound_box];cx=sum(p.x for p in P)/8;w=max(p.x for p in P)-min(p.x for p in P);d=max(p.y for p in P)-min(p.y for p in P);q.hide_render=k=='S'and d<3 and(cx<1.4 and w<2.5 and cx>0 or min(p.x for p in P)<.6 and max(p.z for p in P)<3.1 and min(p.y for p in P)<3.95) # 側牆只留貨架與牆，不留被切開的人與家具
         p,r,sc,w,h,e=V[k];c=bpy.data.cameras.new(k);c.type='ORTHO';c.ortho_scale=max(sc,sc*h/w if h>w else sc);c.clip_start=.001;c.clip_end=e;o=bpy.data.objects.new(k,c);bpy.context.collection.objects.link(o);o.location=p;o.rotation_euler=r;s.camera=o;s.render.resolution_x=w;s.render.resolution_y=h;s.render.filepath=f'{D}bl/out/{name}_{k}.exr';bpy.ops.render.render(write_still=True)
