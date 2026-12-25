@@ -67,7 +67,7 @@ export class Player {
     if (inp.limit && this.assist !== false && !inp.boost && f > inp.limit) inp = { ...inp, throttle: Math.min(inp.throttle, 1 - clamp((f - inp.limit) / 4, 0, 1) * 1.55) }; // 導航前方要轉彎：太快就先收油，再輕輕煞
     // 方向盤：打出去較緩（高速更緩），回正與反打很快
     { const T = Player.T, c = this.st * S < 0 ? 0 : this.st, away = Math.abs(S) > Math.abs(c), rate = away ? T.att - T.attV * clamp(sp / 50, 0, 1) : T.ret; this.st = c + clamp(S - c, -rate * dt, rate * dt); } // 換邊時立即歸中，不用等方向盤慢慢轉回來
-    const wantBoost = inp.boost && this.boost > 0.02 && inp.throttle > 0; this.boosting += ((wantBoost ? 1 : 0) - this.boosting) * Math.min(1, dt * 5); this.boost = clamp(this.boost + (wantBoost ? -0.28 / mu.nitro : (0.11 + 0.14 * this.dr) * mu.nitro) * dt, 0, 1); // 甩尾會多回氮氣
+    const wantBoost = inp.boost && this.boost > 0.02 && inp.throttle > 0; this.boosting += ((wantBoost ? 1 : 0) - this.boosting) * Math.min(1, dt * 5); this.boost = clamp(this.boost + (wantBoost ? -0.28 / mu.nitro : (0.11 + 0.14 * this.dr) * mu.nitro * (mu.gas ?? 1)) * dt, 0, 1); // 甩尾會多回氮氣
     const top = (62 + 24 * this.boosting) * mu.top; let acc = 0; this.brake = 0; this.throttle = Math.max(0, inp.throttle);
     if (inp.throttle > 0) { acc = f < -0.5 ? 30 : (17 + 13 * this.boosting) * mu.engine * inp.throttle * Math.max(inp.throttle < 0.97 ? -0.5 : 0, 1 - Math.pow(Math.max(0, f) / (top * (inp.throttle < 0.97 ? 0.12 + 0.85 * inp.throttle : 1)), 1.35)); /* 油門踩一半就停在一半的速度，不會慢慢爬到極速 */ if (f < -0.5) this.brake = 1; }
     if (inp.throttle < 0) { if (f > 0.6) { acc = 30 * inp.throttle; this.brake = 1; } else acc = 11 * inp.throttle * Math.max(0, 1 + f / 13); }

@@ -8,8 +8,8 @@ export class Breach {
   /** o：{ sfx(name), dev(), glyph(s), closed() } */
   constructor(o) { this.o = o; this.bag = []; this.on = false; const e = this.el = document.createElement('section'); e.id = 'brk'; e.hidden = true; e.setAttribute('aria-label', '駭入小遊戲'); e.innerHTML = '<div class="bx"><header><b></b><small></small><em></em></header><i class="tm"><s></s></i><div class="bd"></div><footer><span></span><button class="k" data-x>中斷</button></footer></div>'; document.body.append(e);
     e.addEventListener('click', (v) => { const b = v.target.closest('button'); if (!b || !this.on || this.end) return; if ('x' in b.dataset) return this.finish(false, '已中斷'); if (this.kind !== 'ring') this.mark(+b.dataset.i); this.hit(+b.dataset.i); }); }
-  open({ title = '電子鎖', level = 1, done, kind }) {
-    if (!this.bag.length) this.bag = shuffle(['chain', 'wire', 'ring']); this.kind = kind || this.bag.pop(); this.lv = Math.min(3, Math.max(1, level)); this.done = done; this.on = true; this.end = 0; this.T = this.t = TIME[this.kind][this.lv - 1] * (this.o.dev() === 'pad' && this.kind !== 'ring' ? 1.6 : 1); /* 搖桿一格一格移動，時間給多一點 */ this.cur = -1; const q = (s) => this.el.querySelector(s);
+  open({ title = '電子鎖', level = 1, done, kind, ease = 1 }) { // ease：時間倍率（灰仔的人情）
+    if (!this.bag.length) this.bag = shuffle(['chain', 'wire', 'ring']); this.kind = kind || this.bag.pop(); this.lv = Math.min(3, Math.max(1, level)); this.done = done; this.on = true; this.end = 0; this.T = this.t = TIME[this.kind][this.lv - 1] * ease * (this.o.dev() === 'pad' && this.kind !== 'ring' ? 1.6 : 1); /* 搖桿一格一格移動，時間給多一點 */ this.cur = -1; const q = (s) => this.el.querySelector(s);
     q('header b').textContent = title; q('header small').textContent = NAME[this.kind]; this.tips(); this.bd = q('.bd'); this.bd.className = 'bd ' + this.kind; this.el.hidden = false; this.el.classList.remove('ok', 'no'); this[this.kind](); this.last = performance.now(); this.focus(); this.o.sfx('hack'); const go = () => { if (!this.on) return; this.tick(); requestAnimationFrame(go); }; requestAnimationFrame(go);
   }
   /** 自己的游標：不靠瀏覽器焦點（嵌在別的頁面裡時焦點常常不在這裡） */
