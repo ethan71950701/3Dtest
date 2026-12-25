@@ -313,10 +313,10 @@ function sim(dt) {
   else if (sky?.on) sky.step(dt, foot?.busy ? { turn: 0, f: 0, up: 0 } : lift(dt));
   else { const n = Math.max(1, Math.ceil(dt / 0.009)), inp = input(dt); if (foot?.busy) { inp.steer = inp.throttle = 0; inp.hand = inp.boost = false; } else if (foot?.stopping(dt)) { inp.throttle = 0; inp.hand = inp.boost = false; } if (!pl.foot) for (let i = 0; i < n; i++) pl.step(dt / n, inp); if (!pl.foot) tr.collide(pl); }
   if (playing && ware) dt = ware.pace(dt); /* 慢門：玩家照常，世界變慢 */
-  if (playing) { sky?.update(dt, foot); foot?.world(dt, time); } guard('行人', () => people?.step(dt, time)); tr.step(dt, time, pl);
+  /* 每一塊各自防護：一塊出錯只停那一塊，不會連武器、敵人一起卡住 */ if (playing) { guard('直升機', () => sky?.update(dt, foot)); guard('停放的車', () => foot?.world(dt, time)); } guard('行人', () => people?.step(dt, time)); guard('車流', () => tr.step(dt, time, pl));
   if (fly && (pl.foot || auto)) land(true); if (fly && (Object.values(keys).some(Boolean) || Object.values(touch).some(Boolean) || pad.now.some(Boolean) || pad.stick(0)[2] > 0.3)) land();
-  if (playing && !fly) { game?.update(dt, time); if (!sky?.on) arms?.step(ware?.k ? real : dt, time, trigger()); crash?.update(dt, time); if (!auto) guard('新聞', () => { news?.update(dt); horn?.update(dt); game?.chat?.update(dt); }); game?.inside?.update(dt); lifts?.update(dt); dens?.update(dt); }
-  E.fx?.update(dt, time, { pl, tr, game: playing ? game : null });
+  if (playing && !fly) { guard('任務', () => game?.update(dt, time)); if (!sky?.on) guard('武器', () => arms?.step(ware?.k ? real : dt, time, trigger())); guard('車損', () => crash?.update(dt, time)); if (!auto) guard('新聞', () => { news?.update(dt); horn?.update(dt); game?.chat?.update(dt); }); guard('店家', () => game?.inside?.update(dt)); guard('電梯', () => lifts?.update(dt)); guard('據點', () => dens?.update(dt)); }
+  guard('特效', () => E.fx?.update(dt, time, { pl, tr, game: playing ? game : null }));
 }
 // 實例表：前 uRtN 列會進入光追場景
 const HIW = Object.fromEntries(TYPES.map((t, i) => [i, t.rim]).filter((q) => q[1]).map(([i], k) => [i, k + 1])); // 有專屬高模輪子的車款 → 第幾組
@@ -400,7 +400,7 @@ api.adapt = adapt; api.calibrate = calibrate; api.goal = goal;
 function blurK() { if (testBlur) return testBlur; if (!playing || ui.frozen || freeCam || !blur) return 0; const k = clamp((Math.abs(pl.speed) - 14) / 22, 0, 1); return k * k * (3 - 2 * k) * 1.7 * (1 + 0.45 * pl.boosting); }
 function draw(dt) { padLook(dt); E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); if (fly && !freeCam) fly.apply(E.cam, flyDt || dt); else if (playing && !freeCam) { foot?.shoot(E.cam, clip); arms?.camera(E.cam, dt); } E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); if (playing) { foot?.hud(E.cam); arms?.hud(E.cam); } E.U.uHit.value = pl.hit; E.day.apply(dt, { rain: E.U.uRain.value, wet: E.U.uWet.value, fog: WX[wx][3], under: covered() }); weatherFx(dt); E.render({ time, dt, cut: c0 || cut, blur: blurK(), gy: pl.y }); cut = false; }
 /** 某一步出錯時記下來並繼續跑，畫面不會因此停住；同一個錯誤只提示一次 */
-const faults = new Set(); const guard = (name, f) => { try { f(); } catch (e) { const k = name + e.message; if (faults.has(k)) return; faults.add(k); console.error(name, e); toast(`程式出錯（${name}）：${e.message}`.slice(0, 90), 8000); } };
+const faults = new Set(); const guard = (name, f) => { try { f(); } catch (e) { const k = name + e.message; if (faults.has(k)) return; faults.add(k); console.error(name, e); const at = /([\w-]+\.js)[^:\s]*:(\d+)/.exec(String(e.stack || '')); toast(`程式出錯（${name}${at ? ` ${at[1]}:${at[2]}` : ''}）：${e.message}`.slice(0, 110), 8000); } };
 function loop(t) { requestAnimationFrame(loop); if (paused || testing || api.manual) return;
   const gap = t - lastRaf; lastRaf = t; if (gap > 2 && gap < 700 / hz) { if (++fastRaf > 30) { hz = snapHz(gap); fastRaf = 0; } } else fastRaf = 0; // 開機時量到的更新率偏低就修正
   const n = Math.round(hz / cap()); if (n > 1 && last && t - last < (n - 0.5) * 1000 / hz) return;
