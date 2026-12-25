@@ -1,0 +1,6 @@
+require('./pre.js')(async(p,ok)=>{const ev=(f,a)=>p.evaluate(f,a),D=__dirname+'/';
+await ev(()=>{const {ui,game:G,api}=__nh;HR(21.73);const m=G.missions.find(m=>m.id==='r1');ui.openMenu('map');ui.select(m,true);for(let i=0;i<2;i++)api.draw(.016)});await p.screenshot({path:D+'map.png',timeout:80000});
+await ev(()=>{const {ui,game:G}=__nh;ui.select(G.missions.find(m=>m.id==='d2'),true)});await p.screenshot({path:D+'map2.png',timeout:80000});
+await ev(async()=>{const {ui,game:G,foot,pl,api,E}=__nh;ui.closeMenu();for(let i=0;i<40&&!pl.foot;i++){if(!foot.film)foot.use();F(10)}F(130);HR(12);const I=G.inside,r=I.rooms.find(q=>q.type==='ramen');pl.x=r.till.x+r.nx*1.2;pl.z=r.till.z+r.nz*1.2;pl.yaw=r.out+Math.PI;pl.y=.15;pl.on=null;foot.h=0;foot.near=null;F(30);pl.x=r.till.x;pl.z=r.till.z;F(3);window.pr=I.prompt?.t;foot.use();F(3);for(let i=0;i<6;i++)api.draw(.016)});await p.screenshot({path:D+'shut.png',timeout:80000});
+console.log(await ev(async()=>{const {game:G,foot,pl,api}=__nh,I=G.inside,r=I.here,s=r.chairs[2];pl.x=s.fx;pl.z=s.fz;I.left=0;G.chat.left=0;F(20);const t=I.prompt?.t;foot.use();F(60);api.draw(.016);return[window.pr,t]}));await p.screenshot({path:D+'nap.png',timeout:80000});
+},{width:960,height:540});
