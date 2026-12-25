@@ -201,6 +201,7 @@ const ACT = {
   home: () => { if (playing && !pl.foot && !freeCam) recenter(); },
   /** F：做眼前這件事。通話選項 → 失敗重試 → 互動／上車／下車 */
   f: () => { if (!foot || !playing) return; if (ui.choose()) return; const idle = pl.foot ? !foot.talk && !game.gigs.prompt && !foot.near && !foot.target : true; if (idle && game.state.near) return ACT.again(); ACT.leave(); },
+  hand: () => { if (!foot || !playing) return; const q = game.gigs.prompt; if (pl.foot && !foot.busy && (!q || q.k === 'meet') && !foot.near && !foot.target && game.state.near) return ACT.again(); if (auto) setAuto(false); foot.use(true); },
   leave: () => { if (!foot || !playing) return; if (auto) setAuto(false); foot.use(); },
   wp: () => { if (playing) arms?.cycle(1); }, stow: () => { if (playing) arms?.stow(); },
   t: () => { if (playing && arms) { if (auto) setAuto(false); arms.launch(); } },
