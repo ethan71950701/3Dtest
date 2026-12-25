@@ -1,6 +1,7 @@
 import { News } from './news.js';
 import { Horn } from './horn.js';
 import { Chat } from './chat.js';
+import { Inside } from './inside.js';
 import { Guide } from './navline.js';
 import { Foot } from './foot.js';
 import { Intro, SPOT } from './intro.js';
@@ -57,13 +58,13 @@ async function boot() {
   foot.breach = (o) => ui.breach(o); foot.play = !!saved('nh-hg', 1);
   arms = new Arms({ E, pl, tr, solids, game, crash, audio, foot, toast, touch: ui.touch }); game.gigs.link({ ui, foot, arms, crash, audio, E }); game.dispatch.link({ foot, crash });
   news = new News({ game, store, audio }); horn = new Horn({ E, tr, pl, audio, big: new Set(TYPES.flatMap((t, i) => (['bus', 'truck', 'van'].includes(t.name) ? [i] : []))) });
-  { const f = game.onEvent; game.onEvent = (t, d) => { if (t === 'warp') { cut = true; cam.init = false; setAuto(false); return; } if (t === 'repaired') { crash.repair(); foot.home(); } f(t, d); if (t === 'wrecked' && dmgOn) crash.explode(pl); }; } master = new Master({ E, touch: isTouch, draw: () => draw(1 / 60), cam: () => [freeCam, wx, gar.car, gar.c, gar.a, gar.p, gar.f, gar.preset], say: (s, k) => ui.photoSay(s, k) }); try { await E.warm((p, s, n) => ui.loading(p, s, n), () => draw(1 / 60)); } catch (e) { console.error(e); } ui.ready(); last = 0; requestAnimationFrame(loop); people = new People({ E, tr, pl, touch: isTouch, game }); game.meet.link({ people, foot, E }); game.chat = new Chat({ game, people, pl, foot, audio, E }); setTimeout(() => people.set(crowd), 1500); /* 進遊戲後才在背景下載 */ window.__nh = { E, pl, tr, api, people, ui, game, crash, foot, arms, master };
+  { const f = game.onEvent; game.onEvent = (t, d) => { if (t === 'warp') { cut = true; cam.init = false; setAuto(false); return; } if (t === 'repaired') { crash.repair(); foot.home(); } f(t, d); if (t === 'wrecked' && dmgOn) crash.explode(pl); }; } master = new Master({ E, touch: isTouch, draw: () => draw(1 / 60), cam: () => [freeCam, wx, gar.car, gar.c, gar.a, gar.p, gar.f, gar.preset], say: (s, k) => ui.photoSay(s, k) }); try { await E.warm((p, s, n) => ui.loading(p, s, n), () => draw(1 / 60)); } catch (e) { console.error(e); } ui.ready(); last = 0; requestAnimationFrame(loop); people = new People({ E, tr, pl, touch: isTouch, game }); game.meet.link({ people, foot, E }); game.chat = new Chat({ game, people, pl, foot, audio, E }); game.inside = new Inside({ game, people, pl, foot, audio, E, chat: game.chat, ui, toast }); setTimeout(() => people.set(crowd), 1500); /* 進遊戲後才在背景下載 */ window.__nh = { E, pl, tr, api, people, ui, game, crash, foot, arms, master };
 }
 /** 換上目前選的車；換車時車況維持不變，但外觀損傷與零件跟著舊車留下 */
 function useCar() { const c = gar.spec, was = pl.kind; if (foot?.own) { const o = foot.own; if (o.kind !== c.kind) { crash.hurt.delete(o); o.dmg = null; o.kind = c.kind; } return; } /* 自己的車停在別處 */ pl.kind = c.kind; pl.base = c.mul; game?.applyUpgrades(); if (was !== c.kind) { crash?.repair(); prev.delete('pl'); } }
 pad.mode = saved('nh-trig', 0);
 /** 頭上有沒有遮蔽：隧道、地下道、高架下層 */
-const covered = () => { if (E.cam.position.y < -0.3) return true; if (!pl.on) return false; const q = probe(pl.on, pl.x, pl.z); return q.top !== null && q.top !== undefined; };
+const covered = () => { if (E.cam.position.y < -0.3 || game?.inside?.here) return true; if (!pl.on) return false; const q = probe(pl.on, pl.x, pl.z); return q.top !== null && q.top !== undefined; };
 function weatherFx(dt) {
   if (!storm) { storm = api.storm = new Storm(E.U, audio); storm.bolt = saved('nh-bolt', 1); storm.lens = saved('nh-lens', 1); E.fx.puddle = (x, z) => audio.puddleAt(x, z); }
   if (E.fx.wet) { storm.wash = Math.max(storm.wash, E.fx.wet * 0.8); E.fx.wet = 0; }
@@ -291,7 +292,7 @@ function sim(dt) {
   else { const n = Math.max(1, Math.ceil(dt / 0.009)), inp = input(dt); if (foot?.busy) { inp.steer = inp.throttle = 0; inp.hand = inp.boost = false; } else if (foot?.stopping(dt)) { inp.throttle = 0; inp.hand = inp.boost = false; } if (!pl.foot) for (let i = 0; i < n; i++) pl.step(dt / n, inp); if (!pl.foot) tr.collide(pl); }
   if (playing) foot?.world(dt, time); guard('行人', () => people?.step(dt, time)); tr.step(dt, time, pl);
   if (fly && (pl.foot || auto)) land(true); if (fly && (Object.values(keys).some(Boolean) || Object.values(touch).some(Boolean) || pad.now.some(Boolean) || pad.stick(0)[2] > 0.3)) land();
-  if (playing && !fly) { game?.update(dt, time); arms?.step(dt, time, trigger()); crash?.update(dt, time); if (!auto) guard('新聞', () => { news?.update(dt); horn?.update(dt); game?.chat?.update(dt); }); }
+  if (playing && !fly) { game?.update(dt, time); arms?.step(dt, time, trigger()); crash?.update(dt, time); if (!auto) guard('新聞', () => { news?.update(dt); horn?.update(dt); game?.chat?.update(dt); }); game?.inside?.update(dt); }
   E.fx?.update(dt, time, { pl, tr, game: playing ? game : null });
 }
 // 實例表：前 uRtN 列會進入光追場景
@@ -381,6 +382,6 @@ function loop(t) { requestAnimationFrame(loop); if (paused || testing || api.man
   const n = Math.round(hz / cap()); if (n > 1 && last && t - last < (n - 0.5) * 1000 / hz) return;
   const raw = last ? t - last : 16; last = t; const dt = clamp(raw / 1000, 0.001, 0.05); ui.poll(); if (auto && playing && pad.g && (Math.abs(pad.v(B.RT) - pad.v(B.LT)) > 0.3 || Math.abs(pad.g.axes[0] || 0) > 0.5) && !ui.frozen) { setAuto(false); toast('手動接管'); }
   awake.set(ui.photo ? !!master && !master.done : playing && !ui.frozen); if (ui.frozen) { audio.siren(0); if (ui.photo && master && !testing) guard('拍照', () => master.frame(t)); else if (ui.photo || ui.garage || still-- > 0) draw(dt); audio.update(Object.assign(Object.create(pl), { speed: 0, slip: 0, throttle: 0, rpm: 0, boosting: 0 }), E.U.uRain.value, false); return; } // 選單與拍照時世界暫停；選單只重畫幾十幀讓畫面收斂
-  if (calib && playing && !freeCam && !fly && !--calib) { calibrate(); return; } const c0 = performance.now(); guard('模擬', () => sim(dt)); flyDt = Math.min(raw / 1000, 0.15); guard('繪圖', () => draw(dt)); flyDt = 0; if (playing) guard('介面', () => { ui.frame(raw / 1000); audio.update(pl, E.U.uRain.value, !auto, E.U.uWet.value); }); cpuMs = lerp(cpuMs, performance.now() - c0, 0.05); adapt(raw); }
+  if (calib && playing && !freeCam && !fly && !--calib) { calibrate(); return; } const c0 = performance.now(); guard('模擬', () => sim(dt)); flyDt = Math.min(raw / 1000, 0.15); guard('繪圖', () => draw(dt)); flyDt = 0; if (playing) guard('介面', () => { ui.frame(raw / 1000); { const dry = game?.inside?.here ? 0.3 : 1; audio.update(pl, E.U.uRain.value * dry, !auto, E.U.uWet.value * dry); } }); cpuMs = lerp(cpuMs, performance.now() - c0, 0.05); adapt(raw); }
 $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); paused = true; toast('顯示卡中斷了連線，請重新整理頁面並改用較低品質', 1e9); });
 boot();

@@ -1,6 +1,7 @@
 // 介面：行車 HUD、小地圖、任務列、提示、暫停選單（地圖／任務／改裝／設定／操作）、拍照模式、開場畫面。
 // 遊戲邏輯（game）與電台（audio.stations）都是選用的：沒有時相關區塊自動隱藏。
 import { Breach } from './hack.js';
+import { SHOP } from './inside.js';
 import * as City from './city.js';
 import { WAYS, BY } from './ways.js';
 import { CAST, CHAPTERS, ENDS } from './story.js';
@@ -231,6 +232,7 @@ export class UI {
   drawBase() { const H = HALF(), S = Math.min(2400, H * 3), c = document.createElement('canvas'), k = S / (H * 2); c.width = c.height = S; const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, S / 2, S / 2); this.world(g, 1.5 / k); return c; }
   target() { return this.game ? this.game.state.target : this.wp; }
   route(g, w) { const r = this.game?.route; if (!r?.length) return; const line = () => { g.beginPath(); g.moveTo(this.pl.x, this.pl.z); for (const p of r) g.lineTo(p.x, p.z); g.stroke(); }; g.lineJoin = 'miter'; g.strokeStyle = BG; g.lineWidth = w * 2; line(); g.strokeStyle = Y; g.lineWidth = w; line(); }
+  shopAt(g, r, x, y, k) { g.fillStyle = 'rgba(9,8,11,.85)'; g.fillRect(x - k / 2, y - k / 2, k, k); g.strokeStyle = '#5fd6e0'; g.lineWidth = k * 0.07; g.strokeRect(x - k / 2, y - k / 2, k, k); g.fillStyle = '#5fd6e0'; g.font = `600 ${k * 0.72}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(SHOP[r.type].ch, x, y + k * 0.04); }
   icon(g, type, x, y, r, on, lk) { const Y = lk ? (on ? '#b7b0b6' : '#7b747a') : '#fcee0a'; g.fillStyle = on ? Y : BG; g.strokeStyle = Y; g.lineWidth = r * 0.14; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fill(); g.stroke(); g.fillStyle = on ? BG : Y; g.font = `900 ${r * 0.92}px ${CJK}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ty(type)[1], x, y + r * 0.06); if (lk) this.lock(g, x + r * 0.72, y + r * 0.62, r * 0.42); }
   /** 還沒解鎖的任務：圖示變灰，右下角一個小鎖頭 */
   lock(g, x, y, r) { g.fillStyle = BG; g.fillRect(x - r * 1.35, y - r * 1.75, r * 2.7, r * 3.1); g.strokeStyle = g.fillStyle = INK; g.lineWidth = r * 0.36; g.beginPath(); g.arc(x, y - r * 0.5, r * 0.62, Math.PI, 0); g.lineTo(x + r * 0.62, y); g.moveTo(x - r * 0.62, y - r * 0.5); g.lineTo(x - r * 0.62, y); g.stroke(); g.fillRect(x - r, y - r * 0.2, r * 2, r * 1.3); }
@@ -254,6 +256,7 @@ export class UI {
     const at = (x, w) => { const dx = x - pl.x, dz = w - pl.z; return [cx + dx * ca - dz * sa, cy + dx * sa + dz * ca]; }, inb = (p) => p[0] > 4 && p[0] < 356 && p[1] > 4 && p[1] < 356;
     if (G) {
       for (const m of G.markers || []) { if (m.kind === 'start' || m.kind === 'way' || m.kind === 'gate') continue; const p = at(m.x, m.z); if (!inb(p)) continue; g.strokeStyle = css(m.col); g.lineWidth = 5; g.beginPath(); g.arc(p[0], p[1], Math.max(8, (m.r || 6) * z), 0, 7); g.stroke(); }
+      for (const r of this.E.city?.rooms || []) { const p = at(r.door.x, r.door.z); if (inb(p)) this.shopAt(g, r, p[0], p[1], 15); }
       if (!G.state.type) for (const q of G.stunts.list) { const p = at(q.x, q.z); if (inb(p)) this.badge(g, q, p[0], p[1], 17, G.stunts.live?.q === q); }
       if (!G.state.type && !G.state.mode) for (const m of G.missions || []) { const p = at(m.x, m.z); if (inb(p)) this.icon(g, kd(m), p[0], p[1], 24, m.id === G.state.near?.id, this.locked(m)); }
       { const D = G.dispatch, q = D?.car; if (q && !D.stop) { const o = this.edge(at(q.x, q.z), cx, cy); this.arrow(g, o[0], o[1], o[2] ?? a - q.yaw + Math.PI, 19, '#ff8a1e'); } } // 街頭通報的贓車：在框外也標方向
@@ -393,6 +396,7 @@ export class UI {
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = BG; g.lineJoin = 'round'; for (const l of this.cells().lab) { const p = this.proj(l.x, l.z); g.fillStyle = INK; if ('letterSpacing' in g) g.letterSpacing = '5px'; g.font = `600 15px "Chakra Petch",sans-serif`; g.lineWidth = 6; g.strokeText(l.n[1], p[0], p[1] - 10); g.fillText(l.n[1], p[0], p[1] - 10); g.font = `900 14px ${CJK}`; g.strokeText(l.n[0], p[0], p[1] + 11); g.fillText(l.n[0], p[0], p[1] + 11); if ('letterSpacing' in g) g.letterSpacing = '0px'; }
     if (G) { for (const m of G.markers || []) { if (m.kind === 'start' || m.kind === 'way' || m.kind === 'gate') continue; const p = this.proj(m.x, m.z); g.strokeStyle = css(m.col); g.lineWidth = 2; g.beginPath(); g.arc(p[0], p[1], 6, 0, 7); g.stroke(); } for (const q of G.stunts.list) { if (q.type !== 'trap') { g.strokeStyle = C; g.lineWidth = 2.5; g.beginPath(); for (const s of q.pts) g.lineTo(...this.proj(s.x, s.z)); g.stroke(); } this.badge(g, q, ...this.proj(q.x, q.z), 10, q === this.hv || this.pickId(q) === this.sel); } for (const m of G.missions || []) this.icon(g, kd(m), ...this.proj(m.x, m.z), 14, m === this.hv || m.id === this.sel || m.id === G.state.book || m === G.cur?.m, this.locked(m)); (G.cur?.open || []).forEach((o, i) => { const p = this.proj(o.pts[0].x, o.pts[0].z), on = G.cur.aim === i; g.font = `900 15px ${CJK}`; const tw = g.measureText(o.name).width + 16; g.fillStyle = on ? Y : BG; g.strokeStyle = Y; g.lineWidth = 1.5; g.fillRect(p[0] - tw / 2, p[1] - 38, tw, 25); g.strokeRect(p[0] - tw / 2, p[1] - 38, tw, 25); g.fillStyle = on ? BG : Y; g.fillText(o.name, p[0], p[1] - 25); }); (G.cops || []).forEach((q, i) => this.arrow(g, ...this.proj(q.x, q.z), Math.PI - q.yaw, 8, i % 2 ? '#4d8bff' : R)); }
     for (const q of G?.meet?.homes || []) this.who1(g, q, ...this.proj(q.x, q.z), 11);
+    if (v.s > 0.75) for (const q of this.E.city?.rooms || []) { const p = this.proj(q.door.x, q.door.z); if (p[0] > -20 && p[1] > -20 && p[0] < w + 20 && p[1] < h + 20) this.shopAt(g, q, p[0], p[1], 15); }
     for (const q of G?.shards?.list || []) if (!q.got) this.gem(g, ...this.proj(q.x, q.z), 6);
     const t = this.target(); if (t) { const [x, y] = this.proj(t.x, t.z); g.strokeStyle = BG; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 9, y - 13); g.lineTo(x, y - 26); g.lineTo(x + 9, y - 13); g.closePath(); g.stroke(); g.fillStyle = C; g.fill(); }
     this.arrow(g, ...this.proj(this.pl.x, this.pl.z), Math.PI - this.pl.yaw, 11, INK);

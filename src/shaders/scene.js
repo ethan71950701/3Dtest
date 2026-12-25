@@ -101,7 +101,12 @@ Surf surfPrim(int mat, vec3 pl, vec3 nl, vec3 h, float seed, float prm, vec3 col
     float ln=band(ax,.1,.24,aa)*.9+band(ax,min(e,6.)-.62,min(e,6.)-.46,aa); if(e>7.) ln+=step(6.,ax)*band(abs(fract(S/2.9)-.5)*2.9,-1.,.06,aa)*step(ax,e-1.)*step(e-6.5,6.); ln*=.55+.45*smoothstep(.25,.6,n2); if(prm<0.) ln=0.; s.alb=mix(s.alb,ax<.5?vec3(.42,.27,.03):vec3(.4),clamp(ln,0.,1.));
     float j=abs(fract(S/27.)-.5)*27.; if(wp.y>1.) s.alb*=1.-.7*band(j,-1.,.09,aa); float pd=smoothstep(.5,.68,nz-mh*.06)*wet; float film=uRain*step(.001,wet); s.n=normalize(nl+vec3(mn.x,0.,mn.y)*.55*(1.-pd)*(1.-.65*film)); s.rough=mix(mix(wet>.0?mix(.62,.3,wet):.68,.085+.05*n2,film),.05,pd); s.alb*=1.-.45*max(pd,film*.8); return s; }
   if(mat==16){ float n2=det?fbm(vec2(u*.5,v*2.)):.5; s.alb=vec3(.075,.075,.08)*(.6+.7*n2); s.rough=.75; return s; }
-  if(top&&mat!=9){ // 屋頂：積水的防水層
+  if(mat==0&&prm<-1.5){ // 室內：木板、磁磚、粉刷牆，永遠是乾的
+    vec2 q=top?wp.xz:vec2(u,v); float n=det?fbm(q*1.7):.5; s.alb=col*(.8+.4*n);
+    if(prm>-2.5){ vec2 g=q.yx/vec2(.14,1.6); float r=floor(g.x); g.y+=h11(r)*.9; vec2 f=fract(g); float w=h21(vec2(r,floor(g.y))); s.alb*=(.65+.6*w)*(1.-.6*(1.-band(f.x,.03,.97,fw/.14))); s.rough=.34+.2*w; }
+    else if(prm>-3.5){ vec2 g=q/.42, f=fract(g); float e=1.-band(f.x,.02,.98,fw/.42)*band(f.y,.02,.98,fw/.42); s.alb*=(.86+.28*h21(floor(g)))*(1.-.5*e); s.rough=mix(.14+.1*n,.6,e); }
+    else s.rough=.7; return s; }
+  if(top&&mat!=9&&prm>-4.5){ // 屋頂：積水的防水層
     float nz=det?fbm(wp.xz*.35):.5; s.alb=mix(vec3(.045),col*.4,.4)*(.6+.8*nz); s.rough=mix(mix(.55,.13,uRain),.09,uWet*smoothstep(.45,.6,nz)); if(nl.y<0.) s.rough=.8; if(mat==6||mat==14) s.alb=vec3(.03); return s; }
   if(mat==7){ // 販賣機正面：上方燈箱、五排背光飲料、價格燈、取物口，玻璃有反光
     s.alb=vec3(.02); s.rough=.08; vec2 f=vec2(u/L,v/H); float k=smoothstep(.05,.015,fw), hd=step(.86,f.y), win=band(f.x,.05,.95,fw/L)*band(f.y,.14,.83,fw/H);

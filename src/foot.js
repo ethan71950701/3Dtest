@@ -114,7 +114,7 @@ export class Foot {
   /** 行駛中的車：駭入期間煞停，解鎖後換成一輛停在原地、可以上的車；車流另外補一輛到遠處 */
   halt(c, on) { if (c.path === undefined && this.tr.cars.includes(c)) c.halt = on; }
   seize(c) { if (!this.tr.cars.includes(c)) return c; const q = { x: c.x + c.ox, z: c.z + c.oz, y: c.y, on: this.real(c), yaw: wrap(c.yaw + c.oy), pitch: c.pitch || 0, kind: c.kind, col: c.col, mass: c.mass, dmg: c.dmg, hp: c.hp }; if (c.dmg) { this.crash.hurt.delete(c); this.crash.hurt.add(q); } c.halt = false; c.place(this.pl.x, this.pl.z, 130, 260); return this.loose(q); }
-  get unlockT() { return UNLOCK * this.game.rep.pick; }
+  get unlockT() { return UNLOCK * this.game.rep.pick * (this.game.inside?.fast ?? 1); }
   can(c) { return !c.own && !c.wreck && !c.open && !(c.wait > this.time); }
   hack(c) { if (!this.on || this.job || !this.can(c)) return; this.target = c; this.job = { c, t: 0 }; this.halt(c, true); this.audio.sfx('hack'); }
   blocked(c, d) { const p = this.pl, n = Math.ceil(d / 2), y = Math.abs(p.y) > 2 || Math.abs(c.y || 0) > 2; if (y) return p.on?.id !== (c.on || this.way(c))?.id; for (let i = 1; i < n; i++) { const x = p.x + (c.x - p.x) * i / n, z = p.z + (c.z - p.z) * i / n; for (const s of this.solids.near(x, z)) { if (s.hx < 1.4 || s.hz < 1.4) continue; const dx = x - s.x, dz = z - s.z, a = s.yaw || 0; if (Math.abs(Math.cos(a) * dx - Math.sin(a) * dz) < s.hx && Math.abs(Math.sin(a) * dx + Math.cos(a) * dz) < s.hz) return true; } } return false; }
@@ -137,7 +137,7 @@ export class Foot {
   }
   look(dx, dy, k = 0.0026) { k *= this.zoom ?? 1; /* 開瞄具時轉得慢 */ this.pl.yaw = wrap(this.pl.yaw - dx * k); this.e = clamp(this.e - dy * k, -1.35, 1.35); }
   step(dt, i) { // i：{ f 前後, s 左正右負, run, jump }
-    const p = this.pl, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n, m = hyp(i.f, i.s), top = i.run && i.f > 0.2 ? 7.4 : 3.4, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), g = m > 0.05 ? Math.min(1, m) * top / m : 0, wx = (sy * i.f + cy * i.s) * g, wz = (cy * i.f - sy * i.s) * g; this.safe -= dt; p.hit = Math.max(0, p.hit - dt * 2.4); if (this.safe < this.game.rep.early - 4) this.hp = Math.min(1, this.hp + dt * 0.12 * this.game.rep.mend);
+    const p = this.pl, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n, m = hyp(i.f, i.s), top = i.run && i.f > 0.2 ? 7.4 * (this.game.inside?.run ?? 1) : 3.4, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), g = m > 0.05 ? Math.min(1, m) * top / m : 0, wx = (sy * i.f + cy * i.s) * g, wz = (cy * i.f - sy * i.s) * g; this.safe -= dt; p.hit = Math.max(0, p.hit - dt * 2.4); if (this.safe < this.game.rep.early - 4) this.hp = Math.min(1, this.hp + dt * 0.12 * this.game.rep.mend);
     this.carry(); for (let a = 0; a < n; a++) {
       if (this.pull) { this.hoist(h); continue; } const air = this.air, k = 1 - Math.exp(-h * (air ? 2.2 : 11)); p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k; if (i.jump && !this.jumped) this.jump(wx, wz, m); const x0 = p.x, z0 = p.z; p.x += p.vx * h; p.z += p.vz * h;
       const w = ride(p); if (p.on && !w?.w.flat) { for (let t = 0; t < 2; t++) { const b = rails(p.on, p.x, p.z, 0.42); if (b) this.stop(b); } } else { for (let t = 0; t < 3; t++) { const b = this.climb.push(p.x, p.z, p.y + this.h, 0.34); if (b) this.stop(b); } const L = RIM - 0.6; if (Math.abs(p.x) > L) this.stop({ nx: -Math.sign(p.x), nz: 0, d: Math.abs(p.x) - L }); if (p.z > L) this.stop({ nx: 0, nz: -1, d: p.z - L }); if (p.z < WATER_Z + 1.4) this.stop({ nx: 0, nz: 1, d: WATER_Z + 1.4 - p.z }); }
@@ -180,10 +180,10 @@ export class Foot {
       const y = c.yaw + (c.oy || 0), s = Math.sin(y), q = Math.cos(y), sx = Math.sign(a) || 1, sz = Math.sign(b) || 1, [nx, nz, d] = ox < oz ? [q * sx, -s * sx, ox] : [s * sz, q * sz, oz]; this.stop({ nx, nz, d }); const v = c.parked ? 0 : c.v || 0, vn = (s * nx + q * nz) * v; if (vn > 3 && !c.own) { p.vx = nx * vn * 0.8; p.vz = nz * vn * 0.8; this.vh = Math.min(3.5, vn * 0.25); this.air = true; this.jc = 1; this.h = Math.max(this.h, 0.01); this.hurt(vn / (this.game.cops.includes(c) ? 40 : 24)); } }
   }
   hurt(k) {
-    if (!this.on || this.safe > 0 || k < 0.05) return; this.safe = 0.7; this.hp -= k; this.pl.hit = clamp(0.3 + k, 0, 1); this.audio.crash?.(0.3 + k * 0.4); if (this.hp > 0 || this.spare()) return;
+    if (!this.on || this.safe > 0 || k < 0.05) return; this.safe = 0.7; k *= this.game.inside?.tough ?? 1; this.hp -= k; this.pl.hit = clamp(0.3 + k, 0, 1); this.audio.crash?.(0.3 + k * 0.4); if (this.hp > 0 || this.spare()) return;
     this.down(this.fell ? '你從高處摔了下來' : '你被撞倒了');
   }
-  shot(k) { if (!this.on) return; this.hp -= k; this.safe = Math.min(this.safe, 0); this.pl.hit = Math.max(this.pl.hit, 0.3); if (this.hp <= 0 && !this.spare()) this.down('你中彈倒下了'); }
+  shot(k) { if (!this.on) return; this.hp -= k * (this.game.inside?.tough ?? 1); this.safe = Math.min(this.safe, 0); this.pl.hit = Math.max(this.pl.hit, 0.3); if (this.hp <= 0 && !this.spare()) this.down('你中彈倒下了'); }
   /** 柯醫師的備用心跳：倒下前先救一次，三分鐘後才能再用 */
   spare() { if (this.time < (this.ready ?? 0) || !this.game.rep.friend('ke')) return false; this.ready = this.time + 180; this.hp = 0.4; this.safe = 1.2; this.toast('備用心跳啟動。柯醫師：下一顆要等三分鐘', 3200); return true; }
   down(why) {

@@ -52,7 +52,7 @@ export class Gigs {
   get prompt() { const a = this.prompt0; return a || this.job || this.brk || this.foot?.film || this.foot?.near ? a : this.g.chat?.prompt || null; }
   get prompt0() {
     const w = !this.foot?.film && this.g.meet?.prompt; if (w) return w;
-    if (!this.job && !this.brk && !this.foot?.film) { const s = this.g.shards?.prompt; if (s) return s; }
+    if (!this.job && !this.brk && !this.foot?.film) { const s = this.g.shards?.prompt; if (s) return s; const i = this.g.inside?.prompt; if (i) return i; }
     const c = this.cur, p = this.g.pl; if (!c || !p.foot || c.stage !== 'work' || this.job || this.brk || this.foot?.film) return null; const m = c.m;
     if (c.armed) return this.count ? null : this.clearOf() ? { t: '引爆', k: 'boom' } : null;
     let best = null, bd = REACH; for (const q of this.pts) { if (q.done || q.seen) continue; const d = hyp(q.x - p.x, q.z - p.z); if (d < bd && Math.abs(q.y - p.y) < 2) { bd = d; best = q; } }
@@ -60,7 +60,7 @@ export class Gigs {
     return m.kind === 'find' && !this.foot?.near ? { t: '掃描', k: 'scan' } : null;
   }
   press() {
-    if (this.g.meet?.talk || this.g.meet?.prompt) return this.g.meet.press(); const a = this.prompt; if (!a) return !!this.job; if (a.k === 'say') return this.g.chat.press(a.p); if (a.k === 'shard') return this.g.shards.press(a.p); if (a.k === 'wait') { this.audio?.sfx('dry'); return true; } if (a.k === 'scan') { this.pulse(); return true; } if (a.k === 'boom') { this.boom(); return true; }
+    if (this.g.meet?.talk || this.g.meet?.prompt) return this.g.meet.press(); const a = this.prompt; if (!a) return !!this.job; if (a.k === 'say') return this.g.chat.press(a.p); if (a.k === 'shop') return this.g.inside.press(a.p); if (a.k === 'shard') return this.g.shards.press(a.p); if (a.k === 'wait') { this.audio?.sfx('dry'); return true; } if (a.k === 'scan') { this.pulse(); return true; } if (a.k === 'boom') { this.boom(); return true; }
     const c = this.cur, m = c.m; if (m.kind === 'hack') { if (this.foes.some((d) => !d.wreck && d.mode === 'hunt')) { this.toast('先甩開無人機'); this.audio?.sfx('dry'); return true; }
       if (this.ui?.breach) { const p = a.p; this.brk = p; this.ui.breach({ title: '保全終端', level: m.level || 1, ease: this.g.rep.hack, done: (ok) => { if (this.brk !== p) return; this.brk = null; if (ok) this.finish(p); else this.trip(p); } }); return true; } }
     this.job = { p: a.p, t: 0, T: { hack: 3.2, find: 0.7, plant: 1.8 }[m.kind], name: { hack: '入侵終端', find: '打開貨箱', plant: '裝設裝置' }[m.kind] }; this.audio?.sfx('hack'); return true;

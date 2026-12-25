@@ -1,5 +1,6 @@
 // 程序化城市：輸出「圖元」（方塊／圓柱）、面光源、碰撞體、電纜。
 // 同一份圖元同時給光柵化（instancing）與光追（BVH）使用，所以反射裡看到的就是真實幾何。
+import { carveRooms } from './rooms.js';
 import { TILE } from './atlas.js';
 
 export const P = 120;           // 街區間距
@@ -618,7 +619,8 @@ export function buildCity(atlas, seed = 2088) {
     const y = h.kind === 'dancer' ? h.y + 20 : h.y + 6; for (const [u, k] of [[[6, 0, 0], 0], [[0, 0, 6], 1]]) light([h.x + k * 0.3, y, h.z], u, [0, h.kind === 'dancer' ? 18 : 6, 0], c.map((v) => v * 2.6), { two: true, off: 0.4 }); }
   const scenes = dressStreets({ prims, solids, cables, steam, add, light, MAT, NEON, TILE, rng, P, N, halfW, RAIL_Z, districtOf }); // 最後才加：不影響前面的亂數順序
   clearStairs(decks, prims, solids); // 最後才做，不動到亂數
-  return { holos, prims, lights, solids, cables, steam, sites, odd, scenes, decks };
+  grp = -1; const kerb = (v) => { const k = Math.round(v / P); return Math.abs(v - k * P) - halfW(Math.max(-N, Math.min(N, k))); }, rooms = carveRooms({ prims, solids, add, light, MAT, NEON, TILE, rng, districtOf, edge: (x, z) => Math.min(kerb(x), kerb(z)), hits, rim: RIM });
+  return { rooms, holos, prims, lights, solids, cables, steam, sites, odd, scenes, decks };
 }
 /** 天橋樓梯的動線上不能有東西：擋到的小物件整組拿掉（大樓不動） */
 function clearStairs(decks, prims, solids) {
