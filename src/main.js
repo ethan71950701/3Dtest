@@ -272,7 +272,8 @@ function walk(dt) { // 步行輸入：s 為正 = 左
 const guide = new Guide(); let turns = [];
 function input(dt) { // 轉向為正 = 左轉（yaw 增加）
   let st = (keys.a || keys.arrowleft ? 1 : 0) - (keys.d || keys.arrowright ? 1 : 0) + touch.steer, th = (keys.w || keys.arrowup || touch.g || touch.b ? 1 : 0) - (keys.s || keys.arrowdown || touch.r ? 1 : 0), hand = keys[' '] || touch.h, boost = keys.shift || touch.b;
-  if (pad.g) { const ax = pad.g.axes[0] || 0; if (Math.abs(ax) > 0.1) st -= Math.sign(ax) * Math.pow((Math.abs(ax) - 0.1) / 0.9, 1.5); th += pad.trig(B.RT, dt) - pad.trig(B.LT, dt); hand ||= pad.b(B.A); boost ||= pad.b(B.LB); }
+  if (pad.g) { const ax = pad.g.axes[0] || 0; if (Math.abs(ax) > 0.1) st -= Math.sign(ax) * Math.pow((Math.abs(ax) - 0.1) / 0.9, 1.5); const g = pad.trig(B.RT, dt), b = pad.trig(B.LT, dt); if (pad.v(B.RT) > 0.3 && pad.v(B.LT) > 0.3) { hand = true; th += g; } else th += g - b; boost ||= pad.b(B.LB); }
+  if (((keys.w || keys.arrowup) && (keys.s || keys.arrowdown)) || (touch.g && touch.r)) { hand = true; th = 1; } // 踩著油門再踩煞車 = 手煞車
   if (cruise) th = cruising(th, hand); else if (autoGas && ui.touch && !th && !keys.s) th = 1;
   const t = assist > 1 && playing ? turns[0] : null; // 導航的下一個彎太近又太快時先幫忙煞；按氮氣就不管
   return { steer: clamp(st, -1, 1), throttle: clamp(th, -1, 1), hand, boost, wet: E.U.uWet.value, free: game?.cur?.m.type === 'drift', limit: t && (t.k === 'turn' || t.k === 'u') && t.d < 240 ? Math.sqrt((t.k === 'u' ? 120 : 480) + 26 * Math.max(0, t.d - 14)) : 0 };
@@ -374,7 +375,7 @@ const faults = new Set(); const guard = (name, f) => { try { f(); } catch (e) { 
 function loop(t) { requestAnimationFrame(loop); if (paused || testing || api.manual) return;
   const gap = t - lastRaf; lastRaf = t; if (gap > 2 && gap < 700 / hz) { if (++fastRaf > 30) { hz = snapHz(gap); fastRaf = 0; } } else fastRaf = 0; // 開機時量到的更新率偏低就修正
   const n = Math.round(hz / cap()); if (n > 1 && last && t - last < (n - 0.5) * 1000 / hz) return;
-  const raw = last ? t - last : 16; last = t; const dt = clamp(raw / 1000, 0.001, 0.05); ui.poll(); if (auto && playing && pad.g && (Math.abs(pad.v(B.RT) - pad.v(B.LT)) > 0.3 || Math.abs(pad.g.axes[0] || 0) > 0.5 || pad.b(B.A)) && !ui.frozen) { setAuto(false); toast('手動接管'); }
+  const raw = last ? t - last : 16; last = t; const dt = clamp(raw / 1000, 0.001, 0.05); ui.poll(); if (auto && playing && pad.g && (Math.abs(pad.v(B.RT) - pad.v(B.LT)) > 0.3 || Math.abs(pad.g.axes[0] || 0) > 0.5) && !ui.frozen) { setAuto(false); toast('手動接管'); }
   awake.set(ui.photo ? !!master && !master.done : playing && !ui.frozen); if (ui.frozen) { audio.siren(0); if (ui.photo && master && !testing) guard('拍照', () => master.frame(t)); else if (ui.photo || ui.garage || still-- > 0) draw(dt); audio.update(Object.assign(Object.create(pl), { speed: 0, slip: 0, throttle: 0, rpm: 0, boosting: 0 }), E.U.uRain.value, false); return; } // 選單與拍照時世界暫停；選單只重畫幾十幀讓畫面收斂
   if (calib && playing && !freeCam && !fly && !--calib) { calibrate(); return; } const c0 = performance.now(); guard('模擬', () => sim(dt)); flyDt = Math.min(raw / 1000, 0.15); guard('繪圖', () => draw(dt)); flyDt = 0; if (playing) guard('介面', () => { ui.frame(raw / 1000); audio.update(pl, E.U.uRain.value, !auto, E.U.uWet.value); }); cpuMs = lerp(cpuMs, performance.now() - c0, 0.05); adapt(raw); }
 $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); paused = true; toast('顯示卡中斷了連線，請重新整理頁面並改用較低品質', 1e9); });
