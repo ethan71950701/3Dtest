@@ -2,9 +2,10 @@
 // 只管「誰、站哪裡、什麼時候說話」。人由 people.js 畫，台詞走 story.js 的對話，鏡頭借用 foot.js 的步行視角。
 import { P, halfW } from './city.js';
 import { CLIENTS, SIDE } from './side.js';
+import { HOMES, GIFTS } from './homes.js';
 
 const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
-const NEAR = 2.9, SHOW = 135, GONE = 85; // 可以開口的距離、多近才放人出來、談完後多遠才收走
+const NEAR = 2.9, SHOW = 135, GONE = 85, GIFT = 500; // 可以開口的距離、多近才放人出來、談完後多遠才收走
 /** 人物的長相 */
 const LOOKS = { lu: { rig: 'lu' }, luo: { rig: 'luo' }, mai: { rig: 'mai' }, po: { rig: 'po' }, ke: { rig: 'ke' }, hui: { rig: 'm5' }, man: { rig: 'm3' }, dj: { rig: 'm1', gear: 8 }, fox: { rig: 'f2' }, hua: { rig: 'f4', gear: 1 }, chuan: { rig: 'm4' } };
 const NAMES = { mai: '麥姨', fox: '緋狐', hua: '阿樺', chuan: '阿川' }, name = (w) => NAMES[w] || CLIENTS[w]?.name || '聯絡人';
@@ -36,7 +37,7 @@ const MAIN = {
 const DROPS = { s1: { 1: 'mai' }, s2: { 1: 'hua' }, s8: { 1: 'hua' }, n3: { 1: 'mai' }, n5: { 1: 'chuan' }, d2: { 0: { rig: 'f3' } }, d3: { 0: { rig: 'm2' }, 1: { rig: 'f1' } }, d5: { 1: { rig: 'f3' } }, d6: { 4: { rig: 'f5' } } };
 
 export class Meet {
-  constructor(game) { this.g = game; this.met = new Set(); this.id = null; this.talk = false; this.actor = null; this.bye = []; this.drop = null; this.k = 0; this.late = 0; }
+  constructor(game) { this.g = game; this.met = new Set(); this.id = null; this.talk = false; this.actor = null; this.bye = []; this.drop = null; this.home = this.with = null; this.k = 0; this.late = 0; this.heard = {}; }
   /** main.js 接上：people foot tr */
   link(o) { Object.assign(this, o); }
   spec(id) { return SIDES[id] || MAIN[id] || null; }
@@ -46,6 +47,15 @@ export class Meet {
   hi(id) { return SIDES[id] && this.want(id) ? SIDES[id][1] : null; }
   name(id) { return name(this.spec(id)?.[0]); }
 
+  // ---------- 平常待的地方 ----------
+  /** 認識而且現在不在別處的人：[{ id, name, col, x, z }]，地圖與人脈頁用 */
+  get homes() { const f = this.g.story.s.f, busy = this.away; return Object.entries(HOMES).filter(([k, h]) => !busy.includes(k) && (!h.know || h.know(f))).map(([id, h]) => { const [i, j] = this.g.node(h.at); return { id, name: name(id), x: i * P, z: j * P }; }); }
+  /** 正在別的地方等你的人，不會同時出現在自己的地盤 */
+  get away() { return [this.id && this.spec(this.id)?.[0], this.drop?.who, ...this.bye.map((b) => b.who)]; }
+  chat(id) {
+    const g = this.g, f = g.story.s.f; if (GIFTS[id] && g.rep.friend(id) && !f['g_' + id]) { f['g_' + id] = 1; g.pay(GIFT, `${name(id)}給的`); return GIFTS[id]; }
+    const L = HOMES[id].talk.map((t, i) => [i, t]).filter(([, t]) => !t[0] || t[0](f, g)), H = (this.heard[id] ||= []), t = L.find(([i]) => !H.includes(i)) || L.sort((a, b) => H.indexOf(a[0]) - H.indexOf(b[0]))[0]; this.heard[id] = [...H.filter((i) => i !== t[0]), t[0]]; return t[1][1];
+  }
   // ---------- 站的位置 ----------
   free(x, z) { const T = this.people, r = 0.42; if (T.obs ? T.blocked(x, z, r) : this.g.solids.inside(x, z, r)) return false; return ![...this.g.tr.parked, ...(this.g.tr.loose || [])].some((c) => Math.abs(c.x - x) < 6 && Math.abs(c.z - z) < 6 && hyp(c.x - x, c.z - z) < 2.6); }
   /** 起點那一側的人行道 */
@@ -55,8 +65,8 @@ export class Meet {
     return null;
   }
   /** 路口的轉角：離玩家最近、站得下的那一個 */
-  corner(q) {
-    const i = Math.round(q.x / P), j = Math.round(q.z / P), p = this.g.pl, L = []; for (const a of [-1, 1]) for (const b of [-1, 1]) for (const o of [1.4, 2.1, 3]) { const x = i * P + a * (halfW(i) + o), z = j * P + b * (halfW(j) + o); if (this.free(x, z)) L.push([hyp(x - p.x, z - p.z) + o * 6, x, z]); }
+  corner(q, fix) {
+    const i = Math.round(q.x / P), j = Math.round(q.z / P), p = fix ? { x: q.x + 9, z: q.z + 7 } : this.g.pl, L = []; for (const a of [-1, 1]) for (const b of [-1, 1]) for (const o of [1.4, 2.1, 3]) { const x = i * P + a * (halfW(i) + o), z = j * P + b * (halfW(j) + o); if (this.free(x, z)) L.push([hyp(x - p.x, z - p.z) + o * 6, x, z]); }
     if (!L.length) return null; L.sort((a, b) => a[0] - b[0]); return { x: L[0][1], z: L[0][2], yaw: Math.atan2(q.x - L[0][1], q.z - L[0][2]) };
   }
   put(key, who, at) { const L = typeof who === 'string' ? LOOKS[who] : who; return { key, who: typeof who === 'string' ? who : null, at, o: { id: key, act: 'wait', gear: 0, size: 1, ...L, ...at } }; }
@@ -66,17 +76,17 @@ export class Meet {
   act(a, n) { if (a?.p && a.p.act !== n && this.people.C?.clips[a.p.g + n]) a.p.act = n; }
 
   // ---------- 互動 ----------
-  get prompt() { const a = this.actor; return !this.talk && a?.p && this.want(this.id) && this.g.pl.foot && this.near(a) < NEAR && this.g.heatP < 1 ? { t: '交談', k: 'meet' } : null; }
+  get prompt() { if (this.talk || !this.g.pl.foot || this.g.heatP >= 1) return null; const a = this.actor, h = this.home; if (a?.p && this.want(this.id) && this.near(a) < NEAR) return { t: '交談', k: 'meet', a }; return h?.p && !this.g.cur && this.near(h) < NEAR ? { t: '交談', k: 'meet', a: h } : null; }
   press() {
-    if (this.talk) { this.g.story.skip(); return true; } if (!this.prompt) return false; const S = this.g.story, id = this.id; S.cut(); S.say(SIDES[id] ? SIDE[id].call : MAIN[id][1]); S.next(); this.talk = true; this.from = null; return true;
+    if (this.talk) { this.g.story.skip(); return true; } const q = this.prompt; if (!q) return false; const S = this.g.story, id = this.id; this.with = q.a; S.cut(); S.say(q.a === this.home ? this.chat(q.a.who) : SIDES[id] ? SIDE[id].call : MAIN[id][1]); S.next(); this.talk = true; return true;
   }
   stop(done) {
-    this.talk = false; this.foot.talk = false; const id = this.id, a = this.actor; if (!done) { this.g.story.cut(); return; } this.met.add(id); this.act(a, 'wave'); setTimeout(() => this.act(a, 'wait'), 2600); this.leave(a); this.actor = null;
+    const w = this.with; this.talk = false; this.with = null; this.foot.talk = false; const id = this.id, a = this.actor; if (!done) { this.g.story.cut(); return; } if (w === this.home) { this.act(w, 'wait'); return; } this.met.add(id); this.act(a, 'wave'); setTimeout(() => this.act(a, 'wait'), 2600); this.leave(a); this.actor = null;
     const m = this.g.missions.find((q) => q.id === id); if (m?.type === 'walk' && !m.go) this.g.begin(id); // 走路就能到的任務，談完直接開始
   }
   /** 閒站著的人不要擠在談話的地方 */
   room(at) { const T = this.people, p = this.g.pl; for (const q of T.list) { if (!q.on || hyp(q.x - at.x, q.z - at.z) > 4.6) continue; if (hyp(q.x - p.x, q.z - p.z) > 26 && !T.sees(q.x, q.z)) q.on = false; else if (q.mode === 'stand' && !q.wild) T.leave(q); } }
-  clear() { if (this.talk) { this.talk = false; this.foot.talk = false; } this.leave(this.actor); this.leave(this.drop); this.actor = this.drop = null; this.id = null; this.late = 0; }
+  clear() { if (this.talk && this.with !== this.home) { this.talk = false; this.with = null; this.foot.talk = false; } this.leave(this.actor); this.leave(this.drop); this.actor = this.drop = null; this.id = null; this.late = 0; }
 
   // ---------- 每幀 ----------
   update(dt) {
@@ -87,19 +97,25 @@ export class Meet {
       if (this.actor) { this.live(this.actor); if ((this.tick = (this.tick || 0) - dt) < 0) { this.tick = 0.6; this.room(this.actor.at); } this.act(this.actor, d < 30 && d > 9 && !p.foot ? 'wave' : 'wait'); }
       if (d < 40 && !this.actor?.p && (this.late += dt) > 9) { const L = SIDES[this.id]; this.met.add(this.id); if (L) S.say(SIDE[this.id].call); } // 人物載不到：改回電話說完
     }
-    if (this.talk) { if (!p.foot || g.heatP >= 1 || g.dead > 0 || !this.actor) this.stop(false); else if (!S.busy) this.stop(true); else this.frame(dt); }
+    if (this.talk) { if (!p.foot || g.heatP >= 1 || g.dead > 0 || !this.with?.p) this.stop(false); else if (!S.busy) this.stop(true); else this.frame(dt); }
     this.k = damp(this.k, this.talk ? 1 : 0, 5, dt); if (this.foot) { this.foot.talk = this.talk; this.foot.lean = this.k * 27; }
-    if (this.E) { const K = this.E.U.uKey.value; if (this.talk && this.actor?.p) { const a = this.actor.p, s = Math.sin(p.yaw), q = Math.cos(p.yaw); K.set(a.x - s * 0.75 + q * 0.55, (a.y || 0) + 2.05, a.z - q * 0.75 - s * 0.55, this.k * 0.62); } else K.w = this.k * 0.62; }
+    if (this.E) { const K = this.E.U.uKey.value; if (this.talk && this.with?.p) { const a = this.with.p, s = Math.sin(p.yaw), q = Math.cos(p.yaw); K.set(a.x - s * 0.75 + q * 0.55, (a.y || 0) + 2.05, a.z - q * 0.75 - s * 0.55, this.k * 0.62); } else K.w = this.k * 0.62; }
     // 等著收貨的人
     const c = g.cur, w = c && !c.open && DROPS[c.m.id]?.[c.i], q = w && c.pts[c.i]; if (this.drop && this.drop.n !== (c ? c.m.id + c.i : '')) { this.leave(this.drop); this.drop = null; }
     if (w && q && !q.w && !this.drop && hyp(q.x - p.x, q.z - p.z) < SHOW) { const at = this.corner(q); if (at) { this.people.fire('drop'); this.bye = this.bye.filter((b) => b.key !== 'drop'); this.drop = this.put('drop', w, at); this.drop.n = c.m.id + c.i; } }
     if (this.drop) { this.live(this.drop); const d = this.near(this.drop); this.act(this.drop, d < 42 && d > 16 ? 'wave' : 'wait'); }
-    for (const a of [this.actor, this.drop, ...this.bye]) if (a?.p && a.who) { const on = S.line?.who === a.who; if (on) { a.on = true; this.act(a, 'talk'); } else if (a.on) { a.on = false; this.act(a, this.talk ? 'listen' : 'wait'); } else if (this.talk && a === this.actor) this.act(a, 'listen'); }
+    // 待在自己地盤的人
+    if (this.with !== this.home || !this.home) {
+      if (this.home && (this.near(this.home) > SHOW + 25 || this.away.includes(this.home.who))) { this.people.fire('home'); this.home = null; }
+      if (!this.home && !(this.ht > 0)) { this.ht = 0.5; const h = this.homes.find((q) => hyp(q.x - p.x, q.z - p.z) < SHOW), at = h && !(Math.abs(p.y || 0) > 3) && this.corner(h, true); if (at) this.home = this.put('home', h.id, at); } else this.ht -= dt;
+    }
+    if (this.home) { this.live(this.home); if (this.near(this.home) < 40 && !(this.hr > 0)) { this.hr = 0.8; this.room(this.home.at); } else this.hr -= dt; if (!this.talk) this.act(this.home, 'wait'); }
+    for (const a of [this.actor, this.home, this.drop, ...this.bye]) if (a?.p && a.who) { const on = S.line?.who === a.who; if (on) { a.on = true; this.act(a, 'talk'); } else if (a.on) { a.on = false; this.act(a, this.talk ? 'listen' : 'wait'); } else if (this.talk && a === this.with) this.act(a, 'listen'); }
     this.bye = this.bye.filter((a) => { if (this.near(a) < GONE) return true; this.people.fire(a.key); return false; });
   }
   /** 談話時：站到對方面前，視線慢慢轉過去 */
   frame(dt) {
-    const a = this.actor, p = this.g.pl, f = this.foot, h = this.people.head?.('meet') || [a.p.x, (a.p.y || 0) + 1.62, a.p.z]; let dx = p.x - a.p.x, dz = p.z - a.p.z, d = hyp(dx, dz) || 1e-3; const want = clamp(d, 1.35, 1.6), k = 1 - Math.exp(-4 * dt), nx = p.x + dx / d * (want - d) * k, nz = p.z + dz / d * (want - d) * k; if (!this.g.solids.inside(nx, nz, 0.3)) { p.x = nx; p.z = nz; } p.vx = p.vz = 0;
+    const a = this.with, p = this.g.pl, f = this.foot, h = this.people.head?.(a.key) || [a.p.x, (a.p.y || 0) + 1.62, a.p.z]; let dx = p.x - a.p.x, dz = p.z - a.p.z, d = hyp(dx, dz) || 1e-3; const want = clamp(d, 1.35, 1.6), k = 1 - Math.exp(-4 * dt), nx = p.x + dx / d * (want - d) * k, nz = p.z + dz / d * (want - d) * k; if (!this.g.solids.inside(nx, nz, 0.3)) { p.x = nx; p.z = nz; } p.vx = p.vz = 0;
     dx = h[0] - p.x; dz = h[2] - p.z; d = hyp(dx, dz); const yaw = Math.atan2(dx, dz), e = Math.atan2(h[1] - 0.05 - (p.y + (f.h || 0) + f.eye), d), q = 1 - Math.exp(-5.5 * dt); p.yaw += wrap(yaw - p.yaw) * q; f.e += (clamp(e, -0.6, 0.6) - f.e) * q;
   }
 }
