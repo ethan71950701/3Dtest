@@ -20,7 +20,7 @@ export class Foot {
   get on() { return !!this.pl.foot; }
 
   // ---------- 上下車 ----------
-  use() { if (this.busy || this.game.gigs.press()) return; if (!this.on) return this.leave(); const c = this.near; if (c && (c.own || c.open)) return this.enter(c); const t = c || this.target; if (t) this.hack(t); else this.toast('附近沒有能開的車，可以叫自己的車過來'); }
+  use() { if (this.talk) return void this.game.gigs.press(); if (this.busy || this.game.gigs.press()) return; if (!this.on) return this.leave(); const c = this.near; if (c && (c.own || c.open)) return this.enter(c); const t = c || this.target; if (t) this.hack(t); else this.toast('附近沒有能開的車，可以叫自己的車過來'); }
   /** 下車：還在動就先自動煞停；再按一次取消 */
   leave() { const p = this.pl, G = this.game; if (this.brake) { this.brake = 0; return; } if (G.cur && !G.cur.walk) return this.toast('任務中不能下車'); if (G.dead > 0 || p.hold) return; if (hyp(p.vx, p.vz) > 3) { this.brake = 1e-3; return; } this.exit(); }
   /** 自動煞停：每幀在物理之前呼叫；回傳 true 代表接管油門 */
@@ -39,7 +39,8 @@ export class Foot {
     if (!c.own && !c.taken) { G.crime(seen ? 1.1 : 0.4); if (!seen) this.toast('得手了，沒有人看見'); }
   }
   // ---------- 上下車運鏡 ----------
-  get busy() { return !!this.film && this.film.t < this.film.lock; }
+  get busy() { return this.talk || (!!this.film && this.film.t < this.film.lock); }
+  get eye() { return EYE; }
   shotAt() { const C = this.E.cam; return { p: C.position.clone(), f: this.v3.set(0, 0, -1).applyQuaternion(C.quaternion).clone(), fov: C.fov }; }
   /** 建立關鍵影格（車身座標，跟著車走）；live 代表「當下真正的鏡頭」，所以頭尾都接得起來 */
   roll(c, from, side, into, la = 0, lb = 0) {
@@ -174,14 +175,14 @@ export class Foot {
   down(why) {
     const G = this.game, gig = !!G.cur?.walk, fee = gig ? 0 : Math.min(200, Math.round(G.data.money * 0.08)); if (gig) G.fail(why); this.hp = 1; this.vh = this.h = 0; this.air = false; this.pull = null; G.standDown(true); if (!this.own) return; this.bring(); this.enter(this.own, true); if (!gig) this.toast(fee ? `${why}，醫療費 $${fee}` : why, 3500); if (fee) G.pay(-fee, '醫療費');
   }
-  camera(C) { const p = this.pl, b = this.bob, a = this.phase * Math.PI, y = p.y + this.h + (this.lift || 0) + EYE + Math.abs(Math.sin(a)) * 0.055 * b - 0.03 * b, sw = Math.sin(a) * 0.03 * b, s = Math.sin(p.yaw), c = Math.cos(p.yaw), k = Math.cos(this.e), h = p.hit * 0.06; C.position.set(p.x + c * sw + Math.sin(this.time * 61) * h, y + Math.sin(this.time * 73) * h, p.z - s * sw); C.up.set(c * sw * 0.18, 1, -s * sw * 0.18); C.lookAt(C.position.x + s * k, C.position.y + Math.sin(this.e), C.position.z + c * k); C.up.set(0, 1, 0); C.fov = 70 + 7 * clamp((p.speed - 3.4) / 4, 0, 1); }
+  camera(C) { const p = this.pl, b = this.bob, a = this.phase * Math.PI, y = p.y + this.h + (this.lift || 0) + EYE + Math.abs(Math.sin(a)) * 0.055 * b - 0.03 * b, sw = Math.sin(a) * 0.03 * b, s = Math.sin(p.yaw), c = Math.cos(p.yaw), k = Math.cos(this.e), h = p.hit * 0.06; C.position.set(p.x + c * sw + Math.sin(this.time * 61) * h, y + Math.sin(this.time * 73) * h, p.z - s * sw); C.up.set(c * sw * 0.18, 1, -s * sw * 0.18); C.lookAt(C.position.x + s * k, C.position.y + Math.sin(this.e), C.position.z + c * k); C.up.set(0, 1, 0); C.fov = 70 + 7 * clamp((p.speed - 3.4) / 4, 0, 1) - (this.lean || 0); }
   /** 滑鼠鎖定；不支援（內嵌頁、手機）時改用拖曳環視 */
   lock() { if (this.touch || document.body.classList.contains('pad')) return; try { $('gl').requestPointerLock?.()?.catch?.(() => {}); } catch { /* 改用拖曳 */ } }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
 
   hud(cam) {
-    const p = this.pl, on = this.on, G = this.game, set = (id, h) => { if ($(id).hidden !== h) $(id).hidden = h; }; set('foot', !on);
-    const s = G.state, near = this.near, gp = on && !this.film ? G.gigs.prompt : null, idle = (!G.cur || G.cur.walk) && !(G.dead > 0) && hyp(p.vx, p.vz) < 1.5, txt = this.film ? '' : gp ? gp.t : on ? (this.job ? '' : near ? (near.own || near.open ? '上車' : this.can(near) ? '解鎖車門' : '') : this.target ? '解鎖車門' : '') : idle && !s.near && !this.auto() ? '下車' : ''; if (this.touch) { const n = gp ? gp.t : !on ? (this.brake ? '停車中' : '下車') : near && !this.job && (near.own || near.open) ? '上車' : this.target ? '解鎖' : this.own?.drv ? Math.round(hyp(this.own.x - p.x, this.own.z - p.z) / 5) * 5 + ' m' : '叫車'; if (n !== this.tn) { this.tn = n; $('tf').textContent = n; } $('tf').classList.toggle('on', !!this.brake); $('tf').classList.toggle('gp', !!gp); } if (txt !== this.ut) { this.ut = txt; $('use').hidden = !txt; $('use').innerHTML = txt && `${this.kbd(on ? 'f' : 'out')}${txt}`; } G.gigs.hud(); if (!on) return;
+    const p = this.pl, on = this.on, G = this.game, set = (id, h) => { if ($(id).hidden !== h) $(id).hidden = h; }; set('foot', !on); if (this.tkc !== !!this.talk) document.body.classList.toggle('meet', this.tkc = !!this.talk);
+    const s = G.state, near = this.near, gp = on && !this.film ? G.gigs.prompt : null, idle = (!G.cur || G.cur.walk) && !(G.dead > 0) && hyp(p.vx, p.vz) < 1.5, txt = this.film || this.talk ? '' : gp ? gp.t : on ? (this.job ? '' : near ? (near.own || near.open ? '上車' : this.can(near) ? '解鎖車門' : '') : this.target ? '解鎖車門' : '') : idle && !s.near && !this.auto() ? '下車' : ''; if (this.touch) { const n = gp ? gp.t : !on ? (this.brake ? '停車中' : '下車') : near && !this.job && (near.own || near.open) ? '上車' : this.target ? '解鎖' : this.own?.drv ? Math.round(hyp(this.own.x - p.x, this.own.z - p.z) / 5) * 5 + ' m' : '叫車'; if (n !== this.tn) { this.tn = n; $('tf').textContent = n; } $('tf').classList.toggle('on', !!this.brake); $('tf').classList.toggle('gp', !!gp); } if (txt !== this.ut) { this.ut = txt; $('use').hidden = !txt; $('use').innerHTML = txt && `${this.kbd(on ? 'f' : 'out')}${txt}`; } G.gigs.hud(); if (!on) return;
     const c = gp || G.gigs.job || G.gigs.brk ? null : this.target, J = this.job; set('tgt', !c); set('hack', !c); $('fhp').style.width = this.hp * 100 + '%'; if (!c) return;
     // 框住目標：八個角投影到畫面
     const m = [], y = c.yaw + (c.oy || 0), H = HS[c.kind], cx = c.x + (c.ox || 0), cz = c.z + (c.oz || 0), cy = c.y ?? groundY(cx, cz); pose(m, cx, cy, cz, y); let x0 = 9, x1 = -9, y0 = 9, y1 = -9, back = false; for (let i = 0; i < 8; i++) { const a = i & 1 ? H[0] : -H[0], b = i & 2 ? 1.4 : 0.1, d = i & 4 ? H[1] : -H[1], v = this.v3.set(m[0] * a + m[1] * b + m[2] * d + m[3], m[4] * a + m[5] * b + m[6] * d + m[7], m[8] * a + m[9] * b + m[10] * d + m[11]).applyMatrix4(cam.matrixWorldInverse); if (v.z > -0.2) { back = true; continue; } v.applyMatrix4(cam.projectionMatrix); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }

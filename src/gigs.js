@@ -50,6 +50,7 @@ export class Gigs {
   // ---------- 互動 ----------
   /** 目前可以按的動作：{ t 文字, p 對象 }。鍵盤 E／F、手把 X、觸控右側按鈕共用 */
   get prompt() {
+    const w = !this.foot?.film && this.g.meet?.prompt; if (w) return w;
     if (!this.job && !this.brk && !this.foot?.film) { const s = this.g.shards?.prompt; if (s) return s; }
     const c = this.cur, p = this.g.pl; if (!c || !p.foot || c.stage !== 'work' || this.job || this.brk || this.foot?.film) return null; const m = c.m;
     if (c.armed) return this.count ? null : this.clearOf() ? { t: '引爆', k: 'boom' } : null;
@@ -58,7 +59,7 @@ export class Gigs {
     return m.kind === 'find' && !this.foot?.near ? { t: '掃描', k: 'scan' } : null;
   }
   press() {
-    const a = this.prompt; if (!a) return !!this.job; if (a.k === 'shard') return this.g.shards.press(a.p); if (a.k === 'wait') { this.audio?.sfx('dry'); return true; } if (a.k === 'scan') { this.pulse(); return true; } if (a.k === 'boom') { this.boom(); return true; }
+    if (this.g.meet?.talk || this.g.meet?.prompt) return this.g.meet.press(); const a = this.prompt; if (!a) return !!this.job; if (a.k === 'shard') return this.g.shards.press(a.p); if (a.k === 'wait') { this.audio?.sfx('dry'); return true; } if (a.k === 'scan') { this.pulse(); return true; } if (a.k === 'boom') { this.boom(); return true; }
     const c = this.cur, m = c.m; if (m.kind === 'hack') { if (this.foes.some((d) => !d.wreck && d.mode === 'hunt')) { this.toast('先甩開無人機'); this.audio?.sfx('dry'); return true; }
       if (this.ui?.breach) { const p = a.p; this.brk = p; this.ui.breach({ title: '保全終端', level: m.level || 1, ease: this.g.rep.hack, done: (ok) => { if (this.brk !== p) return; this.brk = null; if (ok) this.finish(p); else this.trip(p); } }); return true; } }
     this.job = { p: a.p, t: 0, T: { hack: 3.2, find: 0.7, plant: 1.8 }[m.kind], name: { hack: '入侵終端', find: '打開貨箱', plant: '裝設裝置' }[m.kind] }; this.audio?.sfx('hack'); return true;
