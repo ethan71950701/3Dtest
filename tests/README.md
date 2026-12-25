@@ -39,6 +39,7 @@ ROOT=/路徑/遊戲 node dens.js bar:i '' a          # 滑翔翼與滑索；b �
 ROOT=/路徑/遊戲 OUT=前綴 node daylight.js "名:時段:天氣:x,y,z:看向x,y,z,視野"   # 各時段截圖；DET=1 可逐像素比對
 ROOT=/路徑/遊戲 node thugs.js bar:i '' x         # 真人守衛
 ROOT=/路徑/遊戲 node ware.js bar:i '' x          # 義體
+ROOT=/路徑/遊戲 node load.js 名稱 1 par        # 載入：重複編譯、多重輸出的大著色器
 ROOT=/路徑/遊戲 node map.js x                    # 地圖圖示、打烊與休息
 ROOT=/路徑/遊戲 node hours/pop.js                # 各時段的人車數量
 ROOT=/路徑/遊戲 node storywalk.js                # 主線的步行段落
