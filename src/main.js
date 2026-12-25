@@ -116,7 +116,7 @@ function calibrate(cost = realCost) {
   E.dyn = Math.floor(fit(goal()) * 20 + 1e-6) / 20; E.costs = C; E.reset = 1; retune(); bad = 9; need = 20; last = 0;
 }
 /** 效能檢測：比較兩種光追寫法，改用較快的那種，並列出每一步的占比 */
-let testing = false; const STEP = { gbuf: '場景幾何', rt: '光追（單段）', rt1: '直接光', rt2g: '漫射走訪', rt3g: '漫射著色', rt2s: '反射走訪', rt3: '反射著色', temporal: '降噪', atrous: '降噪', comp: '合成', fog: '合成', taa: '重建' };
+let testing = false; const STEP = { gbuf: '場景幾何', rt: '光追（單段）', rt1: '直接光', rt2g: '漫射走訪', rt3g: '漫射著色', rt2s: '反射走訪', rt3: '反射著色', rt3d: '漫射著色', temporal: '降噪', atrous: '降噪', comp: '合成', fog: '合成', taa: '重建' };
 async function bench(say) {
   if (testing) return; testing = true; const was = E.split, d0 = E.dyn, raf = () => new Promise((r) => requestAnimationFrame(r)), f = (v) => v.toFixed(1);
   try {

@@ -169,16 +169,19 @@ Hit load(uvec2 r,vec3 o,vec3 d){ Hit h; h.t=uintBitsToFloat(r.x); h.prim=-1; h.i
 export const RT3G_FRAG = COMMON + TRACE + `out vec4 oD;` + RT_DECL + RT_RAYS + GI_SETUP + REBUILD + `void main(){ oD=vec4(0.);` + atGI(RT_SETUP).replace('oD=vec4(0.); oS=vec4(0.,0.,0.,400.); return;', 'return;') + /* glsl */ `
   NEED if(!gi) return; float tm; vec3 d=ray(1,px,n,v,rough,tm); uvec2 r=texelFetch(tHit,ivec2(gl_FragCoord.xy),0).xy; Hit h=load(r,o,d); bool c=r.y>=0x80000000u; float hd;
   vec3 L=min(shade(o,d,h,r.y>1u&&!c,c,r.y==1u,false,false,.03,hd),vec3(6.)); if(any(isnan(L))||any(isinf(L))) L=vec3(0.); oD=vec4(L,1.); }`;
-export const RT3_FRAG = COMMON + TRACE + `layout(location=0) out vec4 oD; layout(location=1) out vec4 oS; uniform sampler2D tDir,tGI; uniform vec2 uRSize; uniform float uNear,uFar;` + RT_DECL + RT_RAYS + SKIP + REBUILD + /* glsl */ `
+// 反射與漫射分成兩支、各只輸出一張圖：Windows 的 D3D 遇到多重輸出，第一次畫時會整支重編一次（GTX 1060 量到 37 秒）。大支的著色器都要維持單一輸出
+export const RT3D_FRAG = COMMON + `out vec4 oD; uniform sampler2D tDir,tGI; uniform vec2 uRSize; uniform float uNear,uFar,uGW;` + RT_DECL + RT_RAYS + /* glsl */ `
 float linZ(float z){ return 2.*uNear*uFar/(uFar+uNear-(z*2.-1.)*(uFar-uNear)); }
 vec3 giAt(ivec2 q,vec3 p,vec3 n,float z){ if(uGW<1.5) return texelFetch(tGI,q,0).rgb; if(((q.x^(q.y+uFrame))&1)==0) return texelFetch(tGI,ivec2(q.x>>1,q.y),0).rgb;
   vec4 s=vec4(0.); float l=linZ(z); for(int i=0;i<4;i++){ ivec2 e=clamp(q+(i<2?ivec2(i*2-1,0):ivec2(0,i*2-5)),ivec2(0),ivec2(uRSize)-1); vec4 g=texelFetch(tGI,ivec2(e.x>>1,e.y),0); ivec2 x=ivec2(min((vec2(e)+uRJ)*uRatio,uGSize-1.)); vec3 m=octD(texelFetch(g1,x,0).xy); float w=g.a*(pow(max(dot(m,n),0.),16.)*exp(-abs(linZ(texelFetch(gDepth,x,0).r)-l)/(l*.03+.03))+1e-4); s+=vec4(g.rgb*w,w); }
   return s.a>0.?s.rgb/s.a:volAt(p+n*2.)*.35+dayIn(p+n*2.)*.65; }
-void main(){` + RT_SETUP + /* glsl */ `
-  ivec2 at=ivec2(gl_FragCoord.xy); vec3 D=texelFetch(tDir,at,0).rgb,S=vec3(0.); float hT=60.; NEED if(gi) D+=giAt(at,p,n,z);
+void main(){` + RT_SETUP.replace('oS=vec4(0.,0.,0.,400.);', '') + /* glsl */ `
+  ivec2 at=ivec2(gl_FragCoord.xy); vec3 D=texelFetch(tDir,at,0).rgb; NEED if(gi) D+=giAt(at,p,n,z);
+  if(any(isnan(D))||any(isinf(D))) D=vec3(0.); D*=min(1.,24./max(lum(D),1e-3)); oD=vec4(D,1.); }`;
+export const RT3_FRAG = COMMON + TRACE + `out vec4 oS;` + RT_DECL + RT_RAYS + SKIP + REBUILD + `void main(){` + RT_SETUP.replace('oD=vec4(0.);', '') + /* glsl */ `
+  ivec2 at=ivec2(gl_FragCoord.xy); vec3 S=vec3(0.); float hT=60.; NEED
   if(!mir) S=volAt(p+reflect(-v,n)*8.); else if(skipS(at,rough)) hT=-1.; else { float tm,hd; vec3 d=ray(2,px,n,v,rough,tm); uvec2 r=texelFetch(tHit,at,0).xy; Hit h=load(r,o,d); bool c=r.y>=0x80000000u; vec3 L=shade(o,d,h,r.y>1u&&!c,c,r.y==1u,true,rough<.3,uPix.x+rough*rough*.5,hd); S=L*min(1.,18./max(lum(L),1e-3)); hT=hd; }
-  if(any(isnan(D))||any(isinf(D))) D=vec3(0.); if(any(isnan(S))||any(isinf(S))) S=vec3(0.);
-  D*=min(1.,24./max(lum(D),1e-3)); oD=vec4(D,1.); oS=vec4(S,min(hT,400.)); }`;
+  if(any(isnan(S))||any(isinf(S))) S=vec3(0.); oS=vec4(S,min(hT,400.)); }`;
 
 // ---------- 時間累積 ----------
 export const TEMPORAL_FRAG = /* glsl */ `
