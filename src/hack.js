@@ -8,8 +8,8 @@ export class Breach {
   /** o：{ sfx(name), dev(), glyph(s), closed() } */
   constructor(o) { this.o = o; this.bag = []; this.on = false; const e = this.el = document.createElement('section'); e.id = 'brk'; e.hidden = true; e.setAttribute('aria-label', '駭入小遊戲'); e.innerHTML = '<div class="bx"><header><b></b><small></small><em></em></header><i class="tm"><s></s></i><div class="bd"></div><footer><span></span><button class="k" data-x>中斷</button></footer></div>'; document.body.append(e);
     e.addEventListener('click', (v) => { const b = v.target.closest('button'); if (!b || !this.on || this.end) return; if ('x' in b.dataset) return this.finish(false, '已中斷'); if (this.kind !== 'ring') this.mark(+b.dataset.i); this.hit(+b.dataset.i); }); }
-  open({ title = '電子鎖', level = 1, done, kind }) {
-    if (!this.bag.length) this.bag = shuffle(['chain', 'wire', 'ring']); this.kind = kind || this.bag.pop(); this.lv = Math.min(3, Math.max(1, level)); this.done = done; this.on = true; this.end = 0; this.T = this.t = TIME[this.kind][this.lv - 1] * (this.o.dev() === 'pad' && this.kind !== 'ring' ? 1.6 : 1); /* 搖桿一格一格移動，時間給多一點 */ this.cur = -1; const q = (s) => this.el.querySelector(s);
+  open({ title = '電子鎖', level = 1, done, kind, ease = 1 }) { // ease：時間倍率（灰仔的人情）
+    if (!this.bag.length) this.bag = shuffle(['chain', 'wire', 'ring']); this.kind = kind || this.bag.pop(); this.lv = Math.min(3, Math.max(1, level)); this.done = done; this.on = true; this.end = 0; this.T = this.t = TIME[this.kind][this.lv - 1] * ease * (this.o.dev() === 'pad' && this.kind !== 'ring' ? 1.6 : 1); /* 搖桿一格一格移動，時間給多一點 */ this.cur = -1; const q = (s) => this.el.querySelector(s);
     q('header b').textContent = title; q('header small').textContent = NAME[this.kind]; this.tips(); this.bd = q('.bd'); this.bd.className = 'bd ' + this.kind; this.el.hidden = false; this.el.classList.remove('ok', 'no'); this[this.kind](); this.last = performance.now(); this.focus(); this.o.sfx('hack'); const go = () => { if (!this.on) return; this.tick(); requestAnimationFrame(go); }; requestAnimationFrame(go);
   }
   /** 自己的游標：不靠瀏覽器焦點（嵌在別的頁面裡時焦點常常不在這裡） */
@@ -24,7 +24,7 @@ export class Breach {
   /** 確定；back = 反方向轉（只有接線有差） */
   act(back) { if (this.end) return; if (this.kind === 'ring') this.press(); else if (this.cur < 0) this.focus(); else if (this.kind === 'wire') this.turn(this.cur, back); else if (!back) this.hit(this.cur); }
   /** 依目前的裝置顯示操作提示 */
-  tips() { if (this.end || !this.on) return; const pad = this.o.dev() === 'pad', g = this.o.glyph, s = this.el.querySelector('footer span'), x = this.el.querySelector('[data-x]'); this.el.classList.toggle('pd', pad); if (pad) { s.innerHTML = { chain: `${g('LS')}選代碼　${g('A')}確定<br>先選一列，再選一行，照上方目標的順序`, wire: `${g('LS')}移動　${g('A')}順轉　${g('X')}逆轉<br>把左邊的訊號接到右邊`, ring: `指針進到亮區時按 ${g('A')}` }[this.kind]; x.innerHTML = g('B') + '中斷'; } else { s.textContent = HELP[this.kind]; x.textContent = '中斷'; } }
+  tips() { if (this.end || !this.on) return; const pad = this.o.dev() === 'pad', g = this.o.glyph, s = this.el.querySelector('footer span'), x = this.el.querySelector('[data-x]'); this.el.classList.toggle('pd', pad); if (pad) { s.innerHTML = { chain: `${g('LS')}選代碼　${g('A')}確定<br>先選一列，再選一行，照上方目標的順序`, wire: `${g('LS')}移動　${g('A')}順轉　${g('LB')}逆轉<br>把左邊的訊號接到右邊`, ring: `指針進到亮區時按 ${g('A')}` }[this.kind]; x.innerHTML = g('B') + '中斷'; } else { s.textContent = HELP[this.kind]; x.textContent = '中斷'; } }
   tick() {
     const n = performance.now(), dt = Math.min(0.1, (n - this.last) / 1000); this.last = n; if (this.end) { if (n > this.end) this.close(); return; } this.t -= dt; const k = Math.max(0, this.t / this.T); this.el.querySelector('.tm s').style.transform = `scaleX(${k})`; this.el.querySelector('header em').textContent = Math.max(0, this.t).toFixed(1); this.el.classList.toggle('low', k < 0.3);
     if (this.kind === 'ring') this.spin(dt); if (this.t <= 0) this.finish(false, '逾時');

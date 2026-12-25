@@ -10,16 +10,21 @@ async function bytes(url) { const r = await fetch(url); if (!r.ok) throw new Err
 
 export class Cast {
   async load(base) {
-    const b = await bytes(base + 'people.bin'), n = new DataView(b).getUint32(0, true), m = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, n))), o = 8 + n; this.meta = m; if (m.bones.length !== NB) throw new Error('骨頭數不符');
+    this.base = base; const [b, m, o] = await this.open('people.bin'); this.meta = m; if (m.bones.length !== NB) throw new Error('骨頭數不符');
     const vb = ([at, c]) => new Uint8Array(b, o + at, c * 24), ib = ([at, c]) => new Uint16Array(b, o + at, c), ix = this.ix = Object.fromEntries(m.bones.map((k, i) => [k, i])); this.par = m.parents;
-    this.rigs = m.cast.map((c) => { const r = new Float32Array(b, o + c.rest, NB * 7), g = { ...c, vert: vb(c.v), lods: c.lod.map(ib), off: new Float32Array(NB * 3), inv: new Float32Array(NB * 4), pos: new Float32Array(NB * 3) }; for (let i = 0; i < NB; i++) { const p = this.par[i]; for (let k = 0; k < 3; k++) g.off[i * 3 + k] = r[i * 7 + k]; for (let k = 0; k < 4; k++) g.inv[i * 4 + k] = r[i * 7 + 3 + k] * (k < 3 ? -1 : 1); if (p < 0) g.pos.set(r.subarray(0, 3)); else { const q = [-g.inv[p * 4], -g.inv[p * 4 + 1], -g.inv[p * 4 + 2], g.inv[p * 4 + 3]], v = rot(q, 0, g.off[i * 3], g.off[i * 3 + 1], g.off[i * 3 + 2]); for (let k = 0; k < 3; k++) g.pos[i * 3 + k] = g.pos[p * 3 + k] + v[k]; } }
-      const P = (n) => [...g.pos.subarray(ix[n] * 3, ix[n] * 3 + 3)]; g.sole = ['L', 'R'].flatMap((s) => { const f = P(s + '_Foot'), t = P(s + '_Toe0'); return [[ix[s + '_Foot'], f[0], 0, f[2] - 0.05], [ix[s + '_Foot'], (f[0] + t[0]) / 2, 0, t[2] - 0.02], [ix[s + '_Toe0'], t[0], 0, t[2] + 0.07]]; }); g.size = g.pos[1] / (c.f ? 0.919 : 0.895); return g; }); // sole：腳跟、前掌、腳尖，用來把腳貼到地面
-    this.props = ['phone', 'umbrella'].map((k) => ({ vert: vb(m[k].v), lods: [ib(m[k].i)] }));
+    this.rigs = m.cast.map((c) => this.person(c, b, o));
+    this.props = ['phone', 'umbrella', 'can'].map((k) => ({ vert: vb(m[k].v), lods: [ib(m[k].i)] }));
     this.clips = Object.fromEntries(m.clips.map((c) => { const s = new Int16Array(b, o + c.q, c.n * NB * 4), q = new Float32Array(c.n * NB * 4); let k = 0; for (let i = 0; i < NB; i++) for (let e = 0; e < 4; e++) { let l = 0; for (let f = 0; f < c.n; f++) { l += s[k++]; q[(f * NB + i) * 4 + e] = l / 8191; } } return [c.name, { ...c, dur: c.n / c.fps, q, r: new Float32Array(b, o + c.r, c.n * 3) }]; }));
     const up = this.upper = new Float32Array(NB), arm = this.right = new Float32Array(NB); m.bones.forEach((k, i) => { up[i] = /Finger|Hand|arm|Arm|Clav|Neck|Head/.test(k) ? 1 : k === 'Spine2' ? 0.6 : k === 'Spine1' ? 0.3 : 0; arm[i] = /^R_(Finger|Hand|Fore|Upper|Clav)/.test(k) ? 1 : 0; }); this.left = this.right.map((_, i) => (/^L_(Finger|Hand|Fore|Upper|Clav)/.test(m.bones[i]) ? 1 : 0));
     this.fing = m.bones.map((k) => (/Finger/.test(k) ? ix[k.slice(0, 2) + 'Hand'] : 0)); this.lite = false; // lite：遠處的手指跟著手掌
     this.q = new Float32Array(NB * 4); this.w = new Float32Array(NB * 4); this.p = new Float32Array(NB * 3); this.root = new Float32Array(3); return this;
   }
+  async open(name) { const b = await bytes(this.base + name), n = new DataView(b).getUint32(0, true); return [b, JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, n))), 8 + n]; }
+  /** 劇情人物：每人自己一個小檔，指名才下載 */
+  async extra(id) { const [b, m, o] = await this.open(id + '.bin'); if (m.bones.join() !== this.meta.bones.join()) throw new Error('骨頭不符'); return this.person(m.cast[0], b, o); }
+  person(c, b, o) {
+    const ix = this.ix, vb = ([at, n]) => new Uint8Array(b, o + at, n * 24), ib = ([at, n]) => new Uint16Array(b, o + at, n), r = new Float32Array(b, o + c.rest, NB * 7), g = { ...c, vert: vb(c.v), lods: c.lod.map(ib), off: new Float32Array(NB * 3), inv: new Float32Array(NB * 4), pos: new Float32Array(NB * 3) }; for (let i = 0; i < NB; i++) { const p = this.par[i]; for (let k = 0; k < 3; k++) g.off[i * 3 + k] = r[i * 7 + k]; for (let k = 0; k < 4; k++) g.inv[i * 4 + k] = r[i * 7 + 3 + k] * (k < 3 ? -1 : 1); if (p < 0) g.pos.set(r.subarray(0, 3)); else { const q = [-g.inv[p * 4], -g.inv[p * 4 + 1], -g.inv[p * 4 + 2], g.inv[p * 4 + 3]], v = rot(q, 0, g.off[i * 3], g.off[i * 3 + 1], g.off[i * 3 + 2]); for (let k = 0; k < 3; k++) g.pos[i * 3 + k] = g.pos[p * 3 + k] + v[k]; } }
+      const P = (n) => [...g.pos.subarray(ix[n] * 3, ix[n] * 3 + 3)]; g.sole = ['L', 'R'].flatMap((s) => { const f = P(s + '_Foot'), t = P(s + '_Toe0'); return [[ix[s + '_Foot'], f[0], 0, f[2] - 0.05], [ix[s + '_Foot'], (f[0] + t[0]) / 2, 0, t[2] - 0.02], [ix[s + '_Toe0'], t[0], 0, t[2] + 0.07]]; }); g.size = g.pos[1] / (c.f ? 0.919 : 0.895); return g; } // sole：腳跟、前掌、腳尖，用來把腳貼到地面
   /** 把動作混進目前姿勢：t 秒、k 權重（可給每根骨頭的遮罩） */
   mix(name, t, k, mask) {
     const c = this.clips[name], x = ((t / c.dur) % 1 + 1) % 1 * c.n, a = Math.floor(x) % c.n, b = (a + 1) % c.n, f = x - Math.floor(x), Q = this.q, S = c.q, A = a * NB * 4, B = b * NB * 4;
@@ -38,11 +43,12 @@ export class Cast {
   /** 綁定姿勢中的一點經過第 b 根骨頭後的世界座標 */
   at(out, o, b, x, y, z) { const k = o + b * 12; return [out[k] * x + out[k + 1] * y + out[k + 2] * z + out[k + 3], out[k + 4] * x + out[k + 5] * y + out[k + 6] * z + out[k + 7], out[k + 8] * x + out[k + 9] * y + out[k + 10] * z + out[k + 11]]; }
   joint(rig, out, o, name) { const b = this.ix[name] * 3; return this.at(out, o, b / 3, rig.pos[b], rig.pos[b + 1], rig.pos[b + 2]); }
-  /** 手機與雨傘的掛點矩陣；mode：1 滑手機、2 講電話、4 撐傘 */
+  /** 手機、飲料罐與雨傘的掛點矩陣；mode：1 滑手機或拍照、2 講電話、4 撐傘、8 拿飲料（與手機共用掛點） */
   hold(rig, out, o, st, mode) {
     const S = Math.sin(st.yaw), K = Math.cos(st.yaw), J = (n) => this.joint(rig, out, o, n), sc = st.size, set = (slot, c, x, y, z) => { const k = o + slot * 12; for (let i = 0; i < 3; i++) { out[k + i * 4] = x[i] * sc; out[k + i * 4 + 1] = y[i] * sc; out[k + i * 4 + 2] = z[i] * sc; out[k + i * 4 + 3] = c[i]; } }, unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((q) => q / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], frame = (c, z, y, slot) => { const x = unit(cross(y, z)); set(slot, c, x, cross(z, x), z); };
     if (mode & 1) { const f = J('R_Finger11'), t = J('R_Finger01'), h = J('R_Hand'), e = J('Head'), c = [0, 1, 2].map((i) => f[i] * 0.55 + t[i] * 0.45), z = unit([e[0] - c[0] + S * 0.06, e[1] + 0.06 - c[1], e[2] - c[2] + K * 0.06]); frame(c.map((v, i) => v + z[i] * 0.012), z, unit([0, 1, 2].map((i) => c[i] - h[i])), NB); }
     if (mode & 2) { const f = J('R_Finger11'), h = J('R_Hand'), e = J('Head'), c = [0, 1, 2].map((i) => f[i] * 0.4 + h[i] * 0.6), z = unit([e[0] - c[0], (e[1] + 0.07 - c[1]) * 0.3, e[2] - c[2]]); frame(c.map((v, i) => v + z[i] * 0.03), z, unit([f[0] - h[0] - S * 0.05, f[1] - h[1] + 0.03, f[2] - h[2] - K * 0.05]), NB); }
+    if (mode & 8) { const a = J('R_Finger1'), b = J('R_Finger4'), m = J('R_Finger21'), t = J('R_Finger01'), y = unit(a.map((v, i) => v - b[i])), z = unit(m.map((v, i) => t[i] - v)), x = unit(cross(y, z)), c = m.map((v, i) => v * 0.5 + t[i] * 0.5 + y[i] * 0.012); set(NB, c, x, y, cross(x, y)); }
     if (mode & 4) { const h = J('L_Hand'), g = J('L_Finger21'), c = [0, 1, 2].map((i) => h[i] * 0.35 + g[i] * 0.65), y = unit([-K * 0.13 + S * (0.05 + (st.sway || 0)), 1, S * 0.13 + K * (0.05 + (st.sway || 0))]), x = unit(cross(y, [S, 0, K])); set(NB + 1, c, x, y, cross(x, y)); }
   }
 }

@@ -83,7 +83,7 @@ export class Stunts {
   drift(k) { const r = this.run; if (r && r.q.type === 'slide') r.score = Math.max(0, r.score + k); }
   finish(q, v) {
     v = Math.floor(v + 0.01); const g = this.g, n = Stunts.stars(q, v), old = q.stars, prev = q.best, rec = v > prev; let pay = 0; if (rec) { for (let i = old; i < n; i++) pay += PAY[i]; q.best = v; q.stars = Math.max(old, n); g.data.stunts[q.id] = [q.best, q.stars]; }
-    g.emit('stunt', { q, value: v, stars: n, fresh: Math.max(0, n - old), best: q.best, record: rec && prev > 0, next: q.goal[n] ?? null, total: this.total }); if (pay) { g.pay(pay, q.name); g.addRep(4 * (n - old)); } else if (rec) g.persist();
+    g.emit('stunt', { q, value: v, stars: n, fresh: Math.max(0, n - old), best: q.best, record: rec && prev > 0, next: q.goal[n] ?? null, total: this.total }); if (pay) { g.pay(pay, q.name); g.addRep(6 * (n - old)); } else if (rec) g.persist();
   }
 
   // ---------- 給畫面 ----------
@@ -93,5 +93,5 @@ export class Stunts {
     const L = []; for (const q of this.list) for (const g of q.gates) { const d = hyp(g.x - p.x, g.z - p.z) + Math.abs(g.y - p.y) * 6; if (d < NEAR) L.push([d, q, g]); } L.sort((a, b) => a[0] - b[0]); for (const [, q, g] of L.slice(0, room)) put(q, g);
   }
   /** 導航到挑戰起點；高架與地下的點要帶著路線編號，才不會導到正下方的街上 */
-  guide(q) { const g = this.g; g.book = null; g.way = q.way ? { x: q.x, z: q.z, y: q.y, w: q.way, s: q.s } : { x: q.x, z: q.z }; g.rt = g.mt = 0; g.publish(); }
+  guide(q) { const g = this.g; if (!g.free()) return false; g.way = q.way ? { x: q.x, z: q.z, y: q.y, w: q.way, s: q.s } : { x: q.x, z: q.z }; g.rt = g.mt = 0; g.publish(); return true; }
 }

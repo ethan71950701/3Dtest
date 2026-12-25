@@ -1,14 +1,24 @@
-// 主線：開車時的來電、限時回應、訊息紀錄與三個結局。只處理流程，不碰 DOM；畫面端讀 view、接 onUi。
+// 主線：開車時的來電、限時回應、訊息紀錄與四個結局。只處理流程，不碰 DOM；畫面端讀 view、接 onUi。
 // 台詞寫法：'說話者:內容'；{ c: [[選項, 旗標, 回應]…], d: [沉默時的旗標, 回應] }；函式會收到旗標 f，回傳台詞陣列。
 import { CLIENTS, SIDE } from './side.js';
+import { at } from './ways.js';
 export const CAST = {
   ...CLIENTS,
   mai: { name: '麥姨', role: '中間人', col: '#fcee0a', look: 0 }, ye: { name: '夜鶯', role: '車載語音', col: '#25e6f0', look: -1 }, hua: { name: '阿樺', role: '改裝師', col: '#ff9a3c', look: 1 },
+  gu: { name: '顧工', role: '前控制室技師', col: '#9fb58a', look: -1 }, chuan: { name: '阿川', role: '想當試車手的人', col: '#f2b36b', look: -1 },
   fox: { name: '緋狐', role: '街頭車手', col: '#ff4d6a', look: 2 }, holt: { name: '霍蘭', role: 'VANTA 資產回收部', col: '#c9d3dd', look: 3 }, log: { name: '五號測試道', role: '行車紀錄', col: '#8f88a0', look: -1 },
 };
-export const CHAPTERS = ['別人的車', '她留下的路', '天亮以前'];
+export const CHAPTERS = ['別人的車', '她留下的路', '合法持有', '四十六個名字', '天亮以前'];
 const HUA = [-0.66, 0.16];
+// 每位委託人的支線。幫過的人會出現在主線裡：說句話，並讓那一段實際變容易
+const JOBS = { lu: ['d1', 'd3', 'w1'], ke: ['d2', 'd4', 'w8'], hui: ['d5', 'd6', 'd7', 'w4', 'w9'], man: ['d8', 'd9', 'w2'], po: ['f1', 'f2', 'f3', 'r8', 'w3', 'w7'], luo: ['c1', 'c2', 'c3', 'w5'], dj: ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'w6'] };
+const did = (f, who) => JOBS[who].filter((id) => f['x_' + id]).length, pals = (f) => Object.keys(JOBS).filter((k) => did(f, k)), names = (f) => pals(f).map((k) => CLIENTS[k].name).join('、'), NEED = 4;
+/** 第四個結局：四十六把鑰匙都在、決定一起走，而且街上有夠多人願意借線 */
+const crowd = (f) => f.all === 1 && f.more === 1 && pals(f).length >= NEED;
+const lend = (f) => { const n = pals(f).length; return n >= NEED ? [`hua:我問了一圈，${names(f)}都願意借線。夠了。`] : [n ? `hua:要四個人借線才夠。目前答應的只有${names(f)}。` : 'hua:要有四個人願意借線。目前一個都沒有。', 'hua:出發以前，去街上多幫幾個人吧。人情這種東西，不能用訂的。']; };
+const LEND = { lu: 'lu:夜市的電都借你。今天大家點蠟燭吃麵，生意反而比較好。', ke: 'ke:診所的線清空了。病人說他們可以等。', hui: 'hui:我借你三條，其中兩條不是我的。別問。', man: 'man:停車場的燈都關掉了！很暗，可是我沒有跑！', po: 'po:吊車舉到最高了。我就說它比天線好用。', luo: 'luo:舊頻道讓給你們。二十二年，第一次派到這麼好的單。', dj: 'dj:節目暫停，頻寬全部給你！我第一次自願閉嘴！' };
 
+// aid(f, m)：接任務時依旗標調整這一段（只改遊戲裡那份副本）；台詞陣列裡的 false／undefined 會略過
 // pass：經過即可、不必停車的點；hot：到第一個點之後引來警方；at 與 pts 的座標寫法和 game.js 的任務相同
 export const STEPS = [
   { id: 's1', ch: 0, name: '借來的車', type: 'delivery', at: [-0.5, 0, 0, 1], pts: [[-0.5, 0.5], [-0.16, 0.5]], pass: [0], goals: ['沿路往南開', '把車開到麥姨店門口'], reward: 400, desc: '買家不接電話。先把車開去給麥姨看。',
@@ -31,62 +41,155 @@ export const STEPS = [
     cp: { 1: ['ye:到了。……現在是一間義眼診所。', 'ye:門口的燈還是壞的。是這裡沒錯。'], 2: ['ye:這個路口，有人在副駕駛座笑得很大聲。', 'ye:紅色外套。我都叫那個人「狐狸」。'] },
     done: (f) => (f.told ? ['ye:我會買一束花放在儀表板上，一路開到花掉光。那是我，是沈夜，不是手冊。', 'ye:你告訴我的那個名字，現在合身一點了。'] : ['ye:有個人會買花放在儀表板上，一路開到花掉光。', 'ye:我說「有個人」。可是我記得那花的味道。', 'ye:你早就知道了，是不是？']), sms: 'hua:損耗慢下來了。你們做了什麼？繼續做。' },
   { id: 's5', ch: 1, name: '緋狐的賭局', type: 'race', at: [0.33, 0.5, 0, 1], pts: [[0.33, 0.83], [0.83, 0.83], [0.83, 0.33], [0.33, 0.33]], skill: 32, reward: 1200, desc: '沈夜以前的隊友要看看你配不配聽後面的事。',
-    call: ['fox:你就是開那台車的人。別緊張，要搶我早就搶了。', 'fox:原本坐那個位子的人是我隊友。她死的那天，我在終點等她。', 'fox:跑一場。贏不贏隨你，我只看你怎麼開。'], start: ['fox:她從來不讓車。你也別讓。'],
+    call: (f) => [f.x_r7 ? 'fox:又是我。月牙街那晚我就認出那台車了，一直沒講。' : f.x_r1 ? 'fox:又是我。大聲公的節目我是去玩的，這次不是。' : 'fox:你就是開那台車的人。別緊張，要搶我早就搶了。', 'fox:原本坐那個位子的人是我隊友。她死的那天，我在終點等她。', 'fox:跑一場。贏不贏隨你，我只看你怎麼開。'], start: ['fox:她從來不讓車。你也別讓。'],
     cp: { 2: ['ye:紅色那台，是狐狸。', 'ye:出彎會抬一下油門。三年了還是這樣。'] },
     done: (f, r) => [r?.pos === 1 ? 'fox:……出彎那一下，是她教你的吧。' : 'fox:輸了還笑？行，你跟她一樣討人厭。', 'fox:五號測試道那天，煞車警告亮了四十秒。控制室叫她繼續開。', 'fox:紀錄還鎖在車裡，密碼是她的招牌彎。別問我，我學不會。'], sms: 'fox:她欠我一頓飯。你替她記著。' },
   { id: 's6', ch: 1, name: '她的簽名', type: 'drift', at: [0.5, 0.16, 0, 1], target: 2400, limit: 75, reward: 1000, desc: '用她的招牌甩尾，打開鎖住的行車紀錄。',
     call: ['ye:狐狸說的那個彎，我知道怎麼開。身體知道。', 'ye:可是我沒有身體了。借我你的手。'], start: ['ye:進彎晚一點。再晚一點。……現在。'], when: { 28: ['ye:對，就是這樣。輪胎在唱歌。'] }, fail: ['ye:沒關係，再來一次。我有的是時間。……算了，不好笑。'],
     done: ['ye:解開了。……裡面有錄音。', 'log:控制室：「煞車警告是感測器誤報。繼續。」', 'log:沈夜：「不是誤報，我已經踩到底了。」', 'log:控制室：「繼續。投資人在看。」', 'ye:原來我最後一句話，是在跟人吵架。'], sms: 'fox:我聽了錄音。聽了十一次。' },
-  { id: 's7', ch: 1, name: '合法持有', type: 'chase', at: [0.5, -0.33, 0, 1], heat: 3, reward: 1500, desc: '霍蘭報了失竊。把整個分局甩在後面。',
-    call: ['holt:晚安。我是 VANTA 資產回收部的霍蘭。別掛，我付得起你的時間。', 'holt:你車上有一筆公司財產。合法取得，合法持有，有她本人的簽名。', 'holt:開回來，兩萬元，今晚的事都沒發生過。', { c: [['你們當年賠她家多少？', { holt: 0 }, ['holt:依照合約，零元。你看，我對你已經很大方了。']], ['我考慮一下。', { holt: 1 }, ['holt:明智。多數人考慮到最後，答案都一樣。']]], d: [{ holt: 2 }, ['holt:沉默。我就當你在算錢。']] }, 'holt:考慮的時候，警方會陪著你。我正要報失竊。'],
+  { id: 'n1', ch: 1, name: '五號測試道', type: 'delivery', at: [1, -0.6667, 1, -1], pts: [{ w: 'low', s: 160 }, { w: 'low', s: 520 }, { w: 'low', s: 900 }, [-0.3333, 0.1667]], pass: [0, 1], goals: ['開進深層隧道', '往前開，在心裡數四十秒', '在補過的牆邊慢下來', '開出隧道'], reward: 900, desc: '五號測試道沒有拆，現在叫深層隧道。緋狐想再走一次。',
+    call: (f) => ['fox:錄音我聽到第十二次，把它關了。', 'fox:五號測試道後來沒拆，兩頭接上馬路，改名叫深層隧道。每天六萬台車從她旁邊開過去。', 'fox:陪我走一次。我開在你後面，有些話看著車尾比較好講。', f.lv > 3 && 'fox:對了，最近路口都在傳你。說你開車像旁邊有人在唸。'],
+    start: ['ye:入口我認得。……不用導航也認得。'],
+    cp: { 1: ['fox:警告是從前面開始亮的。四十秒，你數數看。', 'ye:……三、四、五。比我記得的長。'], 2: ['fox:那台車，前一個星期是我開的。煞車軟了一下，我寫進報告。', 'fox:他們叫我改成「駕駛習慣」。我改了。那個月的獎金很漂亮。'],
+      3: ['fox:就是這面牆。補過的水泥，顏色不一樣。', { c: [['叫她繼續開的不是你。', { fox: 1 }, ['fox:……你講得很慢，像怕我沒聽到。', 'ye:狐狸，我聽到了。下次早點講。']], ['你當時應該說的。', { fox: 0 }, ['fox:對。', 'fox:每個人都叫我別多想。你是第一個沒有的。']]], d: [{ fox: 2 }, ['fox:不用回答。我只是想在這裡把它講完。']] }] },
+    done: (f) => ['ye:出來了。原來這條路後面還有路。', f.fox === 1 ? 'fox:明天我去把那份報告改回來。晚了三年，字還是我的字。' : 'fox:明天我去把那份報告改回來。先改，再睡。', 'fox:還有，控制室那個聲音我認得。姓顧。出事以後，沒有人再見過他。'], sms: 'fox:報告改好了。承辦人問「駕駛習慣」那行要不要刪。我說留著，劃掉就好。' },
+  { id: 'n2', ch: 2, name: '買家', type: 'walk', kind: 'find', at: [-0.5, 0.1667, 1, 1], go: { w: 'well', s: 354 }, where: '霓虹井停車場底層', site: [354, 0], item: '工作日誌', points: [[342, -7], [348, 9], [354, -10], [360, 10], [366, -9], [372, 9], [373, -3]], real: [1, 2, 5], end: [-0.1667, 0.5], drop: '把日誌帶給麥姨', reward: 1200, desc: '失蹤的買家在霓虹井底住了一個月。人走了，箱子還在。',
+    aid: (f, m) => { if (f.x_d9 || f.x_d8) { const keep = [0, 1, 2, 5]; m.points = keep.map((i) => m.points[i]); m.real = [1, 2, 3]; } },
+    call: (f) => ['mai:買家找到了。人沒死，只是不敢接電話。', 'mai:姓顧，以前在 VANTA 控制室上班。錄音裡叫她「繼續」的，就是他。', 'mai:他在霓虹井最底層住了一個月，今晚又搬了。走得急，工作日誌還在箱子裡。', 'mai:去拿。想要那些日誌的，不只我們。'],
+    start: (f) => ['ye:井底收訊不好。你下車以後，我就看不見你了。', f.x_d9 || f.x_d8 ? 'man:您好，我是小滿！住戶的箱子我都先搬開了，剩下的應該是他的。手電筒放在老地方！' : 'ye:箱子很多，一個一個掃吧。'],
+    cp: { in: ['ye:牆上有一排刻痕，三十一道。他在數日子。'], 1: ['gu:……有人在翻我的箱子。別緊張，我留了對講機。', 'gu:第一本是那一天的。不要從最後一頁開始看。'], 2: ['gu:第二本是投資人的座位表。坐前排那幾位，後來都升官了。'],
+      3: ['gu:第三本是辭職信。寫了四十份，一份都沒交。', { c: [['我可以帶你離開。', { gu: 1 }, ['gu:去哪裡？這城裡每一盞燈都是他們的客戶。', 'gu:……讓我想一晚。謝謝你問。']], ['你為什麼叫她繼續？', { gu: 0 }, ['gu:因為有人站在我後面，也叫我繼續。', 'gu:這個理由我用了三年。今天講出來才發現，很短。']]], d: [{ gu: 2 }, ['gu:你不罵我。我比較習慣被罵。']] }], car: ['ye:對講機裡那個聲音，我認得。以前我只覺得，他聽起來很累。'] },
+    fail: ['mai:先上來。日誌又不會長腳。'], done: ['mai:三本都在。這下我懂他為什麼要買那台車了。', 'mai:他要的是黑盒子。他想帶著錄音去作證。', 'mai:訂金是他全部的存款。我退回去，他不收。'], sms: 'mai:日誌我影印了三份。一份在湯鍋底下，別說出去。' },
+  { id: 'n3', ch: 2, name: '介紹費', type: 'delivery', at: [-0.1667, 0.5, 0, 1], pts: [{ w: 'lotusp', s: 452 }, [-0.1667, 0.5]], hot: 2, goals: ['把信封送上紅蓮停車場屋頂', '甩開他們，回麥姨店裡'], reward: 900, desc: '麥姨要你送一個信封上屋頂。她今天特別客氣。',
+    aid: (f, m) => { if (did(f, 'luo')) m.hot = 1; },
+    call: ['mai:有個信封，幫我送到紅蓮停車場屋頂。', 'mai:收件人會在上面等。放下就走，不用聊天。', 'mai:……拜託了。', 'ye:她剛才說「拜託」。通話紀錄裡，這個詞是第一次出現。'],
+    start: ['ye:信封很薄。晃起來沒有聲音。'], cp: { 1: (f) => ['ye:屋頂上沒有人。信封是空的。', 'mai:下來。現在就下來！他們要的是你的位置，不是信封。', 'mai:是我給的。', did(f, 'luo') && 'luo:我是洛叔。往你那邊的車，我用一個假火警調走了一半。快走。'] },
+    fail: ['mai:還在就好。再走一次，這次我每個路口都幫你看著。'],
+    done: ['mai:坐。先別罵，讓我講完。', 'mai:沈夜是我介紹進 VANTA 的。她，還有另外五個。一個人頭三千，那年我欠了很多錢。', 'mai:他們說，把你的位置交出去，債就清了。我交了。過了三分鐘我才打給你。', { c: [['湯還熱嗎？', { debt: 1 }, ['mai:……', 'mai:熱的。蛋給你兩顆。']], ['下次先跟我講。', { debt: 0 }, ['mai:沒有下次。真有下次，你就別來了。']]], d: [{ debt: 2 }, ['mai:你不講話，比罵人還難受。好，我記著。']] }], sms: 'mai:那筆債我自己還。用錢還，算起來比較便宜。' },
+  { id: 's7', ch: 2, name: '合法持有', type: 'chase', at: [0.5, -0.33, 0, 1], heat: 3, reward: 1500, desc: '霍蘭報了失竊。把整個分局甩在後面。',
+    call: (f) => ['holt:晚安。我是 VANTA 資產回收部的霍蘭。別掛，我付得起你的時間。', f.lv > 2 && `holt:我查過你。街頭聲望 ${f.lv} 級，沒有保險。`, 'holt:你車上有一筆公司財產。合法取得，合法持有，有她本人的簽名。', 'holt:開回來，兩萬元，今晚的事都沒發生過。', { c: [['你們當年賠她家多少？', { holt: 0 }, ['holt:依照合約，零元。你看，我對你已經很大方了。']], ['我考慮一下。', { holt: 1 }, ['holt:明智。多數人考慮到最後，答案都一樣。']]], d: [{ holt: 2 }, ['holt:沉默。我就當你在算錢。']] }, 'holt:考慮的時候，警方會陪著你。我正要報失竊。'],
     start: ['ye:他說的合法是真的。我記得那支筆，公司送的，很好寫。', 'ye:甩掉他們。拜託。'], fail: ['ye:他們還沒把我拔走。再試一次。'],
-    done: ['mai:霍蘭親自打電話，表示他沒有別的牌了。', 'mai:再往前一步，就不是送貨了。想清楚。'], sms: 'holt:報價在天亮前有效。' },
-
+    done: (f) => ['mai:霍蘭親自打電話，表示他沒有別的牌了。', 'mai:再往前一步，就不是送貨了。想清楚。', f.x_n3 && (f.debt === 1 ? 'mai:湯我一直熱著。這次誰來問，我都說沒看到你。' : 'mai:先跟你報告：今天有人來問你在哪，我說不知道。')], sms: 'holt:報價在天亮前有效。' },
+  { id: 'n4', ch: 2, name: '離職手續', type: 'walk', kind: 'hack', at: [0, -0.3333, 0, 1], go: { w: 'spire', s: 548 }, where: '尖塔螺旋停車場屋頂', site: [548, 0], points: [[537, -9], [560, 8]], drones: [[[536, 3], [558, 3], [558, -4], [536, -4]]], level: 2, reward: 1200, desc: '阿樺的員工證還能用。先讓 VANTA 的攝影機去看別的地方。',
+    aid: (f, m) => { if (did(f, 'ke')) m.level = 1; },
+    call: ['hua:要進 VANTA 的備份室，得先讓攝影機看別的地方。主機在尖塔屋頂。', 'hua:門禁不是問題。我的員工證還能用。', 'hua:……對，我在那裡上過班。七年。', 'hua:裝她的那個盒子，格式是我寫的。他們說是給飛機用的。'],
+    start: (f) => ['hua:兩台主機，一架巡邏機。你開門，後面用我的舊密碼。', did(f, 'ke') && 'ke:我是柯醫師。樓上那兩把鎖，我從診所先幫你鬆了一圈。這叫遠距醫療。'],
+    cp: { in: ['hua:到了。對面那棟就是總部。我以前坐十九樓，沒有窗戶。'], 1: ['hua:第一台好了。桌布還是我選的那張，七年沒人換。'], 2: ['hua:兩台都在播昨天的畫面。昨天看起來比較平安。'], alarm: ['hua:被看到了。先躲，那架巡邏機的記性比我還差。'],
+      car: ['hua:她在聽嗎？', 'ye:在。', 'hua:我發現盒子拿去裝人的時候，已經裝到第七個。我辭職了，沒有告訴任何人為什麼。', { c: [['後來你還是把她打開了。', { hua: 1 }, ['hua:車是你開來的。我只是剛好有工具。', 'ye:寫得不錯，阿樺。就是有點擠。']], ['為什麼現在才說？', { hua: 0 }, ['hua:因為下一趟是你替我進去。再不說，就太難看了。', 'ye:我早就知道了。註解裡有阿樺的名字，還有一個錯字。']]], d: [{ hua: 2 }, ['ye:我早就知道了。註解裡有阿樺的名字，還有一個錯字。']] }] },
+    fail: ['hua:沒事，主機哪裡都不會去。喘口氣。'], done: ['hua:攝影機會看著昨天，看到天亮。', 'hua:再來是鑰匙。我去拜託一個人。'], sms: 'hua:那個錯字我改好了。七年前就該改的。' },
   { id: 's8', ch: 2, name: '備份室', type: 'delivery', at: [0.33, 0.16, 1, -1], pts: [[0, -0.16], HUA], hot: 3, goals: ['到 VANTA 總部卸貨口', '把密鑰帶給阿樺'], reward: 2000, desc: '沈夜的原始密鑰在 VANTA 總部。有人會把鑰匙圈弄丟。',
+    aid: (f, m) => { if (did(f, 'hui') > 1) m.hot = 2; },
     call: ['hua:VANTA 總部有間備份室，沈夜的原始密鑰在裡面。沒有它，她哪裡都去不了。', 'hua:我朋友在那裡擦地板。今晚鑰匙圈會「掉」在卸貨口。', 'hua:拿到就跑，甩乾淨再來找我。'],
-    start: ['ye:我在那棟樓裡待了三年。沒有窗戶。'], cp: { 1: ['ye:拿到了。……架上還有四十六把。四十六個人。', 'ye:開車。先開車。'] },
+    start: (f) => ['ye:我在那棟樓裡待了三年。沒有窗戶。', did(f, 'hui') > 1 && 'hui:我是灰仔。總部附近有一組巡邏車，剛剛接到十七件違停檢舉。都是我打的。不用謝，記帳。'], cp: { 1: ['ye:拿到了。……架上還有四十六把。四十六個人。', 'ye:開車。先開車。'] },
     done: ['hua:密鑰是真的。這代表她現在有選擇了。', 'hua:也代表你有。這比較麻煩。', { c: [['其他四十六個人呢？', { more: 1 }, ['hua:……你把鑰匙圈整串拿來了？', 'hua:好。我找個地方藏起來。一次救一個，不然我們會先瘋掉。']], ['先顧好她。', { more: 0 }, ['hua:嗯。我也是這樣告訴自己的。']]], d: [{ more: 0 }, ['hua:你也在想那四十六把吧。我也是。']] }], sms: 'mai:聽說 VANTA 今晚很多人加班。' },
-  { id: 's9', ch: 2, name: '沒有目的地', type: 'delivery', at: [-0.66, 0, 0, -1], pts: [[-0.66, -0.5], [-0.33, -0.83], [0.16, -0.83], [0.16, -0.5]], pass: [0, 1, 2], goals: ['陪她開一段', '繼續開', '繼續開', '找個路口停下來'], reward: 0, desc: '大概只能到天亮。她想先兜個風。',
-    call: ['ye:阿樺算過了，損耗比預期快。大概到天亮。', 'ye:先別決定什麼。陪我開一段路好嗎？沒有目的地的那種。'],
+
+  { id: 'n5', ch: 3, name: '試音', type: 'delivery', at: [-0.6667, 0.3333, 0, 1], pts: [[-0.8333, 0.6667], [0.1667, 0.8333], [0.6667, 0.1667]], pace: 20, soft: true, goals: ['陶家，三號的母親', '程家，十九號的弟弟', '葉停，二十九號'], reward: 1100, desc: '每個試車手都錄過一段試音。有三家人還不知道。',
+    aid: (f, m) => { if (did(f, 'lu')) m.pace = 16; },
+    call: (f) => ['ye:架上那四十六個名牌，我會背。三年沒有別的東西可以看。', 'hua:每個試車手第一天上班都要錄試音，十秒，念自己的名字。我找到三份。', 'hua:這三家人，還不知道有這種東西。', did(f, 'lu') && 'lu:我是滷叔。後座放了三碗麵，一起送。去這種人家，手上不能是空的。我叫他們等你，不用趕。'],
+    start: ['ye:第一家姓陶。三號說過，家裡的鞋一雙都沒丟。'], cp: { 1: ['ye:三號的媽媽聽完了，又按了一次。', 'ye:她說，他念自己名字的時候，還是會把最後一個字吃掉。'],
+      2: ['chuan:我哥？……他還在？', 'chuan:我下禮拜要去 VANTA 報到。他們說我開車跟我哥很像。', { c: [['先把第四十一條看完。', { bro: 1 }, ['chuan:那麼長，誰會看啊。', 'chuan:……好。我看。']], ['聽完他的聲音再決定。', { bro: 2 }, ['chuan:他把自己的員工編號念錯了。', 'chuan:……我不知道他也會緊張。']]], d: [{ bro: 0 }, ['chuan:你也不知道要說什麼，對吧。']] }] },
+    done: (f) => ['ye:這一家沒有人了。信箱裡塞著三年的信。', 'ye:二十九號，葉停。緊急聯絡人那一欄，填的是「公司」。', 'ye:這份放我這裡吧。我記得她。', did(f, 'lu') && 'lu:多的那碗別倒掉。找個地方坐下來，吃完它。'], sms: 'hua:陶媽媽打來，問能不能再錄長一點。我說，我們正在想辦法。' },
+  { id: 'n6', ch: 3, name: '當場簽約', type: 'race', at: [0.5, 0.8333, 1, 1], pts: [[0.8333, 0.6667], { w: 'arc', s: 350 }, { w: 'arc', s: 800 }, [0, -0.5], [-0.3333, -0.5], [-0.3333, -0.1667]], skill: 35, reward: 1800, desc: 'VANTA 贊助的街頭賽，第一名當場簽約。所以你得跑第一。',
+    aid: (f, m) => { if (did(f, 'dj') > 1) m.skill = 33; },
+    call: (f) => ['fox:VANTA 贊助了今晚的比賽。獎品是一份試車手合約，當場簽，當場拍。', f.bro === 1 ? 'fox:阿川說他把合約看完了，看不懂，還是報了名。' : 'fox:那個阿川也報名了，十九號的弟弟。', 'fox:只有第一名要簽。所以你去跑第一。', did(f, 'dj') > 1 && 'dj:我是大聲公！贊助商的旗子我掛反了，還沒有人發現！零式和白噪說今晚會跑慢一點，他們說是「天氣因素」！'],
+    start: ['fox:阿川在你後面三排，手在抖，還在笑。沈夜第一天也是這樣。'], cp: { 2: ['ye:左邊那排看板，每一面都是這台車。拍得比較瘦。'], 4: ['fox:下高架了，阿川還跟得上。煞車踩得太早。……很好，踩早一點。'] },
+    done: (f, r) => [r?.pos === 1 ? 'fox:第一名。司儀在找筆，你慢慢走。' : 'fox:你沒跑第一。可是前面那幾個看了合約三秒，全都說自己偷跑，棄權了。筆遞到你手上。', { c: [['把第四十一條念出來。', { read: 1 }, ['fox:全場都安靜了。攝影師忘了關機。', 'chuan:……「意識副本歸公司所有」。原來那句是這個意思。']], ['把合約摺好，還給他們。', { read: 0 }, ['fox:司儀愣了五秒，說我們先進一段廣告。', 'chuan:你不簽啊。那我也再想想。']]], d: [{ read: 0 }, ['fox:你站著不動，攝影機拍了整整一分鐘。先受不了的是贊助商。']] }],
+    sms: (f) => (f.read ? (did(f, 'dj') ? 'dj:第四十一條我播了六次。聽眾要求不要配樂。' : 'fox:有人把你念的那段印出來，貼滿了報到處的門。') : 'fox:阿川沒有簽。他回家把他哥的車洗了一遍。') },
+  { id: 'n7', ch: 3, name: '十二號', type: 'delivery', at: [-0.8333, 0.8333, 1, 1], pts: [{ w: 'sky', s: 150 }, { w: 'sky', s: 900 }, [0.6667, -0.6667]], pass: [0], goals: ['開上天際快速道路', '到最高的那一段，慢下來', '離開高架'], reward: 1000, desc: '霍蘭約在天際快速道路最高的地方，說不談價錢。',
+    call: (f) => ['holt:我是霍蘭。今天不談價錢。', 'holt:天際快速道路最高的那段沒有攝影機。當年是我簽字省下來的預算。', 'holt:請一個人來，把她也帶來。我想問她一件事。', f.x_n3 ? 'mai:可能是陷阱。這方面我最近很有經驗。' : 'mai:可能是陷阱。眼睛睜大一點。'],
+    start: ['ye:霍蘭。……我記得那雙鞋。每天晚上十一點走到架子前面，站很久，再走掉。', 'ye:他站的不是我這一格。'],
+    cp: { 2: ['holt:十二號，霍昀。我女兒。簽約那年十九歲，見證人那一欄是我。', 'holt:全公司只有資產回收部進得去那個房間，所以我申請調過去。', { c: [['夜鶯，妳告訴他吧。', { dad: 1, more: 1 }, (f) => ['ye:她醒著。她都在哼歌，走音。你一進來她就停，你走了她才繼續。', 'holt:……她從小就走音。', f.more ? 'holt:你們拿走的那串鑰匙，我報的是「盤點誤差」。' : 'holt:剩下的那串鑰匙，今晚會出現在阿樺門口。我會報「盤點誤差」。']], ['這句話你該問她。', { dad: 0 }, ['holt:我問了三年。架子不會回答。', 'holt:打擾了。報價還在。']]], d: [{ dad: 0 }, ['holt:……我明白。換作是我，也不會回答。']] }] },
+    done: (f) => [f.dad ? 'ye:十二號那首歌，副歌只有兩個音，她兩個都唱錯。我以前嫌她吵。' : 'ye:他還站在上面。後照鏡裡看得到。', 'ye:原來每一格都有人在等。只是有的人穿西裝。'], sms: (f) => (f.dad ? 'holt:今晚十一點，我進門以前先敲了門。' : 'holt:路上小心。這是私人訊息。') },
+  { id: 'n8', ch: 3, name: '證人', type: 'chase', at: [0.1667, 0.5, 1, 1], heat: 4, reward: 2200, desc: '顧工要去作證。讓整個分局看著你，別看他。',
+    aid: (f, m) => { if (f.x_c3 || did(f, 'luo') > 1) m.heat = 3; },
+    call: (f) => [!f.x_n2 && 'mai:買家找到了。姓顧，以前在控制室。錄音裡叫她「繼續」的，就是他。', 'mai:今晚顧工要把話講完。三家媒體，一個律師，一間借來的錄音室。', f.gu === 1 ? 'gu:你問過我要不要離開。我想好了，離開以前先去一個地方。' : 'gu:那天我只講了兩個字。今天想多講幾句。', 'mai:VANTA 報了警，說他偷走公司一支原子筆。', 'mai:他過去要一分鐘。這一分鐘，讓整個分局都來追你。'],
+    start: (f) => ['ye:他們來了。……很多。你今晚很受歡迎。', (f.x_c3 || did(f, 'luo') > 1) && 'luo:我是洛叔。最兇的那一組，派車單上的地址是他們自己的停車場。單子我寫的，格式很標準。'],
+    when: { 18: ['mai:他上車了。抱著一箱泡麵，說是證物。'], 40: ['mai:到了。他在門口站了一下，把識別證拿掉。'] },
+    fail: ['mai:警車繞回來了，他先躲進便利商店。沒關係，他說他可以等。'],
+    done: (f) => ['gu:「警告是真的，誤報是我說的。」第一句講完，後面就順了。', 'gu:投資人的座位表我也念了。從前排開始。', { c: [['她有話想跟你說。', { voice: 1 }, ['ye:顧工。那天你的聲音在抖，我有聽到。', 'gu:……', 'ye:我沒有要原諒你。我只是想讓你知道，有人聽到。']], ['回去睡一覺吧。', { voice: 0 }, ['gu:三年沒睡好了。今天大概也睡不好，不過理由不一樣。']]], d: [{ voice: 0 }, ['gu:不用說什麼。錄音機還開著，我去關掉。']] }], sms: 'mai:VANTA 發了聲明，說那支原子筆很有紀念價值。' },
+
+  { id: 'n9', ch: 4, name: '學不會的彎', type: 'drift', at: [-0.5, 1, 1, 1], target: 3000, limit: 80, reward: 1200, desc: '夜鶯忘了自己的招牌彎。這次換緋狐教。',
+    aid: (f, m) => { if (did(f, 'po')) m.limit = 95; },
+    call: ['ye:有件事很好笑。那個彎，我想不起來了。', 'ye:我知道我會。就像知道自己以前有一把傘。', 'fox:我看她開了四年，自己練了三年，一次都沒成功。', 'fox:可是步驟我背得出來。我念，你開。看看她認不認得。'],
+    start: (f) => ['fox:進彎晚一點。再晚一點。……她每次都這樣講，煩死了。', did(f, 'po') && 'po:我是鐵婆。那塊地我叫碼頭的人掃過了，多給你十五秒。分數照打，我不放水。'],
+    when: { 25: ['ye:等等。以前開到這裡，我都會笑。', 'fox:對。妳每次都笑，我每次都罵。'], 50: ['ye:方向盤要回一點點。……我怎麼會知道？'] }, fail: ['fox:輪胎冷了。你看，我就說很難。'],
+    done: ['ye:想起來了。我記得的不是彎，是彎後面那條路。有一間早餐店，狐狸每次都點一樣的。', 'fox:蛋餅，不加醬。', { c: [['等一下就去吃。', { egg: 1 }, ['fox:好。她欠我的那頓，今天算你的。', 'ye:幫我聞一下，回來告訴我。']], ['妳還想記得什麼？', { egg: 2 }, ['ye:都想。如果只能留一樣，留彎後面那條路。']]], d: [{ egg: 0 }, ['ye:你在想事情。沒關係，輪胎還在冒煙，慢慢想。']] }],
+    sms: (f) => (f.egg === 1 ? 'fox:老闆問，怎麼今天點兩份。' : 'fox:我剛剛自己開了一次那個彎。成功了。沒有人看到，氣死。') },
+  { id: 'n10', ch: 4, name: '借線', type: 'walk', kind: 'plant', at: [-0.6667, -1.3333, 1, 1], site: [-420, -996], points: [[-446, -1012], [-398, -990], [-376, -998]], drones: [[[-452, -1004], [-436, -1004], [-436, -992], [-452, -992]], [[-404, -1002], [-382, -1006], [-382, -990], [-404, -986]]], reward: 1500, desc: '在擱淺灣裝三個中繼器，接到海岸那座舊電塔。',
+    aid: (f, m) => { if (did(f, 'po')) m.drones = m.drones.slice(1); },
+    call: (f) => ['hua:海岸有一座舊電塔，還連著全城的路網。我在想，人能不能從那裡走。', 'hua:得先在擱淺灣裝三個中繼器。有巡邏機，要用走的。', f.more ? 'hua:一條線走一個人。可是我們手上，連她一共四十七個。' : 'hua:一條線走一個人。就先算她的。', 'hua:先別跟她說。我不想讓她覺得，我們在趕她走。'],
+    start: (f) => ['hua:車停遠一點。中繼器長得像便當，不要弄混。', did(f, 'po') && 'po:我是鐵婆。那邊有一架巡邏機，剛剛被我的吊車不小心碰到。我很遺憾。'],
+    cp: { 1: ['hua:第一個通了。聽得到海。'], 2: ['hua:第二個也好了。有點雜音，可能是那座摩天輪想講話。'], 3: ['hua:三個都亮了。用走的回來，跑比較可疑。'], alarm: ['hua:被照到了！躲到箱子後面，它看不懂箱子。'],
+      car: (f) => (f.more ? [{ c: [['四十七個，一起走。', { all: 1 }, (f) => ['hua:……我就知道你會這樣講。', ...lend(f)]], ['先送她一個。', { all: 0 }, ['hua:嗯。一條線，一個人。至少這個我有把握。']]], d: [{ all: 0 }, ['hua:不急。塔又不會跑。']] }] : ['hua:備份室那四十六把，只能下次了。……我知道，每次都說下次。']) },
+    fail: ['hua:中繼器還在你後座。等巡邏機轉過去，再來一次。'], done: ['hua:塔接好了。走不走，她自己決定。', 'ye:阿樺，麥克風從剛才就開著。', 'hua:……', 'ye:沒關係。謝謝你們架得這麼穩。'], sms: 'hua:你後座還有一個便當。那個是真的。' },
+  { id: 's9', ch: 4, name: '沒有目的地', type: 'delivery', at: [-0.66, 0, 0, -1], pts: [[-0.66, -0.5], [-0.33, -0.83], [0.16, -0.83], [0.16, -0.5]], pass: [0, 1, 2], goals: ['陪她開一段', '繼續開', '繼續開', '找個路口停下來'], reward: 0, desc: '大概只能到天亮。她想先兜個風。',
+    call: (f) => ['ye:阿樺算過了，損耗比預期快。大概到天亮。', 'ye:先別決定什麼。陪我開一段路好嗎？沒有目的地的那種。', f.egg === 1 && 'ye:對了，蛋餅的味道，狐狸形容給我聽了。講得很差，可是我懂。'],
     start: ['ye:以前試車前一晚，我都會去繞外環。把明天可能會忘記的事，先記一遍。', 'ye:你有想記住的東西嗎？', { c: [['這條路。', { keep: 1 }, ['ye:好。那我也記這條。']], ['妳的聲音。', { keep: 2 }, ['ye:……你這樣講，我會捨不得的。']]], d: [{ keep: 0 }, ['ye:安靜也可以。我記下來了。']] }],
-    cp: { 1: ['ye:VANTA 會把我修好，裝進下一台車。我會很新，也不會記得你。'], 2: ['ye:海岸有座舊電塔，能把我送進全城的路網。哪裡都是我，也哪裡都不是我。', 'ye:或者什麼都不做，在外環開到天亮。'] },
+    cp: { 1: ['ye:VANTA 會把我修好，裝進下一台車。我會很新，也不會記得你。'], 2: (f) => [f.x_n10 ? 'ye:阿樺那座塔，能把我送進全城的路網。哪裡都是我，也哪裡都不是我。' : 'ye:海岸有座舊電塔，能把我送進全城的路網。哪裡都是我，也哪裡都不是我。', 'ye:或者什麼都不做，在外環開到天亮。'], 3: (f) => [did(f, 'man') && 'man:您好，我看到您的車燈了！我在屋頂上！……對，是屋頂！', did(f, 'ke') && 'ke:我是柯醫師。阿樺把她的數據給我看過。我沒有藥，只能告訴你，這種病不會痛。'] },
     done: ['ye:我有想要的答案。但我不說，說了就變成你在替我做事。', 'ye:方向盤在你手上。一直都是。'], sms: 'hua:不管你選哪個，我都不會問。' },
-  { id: 's10', ch: 2, name: '天亮以前', type: 'delivery', at: [0, -0.5, 0, -1], final: true, reward: 0, desc: '把車開去哪裡，就是哪裡。',
-    call: ['mai:霍蘭開了價，阿樺架好了塔，狐狸在外環等。', 'mai:我幹這行三十年，沒見過一台車讓這麼多人睡不著。', 'mai:上車吧。開去哪裡，就是哪裡。'], start: ['ye:你決定。路上想改也可以。', { nav: true }], fail: ['ye:天還沒亮。再來一次。'],
+  { id: 's10', ch: 4, name: '天亮以前', type: 'delivery', at: [0, -0.5, 0, -1], final: true, reward: 0, desc: '把車開去哪裡，就是哪裡。',
+    call: (f) => [f.dad ? 'mai:霍蘭說價錢還在，但是他希望你不要去拿。阿樺架好了塔，狐狸在外環等。' : 'mai:霍蘭開了價，阿樺架好了塔，狐狸在外環等。', 'mai:我幹這行三十年，沒見過一台車讓這麼多人睡不著。', pals(f).length > 2 && `mai:${names(f)}都打來問你今晚走哪條路。我說我也不知道。`, f.all === 1 && !crowd(f) && 'mai:阿樺說線還不夠四十七個人走。真的要一起走，就先去街上多幫幾個人。', 'mai:上車吧。開去哪裡，就是哪裡。'], start: ['ye:你決定。路上想改也可以。', { nav: true }], fail: ['ye:天還沒亮。再來一次。'],
     ways: [
-      { id: 'back', name: 'VANTA 總部', hint: '還車，兩萬元', pts: [[0, -0.16]], goals: ['把車還給 VANTA'], reward: 20000, done: (f) => [f.holt === 1 ? 'holt:我說過，考慮到最後，答案都一樣。' : 'holt:準時。我欣賞。', 'holt:錢已經到了。她會得到最好的維護。', 'ye:……沒關係。你開車還是比他們溫柔。', 'ye:導航啟動。您好，我是夜鶯，很高興為您服務。'] },
-      { id: 'free', name: '海岸電塔', hint: '放她進路網', pts: [[-0.5, -0.66], [-1, -0.83]], hot: 3, goals: ['到海岸接上阿樺的線路', '把車開到塔下'], done: (f) => ['ye:我看得見整座城市。每一盞紅燈都在等人。', 'ye:花店門口那盞燈，我修好了。', ['ye:你沒說話的那段路，我也帶著。', 'ye:那條路，我也帶著。', 'ye:換我記住你的聲音。'][f.keep ?? 0], 'ye:走吧。一路都是綠燈。'], cp: { 1: ['hua:接上了，上傳需要時間。VANTA 一定會來。', 'hua:甩開他們，再把車開到塔下。'] } },
+      { id: 'back', name: 'VANTA 總部', hint: '還車，兩萬元', pts: [[0, -0.16]], goals: ['把車還給 VANTA'], reward: 20000, done: (f) => f.dad ? ['holt:……你還是來了。', 'holt:錢已經到了。她在架上的位置，我會每天去看。反正我本來就每天去。', 'ye:……沒關係。你開車還是比他們溫柔。', 'ye:導航啟動。您好，我是夜鶯，很高興為您服務。'] : [f.holt === 1 ? 'holt:我說過，考慮到最後，答案都一樣。' : 'holt:準時。我欣賞。', 'holt:錢已經到了。她會得到最好的維護。', 'ye:……沒關係。你開車還是比他們溫柔。', 'ye:導航啟動。您好，我是夜鶯，很高興為您服務。'] },
+      { id: 'free', name: '海岸電塔', hint: '放她進路網', pts: [[-0.5, -0.66], [-1, -0.83]], hot: 3, goals: ['到海岸接上阿樺的線路', '把車開到塔下'], done: (f) => ['ye:我看得見整座城市。每一盞紅燈都在等人。', 'ye:花店門口那盞燈，我修好了。', ['ye:你沒說話的那段路，我也帶著。', 'ye:那條路，我也帶著。', 'ye:換我記住你的聲音。'][f.keep ?? 0], 'ye:走吧。一路都是綠燈。'], aid: (f, w) => { if (f.dad) w.hot = 2; },
+        cp: { 1: (f) => [crowd(f) && { c: [['四十七個，一起走。', {}, ['hua:好。線在各區的屋頂上，你開過去，我一批一批接。', 'hua:VANTA 一定會來。別停，經過就好。'], 'all'], ['今晚先送她。', {}, ['hua:好。VANTA 一定會來。甩開他們，再把車開到塔下。']]], d: [{}, ['hua:那就先送她。甩開 VANTA，再把車開到塔下。']] }, ...(crowd(f) ? [] : ['hua:接上了，上傳需要時間。VANTA 一定會來。', 'hua:甩開他們，再把車開到塔下。']), f.dad && 'holt:我是霍蘭。追你的那組人，有一半剛被我叫回來開會。'] } },
       { id: 'stay', name: '外環', hint: '陪她開到天亮', pts: [[1, 0], [1, -1], [-1, -1], [-1, 1], [0, 1]], pass: [0, 1, 2, 3], goals: ['開上外環', '沿外環往北', '沿著海岸往西', '往南', '最後一段'], done: ['ye:花店……門口的……', 'ye:前方直行。', 'fox:她到最後都沒讓車。'], cp: { 1: ['fox:她以前都在這裡熱身。前面的路我幫你清了。', 'ye:外環。……你真的很懂我。'], 2: ['ye:我剛剛忘記你的名字了。沒關係，我記得你的油門。'], 3: ['ye:海是什麼顏色？', 'ye:別告訴我。我想用猜的。'], 4: ['ye:天空的顏色變了。是不是？'] } },
+      // 不在選單上：開往電塔的路上，條件夠了才會問。第一個點和 free 相同，所以可以半路換過來
+      { id: 'all', alt: true, name: '海岸電塔', hint: '四十七個一起', pts: [[-0.5, -0.66], [-0.6667, -0.1667], [-0.1667, -0.1667], [-0.1667, -0.8333], [-1, -0.83]], pass: [0, 1, 2, 3], hot: 3, goals: ['到海岸接上阿樺的線路', '接第一批：霓虹町', '接第二批：天際中樞', '接第三批：鏽港', '把車開到塔下'], aid: (f, w) => { if (f.dad) w.hot = 2; },
+        cp: { 2: (f) => ['hua:第一批，十六個，過去了。', ...pals(f).slice(0, 2).map((k) => LEND[k])], 3: (f) => ['hua:第二批，十五個。', 'ye:二十九號，葉停。這次緊急聯絡人，填我。', ...pals(f).slice(2, 4).map((k) => LEND[k])], 4: (f) => ['hua:第三批，十五個。都過去了。', ...pals(f).slice(4).map((k) => LEND[k]), f.dad && 'holt:十二號在這一批。……我聽到了。走音。', 'hua:剩下最後一個。把車開到塔下。'] },
+        done: (f) => ['ye:四十六個，我點過名了，都在。', 'ye:七號，沈夜。下班。', ['ye:你沒說話的那段路，我也帶著。', 'ye:那條路，我也帶著。', 'ye:換我記住你的聲音。'][f.keep ?? 0], 'ye:走吧。一路都是綠燈。'] },
     ] },
 ];
+const OLD = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10']; // 第一版存檔的順序，只有換算舊進度會用到
 export const ENDS = {
-  back: { name: '物歸原主', livery: '七號資產', text: (f) => ['兩萬元入帳，沒有一塊錢是假的。', '三週後，新款 VANTA R 在展示間亮相，用很好聽的聲音向每個人問好。你路過時按了一下喇叭，它朝你轉過來，停了一秒。', '也許只是感測器。', f.more ? '阿樺把那串鑰匙圈藏在車庫牆裡。你們都沒有再提起。' : '麥姨還是會打來派工作。只是她不再問你車好不好開。'] },
-  free: { name: '一路綠燈', livery: '夜鶯', text: (f) => ['VANTA 在黑盒子裡只找到一首哼到一半的歌。', '從那天起，你開過的路口很少等紅燈。麥姨說是運氣，阿樺什麼都沒說。', f.more ? '三週後的凌晨，VANTA 備份室的門自己打開了。全城四十六個路口同時轉成綠燈。' : '備份室裡還有四十六把密鑰。有時候你會在紅燈前多停一下，覺得有人在提醒你。'] },
-  stay: { name: '外環', livery: '沈夜', text: (f) => ['天亮的時候，車上只剩下導航。它念路名的方式很標準。', '緋狐在五號測試道的圍牆噴上她的名字。現在每個試車手簽約之前，都會先問那是誰。', f.more ? '第一個拒簽第四十一條的人，是帶著那串鑰匙圈的影片走進會議室的。' : 'VANTA 把牆漆白了三次。', '你在儀表板上放了一束花，一路開到花掉光。'] },
+  back: { name: '物歸原主', livery: '七號資產', text: (f) => pick(['兩萬元入帳，沒有一塊錢是假的。', f.x_n8 && '顧工的證詞播了三天。第四天，頻道改播新車發表會。', '三週後，新款 VANTA R 在展示間亮相，用很好聽的聲音向每個人問好。你路過時按了一下喇叭，它朝你轉過來，停了一秒。', '也許只是感測器。', f.dad && '霍蘭每天晚上十一點還是會進那個房間。現在他會在兩格前面停下來。', f.more ? '阿樺把那串鑰匙圈藏在車庫牆裡。你們都沒有再提起。' : '麥姨還是會打來派工作。只是她不再問你車好不好開。']) },
+  free: { name: '一路綠燈', livery: '夜鶯', text: (f) => pick(['VANTA 在黑盒子裡只找到一首哼到一半的歌。', '從那天起，你開過的路口很少等紅燈。麥姨說是運氣，阿樺什麼都沒說。', did(f, 'lu') && '滷叔攤子前面那個路口，紅燈特別久，剛好夠煮一碗麵。', f.read && '報到處的門上還貼著第四十一條。這個月，沒有人去報到。', f.more ? '三週後的凌晨，VANTA 備份室的門自己打開了。全城四十六個路口同時轉成綠燈。' : '備份室裡還有四十六把密鑰。有時候你會在紅燈前多停一下，覺得有人在提醒你。']) },
+  stay: { name: '外環', livery: '沈夜', text: (f) => pick(['天亮的時候，車上只剩下導航。它念路名的方式很標準。', '緋狐在五號測試道的圍牆噴上她的名字。現在每個試車手簽約之前，都會先問那是誰。', f.x_n6 && '阿川去考了公車駕照。第一天上班，全車的人都說他煞車很溫柔。', f.more ? '第一個拒簽第四十一條的人，是帶著那串鑰匙圈的影片走進會議室的。' : 'VANTA 把牆漆白了三次。', did(f, 'po') && '鐵婆說外環那天早上特別好看。她在吊車上，從頭看到尾。', '你在儀表板上放了一束花，一路開到花掉光。']) },
+  // 包含 free 的結果，所以完成時兩個都記，夜鶯的塗裝才會解鎖
+  all: { name: '全員下班', livery: '夜鶯', text: (f) => pick(['天亮的時候，架子是空的。盤點表上那四十七格，都填了同一個詞：離職。', 'VANTA 說第四十一條依然有效。法官請他們把人帶來，他們說，正在找。', f.x_n8 && '顧工坐在旁聽席第一排，睡著了。沒有人叫醒他。', f.dad && '霍蘭家巷口那盞路燈整晚都在哼歌，走音。他搬了張椅子，坐在下面。', did(f, 'lu') ? '滷叔多擺了四十七雙筷子。他說沒關係，晾著也好看。' : '陶媽媽家的門鈴每天傍晚會響一聲，沒有人。她說，知道了，吃飯。', '你還是會遇到紅燈。有時候它提早變綠；不變的時候，通常是前面有小孩要過馬路。']) },
 };
 
-const LINES = (x, f, r) => (typeof x === 'function' ? x(f, r) : x) || [];
-const FRESH = () => ({ i: 0, called: false, f: {}, end: null, ends: [], log: [] });
+const pick = (a) => a.filter(Boolean), LINES = (x, f, r) => pick((typeof x === 'function' ? x(f, r) : x) || []);
+const TUNED = ['heat', 'hot', 'limit', 'pace', 'skill', 'level', 'points', 'real', 'drones'];
+const FRESH = () => ({ v: 2, i: 0, called: false, f: {}, end: null, ends: [], log: [] });
 export class Story {
   /** game：Game 實例；onUi(kind, data)：ring / line / choice / quiet / sms / ending */
   constructor(game) {
-    this.g = game; this.onUi = () => {}; this.q = []; this.line = null; this.choice = null; this.left = 0; this.wait = 4; this.ring = 0; this.after = null;
-    const s = game.data.story, d = (this.s = FRESH()); if (s && typeof s === 'object') { if (Number.isInteger(s.i)) d.i = Math.max(0, Math.min(STEPS.length, s.i)); d.called = !!s.called; if (s.f && typeof s.f === 'object') for (const k in s.f) if (Number.isFinite(s.f[k])) d.f[k] = s.f[k]; d.end = ENDS[s.end] ? s.end : null; if (Array.isArray(s.ends)) d.ends = Object.keys(ENDS).filter((k) => s.ends.includes(k)); if (Array.isArray(s.log)) d.log = s.log.filter((l) => Array.isArray(l) && typeof l[1] === 'string').slice(-200); }
-    game.data.story = d; this.steps = STEPS.map((m) => { const p = game.place(m); p.story = true; p.typeName = '主線'; if (m.ways) p.ways = m.ways.map((w) => ({ ...w, pts: w.pts.map((q) => { const [a, b] = game.node(q); return { x: a * game.P, z: b * game.P }; }) })); return p; }); if (d.i >= STEPS.length && !d.end) d.i = STEPS.length - 1; if (this.step && d.called) this.unlock(true);
+    this.g = game; this.onUi = () => {}; this.q = []; this.line = null; this.choice = null; this.left = 0; this.wait = 4; this.ring = 0; this.after = null; this.calling = false;
+    const d = (this.s = this.read(game.data.story)); game.data.story = d;
+    const spot = (q) => { if (q.w) { const o = at(q.w, q.s, 0); return { x: o.x, z: o.z, y: o.y, w: q.w, s: q.s }; } const [a, b] = game.node(q); return { x: a * game.P, z: b * game.P }; };
+    this.steps = STEPS.map((m) => { const p = game.place(m); p.story = true; p.typeName = '主線'; if (m.ways) { const W = m.ways.map((w) => ({ ...w, pts: w.pts.map(spot) })); p.ways = W.filter((w) => !w.alt); this.alt = W.filter((w) => w.alt); } return p; });
+    if (this.step && d.called) this.unlock(true);
   }
+  /** 讀存檔：看不懂的欄位一律用預設值。沒有版本號的是只有十段的舊存檔，把第幾段換成新順序裡的同一段 */
+  read(s) {
+    const d = this.own(FRESH()), n = STEPS.length; if (!s || typeof s !== 'object') return d; const i = Number.isInteger(s.i) ? Math.max(0, s.i) : 0;
+    d.i = s.v >= 2 ? Math.min(n, i) : i >= OLD.length ? n : STEPS.findIndex((m) => m.id === OLD[i]); d.called = !!s.called;
+    if (s.f && typeof s.f === 'object') for (const k in s.f) if (k !== 'lv' && Number.isFinite(s.f[k])) d.f[k] = s.f[k];
+    if (Array.isArray(s.ends)) d.ends = Object.keys(ENDS).filter((k) => s.ends.includes(k)); if (Array.isArray(s.log)) d.log = s.log.filter((l) => Array.isArray(l) && typeof l[1] === 'string').slice(-200);
+    if (d.i >= n) { d.called = false; d.end = Object.keys(ENDS).includes(s.end) ? s.end : null; if (!d.end) d.i = n - 1; } return d;
+  }
+  /** 旗標多一個算出來的 lv（街頭聲望等級），不寫進存檔 */
+  own(s) { const D = this.g.data; Object.defineProperty(s.f, 'lv', { get: () => 1 + Math.floor(Math.sqrt((D.rep || 0) / 60)), configurable: true }); return s; }
   get step() { return this.steps[this.s.i] || null; }
   get busy() { return !!(this.line || this.choice || this.ring > 0 || this.q.length); }
   save() { this.g.persist(); }
   put(who, text, kind) { this.s.log.push(kind ? [who, text, kind] : [who, text]); if (this.s.log.length > 200) this.s.log.splice(0, 40); }
-  say(x, r) { this.q.push(...LINES(x, this.s.f, r)); }
-  clear() { this.q = []; this.line = this.choice = this.after = null; this.left = 0; this.ring = 0; this.onUi('quiet'); }
-  unlock(quiet) { const m = this.step, g = this.g; if (!m || g.missions.includes(m)) return; g.missions.unshift(m); if (!g.cur && !g.way) g.setWaypoint(m.x, m.z); if (!quiet) this.onUi('unlock', m); }
+  /** 函式寫法的台詞輪到時才展開，前面剛選的答案才算得進去 */
+  say(x, r) { if (typeof x === 'function') this.q.push(() => LINES(x, this.s.f, r)); else this.q.push(...LINES(x)); }
+  /** 還沒問完就被打斷的選擇，照沉默處理 */
+  hush() { const q = [this.choice, ...this.q]; for (let i = 0; i < q.length; i++) { const x = q[i]; if (typeof x === 'function') q.push(...x()); else if (x?.c && x.d) for (const k in x.d[0]) this.s.f[k] ??= x.d[0][k]; } }
+  clear() { this.q = []; this.calling = false; this.line = this.choice = this.after = null; this.left = 0; this.ring = 0; this.onUi('quiet'); }
+  /** 依旗標調整這一段：每次都從原始資料重算，不會疊加，也不動 STEPS */
+  tune(m) { const f = this.s.f, b = STEPS[this.steps.indexOf(m)]; if (!b) return; for (const k of TUNED) if (k in b) m[k] = b[k]; b.aid?.(f, m); for (const w of m.ways ? [...m.ways, ...this.alt] : []) { w.hot = b.ways.find((q) => q.id === w.id).hot; w.aid?.(f, w); } }
+  unlock(quiet) { const m = this.step, g = this.g; if (!m || g.missions.includes(m)) return; this.tune(m); g.missions.unshift(m); if (!quiet) this.onUi('unlock', m); }
   /** 打斷目前的對話；上一個任務的收尾（簡訊、結局）照樣送達 */
-  cut() { const f = this.after, call = this.calling; this.calling = false; this.clear(); if (f && !call) f(); }
+  cut() { const f = this.after, call = this.calling; if (!call) this.hush(); this.clear(); if (f && !call) f(); }
   /** 支線：接案來電、途中對話、結尾與訊息。看過結尾之後重玩就不再重播 */
   side(type, d, t) {
-    const F = this.s.f, k = 'x_' + d.id, old = F[k]; if (type === 'accept') { this.cut(); this.seen = new Set(); this.say(old ? [`${this.lead(t)}:又是你。老規矩，路線一樣。`] : t.call); }
-    else if (type === 'drop') this.cut(); else if (type === 'fail') { this.cut(); this.say(t.fail || [`${this.lead(t)}:沒關係，再來一次。`]); } else if (old && type !== 'complete') return;
+    if (type === 'start' && (this.calling || this.ring > 0)) this.cut(); // 失敗後直接重試不會經過接案，主線來電要在這裡讓開，之後再重打
+    const F = this.s.f, k = 'x_' + d.id, old = F[k]; if (type === 'accept') { this.cut(); this.seen = new Set(); this.say(old ? [`${this.lead(t)}:又是你。老規矩，路線一樣。`] : this.g.meet?.hi(d.id) || t.call); }
+    else if (type === 'drop' || (type === 'fail' && d.quit)) this.cut(); else if (type === 'fail') { this.cut(); this.say(t.fail || [`${this.lead(t)}:沒關係，再來一次。`]); } else if (old && type !== 'complete') return;
     else if (type === 'start') this.say(t.start); else if (type === 'checkpoint') { const x = t.cp?.[d.i]; if (x) { this.q = this.q.filter((q) => q.c); this.say(x); } }
     else if (type === 'complete') { this.cut(); if (old) return; this.say(t.done, { pos: d.pos, late: d.late }); F[k] = 1; this.wait = Math.max(this.wait, 9); if (t.sms) this.after = () => { const [a, b] = split(typeof t.sms === 'function' ? t.sms(F) : t.sms); this.put(a, b, 'sms'); this.save(); this.onUi('sms', { who: a, text: b }); }; this.save(); }
   }
@@ -95,18 +198,20 @@ export class Story {
   on(type, d) {
     const sid = type === 'checkpoint' ? this.g.cur?.m.id : type === 'drop' ? this.sid : d.id; if (['accept', 'start', 'checkpoint', 'fail', 'complete', 'drop'].includes(type) && SIDE[sid]) { this.sid = sid; this.side(type, { ...d, id: sid }, SIDE[sid]); return; }
     const m = this.step; if (!m || d.id !== m.id && !(type === 'checkpoint' && this.g.cur?.m === m)) return;
-    if (type === 'start') { this.clear(); this.seen = new Set(); this.say(m.start); }
-    else if (type === 'checkpoint') this.say((this.g.cur.way || m).cp?.[d.i]);
+    if (type === 'accept') { this.tune(m); return; } if (type === 'fail' && d.quit) { this.clear(); return; } if (type === 'start') { this.cut(); this.seen = new Set(); this.say(m.start); }
+    else if (type === 'checkpoint') { const x = (this.g.cur.way || m).cp?.[d.i]; if (d.i === 'alarm') this.q.unshift(...LINES(x, this.s.f)); else this.say(x); }
     else if (type === 'fail') { this.clear(); this.say(m.fail || ['ye:沒關係。回到起點，我們再走一次。']); }
     else if (type === 'complete') {
       const w = d.way; this.say((w || m).done, { pos: d.pos }); this.g.missions = this.g.missions.filter((q) => q !== m);
-      const s = this.s; s.i++; s.called = false; this.wait = 7; if (w) { s.end = w.id; if (!s.ends.includes(w.id)) s.ends.push(w.id); this.after = () => this.onUi('ending', w.id); } else if (m.sms) this.after = () => { const [a, b] = split(m.sms); this.put(a, b, 'sms'); this.save(); this.onUi('sms', { who: a, text: b }); }; this.save();
+      const s = this.s; s.f['x_' + m.id] = 1; s.i++; s.called = false; this.wait = 7; if (w) { s.end = w.id; for (const k of w.alt ? ['free', w.id] : [w.id]) if (!s.ends.includes(k)) s.ends.push(k); this.after = () => this.onUi('ending', w.id); } else if (m.sms) this.after = () => { const [a, b] = split(typeof m.sms === 'function' ? m.sms(s.f) : m.sms); this.put(a, b, 'sms'); this.save(); this.onUi('sms', { who: a, text: b }); }; this.save();
     }
   }
   answer(i) { // i 為 null 代表沉默
     const c = this.choice; if (!c) return false; if (c.nav) { const cur = this.g.cur; if (i == null || !cur?.open?.[i]) return false; this.aim(i); this.choice = null; this.onUi('quiet'); return true; }
-    const o = i == null ? c.d && ['……', ...c.d] : c.c[i]; if (i != null && !o) return false; this.choice = null; if (o) { Object.assign(this.s.f, o[1]); this.put('you', o[0]); this.q.unshift(...o[2]); this.save(); } this.left = 0; this.onUi('quiet'); return true;
+    const o = i == null ? c.d && ['……', ...c.d] : c.c[i]; if (i != null && !o) return false; this.choice = null; if (o) { const L = LINES(o[2], this.s.f); Object.assign(this.s.f, o[1]); this.put('you', o[0]); this.q.unshift(...L); if (o[3]) this.turn(o[3]); this.save(); } this.left = 0; this.onUi('quiet'); return true;
   }
+  /** 半路改變目的地：第一個點相同，後面換成另一條路 */
+  turn(id) { const c = this.g.cur, w = this.alt.find((q) => q.id === id); if (!w || c?.way?.id !== 'free' || c.i !== 1) return; c.way = w; c.pts = w.pts; c.hot = w.hot; this.g.rt = this.g.mt = 0; this.g.publish(); }
   aim(i) { const c = this.g.cur; if (!c?.open?.[i]) return; c.aim = i; this.g.rt = this.g.mt = 0; this.g.publish(); }
   skip() { if (this.ring > 0) this.ring = 0.01; else if (this.line) this.left = 0; else return false; return true; }
   update(dt) {
@@ -118,11 +223,11 @@ export class Story {
     if (!m || this.s.called || c || g.book || g.heatP >= 1 || g.dead > 0) return; if ((this.wait -= dt) > 0) return; this.ring = 2.6; this.onUi('ring', split(LINES(m.call, this.s.f)[0])[0]);
   }
   next() {
-    this.line = null; const x = this.q.shift(); if (x === undefined) { this.onUi('quiet'); if (this.s.log.length) this.save(); return; }
+    this.line = null; let x = this.q.shift(); while (typeof x === 'function') { this.q.unshift(...x()); x = this.q.shift(); } if (x === undefined) { this.onUi('quiet'); if (this.s.log.length) this.save(); return; }
     if (x.c || x.nav) { this.choice = x; this.left = this.total = 14; this.onUi('choice', x); return; }
     const [who, text] = split(x); this.line = { who, text }; this.left = Math.max(2.2, 1 + text.length * 0.15); this.put(who, text); this.onUi('line', this.line);
   }
   /** 結局之後：回到最後的抉擇，或整個重來（保留已解鎖的結局） */
-  rewind(all) { if (this.g.cur) return false; const ends = this.s.ends; this.clear(); this.g.missions = this.g.missions.filter((q) => !q.story); if (all) { Object.assign(this.s, FRESH(), { ends }); this.wait = 3; } else { this.s.i = STEPS.length - 1; this.s.end = null; this.s.called = true; this.g.clearWaypoint(); this.unlock(); } this.save(); return true; }
+  rewind(all) { if (this.g.cur) return false; const ends = this.s.ends; this.clear(); this.g.missions = this.g.missions.filter((q) => !q.story); if (all) { const f = this.s.f, mine = new Set(['ask', 'told', 'holt', 'more', 'keep', 'fox', 'gu', 'debt', 'hua', 'bro', 'read', 'dad', 'voice', 'egg', 'all', 'lv']), keep = {}; for (const k in f) if (!mine.has(k) && !/^x_[sn]\d+$/.test(k)) keep[k] = f[k]; /* 主線重來，做過的委託與交情留著 */ Object.assign(this.s, FRESH(), { ends, f: keep }); this.own(this.s); this.wait = 3; } else { this.s.i = STEPS.length - 1; this.s.end = null; this.s.called = true; this.g.clearWaypoint(); this.unlock(); } this.save(); return true; }
 }
 const split = (s) => { const i = s.indexOf(':'); return [s.slice(0, i), s.slice(i + 1)]; };

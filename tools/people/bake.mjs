@@ -1,10 +1,11 @@
 // 行人離線製作（一）：Rocketbox FBX → 減面、合併骨頭、重新取樣動畫、量化成二進位
-// 用法：node bake.mjs <raw 資料夾> <輸出資料夾>；需要 three 與 meshoptimizer（不放進 repo，見 README）
+// 用法：node bake.mjs <raw 資料夾> <輸出資料夾> [cast|clips|extra] [舊的 people.bin] [只做這幾個 id…]
+//   cast 全部重做；clips 只重做動畫，人物原封不動取自舊檔；extra 只做劇情人物（每人自己一個 <id>.bin）。需要 three 與 meshoptimizer（不放進 repo，見 README）
 import fs from 'fs'; import path from 'path'; import zlib from 'zlib';
 import * as THREE from 'three'; import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'; import { MeshoptSimplifier as MS } from 'meshoptimizer';
-import { CAST, CLIPS } from './cast.mjs'; import { gear, umbrella, phone } from './gear.mjs';
+import { CAST, EXTRA, CLIPS } from './cast.mjs'; import { gear, umbrella, phone, can } from './gear.mjs';
 globalThis.window = globalThis; globalThis.document = { createElementNS: () => ({ addEventListener() {}, removeEventListener() {}, style: {} }) };
-const [, , RAW, OUT] = process.argv, V3 = THREE.Vector3, Q4 = THREE.Quaternion, M4 = THREE.Matrix4;
+const [, , RAW, OUT, MODE = 'cast', OLD, ...ONLY] = process.argv, V3 = THREE.Vector3, Q4 = THREE.Quaternion, M4 = THREE.Matrix4;
 const load = (f) => { const b = fs.readFileSync(f); return new FBXLoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), ''); };
 await MS.ready;
 
@@ -15,7 +16,8 @@ const PAR = BONES.map((b) => { const s = b.slice(0, 2); const p = { Pelvis: null
 const NB = BONES.length, idx = Object.fromEntries(BONES.map((b, i) => [b, i]));
 const clean = (n) => n.replace('Bip01_', ''), into = (n) => { n = clean(n); if (n in idx) return idx[n]; if (/Finger\d2$/.test(n)) return idx[n.slice(0, -1)]; return /^Bip01$/.test(n) ? 0 : idx.Head; };
 
-const parts = [], meta = { bones: BONES, parents: PAR, clips: [], cast: [] }; let off = 0;
+let parts = [], meta = { bones: BONES, parents: PAR, clips: [], cast: [] }, off = 0;
+const save = (name) => { const j = Buffer.from(JSON.stringify(meta)), hd = Buffer.alloc(8); hd.writeUInt32LE(0x50504c31, 4); const jp = Buffer.concat([j, Buffer.alloc((4 - j.length % 4) % 4, 32)]); hd.writeUInt32LE(jp.length, 0); const bin = Buffer.concat([hd, jp, ...parts]), z = zlib.gzipSync(bin, { level: 9 }); fs.writeFileSync(path.join(OUT, name), z); console.log(name, '原始', bin.length, '壓縮後', z.length); };
 const put = (ta) => { const b = Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength), o = off; parts.push(b); off += b.length; const pad = (4 - off % 4) % 4; if (pad) { parts.push(Buffer.alloc(pad)); off += pad; } return o; };
 const i8 = (v) => Math.max(-127, Math.min(127, Math.round(v * 127)));
 /** 頂點 24 位元組：座標 i16×3＋種類 u8＋遮蔽 u8｜法線 i8×3＋配件組 u8｜uv u16×2｜骨頭 u8×4｜權重 u8×4 */
@@ -25,6 +27,8 @@ function pack(vs) { const b = new ArrayBuffer(vs.length * 24), d = new DataView(
 const RECT = [[0, 0, 1, 1024 / 1536], [0, 1024 / 1536, 640 / 1024, 512 / 1536], [640 / 1024, 1024 / 1536, 384 / 1024, 512 / 1536]];
 const fr = (x) => x - Math.floor(x), uvOf = (k, u, v) => { const r = RECT[k], e = 1 / 1024; u = u === 1 ? 1 : fr(u); v = v === 1 ? 1 : fr(v); return [r[0] + e + u * (r[2] - 2 * e), r[1] + e + (1 - v) * (r[3] - 2 * e)]; };
 
+/** 眼鏡的小貼圖塞進髮片圖右下角的空位（tex.py 的 GLASS） */
+const glass = (u, v) => uvOf(2, 0.76 + fr(u) * 0.24, 0.17 - (1 - fr(v)) * 0.16);
 function ao(vs, tris) { // 頂點遮蔽：往半球射 48 條光，近處（25 公分內）才算
   const T = tris.map((t) => { const [a, b, c] = t.map((i) => vs[i].p); return { a, e1: b.map((v, k) => v - a[k]), e2: c.map((v, k) => v - a[k]), lo: a.map((v, k) => Math.min(v, b[k], c[k])), hi: a.map((v, k) => Math.max(v, b[k], c[k])) }; }), D = []; for (let i = 0; i < 48; i++) { const y = 1 - (i + 0.5) / 24, r = Math.sqrt(1 - y * y), a = i * 2.39996; D.push([Math.cos(a) * r, y, Math.sin(a) * r]); } const R = 0.25;
   const cache = new Map(); for (const v of vs) { const key = v.p.map((x) => Math.round(x * 500)).join() + v.n.map((x) => Math.round(x * 2)).join(); if (cache.has(key)) { v.ao = cache.get(key); continue; } const near = T.filter((t) => t.lo.every((l, k) => l < v.p[k] + R) && t.hi.every((h, k) => h > v.p[k] - R)); let s = 0, w = 0; const o = v.p.map((x, k) => x + v.n[k] * 0.004);
@@ -33,32 +37,34 @@ function ao(vs, tris) { // 頂點遮蔽：往半球射 48 條光，近處（25 �
 /** 身體、頭、髮片分開減面，頭才不會因為平均分配而歪掉；L 為每一級的 [身體, 頭, 髮片] 上限 */
 const lods = (vs, tris, L) => { const P = new Float32Array(vs.flatMap((v) => v.p)), A = new Float32Array(vs.flatMap((v) => [...v.n, ...v.uv])); return L.map((T) => { const out = [], n = T.map((t, k) => { const I = new Uint32Array(tris.filter((q) => vs[q[0]].kind === k).flat()); if (t * 3 >= I.length) { out.push(...I); return I.length / 3; } const w = k === 1 ? 0.5 : 0.35; let [r] = MS.simplifyWithAttributes(I, P, 3, A, 5, [w, w, w, 0.6, 0.6], null, t * 3, 0.5, ['Regularize']); if (r.length > t * 3 * 1.15) [r] = MS.simplifyWithAttributes(I, P, 3, A, 5, [w, w, w, 0.6, 0.6], null, t * 3, 0.5, ['Permissive', 'Prune']); out.push(...r); return r.length / 3; }); console.log('   LOD', n.join('+'), '=', n.reduce((a, b) => a + b)); return out; }); };
 
-for (const c of CAST) {
+function person(c) {
   console.log(c.id); const o = load(path.join(RAW, c.src, 'm.fbx')); o.updateMatrixWorld(true); let m; o.traverse((x) => { if (x.isSkinnedMesh) m = x; }); const g = m.geometry, B = m.skeleton.bones, map = B.map((b) => into(b.name)), find = (n) => { let r; o.traverse((x) => { if (x.isBone && clean(x.name) === n) r = x; }); return r; };
-  const mats = [].concat(m.material).map((q) => (/body/.test(q.name) ? 0 : /head/.test(q.name) ? 1 : 2)), key = new Map(), vs = [], tris = [], raw = []; const p = new V3(), n = new V3();
-  for (const gr of g.groups) for (let i = gr.start; i < gr.start + gr.count; i += 3) { const t = [], rr = [mats[gr.materialIndex]]; let bad = false; for (let k = 0; k < 3; k++) { const j = i + k; p.fromBufferAttribute(g.attributes.position, j).applyMatrix4(m.matrixWorld).multiplyScalar(0.01); n.fromBufferAttribute(g.attributes.normal, j).transformDirection(m.matrixWorld); const kind = mats[gr.materialIndex], u = [g.attributes.uv.getX(j), g.attributes.uv.getY(j)], uv = uvOf(kind, ...u); if (Math.abs(u[0]) > 3) bad = true;
+  const mats = [].concat(m.material).map((q) => (/body/.test(q.name) ? 0 : /head/.test(q.name) ? 1 : /glasses/.test(q.name) ? 3 : 2)), key = new Map(), vs = [], tris = [], raw = []; const p = new V3(), n = new V3();
+  for (const gr of g.groups) for (let i = gr.start; i < gr.start + gr.count; i += 3) { const t = [], rr = [Math.min(mats[gr.materialIndex], 2)]; let bad = false; for (let k = 0; k < 3; k++) { const j = i + k; p.fromBufferAttribute(g.attributes.position, j).applyMatrix4(m.matrixWorld).multiplyScalar(0.01); n.fromBufferAttribute(g.attributes.normal, j).transformDirection(m.matrixWorld); const mt = mats[gr.materialIndex], kind = Math.min(mt, 2), u = [g.attributes.uv.getX(j), g.attributes.uv.getY(j)], uv = mt === 3 ? glass(...u) : uvOf(kind, ...u); if (Math.abs(u[0]) > 3) bad = true;
       const W = new Map(); for (let q = 0; q < 4; q++) { const w = g.attributes.skinWeight.getComponent(j, q); if (w > 0.004) { const b = map[g.attributes.skinIndex.getComponent(j, q)]; W.set(b, (W.get(b) || 0) + w); } } const ws = [...W].sort((a, b) => b[1] - a[1]).slice(0, 4), s = ws.reduce((a, b) => a + b[1], 0); while (ws.length < 4) ws.push([0, 0]);
       const v = { p: p.toArray(), n: n.toArray(), uv, kind, b: ws.map((x) => x[0]), w: ws.map((x) => x[1] / s) }, kk = [...v.p.map((x) => Math.round(x * 2e4)), ...v.n.map((x) => Math.round(x * 40)), ...uv.map((x) => Math.round(x * 8192)), kind].join(); let id = key.get(kk); if (id === undefined) { id = vs.length; vs.push(v); key.set(kk, id); } t.push(id); rr.push(...uv, ...v.p, ...v.n); } if (t[0] === t[1] || t[1] === t[2] || t[0] === t[2] || bad) continue; tris.push(t); raw.push(...rr); }
   fs.writeFileSync(path.join(OUT, c.id + '.tri'), Buffer.from(new Float32Array(raw).buffer)); console.log('   頂點', vs.length, '三角形', tris.length); ao(vs, tris);
   const wp = (nm) => new V3().setFromMatrixPosition(find(nm).matrixWorld).multiplyScalar(0.01), face = { le: wp('LEye').toArray(), re: wp('REye').toArray(), nose: wp('MNose').toArray(), jaw: wp('MJaw').toArray() };
-  const L = lods(vs, tris, [[3300, 2300, 700], [1300, 1000, 260], [560, 380, 70]]), G = gear(vs, tris, face, idx.Head, c); // 臉部配件：近中兩級共用，遠的只留面罩
+  const L = lods(vs, tris, c.lod || [[3300, 2300, 700], [1300, 1000, 260], [560, 380, 70]]), G = gear(vs, tris, face, idx.Head, c); // 臉部配件：近中兩級共用，遠的只留面罩
   const base = vs.length; vs.push(...G.v); const gi = G.i.map((x) => x + base), all = L.map((l, k) => Uint16Array.from([...l, ...(k < 2 ? gi : [])]));
   const bind = BONES.map((b) => find(b)), wq = bind.map((b) => b.getWorldQuaternion(new Q4())), wpv = bind.map((b) => new V3().setFromMatrixPosition(b.matrixWorld).multiplyScalar(0.01)), local = new Float32Array(NB * 7);
   bind.forEach((b, i) => { const t = PAR[i], l = t < 0 ? wpv[i] : wpv[i].clone().sub(wpv[t]).applyQuaternion(wq[t].clone().invert()); local.set([...l.toArray(), ...wq[i].toArray()], i * 7); }); // 每根骨頭：相對父骨的位移＋綁定姿勢的世界方向
   meta.cast.push({ id: c.id, f: c.f, v: [put(pack(vs)), vs.length], lod: all.map((a) => [put(a), a.length]), rest: put(local), face, head: c.head || 0, gear: c.gear, tint: c.tint, hair: c.hair });
 }
-for (const [k, f] of [['umbrella', umbrella], ['phone', phone]]) { const g = f(NB); meta[k] = { v: [put(pack(g.v)), g.v.length], i: [put(Uint16Array.from(g.i)), g.i.length] }; }
+if (MODE === 'extra') { for (const c of EXTRA) { if (ONLY.length && !ONLY.includes(c.id)) continue; parts = []; off = 0; meta = { bones: BONES, cast: [] }; person(c); save(c.id + '.bin'); } process.exit(); }
+if (MODE === 'clips') { const b = zlib.gunzipSync(fs.readFileSync(OLD)), n = b.readUInt32LE(0), m = JSON.parse(b.subarray(8, 8 + n)), end = Math.min(...m.clips.map((c) => c.q)); parts.push(b.subarray(8 + n, 8 + n + end)); off = end; meta = { ...m, clips: [] }; } else for (const c of CAST) person(c);
+for (const [k, f] of [['umbrella', umbrella], ['phone', phone], ['can', can]]) if (!meta[k]) { const g = f(NB); meta[k] = { v: [put(pack(g.v)), g.v.length], i: [put(Uint16Array.from(g.i)), g.i.length] }; }
 
 // ---- 動畫：重算成新父子關係下的旋轉（原始資料的大腿掛在脊椎、鎖骨掛在脖子），循環片段頭尾相接 ----
 const need = [...new Set(['Bip01', 'Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', ...BONES])];
-for (const [name, file, kind, fps, len] of CLIPS) {
+for (const [name, file, kind, fps, len, from = 0, to = 1e9] of CLIPS) {
   const o = load(path.join(RAW, 'anim', file + '.fbx')), a = o.animations[0], mix = new THREE.AnimationMixer(o); mix.clipAction(a).play(); const by = {}; o.traverse((x) => { if (need.includes(clean(x.name)) && !by[clean(x.name)]) by[clean(x.name)] = x; }); if (BONES.some((b) => !by[b])) throw new Error(file + ' 缺骨頭 ' + BONES.filter((b) => !by[b]));
   const at = (t) => { mix.setTime(Math.min(t, a.duration - 1e-4)); o.updateMatrixWorld(true); const wq = BONES.map((b) => by[b].getWorldQuaternion(new Q4())), r = new V3().setFromMatrixPosition(by.Pelvis.matrixWorld).multiplyScalar(0.01); return { q: BONES.map((b, i) => (PAR[i] < 0 ? wq[i] : wq[PAR[i]].clone().invert().multiply(wq[i]))), r, h: new V3().setFromMatrixPosition(by.Pelvis.matrixWorld).y / 100, foot: ['L_Toe0', 'R_Toe0', 'L_Foot', 'R_Foot'].map((b) => new V3().setFromMatrixPosition(by[b].matrixWorld).multiplyScalar(0.01)) }; };
   const diff = (x, y) => x.q.reduce((s, q, i) => s + (i < 12 ? 3 : i % 14 < 6 ? 2 : 0.3) * (1 - Math.abs(q.dot(y.q[i]))), 0); let n, S, stride = 0;
   if (kind === 'loop') { n = Math.round(a.duration * fps); const A = at(0), Z = at(a.duration); stride = Z.r.z - A.r.z; S = Array.from({ length: n }, (_, i) => at(a.duration * i / n)); S.forEach((s, i) => { s.r.z -= stride * i / n + A.r.z; }); console.log(name, '步幅', stride.toFixed(3), '秒', a.duration.toFixed(3), '速度', (stride / a.duration).toFixed(2), '接縫', diff(A, Z).toFixed(4)); }
-  else { const all = Array.from({ length: Math.floor(a.duration * fps) }, (_, i) => at(i / fps)), w = Math.round(fps * 0.6); let best = [1e9, 0, 0]; for (let s = Math.round(fps * 0.5); s < all.length; s += 2) for (let e = s + Math.round(len * fps * 0.75); e < Math.min(all.length - w, s + len * fps); e += 2) { const d = diff(all[s], all[e]) + diff(all[s + w], all[e + w]); if (d < best[0]) best = [d, s, e]; } const [d, s, e] = best; n = e - s; S = all.slice(s, e).map((x) => ({ q: x.q.map((q) => q.clone()), r: x.r.clone() })); for (let i = 0; i < w; i++) { const k = i / w, u = k * k * (3 - 2 * k), y = all[e + i], x = S[i]; x.q = x.q.map((q, j) => y.q[j].clone().slerp(q, u)); x.r = y.r.clone().lerp(x.r, u); } console.log(name, '片段', (s / fps).toFixed(1), (n / fps).toFixed(1), '接縫', d.toFixed(4)); }
+  else { const all = Array.from({ length: Math.floor(a.duration * fps) }, (_, i) => at(i / fps)), w = Math.round(fps * 0.6), end = Math.min(all.length, Math.round(to * fps)) - w, s0 = Math.max(Math.round(fps * 0.5), Math.round(from * fps)), least = Math.round(Math.min(len * fps, end - s0) * 0.75); let best = [1e9, 0, 0]; for (let s = s0; s < end; s += 2) for (let e = s + least; e < Math.min(end, s + len * fps); e += to < 1e9 ? 1 : 2) { const d = diff(all[s], all[e]) + diff(all[s + w], all[e + w]); if (d < best[0]) best = [d, s, e]; } const [d, s, e] = best; n = e - s; S = all.slice(s, e).map((x) => ({ q: x.q.map((q) => q.clone()), r: x.r.clone() })); for (let i = 0; i < w; i++) { const k = i / w, u = k * k * (3 - 2 * k), y = all[e + i], x = S[i]; x.q = x.q.map((q, j) => y.q[j].clone().slerp(q, u)); x.r = y.r.clone().lerp(x.r, u); } console.log(name, '片段', (s / fps).toFixed(1), (n / fps).toFixed(1), '接縫', d.toFixed(4)); }
   const q = new Int16Array(n * NB * 4), r = new Float32Array(n * 3); for (let b = 0; b < NB; b++) { let pr = null; for (let i = 0; i < n; i++) { const z = S[i].q[b]; if (pr && z.dot(pr) < 0) z.set(-z.x, -z.y, -z.z, -z.w); else if (!pr && z.w < 0) z.set(-z.x, -z.y, -z.z, -z.w); pr = z; } } // 同一根骨頭連續存放、相鄰影格取差值，壓得更小
   let k = 0; for (let b = 0; b < NB; b++) for (let c = 0; c < 4; c++) { let l = 0; for (let i = 0; i < n; i++) { const v = Math.round(S[i].q[b].toArray()[c] * 8191); q[k++] = v - l; l = v; } } S.forEach((s, i) => r.set(s.r.toArray(), i * 3));
   meta.clips.push({ name, n, fps: kind === 'loop' ? n / a.duration : fps, stride: +stride.toFixed(4), q: put(q), r: put(r), h: S.reduce((s, x) => s + x.r.y, 0) / n });
 }
-const j = Buffer.from(JSON.stringify(meta)), hd = Buffer.alloc(8); hd.writeUInt32LE(j.length, 0); hd.writeUInt32LE(0x50504c31, 4); const jp = Buffer.concat([j, Buffer.alloc((4 - j.length % 4) % 4, 32)]); hd.writeUInt32LE(jp.length, 0); const bin = Buffer.concat([hd, jp, ...parts]), z = zlib.gzipSync(bin, { level: 9 }); fs.writeFileSync(path.join(OUT, 'people.bin'), z); console.log('原始', bin.length, '壓縮後', z.length);
+save('people.bin');
