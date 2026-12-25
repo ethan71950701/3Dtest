@@ -3,14 +3,14 @@ import { roomAt } from './rooms.js';
 const hyp = Math.hypot, pick = (l) => l[Math.floor(Math.random() * l.length)];
 /** ch 是地圖上的字；cook 是店員平常的動作 */
 export const SHOP = {
-  ramen: { name: '拉麵店', ch: '麵', menu: 'cook', say: '吃一碗', price: 28, lines: ['加蛋自己拿，不收錢。……好啦，收一點。', '趁熱。涼掉就不是我煮的了。', '你吃飯的樣子，好像有人在追你。'] },
-  konbini: { name: '便利商店', ch: '超', menu: 'sell', say: '能量飲', price: 15, lines: ['要加熱嗎？飲料？……要加熱嗎？', '今天第二件九折。你只買一件。', '歡迎光臨。啊，你已經進來了。'] },
-  bar: { name: '酒吧', ch: '酒', menu: 'sell', say: '買消息', price: 40, lines: [] },
-  arcade: { name: '電玩場', ch: '玩', menu: 'sell', say: '挑戰一局', price: 10, lines: ['機台沒有作弊。是你的手慢。', '贏了有獎金，輸了有經驗。'] },
-  boutique: { name: '服飾店', ch: '衣', menu: 'sell', say: '換件外套', price: 150, lines: ['這件很適合你。別人也不會覺得你眼熟。', '舊外套要留著嗎？……我幫你燒掉。'] },
-  tech: { name: '零件行', ch: '工', menu: 'sell', say: '解鎖晶片', price: 80, lines: ['五分鐘內，鎖都會變得很好說話。', '不要問哪裡來的，也不要問哪裡去。'] },
-  clinic: { name: '診所', ch: '醫', menu: 'sell', say: '義體與治療', price: 120, lines: ['幫你貼了防護凝膠，五分鐘內比較耐打。', '下次可以在受傷之前來。'] },
-  laundry: { name: '洗衣店', ch: '洗', menu: 'sell', say: '洗外套', price: 20, lines: ['味道洗掉了，監視器比較認不出你。', '口袋裡的東西我沒看。真的。'] },
+  ramen: { what: '吃一碗 $28：體力全滿，三分鐘跑得比較快。', name: '拉麵店', ch: '麵', menu: 'cook', say: '吃一碗', price: 28, lines: ['加蛋自己拿，不收錢。……好啦，收一點。', '趁熱。涼掉就不是我煮的了。', '你吃飯的樣子，好像有人在追你。'] },
+  konbini: { what: '能量飲 $15：一分半鐘跑得比較快。', name: '便利商店', ch: '超', menu: 'sell', say: '能量飲', price: 15, lines: ['要加熱嗎？飲料？……要加熱嗎？', '今天第二件九折。你只買一件。', '歡迎光臨。啊，你已經進來了。'] },
+  bar: { what: '$40 買消息，把最近的記憶碎片標在地圖上。', name: '酒吧', ch: '酒', menu: 'sell', say: '買消息', price: 40, lines: [] },
+  arcade: { what: '$10 玩一局小遊戲，贏了拿 $60。', name: '電玩場', ch: '玩', menu: 'sell', say: '挑戰一局', price: 10, lines: ['機台沒有作弊。是你的手慢。', '贏了有獎金，輸了有經驗。'] },
+  boutique: { what: '$150 換外套，解除通緝。要先甩開警察的視線。', name: '服飾店', ch: '衣', menu: 'sell', say: '換件外套', price: 150, lines: ['這件很適合你。別人也不會覺得你眼熟。', '舊外套要留著嗎？……我幫你燒掉。'] },
+  tech: { what: '解鎖晶片 $80：五分鐘內開車鎖快一倍。', name: '零件行', ch: '工', menu: 'sell', say: '解鎖晶片', price: 80, lines: ['五分鐘內，鎖都會變得很好說話。', '不要問哪裡來的，也不要問哪裡去。'] },
+  clinic: { what: '安裝義體，或花 $120 治療。', name: '診所', ch: '醫', menu: 'sell', say: '義體與治療', price: 120, lines: ['幫你貼了防護凝膠，五分鐘內比較耐打。', '下次可以在受傷之前來。'] },
+  laundry: { what: '$20 洗外套，通緝降一級。', name: '洗衣店', ch: '洗', menu: 'sell', say: '洗外套', price: 20, lines: ['味道洗掉了，監視器比較認不出你。', '口袋裡的東西我沒看。真的。'] },
 };
 export class Inside {
   /** o：game people pl foot audio E chat ui toast */
