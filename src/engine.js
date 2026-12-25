@@ -181,7 +181,7 @@ export class Engine {
   /** 等顯卡把目前送出的工作做完，回傳時間 */
   sync() { const p = this.prof; this.prof ||= {}; this.mark(); this.prof = p; return this.profT; }
   /** 檢測用：讀一個像素逼顯卡做完，量出這一步花的時間 */
-  mark(k) { const gl = this.gl, f = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT), t = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE), B = { [gl.UNSIGNED_BYTE]: Uint8Array, [gl.HALF_FLOAT]: Uint16Array, [gl.UNSIGNED_INT]: Uint32Array }[t] || Float32Array; gl.readPixels(0, 0, 1, 1, f, t, new B(4)); const n = performance.now(); if (k) this.prof[k] = (this.prof[k] || 0) + Math.max(0, n - this.profT - (this.tax || 0)); this.profT = n; }
+  mark(k) { const gl = this.gl, f = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT), t = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE), B = { [gl.UNSIGNED_BYTE]: Uint8Array, [gl.HALF_FLOAT]: Uint16Array, [gl.UNSIGNED_INT]: Uint32Array, [gl.UNSIGNED_INT_10F_11F_11F_REV]: Uint32Array, [gl.UNSIGNED_INT_2_10_10_10_REV]: Uint32Array }[t] || Float32Array; gl.readPixels(0, 0, 1, 1, f, t, new B(4)); const n = performance.now(); if (k) this.prof[k] = (this.prof[k] || 0) + Math.max(0, n - this.profT - (this.tax || 0)); this.profT = n; }
 
   /** 分條畫：一張 4K 光追可能要好幾百毫秒，整張一次送出會被系統當成顯卡當機 */
   bands(m, t) { const k = this.shot ? Math.max(1, Math.ceil(t.width * t.height / 3.5e5)) : 1; if (k < 2) return this.pass(m, t); t.scissorTest = true; for (let i = 0; i < k; i++) { const a = Math.floor(t.height * i / k); t.scissor.set(0, a, t.width, Math.floor(t.height * (i + 1) / k) - a); this.pass(m, t); this.gl.flush(); } t.scissorTest = false; }

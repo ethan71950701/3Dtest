@@ -103,6 +103,8 @@ const resIdx = () => { const l = resList(), i = l.indexOf(res); return i >= 0 ? 
 const resName = (r) => (r === 0 ? '自動' : r === Infinity ? `原生 ${screenP()}P` : r === 2160 ? '4K' : `${r}P`);
 function setRes(r) { res = E.res = r; store.set('nh-res', r === Infinity ? 'max' : r); E.dyn = 1; E.reset = 1; retune(); calib = 2; }
 /** 連畫幾幀再等顯卡做完，量出真正的每幀耗時（毫秒）；先暖機，讓顯卡時脈升上來 */
+/** 顯示卡被重啟後什麼都不會畫，量出來的數字是假的 */
+const alive = () => { if (E.gl.isContextLost()) throw new Error('顯示卡中途重啟了，請重新整理網頁再測'); };
 function realCost(n = 3, warmup = 2) { for (let i = 0; i < warmup; i++) draw(1 / 60); const t = E.sync(); for (let i = 0; i < n; i++) draw(1 / 60); return (E.sync() - t) / n; }
 /** 瀏覽器不提供顯卡計時（多數手機）時：直接量三種解析度的耗時，一次設到這台裝置撐得住的最高檔，不必慢慢試 */
 let calib = 0 /* 幾幀後要量 */, autoCap = false;
@@ -120,13 +122,13 @@ let testing = false; const STEP = { gbuf: '場景幾何', rt: '光追（單段�
 async function bench(say) {
   if (testing) return; testing = true; const was = E.split, d0 = E.dyn, raf = () => new Promise((r) => requestAnimationFrame(r)), f = (v) => v.toFixed(1);
   try {
-    E.dyn = 1; say('編譯中…'); await raf(); await raf(); await E.useSplit(!was); const T = [0, 0], O = [0, 1, 1, 0]; // 交錯順序，先後的時脈與溫度差異會互相抵消
-    for (let i = 0; i < 4; i++) { say(`檢測中 ${i + 1}/5…`); await raf(); await raf(); await E.useSplit(!!O[i]); T[O[i]] += realCost(6, 4) / 2; }
-    say('檢測中 5/5…'); await raf(); const best = Math.abs(T[0] - T[1]) > 0.04 * Math.max(...T) ? T[1] < T[0] : was; await E.useSplit(best); store.set('nh-split', best ? 1 : 0);
+    E.dyn = 1; const solo = E.gpu.api === 'Direct3D 11' && was; /* Windows 編譯單段版要好幾分鐘，不比較，只量分段版 */ if (!solo) { say('編譯中…'); await raf(); await raf(); await E.useSplit(!was); } const T = [0, 0], O = solo ? [1, 1, 1, 1] : [0, 1, 1, 0]; // 交錯順序，先後的時脈與溫度差異會互相抵消
+    for (let i = 0; i < 4; i++) { say(`檢測中 ${i + 1}/5…`); await raf(); await raf(); await E.useSplit(!!O[i]); T[O[i]] += realCost(6, 4) / (solo ? 4 : 2); }
+    say('檢測中 5/5…'); await raf(); alive(); const best = solo ? true : Math.abs(T[0] - T[1]) > 0.04 * Math.max(...T) ? T[1] < T[0] : was; await E.useSplit(best); store.set('nh-split', best ? 1 : 0);
     const all = T[+best], head = `${PRESETS[E.preset].name}　輸出 ${E.ow}×${E.oh}　渲染 ${E.w}×${E.h}　光追 ${E.rw}×${E.rh}`, cpu = `程式 ${f(cpuMs)} ms`; calibrate();
     const keep = E.dyn; E.dyn = 1;
-    const N = 6, o = {}; let sum = 0; E.tax = 0; draw(1 / 60); E.tare(); E.tax = E.tare(); for (let i = 0; i < N; i++) { await raf(); E.prof = {}; E.sync(); draw(1 / 60); const l = E.prof; E.prof = null; for (const k in l) { const n = STEP[k] || '後製'; o[n] = (o[n] || 0) + l[k]; sum += l[k]; } } E.tax = 0; E.dyn = keep; E.reset = 1; last = 0;
-    const cs = E.costs ? '　（' + E.costs.map(f).join('／') + ' ms）' : ''; say([`${E.gpu.name}　${E.gpu.api}`, head, `整幀 單段 ${f(T[0])} ms／分段 ${f(T[1])} ms → 使用${best ? '分段' : '單段'}`, `最高畫質約 ${Math.round(1000 / all)} FPS　${cpu}　目標 ${goal()} 幀 → 解析度倍率 ${Math.round(E.dyn * 100)}%${cs}`, '占比　' + Object.entries(o).map(([k, v]) => `${k} ${Math.round(v / sum * 100)}%`).join('　')].join('\n'));
+    const N = 6, o = {}; let sum = 0; E.tax = 0; draw(1 / 60); E.tare(); E.tax = E.tare(); for (let i = 0; i < N; i++) { await raf(); E.prof = {}; E.sync(); draw(1 / 60); const l = E.prof; E.prof = null; for (const k in l) { const n = STEP[k] || '後製'; o[n] = (o[n] || 0) + l[k]; sum += l[k]; } } E.tax = 0; E.dyn = keep; E.reset = 1; last = 0; alive();
+    const cs = E.costs ? '　（' + E.costs.map(f).join('／') + ' ms）' : ''; say([`${E.gpu.name}　${E.gpu.api}`, head, solo ? `整幀 ${f(T[1])} ms（分段）` : `整幀 單段 ${f(T[0])} ms／分段 ${f(T[1])} ms → 使用${best ? '分段' : '單段'}`, `最高畫質約 ${Math.round(1000 / all)} FPS　${cpu}　目標 ${goal()} 幀 → 解析度倍率 ${Math.round(E.dyn * 100)}%${cs}`, '占比　' + Object.entries(o).map(([k, v]) => `${k} ${Math.round(v / sum * 100)}%`).join('　')].join('\n'));
   } catch (e) { console.error(e); E.prof = null; E.tax = 0; E.dyn = d0; await E.useSplit(was).catch(() => {}); say('檢測失敗：' + e.message); } testing = false;
 }
 /** 極限測試：固定地點、天氣與車速，測完各品質×解析度，再用目前設定連續滿載，看發熱後剩多少 */
@@ -146,7 +148,7 @@ async function limit(say) {
     while (performance.now() - t0 < T) { const left = Math.ceil((T - performance.now() + t0) / 5000) * 5; if (left !== shown) say(`發熱測試：剩約 ${shown = left} 秒…\n請不要切換畫面`); await raf(); const ms = L.length ? L[L.length - 1][1] : 40, n = batch(ms, 150); L.push([performance.now() - t0, (run(0, 1, n) + run(1, 1, n)) / 2]); if (stopped) throw new Error('測試時離開了畫面，請重新測一次'); }
     const med = (a, b) => { const l = L.filter((x) => x[0] >= a && x[0] < b).map((x) => x[1]).sort((x, y) => x - y); return l[l.length >> 1] || L[L.length - 1][1]; }, h0 = med(1000, 9000), h1 = med(T - 8000, 1e9);
     const best = (f) => { let o = '無'; for (const [n, row] of rows) row.forEach((ms, j) => { if (ms <= 850 / f) o = `${n} ${P2[j]}P`; }); return o; };
-    say([`${E.gpu.name}　${E.gpu.api}　極限 FPS（不受螢幕與幀數上限限制）`, ...rows.map(([n, row]) => `${n}　` + row.map((ms, j) => `${P2[j]}P ${fpsOf(ms)}（${ms.toFixed(1)} ms）`).join('　')), `連續滿載：${PRESETS[s.q].name} ${E.ow}×${E.oh} 開始 ${fpsOf(h0)} → 40 秒後 ${fpsOf(h1)} FPS（剩 ${Math.round(h0 / h1 * 100)}%）`, `可穩定 60 幀的最高檔：${best(60)}　30 幀：${best(30)}`].join('\n'));
+    alive(); say([`${E.gpu.name}　${E.gpu.api}　極限 FPS（不受螢幕與幀數上限限制）`, ...rows.map(([n, row]) => `${n}　` + row.map((ms, j) => `${P2[j]}P ${fpsOf(ms)}（${ms.toFixed(1)} ms）`).join('　')), `連續滿載：${PRESETS[s.q].name} ${E.ow}×${E.oh} 開始 ${fpsOf(h0)} → 40 秒後 ${fpsOf(h1)} FPS（剩 ${Math.round(h0 / h1 * 100)}%）`, `可穩定 60 幀的最高檔：${best(60)}　30 幀：${best(30)}`].join('\n'));
   } catch (e) { console.error(e); say('測試中斷：' + e.message); }
   document.removeEventListener('visibilitychange', vis); testBlur = 0; E.setQuality(s.q); E.res = s.res; E.dyn = s.dyn; freeCam = s.cam; weather(s.wx); time = s.time; cut = true; cam.init = false; E.reset = 1; last = 0; still = 40; testing = false; retune(); calib = 2;
 }
