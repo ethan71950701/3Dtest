@@ -333,7 +333,7 @@ vec3 sky(vec3 d){
 
 export const TRACE = /* glsl */ `
 precision highp usampler2D;
-uniform usampler2D tNodes,tMNodes,tGrid; uniform vec4 uGrid; uniform sampler2D tPrims,tMTris,tInst,tSky; uniform vec3 uBO,uBI; uniform vec4 uTyQ[32]; uniform vec4 uCarS[24]; uniform int uNodes; uniform int uRtN; uniform vec4 uType[16]; uniform vec4 uKoi[24],uKoiL[8]; uniform int uKoiN;
+uniform usampler2D tNodes,tMNodes,tGrid; uniform vec4 uGrid; uniform sampler2D tPrims,tMTris,tInst,tSky; uniform vec3 uBO,uBI; uniform vec4 uTyQ[32]; uniform vec4 uCarS[24]; uniform int uNodes; uniform int uRtN; uniform vec4 uType[16]; uniform vec4 uKoi[24],uKoiL[8]; uniform int uKoiN; uniform vec4 uPpl[20]; uniform int uPplN;
 vec4 fx(sampler2D t,int i){ return texelFetch(t,ivec2(i&2047,i>>11),0); }
 uvec4 fu(usampler2D t,int i){ return texelFetch(t,ivec2(i&2047,i>>11),0); }
 // 預烤的天空（每幾幀更新）：只給模糊的環境項與漫反射光線用，鏡面反射直接看到的天空仍逐像素計算
@@ -358,6 +358,19 @@ bool traceCity(vec3 ro, vec3 rd, inout Hit h, bool any, int maxS){
     } i++; }
   return got; }
 
+// 行人：反射與影子裡用 11 顆膠囊加一把傘近似，資料在 tInst 第 640 列之後，每人 3 列
+vec4 pt(int k,int i){ return texelFetch(tInst,ivec2(i&7,640+k*3+(i>>3)),0); }
+vec3 pplN(int id,vec3 p){ int k=id/16,c=id&15; if(c==11) return normalize(p-pt(k,22).yzw); vec4 a=pt(k,c*2),b=pt(k,c*2+1); vec3 u=b.xyz-a.xyz; return normalize(p-a.xyz-u*clamp(dot(p-a.xyz,u)/max(dot(u,u),1e-6),0.,1.)); }
+bool tracePpl(vec3 ro,vec3 rd,inout Hit h,bool any){ bool got=false;
+  for(int k=0;k<uPplN;k++){ vec4 s=uPpl[k]; vec3 o=ro-s.xyz; float b=dot(o,rd),c=dot(o,o)-s.w*s.w; if(b*b<c||(b>0.&&c>0.)||-b-s.w>h.t) continue; if(dot(o.xz,o.xz)<.4&&o.y>-s.w+.2) continue; // 從自己身上射出的光線不打自己
+    for(int i=0;i<11;i++){ vec4 A=pt(k,i*2),B=pt(k,i*2+1); vec3 ba=B.xyz-A.xyz,oa=ro-A.xyz; float r=A.w,bb=dot(ba,ba),bd=dot(ba,rd),bo=dot(ba,oa),rdo=dot(rd,oa),oo=dot(oa,oa),qa=bb-bd*bd,qb=bb*rdo-bo*bd,qc=bb*oo-bo*bo-r*r*bb,D=qb*qb-qa*qc,t=-1.;
+      if(D>=0.&&qa>1e-7){ t=(-qb-sqrt(D))/qa; float y=bo+t*bd; if(y<=0.||y>=bb){ vec3 oc=y<=0.?oa:ro-B.xyz; float e=dot(rd,oc),f=e*e-dot(oc,oc)+r*r; t=f>0.?-e-sqrt(f):-1.; } }
+      if(t>.02&&t<h.t){ if(any) return true; h.t=t; h.prim=-1; h.inst=31; h.tri=k*16+i; got=true; } }
+    vec4 U=pt(k,22); if(U.x>.5){ vec3 oc=ro-U.yzw; float e=dot(rd,oc),f=e*e-dot(oc,oc)+.36; if(f>0.){ f=sqrt(f); float t=-e-f; if((ro+rd*t).y<U.z+.3) t=-e+f; if(t>.02&&t<h.t&&(ro+rd*t).y>U.z+.3){ if(any) return true; h.t=t; h.prim=-1; h.inst=31; h.tri=k*16+11; got=true; } } } }
+  return got; }
+Surf surfPpl(int id,vec3 p,vec3 n){ Surf s; int k=id/16,c=id&15; vec4 q=pt(k,23); float v=c==11?0.:pt(k,c*2+1).w; float m=v<.5?q.x:(v<1.5?q.y:q.z); vec3 a=vec3(mod(m,256.),mod(floor(m/256.),256.),floor(m/65536.))/255.; s.alb=c==11?vec3(.015):a*a; s.rough=.55; s.metal=0.; s.n=n; vec3 N=vec3[6](vec3(.05,.85,1.),vec3(1.,.08,.32),vec3(1.,.62,.05),vec3(.3,1.,.35),vec3(.65,.25,1.),vec3(.85,.9,1.))[int(q.w+.5)]; s.emi=vec3(0.);
+  if(c==11){ float y=p.y-pt(k,22).z; s.emi=N*smoothstep(.335,.315,y)*1.2; } else if(c>6){ vec4 A=pt(k,c*2),B=pt(k,c*2+1); s.emi=N*.5*step(abs(length(p-B.xyz)-.09),.018); } return s; }
+
 // 車輛：每輛是剛體實例，光線轉進局部空間後走三角形 BVH
 bool traceCars(vec3 ro, vec3 rd, inout Hit h, bool any, int skip){
   bool got=false;
@@ -367,7 +380,7 @@ bool traceCars(vec3 ro, vec3 rd, inout Hit h, bool any, int skip){
     vec3 o=w.x*m0.xyz+w.y*m1.xyz+w.z*m2.xyz, d=rd.x*m0.xyz+rd.y*m1.xyz+rd.z*m2.xyz; vec3 inv=1./(d+vec3(equal(d,vec3(0.)))*1e-7); int base=int(ty.x), cnt=int(ty.y), i=0; int tq=int(q.w+.5)*2; vec3 qb=uTyQ[tq+1].xyz, qo=(o-uTyQ[tq].xyz)*qb, qi=inv/qb;
     for(int s=0;s<400;s++){ if(i>=cnt) break; uvec4 u=fu(tMNodes,base+i); bool leaf=u.w>=0x80000000u; vec3 t0=(vec3(u.xyz&65535u)-qo)*qi,t1=(vec3(u.xyz>>16u)-qo)*qi,mn=min(t0,t1),mx=max(t0,t1); float tn=max(max(mn.x,mn.y),max(mn.z,0.)),tf=min(min(mx.x,mx.y),min(mx.z,h.t)); if(tn>tf){ i=leaf?i+1:int(u.w); continue; }
       if(leaf){ int id=int(u.w&0x7fffffffu); vec4 v0=fx(tMTris,id*3); vec3 e1=fx(tMTris,id*3+1).xyz,e2=fx(tMTris,id*3+2).xyz; vec3 p=cross(d,e2); float det=dot(e1,p); if(abs(det)>1e-9){ float f=1./det; vec3 tv=o-v0.xyz; float uu=dot(tv,p)*f; vec3 qv=cross(tv,e1); float vv=dot(d,qv)*f, t=dot(e2,qv)*f; if(uu>=0.&&vv>=0.&&uu+vv<=1.&&t>t0m&&t<h.t&&(off<2||v0.w<99.5||((off>>(int(v0.w+.5)/100))&1)==0)){ if(any) return true; h.t=t; h.inst=k; h.tri=id; h.prim=-1; vec3 n=normalize(cross(e1,e2)); if(dot(n,d)>0.) n=-n; h.pl=o+d*t; h.n=vec3(dot(m0.xyz,n),dot(m1.xyz,n),dot(m2.xyz,n)); got=true; } } } i++; } }
-  return got; }
+  if(tracePpl(ro,rd,h,any)){ if(any) return true; h.n=pplN(h.tri,ro+rd*h.t); got=true; } return got; }
 
 vec3 koiGlow(vec3 ro, vec3 rd, float tm){ vec3 c=vec3(0.); for(int i=0;i<uKoiN;i++){ vec3 o=ro-uKoi[i].xyz; float r=uKoi[i].w, b=dot(o,rd), q=r*r-(dot(o,o)-b*b); if(q>0.&&-b>0.&&-b<tm){ int g=i/6, j=i-g*6; vec4 kb=uKoiL[g*2+1]; float f=kb.w>.5?step(2.5,float(j)):float(j)*.2; c+=mix(uKoiL[g*2].rgb,kb.rgb,f)*q/(r*r)*(kb.w>.5?1.:.62+.38*sin((o.y-rd.y*b)*2.4))*exp(b*.0022); } } return c*2.4; }
 
@@ -377,6 +390,7 @@ vec3 shade(vec3 ro, vec3 rd, Hit h, bool a, bool b, bool ground, bool allEmi, bo
   if(!a&&!b&&!ground){ dist=400.; return (allEmi?sky(rd):skyE(rd))+kg; }
   dist=h.t; vec3 p=ro+rd*h.t, n=h.n; float fw=h.t*cone+.002; Surf s;
   if(ground) s=surfGround(p.xz,fw,det);
+  else if(b&&h.inst==31){ s=surfPpl(h.tri,p,h.n); if(!allEmi) s.emi*=.3; }
   else if(b){ vec4 q=texelFetch(tInst,ivec2(6,h.inst),0), q2=texelFetch(tInst,ivec2(7,h.inst),0); int mt=int(fx(tMTris,h.tri*3).w+.5)%100; s=surfCar(mt,q.rgb,h.n,h.pl,q2.x,q2.y,fw); if(q2.y>1.5||q2.z+q2.w>.5) wear(s,mt,h.pl,q2,dent(h.pl,int(q.w+.5),q2).w); if(!allEmi) s.emi*=.3; }
   else { vec4 c=fx(tPrims,h.prim*4),e=fx(tPrims,h.prim*4+1),r=fx(tPrims,h.prim*4+2),k=fx(tPrims,h.prim*4+3); vec3 vl=rd; vl.xz=vec2(r.x*rd.x-r.y*rd.z,r.y*rd.x+r.x*rd.z); int m=int(c.w+.5); s=surfPrim(m,h.pl,h.n,e.xyz,e.w,r.w,k.rgb,k.w,p,vl,fw,det,r.z>.5&&r.z<1.5); vec3 q=s.n; n=vec3(r.x*q.x+r.y*q.z,q.y,-r.y*q.x+r.x*q.z); if(!allEmi&&(m==6||m==7||m==10)) s.emi=vec3(0.); }
   vec3 E=volAt(p+n*2.5); vec3 L=s.emi+s.alb*(1.-s.metal)*E*1.15; 
