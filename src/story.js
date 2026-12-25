@@ -188,7 +188,7 @@ export class Story {
   /** 支線：接案來電、途中對話、結尾與訊息。看過結尾之後重玩就不再重播 */
   side(type, d, t) {
     if (type === 'start' && (this.calling || this.ring > 0)) this.cut(); // 失敗後直接重試不會經過接案，主線來電要在這裡讓開，之後再重打
-    const F = this.s.f, k = 'x_' + d.id, old = F[k]; if (type === 'accept') { this.cut(); this.seen = new Set(); this.say(old ? [`${this.lead(t)}:又是你。老規矩，路線一樣。`] : t.call); }
+    const F = this.s.f, k = 'x_' + d.id, old = F[k]; if (type === 'accept') { this.cut(); this.seen = new Set(); this.say(old ? [`${this.lead(t)}:又是你。老規矩，路線一樣。`] : this.g.meet?.hi(d.id) || t.call); }
     else if (type === 'drop' || (type === 'fail' && d.quit)) this.cut(); else if (type === 'fail') { this.cut(); this.say(t.fail || [`${this.lead(t)}:沒關係，再來一次。`]); } else if (old && type !== 'complete') return;
     else if (type === 'start') this.say(t.start); else if (type === 'checkpoint') { const x = t.cp?.[d.i]; if (x) { this.q = this.q.filter((q) => q.c); this.say(x); } }
     else if (type === 'complete') { this.cut(); if (old) return; this.say(t.done, { pos: d.pos, late: d.late }); F[k] = 1; this.wait = Math.max(this.wait, 9); if (t.sms) this.after = () => { const [a, b] = split(typeof t.sms === 'function' ? t.sms(F) : t.sms); this.put(a, b, 'sms'); this.save(); this.onUi('sms', { who: a, text: b }); }; this.save(); }

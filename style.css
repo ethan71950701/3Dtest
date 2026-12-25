@@ -210,3 +210,5 @@ kbd>*+*,dt>*+*,#pmh .fb+*,#pmh>span>*+*{margin-left:3px}#near kbd>*,#use kbd>*,#
 .touch #card{top:70px}#card:has(.gain){width:min(410px,calc(100vw - 32px))}#card:has(.gain) dl{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}.gain{display:grid;grid-template-columns:auto 1fr;gap:0 24px}.gain>:nth-child(-n+2){grid-column:1/-1}.gain .lvb{margin:4px 0}.gain>p:last-child:not(:nth-child(1)){justify-content:flex-end}
 .touch #card.bad{padding:8px 18px 9px}#card.bad h2{font-size:21px}#card.bad p{margin:0}#card.bad dl{margin-top:4px}}
 @media(max-width:960px){#pm nav>:not([role=tab]){display:none}}
+/* 當面談：人就在眼前，不需要通話頭像；字幕放中間 */
+.meet #map,.meet #place,.meet #xh,.meet #fh,.meet #foot>*{visibility:hidden}.meet #call{left:50%;transform:translateX(-50%);bottom:9%;width:min(640px,calc(100vw - 32px));animation:none;padding:12px 24px 14px 20px}.meet #call canvas{display:none}.meet #cx{font-size:19px;line-height:1.5}.meet #info,.meet #mission,.meet #near,.meet #use,.meet #joy,.meet #tj,.meet #ta,.meet #tw{visibility:hidden}.touch.meet #call{bottom:14px;width:min(560px,calc(100vw - 24px))}.touch.meet #cx{font-size:17px}

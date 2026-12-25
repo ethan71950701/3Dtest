@@ -8,6 +8,7 @@ import { TYPES } from './carmesh.js';
 import { Story } from './story.js';
 import { Stunts } from './stunts.js';
 import { Dispatch } from './dispatch.js';
+import { Meet } from './meet.js';
 import { Gigs } from './gigs.js';
 import { Rep, levelOf } from './rep.js';
 
@@ -118,7 +119,7 @@ export class Game {
     this.used = []; this.missions = DEF.map((d) => this.place(d));
     this.state = { money: 0, rep: 0, level: 1, mode: null, title: '', objective: '', timeLeft: null, elapsed: null, score: null, combo: 1, progress: null, heat: 0, near: null, target: null, distance: null, health: 1, place: null, racers: null, countdown: 0, type: null, repNext: 0, wanted: null };
     this.markers = []; this.nav = null; this.route = []; this.cops = []; this.rivals = []; this.way = null; this.cur = null; this.heatP = 0; this.lost = 0; this.bust = 0; this.health = 1; this.heal = 0; this.dead = 0; this.rb = 6; this.known = { x: 0, z: 0 }; this.knownK = 0; this.met = 0; this.rt = 0; this.mt = 0; this.time = 0; this.dr = { cur: 0, t: 0, idle: 0, combo: 1 }; this.nm = new Map(); this.chain = 0; this.chainT = 0; this.traffic = [];
-    for (let i = 0; i < 3; i++) this.cops.push(new Cop(rng(900 + i * 17), POLICE())); tr.extra = []; pl.onBump = (imp, car) => this.bump(imp, car); this.dispatch = new Dispatch(this, store); this.stunts = new Stunts(this); this.gigs = new Gigs(this); this.shards = new Shards(this, store); this.story = new Story(this); /* 主線一定要最後：有進度的存檔會立刻設導航點，用到前面兩個 */ this.publish();
+    for (let i = 0; i < 3; i++) this.cops.push(new Cop(rng(900 + i * 17), POLICE())); tr.extra = []; pl.onBump = (imp, car) => this.bump(imp, car); this.dispatch = new Dispatch(this, store); this.stunts = new Stunts(this); this.gigs = new Gigs(this); this.meet = new Meet(this); this.shards = new Shards(this, store); this.story = new Story(this); /* 主線一定要最後：有進度的存檔會立刻設導航點，用到前面兩個 */ this.publish();
   }
 
   // ---------- 位置 ----------
@@ -161,10 +162,10 @@ export class Game {
   /** 接受任務，所有種類都一樣：人在起點就直接開始；離得遠就導航過去，到了自動開始。swap：先放棄手上的再接 */
   accept(id, swap) {
     const m = this.missions.find((q) => q.id === id), no = (text) => { this.emit('toast', { text }); return false; }; if (!m || this.dead > 0 || this.book === id || this.cur?.m === m) return false; const why = this.rep.locked(m); if (why) return no(`「${m.name}」${why}，你現在 ${this.rep.level} 級`); if (this.cur && !swap) return no('先完成或放棄手上的任務'); if (this.heatP >= 1 && !(this.cur && swap)) return no('被通緝時不能接任務，先甩開警察'); if (this.cur) this.quit(); else if (this.book) this.emit('drop'); this.redo = null;
-    const go = this.dist(m) < 16 && !this.pl.foot; this.emit('accept', { id, type: m.type, name: m.name, far: !go }); if (go) return this.begin(id); this.way = { x: m.x, z: m.z }; this.book = id; this.rt = this.mt = 0; this.publish(); return true;
+    const go = this.dist(m) < 16 && !this.pl.foot && !this.meet.want(id); this.emit('accept', { id, type: m.type, name: m.name, far: !go }); if (go) return this.begin(id); this.way = { x: m.x, z: m.z }; this.book = id; this.rt = this.mt = 0; this.publish(); return true;
   }
   begin(id) {
-    const m = this.missions.find((q) => q.id === id); if (!m || this.cur) return false; if (this.pl.foot) { this.emit('toast', { text: '先上車才能接任務' }); return false; } this.way = null; this.book = null; this.dr = { cur: 0, t: 0, idle: 0, combo: 1 };
+    const m = this.missions.find((q) => q.id === id); if (!m || this.cur) return false; if (this.pl.foot && m.type !== 'walk') { this.emit('toast', { text: '先上車才能開始' }); return false; } this.way = null; this.book = null; this.dr = { cur: 0, t: 0, idle: 0, combo: 1 };
     const c = this.cur = { m, i: 0, t: 0, score: 0, count: 0, dmg: 0, pts: m.pts, limit: null, late: false, open: m.ways || null, aim: null, way: null, hot: m.hot }; this.pos = 1;
     if (m.type === 'race') { c.count = 3; this.spawnRivals(m); if (this.rep.friend('dj')) this.pl.boost = 1; }
     if (m.type === 'delivery' && m.pace) { let l = 0, a = m; for (const q of m.pts) { l += pathLen(this.go(a, q, false)); a = q; } c.limit = Math.round(l / m.pace + 8 + m.pts.length * 3); }
@@ -271,8 +272,8 @@ export class Game {
     const n = dt > 0.022 ? 2 : 1; for (let i = 0; i < n; i++) { this.police(dt / n, time); this.race(dt / n); } this.tr.extra = [...this.cops, ...this.rivals];
     this.heal += dt; if (this.heal > 6 - this.rep.early && this.heatP < 1) this.health = Math.min(1, this.health + dt * 0.035 * this.rep.mend); if (this.dead > 0) { p.hold = true; this.heal = 0; if ((this.dead -= dt) <= 0) { const fee = this.rep.has('tow') ? 0 : Math.min(300, Math.round(this.data.money * 0.08)); this.dead = 0; p.hold = false; this.health = 1; this.emit('repaired', { text: fee ? `拖吊完成，維修費 $${fee}` : '拖吊完成' }); this.pay(-fee, '緊急維修'); } }
     else if (this.health <= 0 && !this.safe) { const q = this.cur, keep = q && !q.tow && this.rep.has('tow'); /* 拖吊會員：每個任務有一次不算失敗 */ if (keep) q.tow = true; else this.fail('車輛損毀'); this.dead = 3; p.hold = true; p.vx *= 0.3; p.vz *= 0.3; this.emit('wrecked', { text: keep ? '車輛爆炸，拖吊車馬上到，任務繼續' : '車輛爆炸', ms: keep ? 3000 : undefined }); } // 先爆炸，三秒後修好
-    this.rep.update(dt); this.story.update(dt); this.gigs.update(dt, time); this.shards.update(dt); this.drifting(dt, sp); this.stunts.update(dt); this.misses(dt, sp); if (this.cur && this.cur === c) this.mission(dt);
-    if (this.book && !this.cur) { const m = this.missions.find((q) => q.id === this.book); if (!m) this.clearWaypoint(); else if (!p.foot && this.heatP < 1 && !this.dead && this.dist(m) < 15) this.begin(m.id); }
+    this.rep.update(dt); this.story.update(dt); this.gigs.update(dt, time); this.shards.update(dt); this.meet.update(dt); this.drifting(dt, sp); this.stunts.update(dt); this.misses(dt, sp); if (this.cur && this.cur === c) this.mission(dt);
+    if (this.book && !this.cur) { const m = this.missions.find((q) => q.id === this.book); if (!m) this.clearWaypoint(); else if (!p.foot && !this.meet.want(m.id) && this.heatP < 1 && !this.dead && this.dist(m) < 15) this.begin(m.id); }
     else if (this.way && !this.cur && this.dist(this.way) < 14) { this.way = null; this.emit('toast', { text: '已抵達標記地點' }); }
     if (this.redo) { if (this.cur || this.book) this.redo = null; else if (!(this.dead > 0) && (this.redo.t -= dt) <= 0) this.redo = null; }
     this.publish(dt);
@@ -326,13 +327,14 @@ export class Game {
     const bk = !m && this.book && this.missions.find((q) => q.id === this.book); s.book = bk ? bk.id : null; s.title = m ? m.name : bk ? bk.name : h ? '被警方通緝' : ''; s.kind = m ? 'job' : bk ? 'book' : h ? 'heat' : null; s.elapsed = m ? c.t : null; s.timeLeft = c?.limit ? Math.max(0, c.limit - c.t) : left; s.score = drift ? Math.round(c.score + this.dr.cur) : this.dr.cur > 0 ? Math.round(this.dr.cur) : null; s.progress = c?.pts.length ? [c.i, c.pts.length] : null; s.place = race ? this.pos : null; s.racers = race ? this.rivals.length + 1 : null;
     const t = m ? (c.walk ? c.goal : c.open ? c.open[c.aim]?.pts[0] : c.pts[c.i]) || null : this.way, S = c?.way || m, td = t ? hyp(t.x - p.x, t.z - p.z) : 1e9, run = h ? (left !== null ? '躲藏中，別被看見' : this.bust > 0.5 ? '快離開，警方正在包圍' : '脫離警方視線') : '';
     s.objective = !m || m.type === 'chase' ? run : s.countdown ? `準備　${s.countdown}` : c.walk ? c.obj : race ? `檢查點 ${c.i + 1}/${c.pts.length}　名次 ${s.place}/${s.racers}` : drift ? `目標 ${m.target.toLocaleString()} 分` : c.open ? (c.open[c.aim] ? `前往${c.open[c.aim].name}（隨時可改）` : '把車開去你決定的地方') : S.goals && !(c.hot && h && c.i) ? (td < 45 && hyp(p.vx, p.vz) > 14 && !S.pass?.includes(c.i) ? '減速停靠' : S.goals[c.i]) : c.hot ? (h && c.i ? `先甩開警方再交貨${left !== null ? '（躲藏中）' : ''}` : c.i ? '前往交貨地點' : '前往取貨') : c.late ? '逾時，酬勞減半' : td < 45 && hyp(p.vx, p.vz) > 14 ? '減速停靠' : (c.pts.length > 1 ? `送往第 ${c.i + 1}/${c.pts.length} 個地點` : '送到目的地');
-    if (bk) s.objective = h ? `${run}（甩開後才能開始）` : p.foot ? '先上車，再開到起點' : '開到起點，到了自動開始';
+    if (bk) s.objective = h ? `${run}（甩開後才能開始）` : this.meet.want(bk.id) ? (this.meet.talk ? `和${this.meet.name(bk.id)}談話` : this.dist(bk) > 55 ? `去見${this.meet.name(bk.id)}` : p.foot ? `走過去找${this.meet.name(bk.id)}` : `停在路邊，下車找${this.meet.name(bk.id)}`) : p.foot ? '回到車上' : '開到起點，到了自動開始';
     s.target = t ? { x: t.x, z: t.z, y: t.y } : null; this.rt -= dt; if (!t || (c?.walk && p.foot)) { this.plan = null; this.nav = null; if (this.route.length) this.route = []; s.distance = t ? td : null; } else if (this.rt <= 0) { this.rt = 0.25; this.guide(t); s.distance = pathLen(this.route); }
     s.near = null; /* 任務只從地圖接；這裡只剩失敗後的重試提示 */ const R = !m && !(this.dead > 0) && this.redo && this.missions.find((q) => q.id === this.redo.id); if (R) s.near = { id: R.id, again: true, name: R.name, type: R.story ? 'story' : R.type, typeName: '重試任務（回到起點）', desc: R.desc, reward: R.reward }; if (!s.near) s.near = this.gigs?.card || null;
     this.mt -= dt; if (this.mt > 0) return; this.mt = 0.1; const k = this.markers = [];
     if (c?.walk) return this.gigs.marks(k);
     if (c?.open) { c.open.forEach((o, i) => k.push({ x: o.pts[0].x, z: o.pts[0].z, r: 9, col: i === c.aim ? COL.story : COL.delivery, kind: 'goal', name: o.name })); return; }
     if (m) { const z = c.pts[c.i + 1]; if (t) k.push({ x: t.x, z: t.z, y: t.y, r: race ? 11 : 7, col: z || m.story ? COL.check : COL[m.type], kind: z ? 'check' : 'goal' }); if (z && race) k.push({ x: z.x, z: z.z, y: z.y, r: 8, col: COL.check.map((v) => v * 0.3), kind: c.pts[c.i + 2] ? 'check' : 'goal' }); return; }
+    { const a = !this.meet.talk && this.meet.actor; if (a?.p) k.push({ x: a.p.x, z: a.p.z, y: a.p.y, r: 1.1, col: COL.story, kind: 'goal' }); } // 等著見面的人
     if (t) k.push({ x: t.x, z: t.z, r: 6, col: COL.way, kind: 'way' }); this.dispatch.marks(k); this.stunts.marks(k, 16 - k.length); // 16：fx.js 的標記上限
   }
 }

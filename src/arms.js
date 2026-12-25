@@ -137,13 +137,14 @@ export class Arms {
   }
   /** 給實例表：車頂砲塔 */
   items() {
+    if (this.foot.talk) return []; // 談話時把槍收起來
     const p = this.pl, out = []; if (!p.foot && this.up > 0.02) { const [h, z] = this.mount(p.kind), s = Math.sin(p.yaw), c = Math.cos(p.yaw), l = h - 0.36 * (1 - this.up), k = this.last < 0.07 ? -0.03 : 0; out.push({ k: 'tur', t: TURRET, x: p.x + s * z * Math.cos(p.pitch) + s * h * p.pitch + Math.sin(this.yaw) * k, y: p.y + l - z * Math.sin(p.pitch), z: p.z + c * z * Math.cos(p.pitch) + c * h * p.pitch + Math.cos(this.yaw) * k, yaw: this.yaw, pitch: -this.pit, roll: 0, col: this.w.col, brake: 0, d: -0.5 }); }
     return out;
   }
   hud(cam) {
     const p = this.pl, on = !!p.foot, live = this.drawn, t = this.target, k = $('lk'), w = $('wpn'), W = innerWidth, H = innerHeight, set = (e, h) => { if (e.hidden !== h) e.hidden = h; }, proj = (x, y, z) => { const v = this.v.set(x, y, z).applyMatrix4(cam.matrixWorldInverse), d = -v.z; if (d < 0.3) return null; v.applyMatrix4(cam.projectionMatrix); return Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H, d] : null; };
     set(w, on || !live); if (!on && live) { if (this.wn !== this.ci) $('wn').textContent = CAR[this.wn = this.ci].name; $('wg').style.width = this.heat * 100 + '%'; w.classList.toggle('jam', this.jam); $('wr').style.width = (1 - this.rk / RELOAD) * 100 + '%'; if (this.touch) { $('ta').style.setProperty('--f', this.heat * 100 + '%'); $('tm').style.setProperty('--f', (1 - this.rk / RELOAD) * 100 + '%'); } }
-    { const v = live || this.hot; if (this.live !== v) document.body.classList.toggle('armed', this.live = v); } const box = on && live && !this.foot.film; set($('gun'), !box); $('foot').classList.toggle('gunup', box);
+    { const v = live || this.hot; if (this.live !== v) document.body.classList.toggle('armed', this.live = v); } const box = on && live && !this.foot.film && !this.foot.talk; set($('gun'), !box); $('foot').classList.toggle('gunup', box);
     if (box) { const g = FOOT[this.fi], key = `${this.fi} ${this.ammo[this.fi]} ${this.rl > 0}`; if (this.gk !== key) { this.gk = key; $('gn').textContent = g.name; $('gt').textContent = this.rl > 0 ? '換彈中' : g.type; $('ga').textContent = this.ammo[this.fi]; $('gm').textContent = g.mag; $('gun').classList.toggle('dry', this.ammo[this.fi] <= g.mag * 0.25); this.gs.forEach((e, i) => e.classList.toggle('on', i === this.fi)); } if (this.touch) $('ta').style.setProperty('--f', (1 - this.ammo[this.fi] / g.mag) * 100 + '%'); }
     // 準星隨散布張開；開瞄具時淡出
     if (box) { const g = FOOT[this.fi], q = (g.spread + this.bloom + clamp(p.speed / 7.4, 0, 1) * 0.006) / Math.tan(cam.fov * Math.PI / 360) * H / 2, x = $('xr'); x.style.setProperty('--g', Math.round(5 + q) + 'px'); x.style.opacity = clamp(1 - this.ads * 1.4 - (this.run || 0) - (this.rl > 0 ? 0.7 : 0), 0, 1); x.classList.toggle('ring', g.n > 1); }
