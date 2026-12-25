@@ -166,9 +166,14 @@ void rebuild(vec3 ro,vec3 rd,uint id,inout Hit h){ // 由編號還原命中點�
   if(r.z<.5||r.z>1.5){ float sh=r.z>1.5?r.z-4.:0.; o.y-=sh*o.z; d.y-=sh*d.z; vec3 iv=1./(d+vec3(equal(d,vec3(0.)))*1e-7),x1=-iv*o-abs(iv)*e.xyz; float ta=max(max(x1.x,x1.y),x1.z); h.n=-sign(d)*vec3(ta==x1.x,ta==x1.y&&ta!=x1.x,ta==x1.z&&ta!=x1.x&&ta!=x1.y); if(h.n.y!=0.) h.n=normalize(vec3(0.,h.n.y,-h.n.y*sh)); h.pl=o+d*h.t; }
   else { h.pl=o+d*h.t; float iy=1./(abs(d.y)<1e-7?1e-7:d.y),y1=(-sign(iy)*e.y-o.y)*iy; h.n=h.t-y1>1e-3*(1.+abs(y1)*.01)?vec3(h.pl.x,0.,h.pl.z)/e.x:vec3(0.,-sign(d.y),0.); } }
 Hit load(uvec2 r,vec3 o,vec3 d){ Hit h; h.t=uintBitsToFloat(r.x); h.prim=-1; h.inst=-1; h.tri=-1; h.n=vec3(0.,1.,0.); h.pl=vec3(0.); if(r.y>1u) rebuild(o,d,r.y,h); return h; }`;
-export const RT3G_FRAG = COMMON + TRACE + `out vec4 oD;` + RT_DECL + RT_RAYS + GI_SETUP + REBUILD + `void main(){ oD=vec4(0.);` + atGI(RT_SETUP).replace('oD=vec4(0.); oS=vec4(0.,0.,0.,400.); return;', 'return;') + /* glsl */ `
-  NEED if(!gi) return; float tm; vec3 d=ray(1,px,n,v,rough,tm); uvec2 r=texelFetch(tHit,ivec2(gl_FragCoord.xy),0).xy; Hit h=load(r,o,d); bool c=r.y>=0x80000000u; float hd;
-  vec3 L=min(shade(o,d,h,r.y>1u&&!c,c,r.y==1u,false,false,.03,hd),vec3(6.)); if(any(isnan(L))||any(isinf(L))) L=vec3(0.); oD=vec4(L,1.); }`;
+// 著色依命中的東西拆開，各畫一次、只處理自己的像素：建築材質全放在一支裡，Windows 的編譯器要 17 秒，拆開每支 1～3 秒，而且能同時編。
+// 沒用到的材質在原始碼裡就關掉（mat==N 換成 false），編譯器才不會去展開它
+const WIN = [1, 2, 5, 13, 17, 18], only = (src, on) => { const i = src.indexOf('Surf surfPrim0('), j = src.indexOf('Surf surfPrim(int', i); return src.slice(0, i) + src.slice(i, j).replace(/mat==(\d+)(?!\d)/g, (m, n) => (on(+n) ? m : 'false')) + src.slice(j); };
+const noPrim = (src) => src.replace(/s=surfPrim\([^;]*;/, 's.alb=vec3(0.); s.rough=1.; s.metal=0.; s.emi=vec3(0.); s.n=h.n;'), isPrim = 'r.y>1u&&r.y<0x80000000u', winP = `bool winP(uint id){ int m=int(fx(tPrims,(int(id)-2)*4).w+.5); return ${WIN.map((n) => 'm==' + n).join('||')}; }`;
+const rt3g = (P) => COMMON + (P ? TRACE : noPrim(TRACE)) + `out vec4 oD;` + RT_DECL + RT_RAYS + GI_SETUP + REBUILD + `void main(){ oD=vec4(0.);` + atGI(RT_SETUP).replace('oD=vec4(0.); oS=vec4(0.,0.,0.,400.); return;', P ? 'discard;' : 'return;') + /* glsl */ `
+  NEED if(!gi) ${P ? 'discard' : 'return'}; float tm; vec3 d=ray(1,px,n,v,rough,tm); uvec2 r=texelFetch(tHit,ivec2(gl_FragCoord.xy),0).xy; ${P ? `if(!(${isPrim})) discard;` : `if(${isPrim}) return;`} Hit h=load(r,o,d); bool c=r.y>=0x80000000u; float hd;
+  vec3 L=min(shade(o,d,h,${P ? 'true,false,false' : 'false,c,r.y==1u'},false,false,.03,hd),vec3(6.)); if(any(isnan(L))||any(isinf(L))) L=vec3(0.); oD=vec4(L,1.); }`;
+export const RT3G_FRAG = rt3g(0), RT3GP_FRAG = rt3g(1);
 // 反射與漫射分成兩支、各只輸出一張圖：Windows 的 D3D 遇到多重輸出，第一次畫時會整支重編一次（GTX 1060 量到 37 秒）。大支的著色器都要維持單一輸出
 export const RT3D_FRAG = COMMON + `out vec4 oD; uniform sampler2D tDir,tGI; uniform vec2 uRSize; uniform float uNear,uFar,uGW;` + RT_DECL + RT_RAYS + /* glsl */ `
 float linZ(float z){ return 2.*uNear*uFar/(uFar+uNear-(z*2.-1.)*(uFar-uNear)); }
@@ -178,10 +183,12 @@ vec3 giAt(ivec2 q,vec3 p,vec3 n,float z){ if(uGW<1.5) return texelFetch(tGI,q,0)
 void main(){` + RT_SETUP.replace('oS=vec4(0.,0.,0.,400.);', '') + /* glsl */ `
   ivec2 at=ivec2(gl_FragCoord.xy); vec3 D=texelFetch(tDir,at,0).rgb; NEED if(gi) D+=giAt(at,p,n,z);
   if(any(isnan(D))||any(isinf(D))) D=vec3(0.); D*=min(1.,24./max(lum(D),1e-3)); oD=vec4(D,1.); }`;
-export const RT3_FRAG = COMMON + TRACE + `out vec4 oS;` + RT_DECL + RT_RAYS + SKIP + REBUILD + `void main(){` + RT_SETUP.replace('oD=vec4(0.);', '') + /* glsl */ `
+/* P：0 地面、車、行人、天空；1 有窗的外牆；2 其他建築 */
+const rt3 = (P) => COMMON + (P ? TRACE : noPrim(TRACE)) + `out vec4 oS;` + RT_DECL + RT_RAYS + SKIP + REBUILD + (P ? winP : '') + `void main(){` + (P ? RT_SETUP.replace('oD=vec4(0.); oS=vec4(0.,0.,0.,400.); return;', 'discard;') : RT_SETUP.replace('oD=vec4(0.);', '')) + /* glsl */ `
   ivec2 at=ivec2(gl_FragCoord.xy); vec3 S=vec3(0.); float hT=60.; NEED
-  if(!mir) S=volAt(p+reflect(-v,n)*8.); else if(skipS(at,rough)) hT=-1.; else { float tm,hd; vec3 d=ray(2,px,n,v,rough,tm); uvec2 r=texelFetch(tHit,at,0).xy; Hit h=load(r,o,d); bool c=r.y>=0x80000000u; vec3 L=shade(o,d,h,r.y>1u&&!c,c,r.y==1u,true,rough<.3,uPix.x+rough*rough*.5,hd); S=L*min(1.,18./max(lum(L),1e-3)); hT=hd; }
+  ${P ? 'if(!mir||skipS(at,rough)) discard;' : 'if(!mir) S=volAt(p+reflect(-v,n)*8.); else if(skipS(at,rough)) hT=-1.; else'} { float tm,hd; vec3 d=ray(2,px,n,v,rough,tm); uvec2 r=texelFetch(tHit,at,0).xy; ${P ? `if(!(${isPrim})||winP(r.y)!=${P === 1}) discard;` : `if(${isPrim}){ oS=vec4(0.); return; }`} Hit h=load(r,o,d); bool c=r.y>=0x80000000u; vec3 L=shade(o,d,h,${P ? 'true,false,false' : 'false,c,r.y==1u'},true,rough<.3,uPix.x+rough*rough*.5,hd); S=L*min(1.,18./max(lum(L),1e-3)); hT=hd; }
   if(any(isnan(S))||any(isinf(S))) S=vec3(0.); oS=vec4(S,min(hT,400.)); }`;
+export const RT3_FRAG = rt3(0), RT3W_FRAG = only(rt3(1), (n) => WIN.includes(n)), RT3X_FRAG = only(rt3(2), (n) => !WIN.includes(n));
 
 // ---------- 時間累積 ----------
 export const TEMPORAL_FRAG = /* glsl */ `
