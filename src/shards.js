@@ -29,7 +29,7 @@ export class Shards {
     if (!this.tip && !this.g.cur && this.list.some((q) => !q.got && hyp(q.x - p.x, q.z - p.z) < 38)) { this.tip = true; this.say('附近高處有記憶碎片，下車爬上去看看', 4200); }
   }
   get prompt() { const p = this.g.pl; if (!p.foot || this.busy) return null; const f = this.feet(); for (const q of this.list) if (q.node && !q.got && hyp(q.tx - p.x, q.tz - p.z) < 1.9 && Math.abs(q.y - f) < 1.2) return { t: '駭入節點', k: 'shard', p: q }; return null; }
-  press(q) { const ui = this.g.gigs.ui; if (!ui?.breach) { this.take(q); return true; } this.busy = q; ui.breach({ title: '記憶節點', level: 1 + (this.found > 7) + (this.found > 15), done: (ok) => { this.busy = null; if (ok) this.take(q); } }); return true; }
+  press(q) { const ui = this.g.gigs.ui; if (!ui?.breach) { this.take(q); return true; } this.busy = q; ui.breach({ title: '記憶節點', ease: this.g.rep.hack, level: 1 + (this.found > 7) + (this.found > 15), done: (ok) => { this.busy = null; if (ok) this.take(q); } }); return true; }
   take(q) {
     if (q.got) return; q.got = true; this.order.push(q.id); this.store?.set(KEY, JSON.stringify(this.order)); const n = this.found, G = this.g; G.pay(q.node ? 200 : 150, '記憶碎片'); G.gigs.audio?.sfx('shard'); this.say(`記憶碎片 ${n}／${this.max}：${LORE[n - 1]}`, 9000); if (n === this.max) { G.pay(6000, '阿霧的名單'); }
   }

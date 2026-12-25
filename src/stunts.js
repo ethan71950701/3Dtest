@@ -83,7 +83,7 @@ export class Stunts {
   drift(k) { const r = this.run; if (r && r.q.type === 'slide') r.score = Math.max(0, r.score + k); }
   finish(q, v) {
     v = Math.floor(v + 0.01); const g = this.g, n = Stunts.stars(q, v), old = q.stars, prev = q.best, rec = v > prev; let pay = 0; if (rec) { for (let i = old; i < n; i++) pay += PAY[i]; q.best = v; q.stars = Math.max(old, n); g.data.stunts[q.id] = [q.best, q.stars]; }
-    g.emit('stunt', { q, value: v, stars: n, fresh: Math.max(0, n - old), best: q.best, record: rec && prev > 0, next: q.goal[n] ?? null, total: this.total }); if (pay) { g.pay(pay, q.name); g.addRep(4 * (n - old)); } else if (rec) g.persist();
+    g.emit('stunt', { q, value: v, stars: n, fresh: Math.max(0, n - old), best: q.best, record: rec && prev > 0, next: q.goal[n] ?? null, total: this.total }); if (pay) { g.pay(pay, q.name); g.addRep(6 * (n - old)); } else if (rec) g.persist();
   }
 
   // ---------- 給畫面 ----------
