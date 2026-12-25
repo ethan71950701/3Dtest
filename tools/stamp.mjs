@@ -4,4 +4,5 @@ const v = /VERSION = '([^']+)'/.exec(readFileSync('src/version.js', 'utf8'))[1],
 const imports = { three: './vendor/three.module.min.js' }; for (const f of list('src')) imports[f] = `${f}?v=${v}`;
 let s = readFileSync('index.html', 'utf8'); const put = (re, t) => { if (!re.test(s)) throw new Error('找不到 ' + re); s = s.replace(re, t); };
 put(/<script type="importmap">.*?<\/script>/s, `<script type="importmap">${JSON.stringify({ imports })}</script>`); put(/href="style\.css[^"]*"/, `href="style.css?v=${v}"`); put(/src="src\/main\.js[^"]*"/, `src="src/main.js?v=${v}"`);
+put(/var NHV = '[^']*'/, `var NHV = '${v}'`);
 writeFileSync('index.html', s); console.log(v, Object.keys(imports).length - 1, '個檔案');
