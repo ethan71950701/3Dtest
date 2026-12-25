@@ -23,16 +23,19 @@ export const MENU = {
 export const BUSY = new Set(['sit', 'sit2', 'dance', 'dance2', 'photo', 'clap', 'cheer', 'fix', 'cook', 'crouch', 'drunk', 'excite', 'angry', 'wave']);
 
 /** 找出整座城市的固定位置：Map「格子 → { 種類: [位置] }」；位置有 x、z、yaw，座位另有起身後站的 fx、fz 與看的方向 gaze */
-export function places(city) {
-  const map = new Map(), S = new Solids(city.solids.filter((s) => !s.up)), way = (x, z) => around(x, z).some((q) => !q.end && abs(q.lat) < q.hw + 0.7 && q.h < 2.4 && q.h > -9);
+export function places(city) { const m = new Map(), it = survey(city, m); while (!it.next().done); return m; }
+/** 同上，但每看一萬個圖元就停一下，讓呼叫的人分好幾格畫面做完 */
+export function* survey(city, map) {
+  let seen = 0; const S = new Solids(city.solids.filter((s) => !s.up)), way = (x, z) => around(x, z).some((q) => !q.end && abs(q.lat) < q.hw + 0.7 && q.h < 2.4 && q.h > -9);
   const put = (kind, o) => { if (abs(o.x) > HALF || abs(o.z) > HALF || way(o.x, o.z)) return; const k = cellOf(o.x, o.z); let c = map.get(k); if (!c) map.set(k, c = {}); (c[kind] ||= []).push({ kind, who: null, ...o }); };
   const open = (x, z, dx, dz, r) => !S.inside(x + dx * r, z + dz * r, 0.02), dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   /** 從 (x, z) 往外走得出去，不是卡在兩個攤位中間 */
   const exit = (x, z, dx, dz) => { for (const r of [0.4, 0.9, 1.5]) if (S.inside(x + dx * r, z + dz * r, 0.3)) return false; return true; };
+  yield;
   /** 離路緣多遠（人行道 0～4.2）；在街廓裡面會更大 */
   const kerb = (x, z) => { const f = (v) => { const k = Math.round(v / P); return abs(v - k * P) - halfW(max(-N, min(N, k))); }; return min(f(x), f(z)); };
   for (const p of city.prims) {
-    if (p.y > 9 || p.slope) continue; const m = p.mat, top = p.y + p.hy - 0.15, bot = p.y - p.hy - 0.15, yw = p.yaw || 0, thin = p.hx < p.hz, a = min(p.hx, p.hz), b = max(p.hx, p.hz);
+    if (++seen % 5000 === 0) yield; if (p.y > 9 || p.slope) continue; const m = p.mat, top = p.y + p.hy - 0.15, bot = p.y - p.hy - 0.15, yw = p.yaw || 0, thin = p.hx < p.hz, a = min(p.hx, p.hz), b = max(p.hx, p.hz);
     if (p.type === 1) { // 圓凳：膝蓋前面是攤位的檯面，所以側著坐、頭轉向檯面
       if (m !== MAT.CLOTH || !near(p.hx, 0.17) || top < 0.45 || top > 0.56) continue; let g = 1e9, d = null; for (const q of dirs) for (let r = 0.2; r < 0.95; r += 0.05) if (S.inside(p.x + q[0] * r, p.z + q[1] * r, 0)) { if (r < g) { g = r; d = q; } break; } if (!d) continue;
       const w = floor((p.x + p.z) / 6) & 1 ? 1 : -1, th = Math.acos(max(0, min(1, (g - 0.02) / 0.66))), a0 = atan2(d[0], d[1]), t = [d[1] * w, -d[0] * w]; put('seat', { x: p.x, z: p.z, yaw: a0 + w * th, gaze: -w * min(th, 1.05), fx: p.x + t[0] * 0.46 - d[0] * 0.16, fz: p.z + t[1] * 0.46 - d[1] * 0.16, food: true, cover: true }); continue; }
@@ -55,7 +58,6 @@ export function places(city) {
         for (const e of [-0.9, 0.8]) if (!S.inside(x + fz * e, z - fx * e, 0.24) && exit(x + fz * e, z - fx * e, fx, fz)) put('shop', { x: x + fz * e, z: z - fx * e, yaw: atan2(-fx, -fz), type }); if ((type === 2 || type >= 4 && type < 7) && exit(x + fz * (cs / 2 - 0.1), z - fx * (cs / 2 - 0.1), fx, fz)) put('guard', { x: x + fz * (cs / 2 - 0.1), z: z - fx * (cs / 2 - 0.1), yaw: atan2(fx, fz) }); if (type === 2 || type === 3) put('stage', { x: x + fx * 0.75, z: z + fz * 0.75, yaw: atan2(fx, fz) }); } }
   }
   for (const s of city.scenes || []) if (s.kind === 'works') { const f = s.ax ? [0, -s.e] : [-s.e, 0], t = [f[1], -f[0]]; for (const u of [-2.4, 0.5, 2.9]) put('box', { x: s.x + t[0] * u + f[0] * 0.62, z: s.z + t[1] * u + f[1] * 0.62, yaw: atan2(-f[0], -f[1]), menu: 'works' }); } // 施工圍籬前的工人
-  return map;
 }
 
 /** 一群人的站法：中心 c、沿街 t、朝建築 n → 每人一個位置與角色 */

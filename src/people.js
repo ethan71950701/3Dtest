@@ -4,7 +4,7 @@ import { P, N, halfW, districtOf, HALF } from './city.js';
 import { around } from './ways.js';
 import { Solids, groundY, WALK } from './vehicles.js';
 import { Cast, SLOT, STRIDE } from './cast.js';
-import { places, crew, turns, cellOf, MIX, MENU, BUSY } from './acts.js';
+import { survey, crew, turns, cellOf, MIX, MENU, BUSY } from './acts.js';
 import { PPL_VERT, PPL_FRAG } from './shaders/people.js';
 export const CROWD = [0, 25, 60], MAX = 64, CAP = 60, RTP = 20, ROW0 = 640; // 每一檔的人數；光追裡最多幾人；人體膠囊在 tInst 的起始列
 const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a = 1, b = 0) => b + Math.random() * (a - b), pick = (a) => a[Math.floor(Math.random() * a.length)], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -19,7 +19,7 @@ const pack = (c) => c.reduce((s, v, i) => s + Math.round(clamp(Math.sqrt(v), 0, 
 export const NEON = [[0.05, 0.85, 1], [1, 0.08, 0.32], [1, 0.62, 0.05], [0.3, 1, 0.35], [0.65, 0.25, 1], [0.85, 0.9, 1]];
 
 export class People {
-  constructor({ E, tr, pl, touch, game }) { Object.assign(this, { E, tr, pl, touch, game }); this.list = []; this.all = this.list; this.named = new Map(); this.up = {}; this.sub = {}; this.rigs = []; this.pool = []; this.draws = []; this.want = 0; this.ready = false; this.tick = 0; this.cur = new Float32Array(MAX * STRIDE); this.old = new Float32Array(MAX * STRIDE); const tex = (d) => { const t = new THREE.DataTexture(d, SLOT * 3, MAX, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }; E.U.tPpl.value = this.tc = tex(this.cur); E.U.tPplP.value = this.to = tex(this.old); this.F = new THREE.Frustum(); this.M4 = new THREE.Matrix4(); this.S = new THREE.Sphere(); }
+  constructor({ E, tr, pl, touch, game }) { Object.assign(this, { E, tr, pl, touch, game }); this.list = []; this.all = this.list; this.named = new Map(); this.up = {}; this.sub = {}; this.rigs = []; this.pool = []; this.crews = []; this.places = null; this.draws = []; this.want = 0; this.ready = false; this.tick = 0; this.cur = new Float32Array(MAX * STRIDE); this.old = new Float32Array(MAX * STRIDE); const tex = (d) => { const t = new THREE.DataTexture(d, SLOT * 3, MAX, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }; E.U.tPpl.value = this.tc = tex(this.cur); E.U.tPplP.value = this.to = tex(this.old); this.F = new THREE.Frustum(); this.M4 = new THREE.Matrix4(); this.S = new THREE.Sphere(); }
   /** 0 關、1 少、2 多；第一次打開才下載 */
   set(k) { this.want = Math.min(CROWD[k], CAP); if (k && !this.job) this.job = this.load().catch((e) => { console.warn('行人載入失敗，遊戲照常進行', e); }); while (this.list.length > this.want) this.list.pop().on = false; this.roll(); WALK.length = 0; }
   /** 所有人＝有名字的演員＋路人 */
@@ -36,7 +36,9 @@ export class People {
   head(id) { const p = this.cast(id); if (!p) return undefined; const o = this.tmp ||= new Float32Array(STRIDE); this.C.lite = true; this.pose(p, o, 0, this.time || 0); const h = this.C.joint(p.rig, o, 0, 'Head'); h[1] += 0.08 * p.size; return h; }
   core() { return this.jobC ||= new Cast().load(new URL('../assets/people/', import.meta.url).href).then((c) => (this.C = c)).catch((e) => { this.jobC = null; throw e; }); }
   /** 全部人物一個一個上傳，邊玩邊補，不會卡一下 */
-  async load() { const C = await this.core(); for (const g of C.rigs) await this.one(g.id); }
+  async load() { const C = await this.core(); await this.scout(); for (const g of C.rigs) await this.one(g.id); }
+  /** 找出街上能做事的位置：每次最多算幾毫秒，不會卡住畫面 */
+  async scout() { if (this.places) return; const m = new Map(), it = survey(this.E.city, m); for (let go = true; go;) { const t = performance.now(); while (performance.now() - t < 5) if (it.next().done) { go = false; break; } await new Promise((r) => setTimeout(r, 8)); } this.places = m; }
   one(id) { return this.up[id] ||= this.rig(id).catch((e) => { this.up[id] = null; throw e; }); }
   async rig(id) {
     const base = new URL('../assets/people/', import.meta.url).href, E = this.E, C = await this.core(), g = C.rigs.find((q) => q.id === id) || await C.extra(id), soft = !!E.q.flex, rest = () => new Promise((r) => setTimeout(r, 30));
@@ -50,7 +52,7 @@ export class People {
     const low = [], spots = this.spots = new Map(); for (const p of this.E.city.prims) { const cy = p.type === 1, ex = Math.max(p.hx, 0.02), ez = Math.max(cy ? p.hx : p.hz, 0.02); if (p.type > 1.5 || p.y + p.hy < 0.32 || p.y - p.hy > 1.75 || Math.max(ex, ez) > 14 || Math.abs(p.x) > HALF) continue; low.push({ x: p.x, z: p.z, hx: ex, hz: ez, yaw: p.yaw || undefined });
       if (Math.abs(p.y - 0.65) < 0.01 && Math.abs(p.hy - 0.5) < 0.01 && Math.max(p.hx, p.hz) > 1.2 && Math.max(p.hx, p.hz) < 1.9) { const big = p.hx > 1.6 || p.hz > 1.6, k = `${Math.floor(p.x / 60)},${Math.floor(p.z / 60)}`, L = spots.get(k) || spots.set(k, []).get(k), wide = p.hx > p.hz; for (const e of [-1, 1]) for (const a of [-0.85, 0, 0.85]) { const d = (wide ? p.hz : p.hx) + (big ? 0.6 : 1.45), x = p.x + (wide ? a : e * d), z = p.z + (wide ? e * d : a); L.push({ x, z, yaw: Math.atan2(p.x + (wide ? a * 0.6 : 0) - x, p.z + (wide ? 0 : a * 0.6) - z) }); } } }
     for (const q of this.E.city.scenes?.crowd || []) { const k = `${Math.floor(q.x / 60)},${Math.floor(q.z / 60)}`; (spots.get(k) || spots.set(k, []).get(k)).push(q); } // 夜市與麵攤
-    this.obs = new Solids([...this.E.city.solids, ...low]); this.places = places(this.E.city); this.crews = [];
+    this.obs = new Solids([...this.E.city.solids, ...low]); 
   }
   blocked(x, z, r = 0.3) { return this.obs.inside(x, z, r) || !!this.inCar(x, z, r + 0.12) || around(x, z).some((q) => !q.end && Math.abs(q.lat) < q.hw + 0.7 && q.h < 2.4 && q.h > -9); }
   /** 街廓四邊：e 第幾邊、u 沿邊距離、l 離路緣多遠 → 世界座標 */
@@ -127,7 +129,7 @@ export class People {
 
   step(dt, time) {
     this.time = time; if (!this.ready || !this.all.length && !this.want) return; if (!this.obs) this.props0(); const cam = this.E.cam.position, pl = this.pl; if (this.cx === undefined || hyp(cam.x - this.cx, cam.z - this.cz) > 90) for (const p of this.list) p.on = false; const first = this.cx === undefined || this.list.every((p) => !p.on); this.vx = clamp((cam.x - (this.cx ?? cam.x)) / dt, -80, 80); this.vz = clamp((cam.z - (this.cz ?? cam.z)) / dt, -80, 80); this.cx = cam.x; this.cz = cam.z; this.tick++;
-    const high = cam.y > 70 || cam.y < -3; for (let n = first ? 64 : 2; this.pool.length && n-- > 0 && this.list.length < this.want;) { const p = this.make(this.list.length); this.list.push(p); this.all.push(p); } const lim = this.touch ? 74 : 88; let tries = first ? 99 : 3;
+    const high = cam.y > 70 || cam.y < -3; for (let n = first ? 64 : 2; this.pool.length && this.places && n-- > 0 && this.list.length < this.want;) { const p = this.make(this.list.length); this.list.push(p); this.all.push(p); } const lim = this.touch ? 74 : 88; let tries = first ? 99 : 3;
     for (const p of this.list) { const d = hyp(p.x - cam.x, p.z - cam.z); if (p.on && (d > lim || high)) { p.on = false; if (p.pal) { p.pal.pal = null; p.pal = null; } } if (!p.on) { if (!high && tries-- > 0) { p.pal = null; if (!this.rigs.includes(p.rig)) continue; this.born(p, first); } continue; } }
     // 危險：槍口火光與爆炸、衝過來的車
     for (const f of this.E.U.uFl.value) if (f.w > 0.02) this.scare(f.x, f.z, 48);
