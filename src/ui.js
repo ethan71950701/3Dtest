@@ -41,6 +41,8 @@ export class UI {
 
   // ---------- 開場 ----------
   loading(p, s) { $('bar').firstChild.style.width = p * 100 + '%'; this.set('pct', pad(Math.round(p * 100), 3)); $('msg').textContent = s; }
+  /** 全部準備好才換成主選單 */
+  ready() { $('load').hidden = true; $('menu').hidden = false; $('sky').classList.add('off'); if (this.dev === 'pad') this.first(); }
   failed(s) { $('msg').textContent = s; $('load').classList.add('bad'); this.set('pct', ''); }
   skyline() { // 引擎載入前的靜態夜景剪影
     const c = $('sky'), w = c.width = Math.min(1600, innerWidth), h = c.height = Math.min(1000, innerHeight), g = c.getContext('2d'); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; g.fillStyle = '#0a0709'; g.fillRect(0, 0, w, h);
@@ -51,7 +53,7 @@ export class UI {
     this.E = E; this.pl = pl; this.tr = tr; this.base = this.drawBase(); this.applyVol();
     const q = this.h.opts.find((o) => o.k === 'q'); $('qual').insertAdjacentHTML('beforeend', q.list().map((n, i) => `<label class="k"><input type="radio" name="q" value="${i}" ${i === q.get() ? 'checked' : ''}>${n}</label>`).join('')); $('qual').addEventListener('change', (e) => q.set(+e.target.value));
     this.keys();
-    if (game) this.bind(game); $('load').hidden = true; $('menu').hidden = false; $('sky').classList.add('off'); if (this.dev === 'pad') this.first();
+    if (game) this.bind(game);
   }
   bind(game) { this.game = game; if (game.story) { game.story.onUi = (k, d) => this.talk(k, d); $('call').onclick = (e) => { const b = e.target.closest('button'); if (b) { b.blur(); this.reply(+b.dataset.n); } else game.story.skip(); }; } game.onEvent = (t, d) => this.event(t, d); const s = game.state; this.cash = s.money; if (s.rep > 0) { $('save').hidden = false; $('save').textContent = `上次進度　${cash(s.money)}　聲望等級 ${s.level ?? 1}`; } }
   start() { this.glitch(0.8); this.mode = 'drive'; $('intro').classList.add('off'); setTimeout(() => { $('intro').hidden = true; $('sky').remove(); }, 500); $('hud').hidden = $('tools').hidden = false; $('touch').hidden = !this.touch; document.activeElement?.blur(); GP.swallow(); }

@@ -67,7 +67,16 @@ export class Engine {
     this.M = { sky: fs(S.SKY_FRAG), fog: fs(S.FOG_FRAG), copy: lite(S.COPY_FRAG), acc: fs(S.ACC_FRAG), pick: fs(S.PICK_FRAG), temporal: fs(S.TEMPORAL_FRAG), atrous: lite(S.ATROUS_FRAG), comp: fs(S.COMPOSITE_FRAG), taa: fs(S.TAA_FRAG), mbv: fs(S.MBV_FRAG), mbt: fs(S.MBT_FRAG), mbn: fs(S.MBN_FRAG), mb: fs(S.MB_FRAG), down: lite(S.DOWN_FRAG), up: lite(S.UP_FRAG), final: fs(S.FINAL_FRAG) };
     this.rtMats = { one: () => ({ rt: fs(S.RT_FRAG) }), split: () => ({ rt1: fs(S.RT1_FRAG), rt2g: fs(S.RT2G_FRAG), rt3g: fs(S.RT3G_FRAG), rt2s: fs(S.RT2S_FRAG), rt3: fs(S.RT3_FRAG) }) }; this.split ??= mob || d3d; /* Windows 的 D3D 編譯器遇到整支光追程式要編兩分多鐘，拆開只要十幾秒，跑起來也較快 */ Object.assign(this.M, this.rtMats[this.split ? 'split' : 'one']());
     const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.quad = new THREE.Mesh(tri, this.M.final); this.quad.frustumCulled = false; this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.Camera();
-    await say(0.78, '編譯光追著色器（首次較久）'); const cs = new THREE.Scene(); for (const m of Object.values(this.M)) { const q = new THREE.Mesh(tri, m); q.frustumCulled = false; cs.add(q); } await Promise.all([this.r.compileAsync(cs, this.qc), this.r.compileAsync(this.gs, this.qc), this.r.compileAsync(this.ts, this.qc), this.r.compileAsync(this.rs, this.qc)]); await say(1, '完成');
+    // 逐支編譯並回報完成幾支；支援平行編譯的瀏覽器才看得到數字慢慢增加
+    const jobs = Object.values(this.M).map((m) => { const c = new THREE.Scene(), q = new THREE.Mesh(tri, m); q.frustumCulled = false; c.add(q); return c; }).concat(this.gs, this.ts, this.rs); let done = 0; const show = () => progress(0.72 + 0.16 * done / jobs.length, `編譯著色器 ${done}／${jobs.length}（第一次較久）`); show(); await tick();
+    await Promise.all(jobs.map((c) => this.r.compileAsync(c, this.qc).then(() => { done++; show(); }))); await tick();
+  }
+
+  /** 在載入畫面後面先把東西真的送進顯示卡、畫完前幾幀；做完才算 100%，進遊戲就不會再停頓 */
+  async warm(progress, draw) {
+    const gl = this.gl, wait = async () => { const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now(); gl.flush(); do await new Promise((r) => setTimeout(r, 16)); while (gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED && !gl.isContextLost() && performance.now() - t < 60000); gl.deleteSync(s); };
+    const T = [...new Set(Object.values(this.U).map((u) => u.value).filter((t) => t?.isTexture && (t.isDataTexture || t.isData3DTexture || t.isCanvasTexture)))]; for (let i = 0; i < T.length; i++) { progress(0.88 + 0.05 * i / T.length, '把城市資料傳進顯示卡'); await tick(); this.r.initTexture(T[i]); } await wait();
+    for (let i = 0; i < 3; i++) { progress(0.93 + 0.02 * i, `準備第一個畫面 ${i + 1}／3（第一次較久）`); await tick(); draw(); await wait(); } progress(1, '完成'); await tick();
   }
 
   buildScene(mat) {
