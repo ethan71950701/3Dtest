@@ -1,0 +1,18 @@
+// ROOT= OUT=前綴 SPLIT=0/1 Q=low PH=1 node shot.js "名:tod/時刻:wx:x,y,z:lx,ly,lz,f" ...
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');const R=process.env.ROOT;const T={'.js':'text/javascript','.css':'text/css','.html':'text/html'};
+const s=http.createServer((q,r)=>{const f=path.join(R,q.url.split('?')[0]==='/'?'index.html':q.url.split('?')[0]);fs.readFile(f,(e,d)=>{r.writeHead(e?404:200,{'content-type':T[path.extname(f)]||'application/octet-stream'});r.end(d)})}).listen(0);
+(async()=>{const t0=Date.now(),b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const W=+(process.env.W||640),p=await b.newPage({viewport:{width:W,height:W*9/16|0}});p.on('pageerror',e=>console.log('ERR',e.message.slice(0,900)));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load/.test(m.text()))console.log('CON',m.text().slice(0,1200))});await p.route(/fonts\.g/,r=>r.abort());
+await p.addInitScript(([q,sp,det])=>{localStorage.setItem('nh-q',q);if(sp)localStorage.setItem('nh-split',sp);localStorage.setItem('nh-ppl','0');if(det){localStorage.setItem('nh-cars','0');let s=7;Math.random=()=>(s=(s*16807)%2147483647)/2147483647;let t=1000;performance.now=()=>(t+=.01)}},[process.env.Q||'low',process.env.SPLIT||'',process.env.DET||'']);
+await p.goto(`http://localhost:${s.address().port}/`);await p.waitForFunction(()=>window.__nh&&!document.getElementById('menu').hidden,null,{timeout:105000}).catch(()=>{});console.log('載入',(Date.now()-t0)/1000,await p.evaluate(()=>document.body.innerText.slice(0,80)));
+await p.evaluate(()=>{const {api,game}=__nh;api.manual=true;document.getElementById('go').click();api.step(1/60,2);game.story.wait=1e9;game.story.clear();game.meet.want=()=>false});
+for(const k of process.argv.slice(2)){const [n,tod,wx,P,L]=k.split(':');const r=await p.evaluate(async([tod,wx,P,L,N])=>{const {E,api,pl,ui}=__nh;const t=performance.now();
+ if(E.day){if(tod[0]==='t'){E.day.mode=0;E.day.hour=E.day.tick=+tod.slice(1);E.reset=1}else E.day.set(+tod)}
+ const c=P.split(',').map(Number),l=L.split(',').map(Number);api.set({wx:+wx,time:100,cam:0});
+ if(P[0]==='R'){const [,ty,v]=P.split(',');const R=E.city.rooms.filter(q=>q.type===ty&&q.z>-300),r=R[0];const at=v==='d'?-5:v==='o'?6.5:.9,sg=v==='o'?-1:1;const p=[r.door.x-r.nx*(at+1),1.6,r.door.z-r.nz*(at+1)];pl.x=p[0];pl.z=p[2];pl.on=null;pl.y=-0;__nh.game.inside.here=v==='d'?null:r;api.freeCam(p,[p[0]-r.nx*10*sg,1.5,p[2]-r.nz*10*sg],70)}
+ else if(P[0]==='T'){const [,id,sq]=P.split(',');const W=(await import('./src/ways.js')),q=W.at(id,+sq,0),q2=W.at(id,+sq+20,0);pl.on={w:id,s:+sq};pl.x=q.x;pl.z=q.z;pl.y=q.y;api.freeCam([q.x,q.y+1.8,q.z],[q2.x,q2.y+1.8,q2.z],65)}
+ else{pl.x=c[0]+3;pl.z=c[2]+9;pl.y=0;pl.on=null;pl.yaw=0;pl.vx=pl.vz=0;api.freeCam(c,l.slice(0,3),l[3]||62)}
+ if(api.storm)api.storm.gl=0;E.reset=E.resetT=1;E.frame=0;for(let i=0;i<N;i++){api.draw(.016);await new Promise(r=>setTimeout(r,0))}
+ return {clk:ui.clk?.(),exp:+E.U.uExp.value.toFixed(2),split:E.split,job:E.day?.job}},[tod,wx,P,L,+(process.env.N||14)]);
+ await p.evaluate(()=>{document.getElementById('gl').toBlob;window.__cap=new Promise(r=>{__nh.api.draw(.016);document.getElementById('gl').toBlob(async b=>{const a=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));r(btoa(s))})})});
+ fs.writeFileSync(`${process.env.OUT||''}${n}.png`,Buffer.from(await p.evaluate(()=>window.__cap),'base64'));console.log(n,JSON.stringify(r),((Date.now()-t0)/1000).toFixed(0)+'s')}
+await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,600));process.exit()});
