@@ -1,0 +1,8 @@
+// 甩尾層次、反打擺盪、連續修正
+const V=await import(process.argv[2]+'/src/vehicles.js'),C=await import(process.argv[2]+'/src/city.js');const W=a=>Math.atan2(Math.sin(a),Math.cos(a)),free={push(){return null},inside(){return false}},D=57.3;
+const mk=v=>{const p=new V.Player(free);Object.assign(p,{x:-3*C.P-30,z:-2*C.P-40,yaw:.6,vx:Math.sin(.6)*v,vz:Math.cos(.6)*v,speed:v});return p};const be=p=>W(p.yaw-Math.atan2(p.vx,p.vz))*D;
+for(const v of [16,24,34]){let l=`${(v*3.6)|0} km/h 甩尾角 `;for(const s of [.3,.6,1]){const p=mk(v);let m=0,e=0;for(let i=0;i<240;i++){p.step(1/120,{steer:i<8?Math.max(s,.4):s,throttle:1,hand:i<36,wet:1,free:true});m=Math.max(m,be(p));e=be(p)}l+=` 方向${s}: 最大${m|0}° 維持${e|0}°`}console.log(l);
+ for(const [n,cs] of [['輕修',-.4],['滿舵反打',-1]]){const p=mk(v);let y0,mn=0,mb=0,o=[];for(let i=0;i<300;i++){const t=i/120,s=t<.8?1:t<1.6?cs:0;p.step(1/120,{steer:s,throttle:1,hand:t<.3,wet:1,free:true});if(t>=.8){mn=Math.min(mn,p.yr*D);mb=Math.min(mb,be(p))}if(i%24===23)o.push(be(p)|0)}console.log(`   ${n}: 反向最大轉速 ${mn|0}°/s 反向甩 ${mb|0}°  角度軌跡 ${o.join(' ')}`)}}
+
+console.log('修一下再繼續（0.8 秒甩、0.25 秒輕修、再甩）');for(const v of [16,24,34]){const p=mk(v),o=[];let j=0,pr=0;for(let i=0;i<300;i++){const t=i/120,s=t<.8?1:t<1.05?-.4:t<1.9?.8:0;p.step(1/120,{steer:s,throttle:1,hand:t<.3,wet:1,free:true});if(i)j=Math.max(j,Math.abs(p.yr-pr)*120*D);pr=p.yr;if(i%24===23)o.push(be(p)|0)}console.log((v*3.6)|0,o.join(' '),'最大角加速',j|0)}
+console.log('連續左右微修');{const p=mk(24),o=[];let a=0;for(let i=0;i<480;i++){const t=i/120,s=t<.7?1:(Math.floor((t-.7)/.3)%2?.7:-.4);p.step(1/120,{steer:s,throttle:1,hand:t<.3,wet:1,free:true});a=Math.min(a,be(p));if(i%24===23)o.push(be(p)|0)}console.log(o.join(' '),'甩到另一邊最多',a|0)}

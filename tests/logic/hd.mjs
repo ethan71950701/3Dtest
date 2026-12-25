@@ -1,0 +1,21 @@
+// 手感量測：node hd.mjs <root>；在空曠路面與真實城市各跑一次
+const root=process.argv[2];let Wy=null;try{Wy=await import(root+'/src/ways.js')}catch{};const V=await import(root+'/src/vehicles.js'),C=await import(root+'/src/city.js');
+if(process.argv[3])Object.assign(V.Player.T,JSON.parse(process.argv[3]));const DT=1/120,deg=57.2958;const free={push(){return null},inside(){return false}};
+const mk=(v,S=free)=>{const p=new V.Player(S);Object.assign(p,{x:0,z:0,yaw:0,vx:0,vz:v,speed:v});return p};
+const I=(o)=>({steer:0,throttle:0,hand:false,boost:false,wet:1,...o});const vel=(p)=>Math.hypot(p.vx,p.vz),W=(a)=>Math.atan2(Math.sin(a),Math.cos(a));
+const out=[];
+for(const v of [8,15,25,40,60]){const p=mk(v);let t90=0,pk=0,sl=0;for(let i=0;i<240;i++){p.step(DT,I({steer:1,throttle:.5}));if(!t90&&Math.abs(p.yaw)>0.785)t90=i*DT;sl=Math.max(sl,Math.atan2(p.slip,Math.abs(p.speed)+.01)*deg)}const w=Math.abs(p.yr??0);out.push(`${(v*3.6)|0}km/h 全打2秒: 轉45°需${t90.toFixed(2)}s 最大側滑角${sl.toFixed(0)}° 剩${(vel(p)*3.6)|0}km/h`)}
+{const p=mk(28);let over=0,set=0;for(let i=0;i<60;i++)p.step(DT,I({steer:1,throttle:1}));const y0=p.yaw;for(let i=0;i<240;i++){p.step(DT,I({throttle:1}));if(p.slip>.5)set=i*DT}out.push(`放開方向後: 還多轉${((p.yaw-y0)*deg).toFixed(0)}° 側滑${set.toFixed(2)}s後消失`)}
+{const p=mk(22);let mx=0,spin=false,a=[];for(let i=0;i<420;i++){p.step(DT,I({steer:i<300?1:0,throttle:1,hand:i<40}));const b=vel(p)>2?Math.abs(W(p.yaw-Math.atan2(p.vx,p.vz)))*deg:0;mx=Math.max(mx,b);if(b>100)spin=true;if(i%60===0)a.push(b.toFixed(0))}out.push(`甩尾(手煞0.33s+按住方向2.5s): 角度每0.5s ${a.join(',')} 最大${mx.toFixed(0)}° ${spin?'打轉!':''} 剩${(vel(p)*3.6)|0}km/h`)}
+{const wall={push(x,z,r){return x>3-r?{nx:-1,nz:0,d:x-(3-r),x:3-r,z}:null}};const p=mk(30,wall);p.yaw=.2;p.vx=30*Math.sin(.2);p.vz=30*Math.cos(.2);for(let i=0;i<180;i++)p.step(DT,I({throttle:1}));out.push(`12°擦牆1.5s: 108→${(vel(p)*3.6)|0}km/h 車頭離牆${(p.yaw*deg).toFixed(0)}°`)}
+{const p=mk(0);let t=0;while(vel(p)<27.8&&t<20){p.step(DT,I({throttle:1}));t+=DT}let d=0;while(p.speed>1&&d<300){p.step(DT,I({throttle:-1}));d+=vel(p)*DT}out.push(`0-100 ${t.toFixed(1)}s 100-0 ${d.toFixed(0)}m`)}
+console.log(root.split('/').pop()+'\n '+out.join('\n '));
+// 仿真人：只會按左/右/放開，看前方目標點，反應延遲 0.18s，沿路線繞城
+const avg=Array.from({length:44},()=>[.2,.2,.2]);let c;try{c=C.buildCity({avg,rects:[]})}catch(e){try{c=C.buildCity({avg,rects:Array(44).fill([0,0,1,1])},7)}catch(e2){console.log('city',e2.message)}}
+if(c){const S=new V.Solids(c.solids),P=C.P,R=[];for(const lag of [.12,.18,.25])for(const [name,vmax,vt] of [['普通',28,13],['快',42,17]])for(const flip of [1,-1]){const pts=[[0,0],[0,2],[2,2],[2,-1],[-1,-1],[-1,1],[1,1],[1,-2],[-2,-2],[-2,2],[0,2],[0,0]].map(q=>[q[0]*P*flip,q[1]*P]);const p=new V.Player(S);Object.assign(p,{x:-4,z:4,yaw:0});let k=1,t=0,hits=0,st=0,rev=0;const q=[];p.onBump=()=>hits++;let sw=0,ls=0,off=0,sv=0,ns=0;
+ while(k<pts.length&&t<240){const a=pts[k-1],b=pts[k],dx=Math.sign(b[0]-a[0]),dz=Math.sign(b[1]-a[1]),rx=-dz*4,rz=dx*4;const along=(p.x-a[0])*dx+(p.z-a[1])*dz,L=Math.abs(b[0]-a[0])+Math.abs(b[1]-a[1]),v=vel(p),rest=L-along,la=6+v*.55;let tx=a[0]+dx*Math.min(L,along+la)+rx,tz=a[1]+dz*Math.min(L,along+la)+rz;const n=pts[k+1];if(n&&along+la>L){const e=along+la-L,ex=Math.sign(n[0]-b[0]),ez=Math.sign(n[1]-b[1]);tx=b[0]+ex*e-ez*4;tz=b[1]+ez*e+ex*4}
+  if(Wy&&along+la<L)[tx,tz]=Wy.detour(tx,tz);
+  if(rest<7){k++;continue}
+  const err=W(Math.atan2(tx-p.x,tz-p.z)-p.yaw);q.push([Math.abs(err)<.05?0:Math.sign(err),n&&rest<(v*v-vt*vt)/(2*17)+10&&v>vt?-1:Math.abs(err)>.7&&v>vt?0:v<vmax?1:0]);const g=Math.round(lag/DT),u=q.length>g?q[q.length-1-g]:[0,1];if(u[0]!==ls){sw++;ls=u[0]}st=v<1?st+DT:0;if(st>.8&&t>3){rev=1.1;st=0}if(rev>0)rev-=DT;p.step(DT,I(rev>0?{steer:-u[0],throttle:-1}:{steer:u[0],throttle:u[1]}));t+=DT;sv+=v*DT;const lat=Math.abs(dx?p.z-a[1]:p.x-a[0]);if(along>20&&rest>20){ns++;if(lat>9)off++}}
+ R.push([k>=pts.length,t,hits,sw/t,off/ns*100,sv/t*3.6])}
+if(process.env.DBG)R.forEach(r=>console.log('  ',r[0]?'完成':'未完',r[1].toFixed(0)+'s','撞',r[2],'偏',r[4].toFixed(1)));const m=(i)=>(R.reduce((s,r)=>s+r[i],0)/R.length);console.log(` 仿真人 ${R.length} 趟: 完成${R.filter(r=>r[0]).length} 平均${m(1).toFixed(0)}s 均速${m(5).toFixed(0)}km/h 撞擊${m(2).toFixed(1)}次 按鍵${m(3).toFixed(1)}/s 偏出車道${m(4).toFixed(1)}%`)}

@@ -1,2 +1,35 @@
-# 顯示卡測試（只存在測試分支，不會上線）
-`run.ps1 腳本 參數…`：用 Playwright 內附的 node 執行 `tests/*.js`，瀏覽器是本機 Chrome。
+# 測試（只存在這個分支，不併回主要分支）
+
+先準備兩個資料夾：這個分支，以及要測的遊戲分支。`ROOT` 一定要指到**要測的那一份**，瀏覽器測試開頭會印出版本，先確認版本對再看結果。
+
+## 邏輯測試 `logic/`（幾秒，不需要瀏覽器）
+```
+cd tests/logic
+ROOT=/路徑/遊戲 node --import ./hook.mjs flow.mjs /路徑/遊戲
+```
+| 檔案 | 內容 |
+|---|---|
+| flow.mjs、play.mjs | 主線流程、舊存檔轉換、各結局完整通關 |
+| t.mjs | 聲望與人脈 |
+| ds2.mjs、dz.mjs、cn.mjs、hd.mjs | 甩尾角、反打、過彎容錯、整體手感 |
+| bk.mjs | 煞車距離 |
+| nf.mjs | 螺旋坡道的導航 |
+| tfc.mjs | 車流互撞 |
+| sc.mjs | 甩尾得分 |
+
+## 瀏覽器測試 `web/`（每個約一分鐘，需要 Playwright 與 Chromium）
+```
+cd tests/web
+ROOT=/路徑/遊戲 node itx.js a        # 基本流程，a、b 兩組
+ROOT=/路徑/遊戲 node gpx.js a        # 手把，a、b、c 三組
+ROOT=/路徑/遊戲 node mi.js x 1280x720            # 地圖接任務；手機用 x 390x780 touch
+ROOT=/路徑/遊戲 node kx.js x 1280x720            # 按鍵、甩尾、煞車
+ROOT=/路徑/遊戲 node mt2.js x 1280x720 A         # 當面談，A、B、C 三組
+ROOT=/路徑/遊戲 node mt5.js x 1280x720 lu,mai    # 角色平常待的地方
+ROOT=/路徑/遊戲 node rf.js x 1280x720            # 站上車頂、路人搭話
+ROOT=/路徑/遊戲 node gigs.js 0 5                 # 步行委託，0 5 與 5 9
+ROOT=/路徑/遊戲 node storywalk.js                # 主線的步行段落
+```
+每行開頭 `OK`／`FAIL`。沒有顯示卡時用軟體算圖，很慢，一次跑兩三個就好；載入逾時不算通過，要重跑。`gpx.js b` 的「準星設導航」偶爾會剛好停在任務圖示上而失敗，重跑即可。
+
+其餘 `*.js` 與 `run.ps1` 是在 Windows 電腦的真顯示卡上測效能與畫面用的：`run.ps1 腳本 參數…`。
