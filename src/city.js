@@ -16,6 +16,7 @@ import { buildWays } from './waygeo.js';
 import { ODD, oddBlock } from './oddblocks.js';
 import { makeArch } from './arch.js';
 import { placeHolos } from './holo.js';
+import { dressStreets } from './props.js';
 export const MAT = {
   CONCRETE: 0, RES: 1, GLASS: 2, METAL: 3, MONO: 4, STORE: 5, SIGN: 6, NEON: 7, DARK: 8, WALK: 9, LAMP: 10, CLOTH: 11, SIGNAL: 12, MEGA: 13, FRAME: 14, CONT: 15, ROAD: 16, PORT: 17, FAN: 18,
 };
@@ -615,5 +616,6 @@ export function buildCity(atlas, seed = 2088) {
   const holos = placeHolos(prims, P, halfW, N); for (const h of holos) { // 懸浮投影機與全息本身發出的光（照亮四周牆面與霧）
     const c = h.a.map((v, i) => (v * 0.65 + h.b[i] * 0.35)); if (h.kind === 'dancer') { add(h.x, h.y - 7.1, h.z, 2.1, 0.35, 2.1, MAT.METAL, { cyl: true, col: [0.06, 0.06, 0.07] }); add(h.x, h.y - 7.05, h.z, 2.2, 0.1, 2.2, MAT.NEON, { cyl: true, col: h.b, em: 10 }); }
     const y = h.kind === 'dancer' ? h.y + 20 : h.y + 6; for (const [u, k] of [[[6, 0, 0], 0], [[0, 0, 6], 1]]) light([h.x + k * 0.3, y, h.z], u, [0, h.kind === 'dancer' ? 18 : 6, 0], c.map((v) => v * 2.6), { two: true, off: 0.4 }); }
-  return { holos, prims, lights, solids, cables, steam, sites, odd };
+  const scenes = dressStreets({ prims, solids, cables, steam, add, light, MAT, NEON, TILE, rng, P, N, halfW, RAIL_Z, districtOf }); // 最後才加：不影響前面的亂數順序
+  return { holos, prims, lights, solids, cables, steam, sites, odd, scenes };
 }
