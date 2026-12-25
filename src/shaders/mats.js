@@ -27,6 +27,6 @@ export function bakeMats(r, aniso) {
 
 /** 取樣函式：放在 COMMON 之前，只有光柵化的著色器會加上 */
 export const MAT_LIB = /* glsl */ `#define MATS
-precision highp float; precision mediump sampler2DArray; uniform sampler2DArray tMat; vec2 mGx,mGy; vec3 mPx,mPy; // 目前像素的世界 xz 與局部座標梯度
+precision highp float; precision mediump sampler2DArray; uniform sampler2DArray tMat,tShop; uniform float uShop; vec2 mGx,mGy; vec3 mPx,mPy; // 目前像素的世界 xz 與局部座標梯度
 vec4 mtex(float k,vec2 q,vec2 dx,vec2 dy,float sz){ vec4 t=textureGrad(tMat,vec3(q/sz,k),dx/sz,dy/sz); t.xy-=.5; return t; }
 `;
