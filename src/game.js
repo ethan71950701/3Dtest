@@ -113,7 +113,7 @@ export class Game {
     this.used = []; this.missions = DEF.map((d) => this.place(d));
     this.state = { money: 0, rep: 0, level: 1, mode: null, title: '', objective: '', timeLeft: null, elapsed: null, score: null, combo: 1, progress: null, heat: 0, near: null, target: null, distance: null, health: 1, place: null, racers: null, countdown: 0, type: null, repNext: 0, wanted: null };
     this.markers = []; this.nav = null; this.route = []; this.cops = []; this.rivals = []; this.way = null; this.cur = null; this.heatP = 0; this.lost = 0; this.bust = 0; this.health = 1; this.heal = 0; this.dead = 0; this.rb = 6; this.known = { x: 0, z: 0 }; this.knownK = 0; this.met = 0; this.rt = 0; this.mt = 0; this.time = 0; this.dr = { cur: 0, t: 0, idle: 0, combo: 1 }; this.nm = new Map(); this.chain = 0; this.chainT = 0; this.traffic = [];
-    for (let i = 0; i < 3; i++) this.cops.push(new Cop(rng(900 + i * 17), POLICE())); tr.extra = []; pl.onBump = (imp, car) => this.bump(imp, car); this.story = new Story(this); this.stunts = new Stunts(this); this.gigs = new Gigs(this); this.publish();
+    for (let i = 0; i < 3; i++) this.cops.push(new Cop(rng(900 + i * 17), POLICE())); tr.extra = []; pl.onBump = (imp, car) => this.bump(imp, car); this.stunts = new Stunts(this); this.gigs = new Gigs(this); this.story = new Story(this); /* 主線一定要最後：有進度的存檔會立刻設導航點，用到前面兩個 */ this.publish();
   }
 
   // ---------- 位置 ----------
