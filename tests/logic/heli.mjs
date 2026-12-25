@@ -1,0 +1,14 @@
+// 直升機物理：起飛、懸停、前飛、轉向、撞牆、降落、屋頂、海面
+const R=process.argv[2];const C=await import(R+'/src/city.js'),V=await import(R+'/src/vehicles.js'),H=await import(R+'/src/heli.js');const c=C.buildCity({rects:Array(60).fill([0,0,1,1]),avg:Array(100).fill([.5,.5,.5])});let bad=0;const ok=(n,v,x='')=>{if(!v)bad++;console.log(v?'OK':'FAIL',n,JSON.stringify(x))};
+const pl=new V.Player(new V.Solids(c.solids));pl.kind=H.HELI;const h=new H.Heli({prims:c.prims,pl,tr:{loose:[]}});let t0=performance.now();h.ready();console.log('索引 ms',(performance.now()-t0)|0,'格',h.m.size);const Z={turn:0,f:0,up:0},go=(s,i)=>{for(let k=0;k<s*60;k++)h.step(1/60,{...Z,...i})};let bang=0;h.onBang=k=>bang=Math.max(bang,k);
+const clear=[];for(const [x,z] of H.PADS){const p=h.hit(x,z,4.8,.5,90);clear.push(p?1:0)}ok('停機坪上空淨空',!clear.includes(1),clear);const fl=H.PADS.map(q=>+h.floor(q[0],q[1],3).toFixed(2));ok('坪面高度',fl.every(v=>v>.1&&v<.35),fl);
+const at=(x,z,y,yaw=0)=>{Object.assign(pl,{x,z,yaw,vx:0,vz:0,vy:0,speed:0,yr:0,pitch:0,roll:0});h.board({y});};
+at(...H.PADS[0].slice(0,2),.2);go(1,{});ok('停著不動',h.down&&Math.abs(pl.y-.2)<.05,pl.y);go(8,{up:1});const y1=pl.y;go(4,{});const y2=pl.y;go(4,{});ok('上升後放開會懸停',y1>50&&Math.abs(pl.y-y2)<.3&&Math.hypot(pl.vx,pl.vz)<.2,[y1,y2,pl.y]);
+go(4,{up:1});go(5,{f:1});const v=pl.speed,pt=pl.pitch;go(4,{f:1,boost:1});ok('前飛與加速',v>37&&v<41&&pl.speed>56&&pt>.1,[v,pl.speed,pt]);const yw=pl.yaw;go(1,{f:1,turn:1});ok('左轉往左傾',V.pose([],0,0,0,0,0,pl.roll)[4]<0&&Math.atan2(Math.sin(pl.yaw-yw),Math.cos(pl.yaw-yw))>.7,[pl.roll]);go(6,{});ok('放開會停住',Math.abs(pl.speed)<.5,pl.speed);
+at(...H.PADS[0].slice(0,2),.2);go(5,{up:1});let mv=0;for(let k=0;k<60*20&&!h.down;k++){h.step(1/60,{...Z,up:-1});if(pl.y<1)mv=Math.max(mv,-pl.vy)}ok('按住下降會輕輕落地',h.down&&mv<1.9&&bang===0,[pl.y,mv]);
+// 低空撞牆：四個方向
+let thru=0,n=0;for(const y of [8,20,45])for(let a=0;a<12;a++){at(H.PADS[0][0],H.PADS[0][1],.2,a*Math.PI/6);h.down=false;h.spool=1;pl.y=y;for(let k=0;k<60*14;k++){h.step(1/60,{...Z,f:1,boost:1});}n++;const q=h.hit(pl.x,pl.z,.8,pl.y+.8,pl.y+2,0);if(q&&q.d>1.2)thru++}ok('高速撞樓不穿牆',thru===0,[thru,n,bang]);
+// 屋頂降落
+let land=0,tr=0,off=0;const roofs=c.prims.filter(p=>!p.type&&!p.yaw&&p.hx>8&&p.hz>8&&p.y+p.hy>25&&p.y+p.hy<250&&[1,2,3,13].includes(p.mat));for(let i=0;i<roofs.length&&tr<80;i+=Math.ceil(roofs.length/80)){const p=roofs[i];tr++;at(p.x,p.z,p.y+p.hy+25);h.down=false;h.spool=1;for(let k=0;k<60*30&&!h.down;k++)h.step(1/60,{...Z,up:-1});if(h.down&&pl.y>15){land++;if(h.step_off(pl))off++}}ok('屋頂降落',land>tr*.45&&off>land*.9,[tr,land,off]);
+at(-588,C.WATER_Z-60,20);h.down=false;h.spool=1;go(12,{up:-1});ok('海面上不會沉下去',!h.down&&pl.y>1&&pl.y<2.5,pl.y);at(0,60,200);h.down=false;h.spool=1;go(20,{up:1});ok('高度上限',pl.y<=286,pl.y);
+at(60,60,90);h.down=false;h.spool=1;t0=performance.now();go(20,{f:1,turn:.3});console.log('每步 ms',((performance.now()-t0)/1200).toFixed(4));console.log('失敗',bad)
