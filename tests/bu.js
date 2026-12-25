@@ -1,0 +1,14 @@
+const {chromium}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path');const root=process.env.ROOT||'/home/user/3Dtest',part=process.argv[2];const mt={'.js':'text/javascript','.html':'text/html','.css':'text/css'};
+const srv=http.createServer((q,r)=>{const f=path.join(root,decodeURIComponent(q.url.split('?')[0]).replace(/\/$/,'/index.html'));fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':mt[path.extname(f)]||'application/octet-stream'});r.end(d)})});
+const ph=part==='p';
+(async()=>{await new Promise(r=>srv.listen(0,r));const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const cx=await b.newContext(ph?{viewport:{width:844,height:390},hasTouch:true,isMobile:true}:{viewport:part==='s'?{width:960,height:540}:{width:960,height:540}});const p=await cx.newPage();const errs=[];p.on('console',m=>{if(m.type()==='error'||m.type()==='warning')errs.push(m.text().slice(0,300))});p.on('pageerror',e=>errs.push(e.message+(e.stack||'').slice(0,400)));
+await p.route(/fonts\.g/,r=>r.abort());await p.addInitScript(q=>localStorage.setItem('nh-q',q),'high');await p.goto(`http://localhost:${srv.address().port}/`);await p.waitForFunction(()=>window.__nh,null,{timeout:60000});await p.click('#go');await p.waitForTimeout(200);
+const ev=(f,a)=>p.evaluate(f,a),ok=(n,v,x='')=>console.log(v?'OK  ':'FAIL',n,JSON.stringify(x));
+await ev(()=>{const{api,pl,E,foot}=__nh;api.manual=true;api.setAuto(false);window.S=(n)=>api.step(1/60,n);window.WF=()=>{const f=__nh.foot;for(let i=0;i<200&&f.film;i++)S(1)};window.D=(n=1)=>{for(let i=0;i<n;i++)api.draw(1/60)};window.K=(k,t='keydown')=>dispatchEvent(new KeyboardEvent(t,{key:k}));});
+await ev(()=>{const{api,pl,tr,E}=__nh;api.set({wx:0,cam:0});pl.x=-239;pl.z=-150;pl.yaw=0;S(20);window.T=(k)=>{const c=tr.cars.find(q=>q.kind===k);c.w=c.on=null;c.y=undefined;c.turn=null;c.step=()=>{};c.x=-239;c.z=-120;c.yaw=0;c.ox=c.oz=c.oy=0;return c};for(const c of tr.cars)if(Math.abs(c.x+239)<40)c.x+=600});
+await ev(()=>{const c=T(14);window.C=c;const pl0=__nh.pl;pl0.x=-243;pl0.z=-170;S(2);__nh.api.freeCam([-233.6,1.9,-114.5],[-238,1.9,-119.5],58);D(12)});await p.screenshot({path:'bu0.png'});
+await ev(()=>{__nh.api.freeCam([-232,1.7,-108],[-239,1.6,-119],52);D(9)});await p.screenshot({path:'bu1.png'});
+await ev(()=>{const{pl,api}=__nh;C.x+=500;api.freeCam();api.set({cam:1});pl.x=-239;pl.z=-112;pl.yaw=0;pl.vx=pl.vz=0;S(30);D(14)});await p.screenshot({path:'bu2.png'});
+await ev(()=>{const{pl,api}=__nh;pl.kind=14;S(20);D(10)});await p.screenshot({path:'bu3.png'});
+await ev(()=>{const{pl,api}=__nh;api.set({cam:0});S(20);D(8)});await p.screenshot({path:'bu4.png'});
+console.log(errs.filter(e=>!/Failed to load|GL Driver|KHR/.test(e)).slice(0,3).join('\n'));await b.close();process.exit()})();
