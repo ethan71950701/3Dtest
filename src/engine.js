@@ -67,16 +67,23 @@ export class Engine {
     this.M = { sky: fs(S.SKY_FRAG), fog: fs(S.FOG_FRAG), copy: lite(S.COPY_FRAG), acc: fs(S.ACC_FRAG), pick: fs(S.PICK_FRAG), temporal: fs(S.TEMPORAL_FRAG), atrous: lite(S.ATROUS_FRAG), comp: fs(S.COMPOSITE_FRAG), taa: fs(S.TAA_FRAG), mbv: fs(S.MBV_FRAG), mbt: fs(S.MBT_FRAG), mbn: fs(S.MBN_FRAG), mb: fs(S.MB_FRAG), down: lite(S.DOWN_FRAG), up: lite(S.UP_FRAG), final: fs(S.FINAL_FRAG) };
     this.rtMats = { one: () => ({ rt: fs(S.RT_FRAG) }), split: () => ({ rt1: fs(S.RT1_FRAG), rt2g: fs(S.RT2G_FRAG), rt3g: fs(S.RT3G_FRAG), rt2s: fs(S.RT2S_FRAG), rt3: fs(S.RT3_FRAG) }) }; this.split ??= mob || d3d; /* Windows 的 D3D 編譯器遇到整支光追程式要編兩分多鐘，拆開只要十幾秒，跑起來也較快 */ Object.assign(this.M, this.rtMats[this.split ? 'split' : 'one']());
     const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.quad = new THREE.Mesh(tri, this.M.final); this.quad.frustumCulled = false; this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.Camera();
-    // 逐支編譯並回報完成幾支；支援平行編譯的瀏覽器才看得到數字慢慢增加
-    const jobs = Object.values(this.M).map((m) => { const c = new THREE.Scene(), q = new THREE.Mesh(tri, m); q.frustumCulled = false; c.add(q); return c; }).concat(this.gs, this.ts, this.rs); let done = 0; const show = () => progress(0.72 + 0.16 * done / jobs.length, `編譯著色器 ${done}／${jobs.length}（第一次較久）`); show(); await tick();
-    await Promise.all(jobs.map((c) => this.r.compileAsync(c, this.qc).then(() => { done++; show(); }))); await tick();
+    // 先全部送出去平行編譯，再一支一支等完成；不支援平行編譯的瀏覽器也會逐支等，數字才是真的
+    const mats = new Set(Object.values(this.M)), cs = new THREE.Scene(); for (const m of mats) { const q = new THREE.Mesh(tri, m); q.frustumCulled = false; cs.add(q); } const all = [cs, this.gs, this.ts, this.rs]; for (const c of all) { this.r.compile(c, this.qc); c.traverse((o) => { if (o.material) mats.add(o.material); }); }
+    const gl = this.gl, px = gl.getExtension('KHR_parallel_shader_compile'), left = new Set([...mats].map((m) => this.r.properties.get(m).currentProgram?.program).filter(Boolean)), n = left.size, show = () => progress(0.72 + 0.1 * (1 - left.size / n), `編譯著色器 ${n - left.size}／${n}`); show(); await tick();
+    while (left.size) { let hit = false; for (const p of left) if (!px || gl.getProgramParameter(p, px.COMPLETION_STATUS_KHR) || gl.isContextLost()) { if (!px) gl.getProgramParameter(p, gl.LINK_STATUS); left.delete(p); hit = true; break; } if (hit) show(); await new Promise((r) => setTimeout(r, hit ? 0 : 12)); }
   }
 
   /** 在載入畫面後面先把東西真的送進顯示卡、畫完前幾幀；做完才算 100%，進遊戲就不會再停頓 */
   async warm(progress, draw) {
     const gl = this.gl, wait = async () => { const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now(); gl.flush(); do await new Promise((r) => setTimeout(r, 16)); while (gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED && !gl.isContextLost() && performance.now() - t < 60000); gl.deleteSync(s); };
-    const T = [...new Set(Object.values(this.U).map((u) => u.value).filter((t) => t?.isTexture && (t.isDataTexture || t.isData3DTexture || t.isCanvasTexture)))]; for (let i = 0; i < T.length; i++) { progress(0.88 + 0.05 * i / T.length, '把城市資料傳進顯示卡'); await tick(); this.r.initTexture(T[i]); } await wait();
-    for (let i = 0; i < 3; i++) { progress(0.93 + 0.02 * i, `準備第一個畫面 ${i + 1}／3（第一次較久）`); await tick(); draw(); await wait(); } progress(1, '完成'); await tick();
+    const T = [...new Set(Object.values(this.U).map((u) => u.value).filter((t) => t?.isTexture && (t.isDataTexture || t.isData3DTexture || t.isCanvasTexture)))]; for (let i = 0; i < T.length; i++) { progress(0.82 + 0.04 * i / T.length, `把城市資料傳進顯示卡 ${i + 1}／${T.length}`); await tick(); this.r.initTexture(T[i]); await wait(); }
+    // 多數顯示卡要到「第一次畫」才真的編譯。先空跑一幀，記下每一步用哪支著色器畫到哪裡，再一支一支單獨畫，做完一支進度才加一格
+    const R = this.r, U = this.U, real = R.render, steps = [], seen = new Set(), snap = () => Object.entries(U).filter(([, u]) => u.value?.isTexture).map(([k, u]) => [k, u.value]), add = (m, t, go) => { if (seen.has(m)) return; seen.add(m); steps.push([t, snap(), go]); };
+    this.pass = (m, t) => { R.setRenderTarget(t); add(m, t, () => { this.quad.material = m; real.call(R, this.qs, this.qc); }); };
+    R.render = (sc, c) => { const by = new Map(); sc.traverse((o) => { if (o.material && o.visible) (by.get(o.material) || by.set(o.material, []).get(o.material)).push(o); }); for (const [m, L] of by) add(m, R.getRenderTarget(), () => { const on = []; sc.traverse((o) => { if (o.material && o.visible) { on.push(o); o.visible = false; } }); for (const o of L) o.visible = true; real.call(R, sc, c); for (const o of on) o.visible = true; }); };
+    try { draw(); } finally { delete this.pass; R.render = real; }
+    for (let i = 0; i < steps.length; i++) { progress(0.86 + 0.12 * i / steps.length, `準備畫面 ${i + 1}／${steps.length}`); await tick(); const [t, tex, go] = steps[i]; for (const [k, v] of tex) U[k].value = v; R.setRenderTarget(t); go(); await wait(); }
+    this.reset = this.resetT = 1; for (let i = 0; i < 2; i++) { progress(0.98 + 0.01 * i, '畫第一個畫面'); await tick(); draw(); await wait(); } progress(1, '完成'); await tick();
   }
 
   buildScene(mat) {
