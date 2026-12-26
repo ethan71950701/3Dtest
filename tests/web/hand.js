@@ -1,0 +1,17 @@
+// 駭入小遊戲：玩小遊戲時主角站定、不跳不蹲不開火，世界照常動，結束後恢復。DEV=phone 觸控、desk 鍵盤、pad 手把。OUT 截圖前綴
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');const R=process.env.ROOT,O=process.env.OUT||'',ph=process.env.DEV==='phone',gp=process.env.DEV==='pad';const T={'.js':'text/javascript','.css':'text/css','.html':'text/html'};
+const s=http.createServer((q,r)=>{const f=path.join(R,q.url.split('?')[0]==='/'?'index.html':q.url.split('?')[0]);fs.readFile(f,(e,d)=>{r.writeHead(e?404:200,{'content-type':T[path.extname(f)]||'application/octet-stream'});r.end(d)})}).listen(0);
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const c=await b.newContext({viewport:ph?{width:844,height:390}:{width:900,height:560},hasTouch:ph,isMobile:ph});const p=await c.newPage();let bad=0;const ok=(n,v,x='')=>{if(!v)bad++;console.log(v?'OK':'FAIL',n,x===''?'':JSON.stringify(x))};
+p.on('pageerror',e=>{bad++;console.log('ERR',e.message.slice(0,300))});await p.route(/fonts\.g/,r=>r.abort());await p.addInitScript(()=>localStorage.setItem('nh-q','low'));
+await p.goto(`http://localhost:${s.address().port}/`);await p.waitForFunction(()=>window.__nh&&!document.getElementById('menu').hidden,null,{timeout:100000});const ev=(f,a)=>p.evaluate(f,a),shot=async n=>{await ev(()=>{for(let i=0;i<3;i++)__nh.api.draw(.016)});await ev(()=>{for(let i=0;i<4;i++)__nh.api.draw(.016)});await p.screenshot({path:`${O}${n}.png`})};
+await ev(([ph,gp])=>{const {api,ui}=__nh;api.manual=true;window.F=n=>{for(let i=0;i<n;i++)if(!ui.frozen){api.step(1/60,1);ui.frame(1/60)}};document.getElementById('go').click();ui.setDev(ph?'touch':gp?'pad':'kb');window.TOASTS=[];const t=ui.toast;ui.toast=(x,m)=>{TOASTS.push(x);t.call(ui,x,m)}},[ph,gp]);
+let q;
+await ev(async()=>{const {game,foot,pl}=__nh;F(20);game.story.wait=1e9;game.story.clear();for(let i=0;i<40&&!pl.foot;i++){if(!foot.film)foot.use();F(10);await new Promise(r=>setTimeout(r,20))}F(60);
+// 假手把：B(i,按下) 與左右搖桿
+window.G={buttons:Array.from({length:17},()=>({pressed:false,value:0})),axes:[0,0,0,0],connected:true,id:'test',index:0,mapping:'standard',timestamp:1};window.B=(i,v)=>{G.buttons[i]={pressed:!!v,value:+!!v};G.timestamp++};window.S=(...a)=>{G.axes=a;G.timestamp++};
+window.POS=()=>[pl.x,pl.z,pl.yaw,foot.e,foot.h].map(v=>+v.toFixed(4));window.STEP=n=>{for(let i=0;i<n;i++){__nh.ui.poll();F(1)}};window.K=(k,v,r)=>dispatchEvent(new KeyboardEvent(v?'keydown':'keyup',{key:k,repeat:!!r,bubbles:true}))});
+const GAP="Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[G]})";
+await ev(()=>{const {ui,arms}=__nh;ui.breach({title:'測試',kind:'chain',level:1,ease:9,done:()=>{}});F(40);document.getElementById('less').style.display='none'});
+await ev(()=>{for(let i=0;i<4;i++)__nh.api.draw(.016)});await p.screenshot({path:O+'hand_ui.png'});await ev(()=>{document.getElementById('brk').style.opacity=0});
+for(const [n,e,k] of [['a',0,0],['b',0,9],['c',-.6,20]]){await ev(([e,k])=>{const {foot,pl}=__nh;foot.e=e;if(k===9)pl.yaw+=1.2;for(let i=0;i<k;i++)__nh.api.step(1/60,1)},[e,k]);await ev(()=>{for(let i=0;i<4;i++)__nh.api.draw(.016)});await p.screenshot({path:O+'hand_'+n+'.png'})}
+console.log(await ev(()=>[...document.querySelectorAll('body *')].filter(e=>e.offsetWidth>300&&e.id).map(e=>e.id).join()));process.exit()})();

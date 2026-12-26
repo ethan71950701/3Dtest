@@ -46,6 +46,9 @@ ROOT=/路徑/遊戲 node limit.js bar:i '' x          # 極限測試整個流程
 ROOT=/路徑/遊戲 OUT=前綴 PART=a node street.js   # 街頭打架：a 打路人、b 互打與勸架、g 撿槍、c 截圖（不要加其他參數）
 ROOT=/路徑/遊戲 DEV=phone OUT=前綴 node newbie.js   # 新玩家開場：phone 觸控、desk 鍵盤、pad 手把
 ROOT=/路徑/遊戲 DEV=phone OUT=前綴 node school.js   # 主線第 1～7 段帶出的玩法：圖層、教學提示、免費改裝、第一個據點
+ROOT=/路徑/遊戲 DEV=phone OUT=前綴 node school2.js  # 第 9～16 段帶出的玩法：駭入、高樓、滑索、義體、直升機、每件都能跳過、舊存檔
+ROOT=/路徑/遊戲 DEV=desk CM=0 node spillcam.js   # 摔車後站起來，鏡頭接回第一人稱不能閃（CM=1 第一人稱騎車）
+ROOT=/路徑/遊戲 DEV=desk OUT=前綴 node hand.js  # 只拍照：駭入時的手與投影鍵盤（有面板／沒面板），要自己看
 ROOT=/路徑/遊戲 PART=a DEV=phone OUT=前綴 node saves.js   # 存檔管理：a 切換與匯入、b 重新開始與兩個分頁；邏輯在 logic/saves.mjs
 ROOT=/路徑/遊戲 DEV=desk OUT=前綴 node hackstill.js   # 玩駭入小遊戲時主角站定
 ROOT=/路徑/遊戲 OUT=前綴 PART=p node moto.js     # 機車：s 摔車、p 駕駛與鏡頭、t 車流偷車與碰撞、k 倒車與壓低過彎、v 造型截圖
@@ -83,3 +86,5 @@ node perf.cjs /路徑/遊戲 load          # 只量載入；也可以 limit、be
 ```
 會開一個真的 Chrome 視窗，測試中不要切換視窗。結果存成 `perf-版本.md`。偵測到內建顯示會直接停止。第一次載入用全新的瀏覽器資料，等於著色器全部重編；第 2、3 次才是平常的速度。要比較兩個版本，用 `git worktree add ../舊版 <提交>` 拿出舊版，輪流各跑兩次。
 腳本在雲端只用軟體算圖檢查過載入與效能檢測能跑完；極限測試那段還沒有跑過。
+
+`logic/roofs.mjs`：斜著蓋的樓不能只剩屋頂飄在天上（`node --import ./hook.mjs roofs.mjs 遊戲路徑`）。
