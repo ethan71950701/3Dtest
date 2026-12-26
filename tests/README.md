@@ -46,6 +46,7 @@ ROOT=/路徑/遊戲 node limit.js bar:i '' x          # 極限測試整個流程
 ROOT=/路徑/遊戲 OUT=前綴 PART=a node street.js   # 街頭打架：a 打路人、b 互打與勸架、g 撿槍、c 截圖（不要加其他參數）
 ROOT=/路徑/遊戲 DEV=phone OUT=前綴 node newbie.js   # 新玩家開場：phone 觸控、desk 鍵盤、pad 手把
 ROOT=/路徑/遊戲 DEV=phone OUT=前綴 node school.js   # 主線第 1～7 段帶出的玩法：圖層、教學提示、免費改裝、第一個據點
+ROOT=/路徑/遊戲 PART=a DEV=phone OUT=前綴 node saves.js   # 存檔管理：a 切換與匯入、b 重新開始與兩個分頁；邏輯在 logic/saves.mjs
 ROOT=/路徑/遊戲 DEV=desk OUT=前綴 node hackstill.js   # 玩駭入小遊戲時主角站定
 ROOT=/路徑/遊戲 OUT=前綴 PART=p node moto.js     # 機車：s 摔車、p 駕駛與鏡頭、t 車流偷車與碰撞、k 倒車與壓低過彎、v 造型截圖
 ROOT=/路徑/遊戲 OUT=前綴 node menus.js 866x400,740x360   # 選單每個分頁在各種手機尺寸有沒有重疊或超出
