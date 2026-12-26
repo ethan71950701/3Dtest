@@ -11,6 +11,7 @@ ROOT=/路徑/遊戲 node --import ./hook.mjs flow.mjs /路徑/遊戲
 |---|---|
 | flow.mjs、play.mjs | 主線流程、舊存檔轉換、各結局完整通關 |
 | t.mjs | 聲望與人脈 |
+| pass.mjs | 任務點：中間的點開過去就算、終點要停靠 |
 | ds2.mjs、dz.mjs、cn.mjs、hd.mjs | 甩尾角、反打、過彎容錯、整體手感 |
 | bk.mjs | 煞車距離 |
 | nf.mjs | 螺旋坡道的導航 |
