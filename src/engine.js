@@ -18,7 +18,7 @@ export const PRESETS = {
   eco: { name: '省電', scale: 0.62, mp: 0.8, ratio: 2.3, ris: 2, steps: 64, gi: 1, at: 2, fog: 5, cars: 4, flex: 1 },
   low: { name: '低', scale: 0.58, mp: 1.3, ratio: 2, ris: 3, steps: 80, gi: 1, at: 3, fog: 6, cars: 6, flex: 1 },
   medium: { name: '中', scale: 0.85, mp: 2.6, ratio: 2, ris: 5, steps: 120, gi: 1, at: 3, fog: 8, cars: 10 },
-  high: { name: '高', scale: 0.92, mp: 3.8, ratio: 1.4, ris: 6, steps: 170, gi: 1, at: 4, fog: 11, cars: 14 },
+  high: { name: '高', scale: 0.92, mp: 3.8, ratio: 1.8, ris: 6, steps: 170, gi: 1, at: 4, fog: 11, cars: 14 },
   ultra: { name: '極致', scale: 1, mp: 8.3, ratio: 1, ris: 8, steps: 240, gi: 2, at: 4, fog: 16, cars: 20 },
 };
 const HF = THREE.HalfFloatType, NEAR = 0.2, FAR = 2400;
