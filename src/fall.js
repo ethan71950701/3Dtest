@@ -33,3 +33,16 @@ export function collapse(C, p) {
 export function heading(x, z, a, free) {
   let best = a, bs = 1e9; for (const o of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1, 2.7, -2.7]) { let s = Math.abs(o) * 0.3; for (const r of [0.45, 0.8, 1.15, 1.5]) if (!free(x + S(a + o) * r, z + K(a + o) * r)) s += 2; if (s < bs) { bs = s; best = a + o; } } return best;
 }
+const LEN = 0.7, HALF = 0.03, slide = (v) => 1 - (1 - clamp(v, 0, 1)) ** 3;
+/** 掉槍：a 倒向、p 倒地資料、g 倒下那一刻的槍 { x, y, z, yaw, pitch }、floor 地面高、free(x, z) 能不能放。仰躺掉在腳前，趴著掉在伸直腿的那一側，不會被身體壓住 */
+export function toss(x, z, a, p, g, floor, free) {
+  const s = p.fallM ? 1 : -1, L = p.fallB ? [[-0.62, 0.25 * s], [-0.62, -0.25 * s], [-0.2, 0.75], [-0.2, -0.75]] : [[-0.05, 0.75 * s], [0.4, 0.85 * s], [-0.65, 0], [-0.2, -0.85 * s]]; // [沿倒向, 往左]
+  let to = null; for (const [f, l] of L) { const X = x + S(a) * f + K(a) * l, Z = z + K(a) * f - S(a) * l; if (free(X, Z)) { to = [X, Z]; break; } } to ||= [x, z];
+  const h = Math.max(0, g.y - floor - HALF), up = 0.7; return { ...g, to, floor, up, land: (up + Math.sqrt(up * up + 19.6 * h)) / 9.8, spin: (p.fallM ? 1 : -1) * (0.9 + p.seed), side: p.fallM ? 1 : -1 };
+}
+/** 掉下去 t 秒後的位置與角度：先在空中翻成側面，落地彈一小下再滑一段 */
+export function dropped(o, t) {
+  const u = clamp(t / o.land, 0, 1), r = clamp((t - o.land) / 0.45, 0, 1), k = 0.7 * u + 0.3 * slide(r), pitch = o.pitch * (1 - ease(u)), roll = o.side * Math.PI / 2 * ease(u * 1.05), hop = r < 0.5 ? 0.045 * S(r * 2 * Math.PI) : 0;
+  const y = u < 1 ? o.y + o.up * t - 4.9 * t * t : o.floor + HALF + hop, low = o.floor + LEN * Math.abs(S(pitch)) + 0.11 * Math.abs(K(roll)) + HALF * Math.abs(S(roll)); // 槍口、彈匣都不能插進地裡
+  return { x: o.x + (o.to[0] - o.x) * k, y: Math.max(y, low), z: o.z + (o.to[1] - o.z) * k, yaw: o.yaw + o.spin * (0.75 * u + 0.25 * slide(r)), pitch, roll };
+}

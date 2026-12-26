@@ -1,6 +1,6 @@
 // 據點裡的人：巡邏、起疑、呼叫同伴、找掩體、探頭開槍、從側面包抄；沒發現你的可以從背後放倒。
 // 每個人同時是 gigs.foes 裡的一筆（血量、鎖定、傷害沿用無人機那一套）和 people.js 裡的一個路人（外觀與動作）。
-import { heading } from './fall.js';
+import { heading, toss, dropped } from './fall.js';
 import { RIG, PIECE, only } from './rig.js';
 const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a, b) => a + Math.random() * (b - a), pick = (l) => l[Math.floor(Math.random() * l.length)];
 const CELL = 1.3, SEE = 15, HALF = 0.95, GUN = only(PIECE.RIFLE);
@@ -32,7 +32,7 @@ export class Thugs {
   /** 放倒：沒發現你、在你面前、你在他背後 */
   get prey() { const p = this.g.g.pl, w = this.g.g.ware, any = w?.has('arm'); if (!p.foot || p.foot.film || p.foot.air) return null; for (const f of this.g.foes) { if (!f.man || f.wreck || Math.abs(this.g.feet() - f.den.y) > 1) continue; const dx = f.x - p.x, dz = f.z - p.z, l = hyp(dx, dz); if (l > 1.75 || l > 0.2 && (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / l < 0.5) continue; const back = Math.cos(f.yaw - Math.atan2(dx, dz)) > 0.25; if (any || (back && (f.mode === 'patrol' || f.plan === 'search'))) return f; } return null; }
   take(f) { const loud = f.mode === 'hunt' && f.plan !== 'search'; f.quiet = !loud; f.hp = 0; this.g.audio?.sfx('grab'); this.g.kill(f); this.g.g.pl.foot.bob = 1; return true; }
-  down(f) { const p = this.g.g.pl; f.wreck = this.g.time || 1e-3; { const S = this.g.g.sky, m = f.man, d = f.den, a = heading(f.x, f.z, Math.atan2(f.x - p.x, f.z - p.z), (x, z) => d.inside(x, z) && !S.hit(x, z, 0.22, d.y + 0.08, d.y + 0.6)); m.fallT = 0; m.fallA = wrap(a - m.yaw); m.fallB = Math.cos(m.fallA) < 0; m.fallM = Math.random() < 0.5; } f.man.arm = ''; this.g.audio?.sfx('hurt'); if (!f.quiet) { const L = this.g.foes.filter((o) => o.den === f.den && o.man && !o.wreck); if (L.length) this.say('down', L[0]); } }
+  down(f) { const p = this.g.g.pl; f.wreck = this.g.time || 1e-3; { const S = this.g.g.sky, m = f.man, d = f.den, free = (x, z) => d.inside(x, z) && !S.hit(x, z, 0.22, d.y + 0.08, d.y + 0.6), a = heading(f.x, f.z, Math.atan2(f.x - p.x, f.z - p.z), free); m.fallT = 0; m.fallA = wrap(a - m.yaw); m.fallB = Math.cos(m.fallA) < 0; m.fallM = Math.random() < 0.5; f.drop = toss(f.x, f.z, a, m, f.grip && hyp(f.grip.x - f.x, f.grip.z - f.z) < 1.2 ? f.grip : { x: f.x + Math.sin(f.yaw) * 0.3, y: d.y + 1.1, z: f.z + Math.cos(f.yaw) * 0.3, yaw: f.yaw, pitch: 0.95 }, d.y, free); } f.man.arm = ''; this.g.audio?.sfx('hurt'); if (!f.quiet) { const L = this.g.foes.filter((o) => o.den === f.den && o.man && !o.wreck); if (L.length) this.say('down', L[0]); } }
   // ---------- 每幀 ----------
   step(f, dt) {
     const G = this.g, pl = G.g.pl, p = f.man, d = f.den, T = G.time, dist = hyp(pl.x - f.x, pl.z - f.z); f.flash = Math.max(0, f.flash - dt); f.t -= dt; let v = 0, face = f.yaw; f.vx = f.vz = 0;
@@ -64,5 +64,7 @@ export class Thugs {
     const a = this.muzzle(f), hit = Math.random() < (0.5 - l * 0.011) * (1 - Math.min(p.speed / 11, 0.6)) * (G.foot?.low ? 0.7 : 1), m = hit ? 0.18 : 0.9, e = [p.x + rnd(-m, m), G.feet() + rnd(0.8, 1.5) * (G.foot?.tall ?? 1), p.z + rnd(-m, m)], A = G.arms; if (!A) return; A.tracer(7, a, e); G.E.fx.flash(...a, G.time, 0.2, 0.4, [1, 0.6, 0.25]); G.audio?.gun('smg', A.side(f, { far: clamp(l / 45, 0.1, 1), g: 0.55 })); if (!hit) { if (Math.random() < 0.4) G.audio?.sfx('whiz'); return; } A.struck(f); if (p.foot) { G.foot.safe = 0; G.foot.shot(f.heavy ? 0.05 : 0.055); } }
   muzzle(f) { const s = Math.sin(f.yaw), c = Math.cos(f.yaw); return [f.x + s * 0.85 - c * 0.12, f.den.y + 1.42, f.z + c * 0.85 + s * 0.12]; }
   /** 手上的槍（給實例表） */
-  item(f, cx, cz) { const p = f.man; if (!p || !p.on || f.wreck) return null; const d = hyp(f.x - cx, f.z - cz); if (d > 90) return null; const h = this.people.hand(p); if (!h) return null; const k = f.aim, s = Math.sin(f.yaw), c = Math.cos(f.yaw), pt = k > 0.5 ? -(p.pitch || 0) : 0.95; return { k: f.id, t: RIG, x: h[0] + s * 0.06, y: h[1] - (k > 0.5 ? 0.045 : 0), z: h[2] + c * 0.06, yaw: f.yaw, pitch: pt, roll: 0, col: [0.4, 0.05, 0.05], brake: 0, d: d + 40, dmg: GUN, fresh: false }; }
+  item(f, cx, cz) { const p = f.man; if (!p || !p.on) return null; const d = hyp(f.x - cx, f.z - cz); if (d > 90) return null;
+    if (f.wreck) { const o = f.drop, t = this.g.time - f.wreck; if (!o) return null; if (t > o.land && !o.rang) { o.rang = true; if (d < 18) this.g.audio?.sfx('clank'); } const w = Math.max(0.12, 1 - t); return { k: f.id, t: RIG, ...dropped(o, t), col: [0.4 * w, 0.05 * w, 0.05 * w], brake: 0, d: d + 40, dmg: GUN, fresh: false }; } // 掉在地上：燈條暗下來
+    const h = this.people.hand(p); if (!h) return null; const k = f.aim, s = Math.sin(f.yaw), c = Math.cos(f.yaw), pt = k > 0.5 ? -(p.pitch || 0) : 0.95, at = f.grip = { x: h[0] + s * 0.06, y: h[1] - (k > 0.5 ? 0.045 : 0), z: h[2] + c * 0.06, yaw: f.yaw, pitch: pt }; return { k: f.id, t: RIG, ...at, roll: 0, col: [0.4, 0.05, 0.05], brake: 0, d: d + 40, dmg: GUN, fresh: false }; }
 }
