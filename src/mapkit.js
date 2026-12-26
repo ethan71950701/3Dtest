@@ -19,7 +19,7 @@ export const LAYERS = [
   { id: 'story', name: '主線劇情', col: Y, shape: 'dia', on: 1, desc: '故事的下一步。' },
   { id: 'job', name: '委託', col: Y, shape: 'dia', on: 1, glyph: 'delivery', desc: '賺錢和聲望的工作，點下去可以直接接。灰色是聲望還不夠。' },
   { id: 'den', name: '幫派據點', col: R, shape: 'cir', on: 1, desc: '頂樓有守衛和貨箱。搶到貨、離開頂樓就有錢。灰色是清過了。' },
-  { id: 'heli', name: '直升機', col: Y, shape: 'cir', on: 1, desc: '停機坪，走過去就能開。' },
+  { id: 'heli', name: '直升機', col: W, shape: 'cir', on: 1, desc: '停機坪，走過去就能開。' },
   { id: 'shop', name: '店家', col: C, shape: 'sq', on: 0, glyph: 'konbini', desc: '走得進去的店：補體力、買消息、裝義體、解除通緝。灰色是還沒開門。' },
   { id: 'top', name: '觀景大樓', col: C, shape: 'cir', on: 0, desc: '有電梯上頂樓，第一次到有 $150。灰色是去過了。' },
   { id: 'stunt', name: '街頭挑戰', col: C, shape: 'sq', on: 0, desc: '開車經過就開始計分，測速、甩尾、均速都有，拿星星換錢。' },
@@ -57,5 +57,5 @@ export class MapKit {
   /** 右側的圖示說明 */
   legend(ui) {
     const n = {}; for (const q of this.items(ui, true)) n[q.layer] = (n[q.layer] || 0) + 1; const row = (l) => `<li><button class="ly" data-ly="${l.id}" role="switch" aria-checked="${!!this.on[l.id]}">${svg(l.glyph || l.id, l.col, 26)}<span><b>${l.name}${n[l.id] ? `<em>${n[l.id]}</em>` : ''}</b><small>${this.gate(l.id) ? l.desc : `主線第 ${OPEN[l.id]} 段後介紹。`}</small></span><i></i></button>${l.id === 'job' && this.on.job ? `<ul class="lyj">${Object.entries(JOBS).map(([k, v]) => `<li>${svg(k, Y, 18)}<b>${v[0]}</b>${v[1]}</li>`).join('')}</ul>` : ''}</li>`;
-    return `${this.gate('heli') ? '' : '<p class="lyn">先跟著主線走，其他東西會一樣一樣出現在地圖上。</p>'}<div class="acts lyb"><button class="k" data-lp="key">只看重點</button><button class="k" data-lp="all">全部顯示</button></div><ul class="lys">${LAYERS.map(row).join('')}</ul><h3>線條</h3><ul id="legend"><li><i style="background:${Y};height:4px"></i>粗黃線：高架道路</li><li><i style="border-top:4px dashed ${C};height:0"></i>青虛線：地下道</li><li><i style="border-top:2px dashed ${W};height:0"></i>白虛線：高架列車</li><li><i style="background:${W}"></i>白箭頭：你</li><li><i style="background:linear-gradient(90deg,${R} 50%,#4d8bff 50%)"></i>紅藍箭頭：警車</li></ul>`; }
+    return `${this.gate('heli') ? '' : '<p class="lyn">先跟著主線走，其他東西會一樣一樣出現在地圖上。</p>'}<div class="acts lyb"><button class="k" data-lp="key">只看重點</button><button class="k" data-lp="all">全部顯示</button></div><ul class="lys">${LAYERS.map(row).join('')}</ul><h3>線條</h3><ul id="legend"><li><i style="background:${Y};height:4px"></i>黃線：現在要走的路</li><li><i style="border-top:3px dashed ${W};height:0"></i>白虛線：任務後面的路，圓圈是順序</li><li><i style="background:${C}"></i>青色：目的地</li><li><i style="background:#5b606c;height:4px"></i>灰線：高架道路</li><li><i style="border-top:4px dashed #4a505f;height:0"></i>灰虛線：地下道</li><li><i style="border-top:2px dotted #77747a;height:0"></i>細點線：高架列車</li><li><i style="background:${W}"></i>白箭頭：你</li><li><i style="background:linear-gradient(90deg,${R} 50%,#4d8bff 50%)"></i>紅藍箭頭：警車</li></ul>`; }
 }
