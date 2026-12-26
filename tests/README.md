@@ -59,3 +59,13 @@ ROOT=/路徑/遊戲 node storywalk.js                # 主線的步行段落
 
 ## 著色器編譯時間
 改動 `src/shaders/` 之後，用 `fxc/` 量 Windows 要編多久，做法見 `fxc/README.md`。
+
+## 真顯示卡的效能測試 `perf/`
+```
+cd tests/perf
+npm i playwright --no-save            # 只要做一次；用電腦上的 Chrome，不必下載瀏覽器
+node perf.cjs /路徑/遊戲               # 載入、極限測試、效能檢測，約十分鐘
+node perf.cjs /路徑/遊戲 load          # 只量載入；也可以 limit、bench，用逗號隔開
+```
+會開一個真的 Chrome 視窗，測試中不要切換視窗。結果存成 `perf-版本.md`。偵測到內建顯示會直接停止。第一次載入用全新的瀏覽器資料，等於著色器全部重編；第 2、3 次才是平常的速度。要比較兩個版本，用 `git worktree add ../舊版 <提交>` 拿出舊版，輪流各跑兩次。
+腳本在雲端只用軟體算圖檢查過載入與效能檢測能跑完；極限測試那段還沒有跑過。

@@ -1,0 +1,4 @@
+node_modules/
+perf-*.md
+package-lock.json
+package.json
