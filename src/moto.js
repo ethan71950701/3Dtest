@@ -4,6 +4,7 @@ import { tools, seq, mix } from './shell.js';
 export { MOTO, STAND, FELL, lean } from './vehicles.js';
 export const RIDER = 21; // TYPES 裡的索引（機車是 20，寫在 vehicles.js）
 export const FORK = 11, SCREEN = 4, TOP = 1, DOWN = 2, UP = 3; // 可分開的零件：車頭轉向總成、風鏡、騎士的頭與上身、撐地的腿、踩踏板的腿（兩種腿一次只顯示一種）
+export const DUMMY = 22, DOLL = { chest: 1, hips: 2, head: 3, arm: 4, fore: 5, thigh: 6, shin: 7, boot: 8 }; // 摔車的騎士：一段肢體一個零件
 export const HEAD = 0.5; // 轉向軸的前後位置
 export const MOTO_TYPE = { name: 'moto', bike: true, rim: 'turbine', dish: 0.01, wf: 0.75, wr: -0.705, tx: 0, r: 0.325, tw: 0.075, ws: [[0.8, 0.925], [1.27, 0.985]] /* 前後輪的寬與大小 */, hs: [0.38, 1.08], jet: [0.07, 0.885, -0.93], eye: [1.4, -0.16], nose: [0.95, 0.95], hl: 1.0 };
 /** 翹孤輪時以後輪為支點，車身要抬高多少 */
@@ -98,10 +99,34 @@ export const motoBuilders = ({ key, M }) => ({
       const back = (u, t, o) => { const [y, z, w, d, ny, nz] = row(t), a = Math.PI - u, c = Math.cos(a), q = Math.sin(a); return [w * q ** 0.8 * (1 + o * 3), y + ny * c * (d + o), z + nz * c * (d + o)]; };
       grid(seq(1.2, 5, n(14, 4)).map((t) => seq(0.02, 0.62, n(6, 2)).map((u) => back(u, t, 0.018 * Math.min(1, (0.66 - u) * 9)))), M.CARBON); grid(seq(1.5, 4.7, n(12, 4)).map((t) => [back(0.015, t, 0.0225), back(0.07, t, 0.0225)]), M.GLOW); grid(seq(2.6, 4.7, n(8, 3)).map((t) => [back(0.7, t, 0.004), back(0.86, t, 0.004)]), M.PAINT); }
     both((s) => blob([s * 0.19, 1.275, 0.012], [0.07, 0.055, 0.072], M.CARBON, 12, 8, 0.9));
-    // 全罩安全帽：外殼、面罩、下巴、頭頂稜線
-    const c = [0, 1.475, 0.17], H = (a, b, k = 1, dx = 0) => { const y = Math.sin(b), q = Math.cos(b), z = q * Math.cos(a), x = q * Math.sin(a), jaw = y < 0 ? 1 - 0.12 * y * y : 1, ch = z > 0 && y < -0.1 ? 1 + 0.1 * Math.min(1, (-0.1 - y) * 3) * z : 1; return [c[0] + x * 0.122 * jaw * k + dx, c[1] + y * 0.142 * k, c[2] + (z * 0.155 * ch - 0.012) * k]; };
-    grid(seq(-1.2, 1.57, n(26, 8)).map((b) => seq(0, Math.PI, n(22, 7)).map((a) => H(a, b))), (i, j) => { const b = mix(-1.2, 1.57, (i + 0.5) / n(26, 8)), a = Math.PI * (j + 0.5) / n(22, 7); return b < -0.35 && a < 1.2 ? M.BLACK : b > 0.2 || a > 1.7 ? M.PAINT : M.CARBON; }); grid(seq(-0.24, 0.42, n(10, 4)).map((b) => seq(0, 1.18 - 0.35 * Math.max(0, b), n(14, 5)).map((a) => H(a, b, 1.028))), M.GLASS); grid(seq(-0.27, -0.235, 1).map((b) => seq(0, 1.2, n(14, 4)).map((a) => H(a, b, 1.04))), M.GLOW);
-    grid(seq(0.6, 2.7, n(14, 4)).map((b) => seq(0, 0.026, 1).map((x) => { const y = Math.sin(b), z = Math.cos(b); return [x, c[1] + y * 0.158, c[2] - 0.012 + z * 0.168]; })), M.CARBON);
+    helmet(S, hi, M, [0, 1.475, 0.17]);
+    S.pt = 0;
+  },
+  // 摔車時的騎士（spill.js）：每一段肢體是一個零件，原點在關節、往 −y 垂下、+z 朝前；畫的時候一段一個實例，其他零件藏起來
+  doll(S, hi) {
+    const { grid, both, blob } = tools(S, hi), n = (a, b) => (hi ? a : b), one = { one: true };
+    // 直的肢段：P 每列 [y, 半徑, 前後偏移]，兩端收圓
+    const seg = (P, m, ex = 1) => { const f = [1, 2].map((i) => key(P.map((r, j) => [j, r[i] || 0]))), Y = key(P.map((r, j) => [j, r[0]])), N = n(18, 6), L = P.length - 1; grid(seq(0, L, N).map((t) => seq(0, 6.28319, n(14, 6)).map((a) => [f[0](t) * Math.cos(a) * ex, Y(t), f[1](t) + f[0](t) * Math.sin(a)])), m, one); };
+    const hull = (P, m) => { const f = [0, 1, 2, 3].map((i) => key(P.map((r, j) => [j, r[i]]))), L = P.length - 1; grid(seq(0, L, n(20, 7)).map((t) => { const [y, w, d, z] = f.map((g) => g(t)); return seq(0, Math.PI, n(16, 6)).map((a) => [w * Math.sin(a) ** 0.8, y, z + d * Math.cos(a)]); }), m); };
+    S.pt = DOLL.chest; hull([[0.115, 0.02, 0.02, 0.005], [0.085, 0.07, 0.062, 0.005], [0.045, 0.165, 0.092, 0], [-0.03, 0.19, 0.112, 0], [-0.13, 0.17, 0.112, 0], [-0.24, 0.148, 0.102, 0], [-0.33, 0.13, 0.092, 0], [-0.36, 0.04, 0.03, 0]], M.CLOTH);
+    both((s) => blob([s * 0.19, 0.0, 0], [0.074, 0.062, 0.078], M.CARBON, 12, 8, 0.9));
+    { const Y = seq(0.02, -0.29, n(12, 4)), w = key([[-0.3, 0.05], [-0.15, 0.085], [0.03, 0.06]]); grid(Y.map((y) => seq(0, 1, n(6, 2)).map((u) => [w(y) * u, y, -0.124 + 0.022 * u * u])), M.CARBON); grid(Y.slice(1, -1).map((y) => [[0, y, -0.128], [0.009, y, -0.1275]]), M.GLOW); }
+    S.pt = DOLL.hips; hull([[0.2, 0.03, 0.03, 0], [0.17, 0.125, 0.09, 0], [0.09, 0.14, 0.1, 0], [0.0, 0.165, 0.112, -0.005], [-0.06, 0.15, 0.105, -0.005], [-0.11, 0.05, 0.05, 0]], M.CLOTH);
+    S.pt = DOLL.head; helmet(S, hi, M, [0, 0, 0]); seg([[-0.05, 0.06], [-0.13, 0.056], [-0.22, 0.062]], M.BLACK);
+    S.pt = DOLL.arm; seg([[0.05, 0.03], [0.02, 0.066], [-0.12, 0.06], [-0.25, 0.049], [-0.3, 0.046], [-0.325, 0.02]], M.CLOTH);
+    S.pt = DOLL.fore; seg([[0.03, 0.03], [0.0, 0.048], [-0.1, 0.048], [-0.21, 0.036]], M.CLOTH); S.box(0, 0.0, -0.045, 0.036, 0.045, 0.02, M.CARBON, { taper: 0.7 }); seg([[-0.18, 0.043], [-0.24, 0.036], [-0.28, 0.04, 0.01], [-0.33, 0.034, 0.025], [-0.37, 0.02, 0.045], [-0.38, 0.006, 0.05]], M.BLACK, 0.8);
+    S.pt = DOLL.thigh; seg([[0.07, 0.03], [0.03, 0.088], [-0.13, 0.09], [-0.33, 0.07], [-0.46, 0.061], [-0.51, 0.025]], M.CLOTH);
+    S.pt = DOLL.shin; seg([[0.04, 0.03], [0.0, 0.06], [-0.13, 0.062, -0.008], [-0.3, 0.048, -0.005], [-0.42, 0.044]], M.CLOTH); S.box(0, 0.0, 0.062, 0.045, 0.065, 0.022, M.CARBON, { taper: 0.7 }); S.box(0, 0.0, 0.086, 0.02, 0.032, 0.006, M.PAINT); seg([[-0.2, 0.063], [-0.33, 0.055], [-0.46, 0.052]], M.RUBBER);
+    // 靴子：原點在腳踝，腳尖朝 +z
+    S.pt = DOLL.boot; { const K = [[-0.075, 0.02, 0.03, -0.045], [-0.055, 0.042, 0.055, -0.03], [0.03, 0.047, 0.06, -0.028], [0.11, 0.046, 0.034, -0.055], [0.18, 0.036, 0.024, -0.066], [0.205, 0.008, 0.012, -0.072]], f = [0, 1, 2, 3].map((i) => key(K.map((r, j) => [j, r[i]]))); grid(seq(0, 5, n(16, 6)).map((t) => { const [z, w, h, y] = f.map((g) => g(t)); return seq(0, 6.28319, n(14, 6)).map((a) => [w * Math.cos(a), y + h * Math.sin(a), z]); }), M.RUBBER, one); }
     S.pt = 0;
   },
 });
+/** 全罩安全帽：外殼、面罩、下巴、頭頂稜線；c 是中心 */
+function helmet(S, hi, M, c) {
+  const { grid } = tools(S, hi), n = (a, b) => (hi ? a : b);
+  const H = (a, b, k = 1, dx = 0) => { const y = Math.sin(b), q = Math.cos(b), z = q * Math.cos(a), x = q * Math.sin(a), jaw = y < 0 ? 1 - 0.12 * y * y : 1, ch = z > 0 && y < -0.1 ? 1 + 0.1 * Math.min(1, (-0.1 - y) * 3) * z : 1; return [c[0] + x * 0.122 * jaw * k + dx, c[1] + y * 0.142 * k, c[2] + (z * 0.155 * ch - 0.012) * k]; };
+  grid(seq(-1.2, 1.57, n(26, 8)).map((b) => seq(0, Math.PI, n(22, 7)).map((a) => H(a, b))), (i, j) => { const b = mix(-1.2, 1.57, (i + 0.5) / n(26, 8)), a = Math.PI * (j + 0.5) / n(22, 7); return b < -0.35 && a < 1.2 ? M.BLACK : b > 0.2 || a > 1.7 ? M.PAINT : M.CARBON; }); grid(seq(-0.24, 0.42, n(10, 4)).map((b) => seq(0, 1.18 - 0.35 * Math.max(0, b), n(14, 5)).map((a) => H(a, b, 1.028))), M.GLASS); grid(seq(-0.27, -0.235, 1).map((b) => seq(0, 1.2, n(14, 4)).map((a) => H(a, b, 1.04))), M.GLOW);
+  grid(seq(0.6, 2.7, n(14, 4)).map((b) => seq(0, 0.026, 1).map((x) => { const y = Math.sin(b), z = Math.cos(b); return [x, c[1] + y * 0.158, c[2] - 0.012 + z * 0.168]; })), M.CARBON);
+}
+

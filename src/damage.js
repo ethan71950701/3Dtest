@@ -6,7 +6,7 @@ import { FLEET_TYPES } from './fleet.js';
 import { MOTO_TYPE } from './moto.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a);
 // 半寬、半長（與著色器 CHS 相同）
-export const HS = [[0.97, 2.35], [0.92, 2.22], [1.05, 2.9], [1.5, 3.4], [1.45, 9.6], [0.92, 2.22], [1.2, 3.57], ...GARAGE_TYPES.map((t) => t.hs), [1, 1] /* 砲塔 */, ...FLEET_TYPES.map((t) => t.hs), [0.8, 0.7] /* 步行任務機具 */, [1.05, 2.6] /* 直升機 */, [1, 1], [1, 1], [1, 1], MOTO_TYPE.hs, [0.4, 0.6] /* 騎士 */];
+export const HS = [[0.97, 2.35], [0.92, 2.22], [1.05, 2.9], [1.5, 3.4], [1.45, 9.6], [0.92, 2.22], [1.2, 3.57], ...GARAGE_TYPES.map((t) => t.hs), [1, 1] /* 砲塔 */, ...FLEET_TYPES.map((t) => t.hs), [0.8, 0.7] /* 步行任務機具 */, [1.05, 2.6] /* 直升機 */, [1, 1], [1, 1], [1, 1], MOTO_TYPE.hs, [0.4, 0.6] /* 騎士 */, [0.4, 0.6] /* 摔車的騎士 */];
 const ZC = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]]; // 方位 0 = 正前，順著 +x（左側）繞一圈
 export const PART = { FB: 1, RB: 2, HOOD: 3, WING: 4, DL: 5, DR: 6, ML: 7, MR: 8, SL: 9, SR: 10, BAR: 11, WHEEL: 0 };
 const NAME = { 1: '前保險桿', 2: '後保險桿', 3: '引擎蓋', 4: '尾翼', 5: '左車門', 6: '右車門' };
@@ -69,7 +69,7 @@ export class Crash {
     const me = c === this.pl, t = c.kind, d = this.dmg(c, t), q = this.pose(c), T = this.E.types[t]; if (!me && c.wreck) return; for (let i = 0; i < 8; i++) d.z[i] = Math.max(d.z[i], rnd(0.3, 0.7)); d.sum = 5; d.burn = 1; d.glass = 3; d.loose = 0;
     for (const id of Object.keys(d.parts).map(Number)) if (!d.gone(id)) { d.off |= 1 << id; if (id < 7 || Math.random() < 0.5) this.drop(c, d, id, rnd(4, 8)); }
     if (T.r) for (const i of [Math.floor(rnd(0, 2)), Math.floor(rnd(2, 4))]) { if (d.wheels & (1 << i)) continue; d.wheels |= 1 << i; this.drop(c, d, 0, rnd(4, 7), [(i & 1 ? 1 : -1) * T.tx, T.r, i < 2 ? T.wf : T.wr]); }
-    const pd = Math.hypot(q.x - this.pl.x, q.z - this.pl.z); this.boom(q, t, pd);
+    const pd = Math.hypot(q.x - this.pl.x, q.z - this.pl.z); this.boom(q, t, pd); if (!me) this.onWreck?.(c);
     if (!me) { c.wreck = this.time || 1e-3; c.siren = c.chasing = false; c.brake = -0.2; c.v = 0; c.vox = (c.vox || 0) * 0.6; c.voz = (c.voz || 0) * 0.6; c.voy = rnd(-1, 1); c.hv = 4.6; c.hy = 0; if (this.game?.cops.includes(c)) this.game.crime(0.4); if (pd < 8) { const p = this.pl, k = 5 * (1 - pd / 9); p.vx += (p.x - q.x) / Math.max(pd, 1) * k; p.vz += (p.z - q.z) / Math.max(pd, 1) * k; p.hit = Math.max(p.hit, 0.6); this.game?.bump(0.55, null); } }
     this.blasts.push({ x: q.x, z: q.z, at: this.time + 0.16, src: c }); // 波及旁邊的車，稍微延後才有連鎖感
   }

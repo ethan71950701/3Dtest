@@ -2,7 +2,7 @@
 const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a);
 export class Horn {
   /** o：E tr pl audio */
-  constructor(o) { Object.assign(this, o); this.cool = 0; this.m = new WeakMap(); const f = this.pl.onBump; this.pl.onBump = (imp, car) => { f?.(imp, car); if (car && imp > 0.14 && !car.wreck && this.tr.cars.includes(car)) this.blow(car, rnd(0.5, 0.9)); }; }
+  constructor(o) { Object.assign(this, o); this.cool = 0; this.m = new WeakMap(); const f = this.pl.onBump; this.pl.onBump = (imp, car) => { f?.(imp, car); if (car && imp > 0.14 && !car.wreck && !car.down && this.tr.cars.includes(car)) this.blow(car, rnd(0.5, 0.9)); }; }
   /** 按一聲；n 段短音 */
   blow(c, len, n = 1) {
     const A = this.audio; if (!A?.on || A.paused || this.cool > 0) return false; const k = this.E.cam, e = k.matrixWorld.elements, dx = c.x + (c.ox || 0) - k.position.x, dz = c.z + (c.oz || 0) - k.position.z, d = hyp(dx, dz); if (d > 70) return false;

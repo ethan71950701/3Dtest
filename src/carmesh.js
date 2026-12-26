@@ -97,7 +97,7 @@ export const TYPES = [
   { name: 'turret' }, // 12：車頂砲塔，跟車一樣用實例畫，倒影裡也看得到
   ...FLEET_TYPES, // 13 無人計程車、14 公車
   { name: 'rig' }, // 15：無人機、終端、貨箱…（rig.js）
-  { name: 'heli', nose: [1.15, 3.0], eye: [1.75, 1.5] }, { name: 'rotor' }, { name: 'lift' }, { name: 'wing' }, MOTO_TYPE, { name: 'rider', lod: true }, /* 20、21：機車與騎士（moto.js） */ // 16、17：直升機與旋翼（heli.js）
+  { name: 'heli', nose: [1.15, 3.0], eye: [1.75, 1.5] }, { name: 'rotor' }, { name: 'lift' }, { name: 'wing' }, MOTO_TYPE, { name: 'rider', lod: true }, { name: 'doll', lod: true }, /* 20～22：機車、騎士、摔車的騎士（moto.js） */ // 16、17：直升機與旋翼（heli.js）
 ];
 
 function smoothNormals(p, crease = 0.82) { // 位置相同的頂點共用法線；用整數編號代替字串，省下一半以上的時間
