@@ -19,6 +19,7 @@ ROOT=/路徑/遊戲 node --import ./hook.mjs flow.mjs /路徑/遊戲
 | heli.mjs | 直升機物理 |
 | zips.mjs | 滑索淨空、滑翔落地、據點平台 |
 | lifts.mjs | 每座電梯、頂樓欄杆、爛尾樓樓梯 |
+| limit.mjs | 極限測試的判斷：假的顯示卡（升速慢、會發熱） |
 | armor.mjs | 守衛護甲：十種身形的網格、權重、有沒有飛走的頂點 |
 | fall.mjs | 守衛倒地：貼地、穿地、避牆（十種人物的真實網格） |
 | airwall.mjs | 量空氣牆：後面加 foot 或 car |
@@ -41,6 +42,7 @@ ROOT=/路徑/遊戲 node dens.js bar:i '' a          # 滑翔翼與滑索；b �
 ROOT=/路徑/遊戲 OUT=前綴 node daylight.js "名:時段:天氣:x,y,z:看向x,y,z,視野"   # 各時段截圖；DET=1 可逐像素比對
 ROOT=/路徑/遊戲 node thugs.js bar:i '' x         # 真人守衛
 ROOT=/路徑/遊戲 OUT=前綴 node fall.js bar:i '' x   # 倒地：站、蹲、跑、舉槍各截四張圖；CASES=stand,run 只跑幾種
+ROOT=/路徑/遊戲 node limit.js bar:i '' x          # 極限測試整個流程（假時鐘）；PART=real 真的算圖，約四分鐘
 ROOT=/路徑/遊戲 OUT=前綴 PART=a node melee.js bar:i '' x   # 近身：a 雙手與出招截圖，b 命中、格擋、還手；手把用 gpx.js m
 ROOT=/路徑/遊戲 OUT=前綴 RIGS=m1,f1 node armor.js bar:i '' x   # 守衛護甲：各身形正面與背面截圖
 ROOT=/路徑/遊戲 node ware.js bar:i '' x          # 義體
