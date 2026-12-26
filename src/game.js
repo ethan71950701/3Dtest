@@ -317,10 +317,15 @@ export class Game {
     for (const c of this.tr.cars) { const d = hyp(c.x + c.ox - p.x, c.z + c.oz - p.z) + (Math.abs((c.y || 0) - p.y) > 2.5 ? 50 : 0); let t = this.nm.get(c); if (d < 7) { if (!t) this.nm.set(c, t = { min: 99, hit: false, v: 0 }); if (d < t.min) { t.min = d; t.v = hyp(p.vx - Math.sin(c.yaw) * c.v, p.vz - Math.cos(c.yaw) * c.v); } } else if (t) { this.nm.delete(c); if (t.hit || t.min > 3.7 || t.v < 16 || sp < 18) continue; this.chain = Math.min(10, this.chain + 1); this.chainT = 4; p.boost = Math.min(1, p.boost + 0.1); const pay = 10 * this.chain; this.emit('nearmiss', { n: this.chain, reward: pay, text: `驚險擦身 ×${this.chain}` }); this.pay(pay, '驚險擦身'); this.addRep(1); } }
   }
 
+  /** 任務後面還沒走到的路段：[目前的點 → 下一點, …]，地圖一次畫完。每段只算一次 */
+  legs() {
+    const c = this.cur, P = c && !c.open && !c.walk ? c.pts : null; if (!P || P.length < 2) return []; if (c.lp !== P) { c.lp = P; let yaw; c.ls = P.slice(1).map((q, i) => { const r = this.go({ ...P[i], yaw }, q), e = r[r.length - 1], f = r[r.length - 2]; if (f) yaw = Math.atan2(e.x - f.x, e.z - f.z); return r; }); }
+    return c.ls.slice(c.i);
+  }
   guide(t) { // 導航：還在原路線上就沿用（避免在路口左右跳），偏離或倒著開才重算
-    const p = this.pl, L = this.plan, on = p.on?.id; if (L && L.tx === t.x && L.tz === t.z) {
+    const p = this.pl, on = p.on?.id, c = this.cur; let L = this.plan, seed = false; if (c && c.ls && c.lp === c.pts && c.i && t === c.pts[c.i] && (!L || L.tx !== t.x || L.tz !== t.z)) { L = { tx: t.x, tz: t.z, pts: c.ls[c.i - 1], min: Infinity }; seed = true; } /* 剛過中繼點：沿用地圖上已經畫出來的那一段 */ if (L && L.tx === t.x && L.tz === t.z) {
       let best = 15, at = -1, qx = 0, qz = 0, rest = 0; for (let i = L.pts.length - 2, tail = 0; i >= 0; i--) { const a = L.pts[i], b = L.pts[i + 1], l = hyp(b.x - a.x, b.z - a.z) || 1e-6; if (on ? a.w !== on && b.w !== on : a.w && b.w) { tail += l; continue; } const u = clamp(((p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)) / l, 0, l), x = a.x + (b.x - a.x) * u / l, z = a.z + (b.z - a.z) * u / l, y0 = a.y ?? b.y ?? 0, y1 = b.y ?? a.y ?? 0, d = hyp(x - p.x, z - p.z) + Math.max(0, Math.abs(y0 + (y1 - y0) * u / l - (p.y || 0)) - 1) * 8; /* 螺旋坡道：不同圈不算同一條 */ if (d < best - 0.5) { best = d; at = i; qx = x; qz = z; rest = tail + l - u; } tail += l; }
-      if (at >= 0 && rest < L.min + 35) { L.min = Math.min(L.min, rest); const out = [{ x: p.x, z: p.z }]; for (const q of [{ x: qx, z: qz }, ...L.pts.slice(at + 1)]) { const e = out[out.length - 1]; if (hyp(e.x - q.x, e.z - q.z) > 0.5) out.push({ x: q.x, z: q.z }); } this.route = out; return; }
+      if (at >= 0 && rest < L.min + 35) { L.min = Math.min(L.min, rest); const out = [{ x: p.x, z: p.z }]; for (const q of [{ x: qx, z: qz }, ...L.pts.slice(at + 1)]) { const e = out[out.length - 1]; if (hyp(e.x - q.x, e.z - q.z) > 0.5) out.push(seed ? { ...q } : { x: q.x, z: q.z }); } this.route = out; if (seed) { this.plan = L; this.nav = this.navPath(t); } return; }
     }
     this.route = this.go(p, t); this.nav = this.navPath(t); this.plan = { tx: t.x, tz: t.z, pts: this.route.slice(this.route.length > 2 ? 1 : 0), min: Infinity };
   }
