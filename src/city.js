@@ -15,7 +15,7 @@ export const WATER_Z = -(EDGE + 70), WATER_Y = -1.8, SEA_Z = -1500; // 北側碼
 export const RAIL_Z = 240, RAIL_Y = 13;
 export const halfW = (k) => (Math.abs(k) % 2 === 0 ? 12 : 8);
 export const RIM = EDGE + 26; // 可行駛範圍的最後防線，比外圈建築立面再外面一點
-import { WAYS, HW, hits, at, layout, cutBoxes, coilBoxes } from './ways.js';
+import { WAYS, HW, hits, hitsBox, at, layout, cutBoxes, coilBoxes } from './ways.js';
 import { buildWays } from './waygeo.js';
 import { ODD, oddBlock } from './oddblocks.js';
 import { makeArch } from './arch.js';
@@ -610,7 +610,7 @@ export function buildCity(atlas, seed = 2088) {
 
   sites.push({ kind: 'koi', x: 60, z: 60 }, { kind: 'tower', x: 418, z: 418 }, { kind: 'wheel', x: -420, z: WATER_Z + 20 }, { kind: 'port', x: 300, z: WATER_Z + 27 }, { kind: 'pier', x: -588, z: WATER_Z + 6 }); for (const b of bridges) { const [ax, k, j] = b.split(',').map(Number), s = j * P + halfW(j) + 9 + (P - halfW(j) - halfW(j + 1) - 18) * 0.315; if (!(ax && k * P === RAIL_Z)) sites.push({ kind: 'bridge', x: ax ? s : k * P, z: ax ? k * P : s, ax }); }
   // 讓路給高架與引道
-  const bad = new Set(), box = (p) => { const c = Math.abs(Math.cos(p.yaw)), s = Math.abs(Math.sin(p.yaw)), ex = c * p.hx + s * p.hz, ez = s * p.hx + c * p.hz; return hits(p.x - ex, p.x + ex, p.z - ez, p.z + ez, p.y - p.hy, p.y + p.hy, p.grp ? 0.45 : 0.9); };
+  const bad = new Set(), box = (p) => { const e = p.grp ? 0.45 : 0.9; return p.yaw ? hitsBox(p, p.y - p.hy, p.y + p.hy, e) : hits(p.x - p.hx, p.x + p.hx, p.z - p.hz, p.z + p.hz, p.y - p.hy, p.y + p.hy, e); };
   for (const p of prims) if (p.grp > 0 && !bad.has(p.grp) && box(p)) bad.add(p.grp);
   const line = (c) => { for (let i = 0; i <= 8; i++) { const t = i / 8, x = c.a[0] + (c.b[0] - c.a[0]) * t, z = c.a[2] + (c.b[2] - c.a[2]) * t, y = c.a[1] + (c.b[1] - c.a[1]) * t - (c.sag || 0) * 4 * t * (1 - t); if (hits(x, x, z, z, y - 0.5, y + 0.3, 1)) return true; } return false; };
   const cut = (l, f) => { let n = 0; for (const q of l) if (q.grp > 0 ? !bad.has(q.grp) && !(l === cables && line(q)) : q.grp < 0 || !f(q)) l[n++] = q; l.length = n; };

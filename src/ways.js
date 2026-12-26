@@ -80,6 +80,13 @@ export function hits(x0, x1, z0, z1, y0 = -1e9, y1 = 1e9, pad = 1.2) {
   return false;
 }
 
+/** 同 hits，但方塊可以轉向：斜著蓋的樓要用它，用外接正方框會把沒擋到路的樓身也判成擋路 */
+export function hitsBox({ x, z, hx, hz, yaw }, y0, y1, pad) {
+  const c = Math.cos(yaw), n = Math.sin(yaw), r = hyp(hx, hz) + 20;
+  for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) for (const [w, k] of grid.get(key(i, j)) || []) { const q = w.S[k]; if ((q.top !== null && !w.up) || y1 < Math.min(0, q.h) - 1.4 || y0 > Math.max(q.h, 0) + 7 || (w.up && y1 < q.h - 1.5)) continue; const dx = q.x - x, dz = q.z - z, a = dx * c - dz * n, b = dx * n + dz * c; if (hyp(a - clamp(a, -hx, hx), b - clamp(b, -hz, hz)) < q.hw + pad) return true; }
+  return false;
+}
+
 // 地面上被匝道或引道占掉的長條（軸對齊）：碰撞、車道避讓與地面開口都用它
 export const CUTS = [], HOLES = [], POSTS = [];
 for (const w of WAYS) if (!w.flat && !w.coil) for (const e of [0, 1]) {

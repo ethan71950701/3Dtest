@@ -126,7 +126,7 @@ export class Spill {
   /** 站起來：變成步行，車子留在倒下的地方 */
   rise(d) {
     const p = this.pl, G = this.game, F = this.foot, side = p.down; if ((G.cur && !G.cur.walk) || G.dead > 0 || p.hold) return this.back(d); p.vx = p.vz = 0; const [x, z] = d.root; F.exit(); if (!p.foot) return this.back(d); const c = F.own || this.tr.loose[this.tr.loose.length - 1]; c.down = side; F.film = null; p.down = 0; if (F.free(x, z) || d.on) { p.x = x; p.z = z; p.on = d.on ? { ...d.on } : null; p.y = d.floor(x, z, d.p[HL][1]); }
-    F.e = -0.12; p.yaw = Math.atan2(c.x - p.x, c.z - p.z); F.safe = 1.2; if (this.crash.on) F.hp = Math.max(0.35, 1 - Math.max(0, d.k - 8) * 0.022); this.mine = null; d.state = 'ghost'; d.t = 0.3; this.shift(0.6); if (!this.told) { this.told = true; this.toast('走到機車旁邊就能扶起來繼續騎', 3200); }
+    F.e = -0.12; { const to = Math.atan2(c.x - p.x, c.z - p.z), q = this.view?.q; p.yaw = to; if (q) { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(q), y = Math.atan2(f.x, f.z), e = wrap(to - y); p.yaw = Math.abs(e) < 0.9 ? to : y; } } /* 沿用跟拍時看的方向，車就在前面才對準它，不會突然大轉身 */ F.safe = 1.2; if (this.crash.on) F.hp = Math.max(0.35, 1 - Math.max(0, d.k - 8) * 0.022); this.mine = null; d.state = 'ghost'; d.t = 0.3; this.shift(0.6); if (!this.told) { this.told = true; this.toast('走到機車旁邊就能扶起來繼續騎', 3200); }
   }
   // ---------- 鏡頭 ----------
   /** 從現在的跟拍鏡頭接回一般鏡頭 */
@@ -134,7 +134,7 @@ export class Spill {
   /** 蓋在一般鏡頭之上：此時 C 是一般鏡頭的位置 */
   camera(C, dt, clip) {
     const d = this.mine; if (d) { const o = d.hip, V = this.view ||= { p: C.position.clone(), l: new THREE.Vector3(o[0], o[1] + 0.2, o[2]), q: new THREE.Quaternion(), f: C.fov, a: Math.atan2(d.dir[0], d.dir[1]) }, k = 1 - Math.exp(-dt * 5.5), g = d.floor(o[0], o[2], o[1]), up = d.state === 'up' ? 1 : 0; this.v ||= new THREE.Vector3(); this.v.set(o[0] - Math.sin(V.a + 0.35) * (3.1 - up * 0.4), g + 1.5 + Math.max(0, o[1] - g - 0.9) * 0.6, o[2] - Math.cos(V.a + 0.35) * (3.1 - up * 0.4)); clip(this.v); V.p.lerp(this.v, k); V.p.y = Math.max(V.p.y, g + 0.4); this.v.set(o[0], o[1] + 0.15, o[2]); V.l.lerp(this.v, 1 - Math.exp(-dt * 11)); V.f += (58 - V.f) * k; C.position.copy(V.p); C.up.set(0, 1, 0); C.lookAt(V.l); C.fov = V.f; V.q.copy(C.quaternion); return; }
-    const B = this.blend; if (B) { const k = ease(B.t / B.T); C.position.lerpVectors(B.p, C.position, k); C.quaternion.slerpQuaternions(B.q, C.quaternion, k); C.fov = B.f + (C.fov - B.f) * k; }
+    const B = this.blend; if (B) { const k = ease(B.t / B.T); C.position.lerpVectors(B.p, C.position, k); C.quaternion.copy((this.q ||= new THREE.Quaternion()).copy(B.q).slerp(C.quaternion, k)); /* 不能拿 C.quaternion 同時當來源與結果：會整段不動、最後一格才跳過去 */ C.fov = B.f + (C.fov - B.f) * k; }
   }
   /** 給實例表：最近的先進光追 */
   items(cx, cz) { const out = []; for (const d of this.list) { const o = d.hip, l = hyp(o[0] - cx, o[2] - cz); if (l < 170) out.push(...d.items(d.mode === 'npc' ? l : -0.9)); } return out; }
