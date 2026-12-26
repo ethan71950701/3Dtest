@@ -87,7 +87,7 @@ function weatherFx(dt) {
 let hourT = 15; /* 自動時段：每 15 秒記住時刻，下次從這裡接著走 */ let sky = null, lifts = null, zips = null, dens = null, ware = null; /* 直升機、電梯、滑索、據點 */ let fly = null, flyDt = 0 /* 真實經過的秒數：幀數低時運鏡不會被拖長 */, flyOn = saved('nh-fly', matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1);
 function takeoff() { if (!flyOn || E.gpu.soft && !api.fly) return; pl.x = SPOT.x; pl.z = SPOT.z; pl.yaw = SPOT.yaw; pl.y = 0; pl.on = null; pl.vx = pl.vz = pl.vy = pl.speed = pl.pitch = pl.roll = 0; for (const c of tr.cars) if (Math.hypot(c.x - pl.x, c.z - pl.z) < 45) c.place(pl.x, pl.z, 130, 260); document.body.classList.add('fly'); fly = new Intro(() => { fly = null; document.body.classList.remove('fly'); }); }
 const land = (now) => { if (!fly) return; if (now) fly.finish(); else if (fly.skip(E.cam)) { cut = true; cam.init = false; } };
-function start(full) { if (playing || !E?.city) return; if (full) fullscreen(true); playing = true; calib = 70; ui.start(); audio.start(); ui.applyVol(); setAuto(false); takeoff(); camMode = CAMI[saved('nh-cam', 0)] ?? 0; cut = true; cam.init = false; if (E.gpu.soft) ui.toast('沒有用到顯示卡，會非常慢。請開啟瀏覽器的「硬體加速」', 9000); }
+function start(full) { if (playing || !E?.city) return; if (full) fullscreen(true); HOST.NHTURN?.(); playing = true; calib = 70; ui.start(); audio.start(); ui.applyVol(); setAuto(false); takeoff(); camMode = CAMI[saved('nh-cam', 0)] ?? 0; cut = true; cam.init = false; if (E.gpu.soft) ui.toast('沒有用到顯示卡，會非常慢。請開啟瀏覽器的「硬體加速」', 9000); }
 // ---------- 幀數上限 ----------
 // 只提供螢幕更新率的整數分之一（60Hz → 30／60，120Hz → 30／40／60／120），每幀停留時間一致才不會一頓一頓
 let hz = 60, fps = +store.get('nh-fps') || 0, fastRaf = 0, lastRaf = 0, starved = 0;
