@@ -30,6 +30,11 @@ if(part==='b'){
  q=await ev(()=>{const {ui}=__nh;ui.setTab('help');F(1);return S()});await shot('gh.png');
  q=await ev(()=>{P(1);F(2);GP.buttons[10]={pressed:true,value:1};F(1);GP.buttons[11]={pressed:true,value:1};F(2);GP.buttons[10]=GP.buttons[11]={pressed:false,value:0};F(1);const a=S();GP.axes[2]=.8;F(5);GP.axes[2]=0;return a});ok('拍照模式',q.mode==='photo',q);await shot('gf.png');q=await ev(()=>{P(1);return S()});ok('離開拍照',q.mode==='drive',q);
 }
+if(part==='m'){ // 近身：RT 出拳、LT 格擋、R3 快速出拳、L3+R3 仍是拍照
+ let q=await ev(async()=>{const {foot,pl}=__nh;P(0);F(10);if(__nh.ui.mode!=='drive')P(9);F(10);pl.on=null;pl.y=0;pl.vx=pl.vz=0;for(let i=0;i<40&&!pl.foot;i++){if(!foot.film)foot.use();F(10)}F(90);return{foot:!!pl.foot,...S()}});ok('下車',q.foot&&q.mode==='drive',q);
+ q=await ev(()=>{const {arms}=__nh,A=arms.fist,o={};for(let i=0;i<4;i++){P(3);F(45)}o.id=arms.w.id;F(30);const b=(i,v)=>GP.buttons[i]={pressed:v,value:+v};b(7,true);F(3);o.jab=A.mv;b(7,false);F(40);b(6,true);F(6);o.guard=A.guard;F(30);o.late=A.guard;o.zoom=arms.ads;b(6,false);F(10);b(7,true);F(80);o.ch=A.ch;b(7,false);F(2);o.heavy=A.mv;F(60);return o});ok('拳頭：RT 出拳蓄力、LT 格擋',q.id==='fist'&&q.jab==='jab'&&q.guard==='parry'&&q.late==='block'&&q.zoom<.01&&q.ch===1&&q.heavy==='heavy',q);
+ q=await ev(()=>{const {arms}=__nh,A=arms.fist,o={};arms.pick(0);F(50);const am=arms.ammo[0];P(11,3);o.quick=A.mv;F(50);o.same=arms.ammo[0]===am;const b=(i,v)=>GP.buttons[i]={pressed:v,value:+v};b(11,true);F(3);b(10,true);F(3);o.photo=S().mode;b(10,false);b(11,false);F(4);P(1);F(10);o.back=S().mode;o.none=A.mv;return o});ok('R3 快速出拳、兩支搖桿一起按是拍照',q.quick==='quick'&&q.same&&q.photo==='photo'&&q.back==='drive'&&!q.none,q);
+}
 if(part==='c'){
  let q=await ev(()=>{P(9);F(5);const {pl}=__nh;pl.x=-243;pl.z=30;pl.vx=pl.vz=0;F(5);P(1);F(200);return{foot:!!pl.foot,use:document.getElementById('use').textContent,dev:S().dev}});ok('B 下車',q.foot,q);await shot('gw.png');
  q=await ev(()=>{const {pl,foot}=__nh,z=[pl.x,pl.z],yaw=foot.yaw??pl.yaw;GP.axes[1]=-1;F(60);GP.axes[1]=0;const d=Math.hypot(pl.x-z[0],pl.z-z[1]);GP.axes[2]=1;F(20);GP.axes[2]=0;P(13);return{d,call:!!foot.own?.drv||document.getElementById('toast').textContent}});ok('步行、叫車',q.d>1,q);

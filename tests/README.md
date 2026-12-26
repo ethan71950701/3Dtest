@@ -41,6 +41,7 @@ ROOT=/路徑/遊戲 node dens.js bar:i '' a          # 滑翔翼與滑索；b �
 ROOT=/路徑/遊戲 OUT=前綴 node daylight.js "名:時段:天氣:x,y,z:看向x,y,z,視野"   # 各時段截圖；DET=1 可逐像素比對
 ROOT=/路徑/遊戲 node thugs.js bar:i '' x         # 真人守衛
 ROOT=/路徑/遊戲 OUT=前綴 node fall.js bar:i '' x   # 倒地：站、蹲、跑、舉槍各截四張圖；CASES=stand,run 只跑幾種
+ROOT=/路徑/遊戲 OUT=前綴 PART=a node melee.js bar:i '' x   # 近身：a 雙手與出招截圖，b 命中、格擋、還手；手把用 gpx.js m
 ROOT=/路徑/遊戲 OUT=前綴 RIGS=m1,f1 node armor.js bar:i '' x   # 守衛護甲：各身形正面與背面截圖
 ROOT=/路徑/遊戲 node ware.js bar:i '' x          # 義體
 ROOT=/路徑/遊戲 node crouch.js bar:i '' a        # 蹲下操作；b 掩體與反應時間，c、d 脫身。觸控版面用 crouch-touch.js x 844x390 touch
