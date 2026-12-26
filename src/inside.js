@@ -29,7 +29,7 @@ export class Inside {
   rest(s) {
     const G = this.game, no = (t) => { this.toast(t, 3200); this.audio?.sfx?.('dry'); return true; };
     if (hours.fixed) return no(`時段固定在「${hours.fixed}」，坐再久也不會變。到設定把時段改成自動變化`); if (G.heatP >= 1) return no('被通緝時不能休息，先甩開警察'); if (G.cur) return no('任務進行中不能休息，先做完或放棄');
-    if (G.dead > 0 || G.meet?.talk || G.story.busy || G.story.calling || G.dens?.cur?.alarm) return no('現在不是休息的時候'); this.nap = { t: 0, to: hours.next, x: s.fx ?? s.x, z: s.fz ?? s.z, x0: this.pl.x, z0: this.pl.z }; this.audio?.sfx?.('ui'); return true;
+    if (G.dead > 0 || G.meet?.talk || G.story.busy || G.story.calling || G.dens?.cur?.alarm || G.gigs.hot) return no('現在不是休息的時候'); this.nap = { t: 0, to: hours.next, x: s.fx ?? s.x, z: s.fz ?? s.z, x0: this.pl.x, z0: this.pl.z }; this.audio?.sfx?.('ui'); return true;
   }
   sleep(dt) {
     const N = this.nap, G = this.game, p = this.pl, V = this.veil, was = N.t; N.t += dt; p.x = N.x0; p.z = N.z0; p.vx = p.vz = 0; if (!N.done && (G.heatP >= 1 || G.cur)) { this.nap = null; V.style.display = 'none'; return; }

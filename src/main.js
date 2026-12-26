@@ -6,6 +6,7 @@ import { Heli, HELI, ROTOR, rotors } from './heli.js';
 import { Lifts } from './lifts.js';
 import { Zips } from './zips.js';
 import { Dens } from './dens.js';
+import { Street } from './street.js';
 import { Ware } from './ware.js';
 import { WING } from './wing.js';
 import { Guide } from './navline.js';
@@ -67,7 +68,7 @@ async function boot() {
   foot.breach = (o) => ui.breach(o); foot.play = !!saved('nh-hg', 1);
   arms = new Arms({ E, pl, tr, solids, game, crash, audio, foot, toast, touch: ui.touch }); game.gigs.link({ ui, foot, arms, crash, audio, E }); game.dispatch.link({ foot, crash });
   news = new News({ game, store, audio }); horn = new Horn({ E, tr, pl, audio, big: new Set(TYPES.flatMap((t, i) => (['bus', 'truck', 'van'].includes(t.name) ? [i] : []))) });
-  lifts = game.lifts = new Lifts({ game, pl, foot, audio, E, store, toast }); sky = foot.sky = game.sky = new Heli({ prims: E.city.prims, pl, tr }); zips = game.zips = new Zips({ game, pl, foot, audio, toast }); dens = game.dens = new Dens({ game, pl, foot, audio, store, toast, lifts, sky }); ware = game.ware = new Ware({ game, pl, foot, audio, store, toast, E }); sky.say = toast; sky.onBang = (k) => { audio.crash?.(0.3 + k * 0.6); game.bump(k, null); };
+  lifts = game.lifts = new Lifts({ game, pl, foot, audio, E, store, toast }); sky = foot.sky = game.sky = new Heli({ prims: E.city.prims, pl, tr }); zips = game.zips = new Zips({ game, pl, foot, audio, toast }); dens = game.dens = new Dens({ game, pl, foot, audio, store, toast, lifts, sky }); game.street = new Street({ game, pl, foot, audio, toast, sky }); ware = game.ware = new Ware({ game, pl, foot, audio, store, toast, E }); sky.say = toast; sky.onBang = (k) => { audio.crash?.(0.3 + k * 0.6); game.bump(k, null); };
   { const f = game.onEvent; game.onEvent = (t, d) => { if (t === 'warp') { cut = true; cam.init = false; setAuto(false); return; } if (t === 'repaired') { crash.repair(); foot.home(); } f(t, d); if (t === 'wrecked' && dmgOn) crash.explode(pl); }; } master = new Master({ E, touch: isTouch, draw: () => draw(1 / 60), cam: () => [freeCam, wx, E.day.mode, gar.car, gar.c, gar.a, gar.p, gar.f, gar.preset], say: (s, k) => ui.photoSay(s, k) }); try { await E.warm((p, s, n) => ui.loading(p, s, n), () => draw(1 / 60)); } catch (e) { console.error(e); } ui.ready(); last = 0; requestAnimationFrame(loop); people = new People({ E, tr, pl, touch: isTouch, game }); game.meet.link({ people, foot, E }); game.chat = new Chat({ game, people, pl, foot, audio, E }); game.inside = new Inside({ game, people, pl, tr, foot, audio, E, chat: game.chat, ui, toast }); setTimeout(() => people.set(crowd), 1500); /* 進遊戲後才在背景下載 */ window.__nh = { E, pl, tr, api, people, ui, game, crash, foot, arms, master };
 }
 /** 換上目前選的車；換車時車況維持不變，但外觀損傷與零件跟著舊車留下 */
@@ -235,7 +236,7 @@ const ui = new UI({ glitch: (k) => storm?.glitch(k), device, gar, useCar, touch:
   addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || ui.dev === 'kb') return; const t = performance.now(); if (t - at > 300) far = 0; at = t; far += Math.hypot(e.movementX, e.movementY); if (far > 14) ui.setDev('kb'); }, true); // 桌子的輕微震動不算
   addEventListener('focusin', (e) => { if (ui.dev === 'pad') e.target.classList?.add('pf'); }); addEventListener('focusout', (e) => e.target.classList?.remove('pf'));
 }
-addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (!playing) { if (k === 'enter' && !$('menu').hidden && !document.activeElement?.closest('button')) start(); return; } if (ui.key(e, k)) return; if (k === 'c' && pl.foot) { if (!e.repeat) foot.duck(); return; } if (k === 'u' && !ACT.u) return void ACT.home(); if (!e.repeat && arms && '12345'.includes(k)) return arms.pick(+k - 1); if (k === 'e' && pl.foot && !e.repeat) return void ACT.jab(); if (k === 'r' && !e.repeat) { if (pl.foot) arms.reload(); else toast('車上開槍改成 E 鍵', 1800); } if (k.startsWith('arrow') || k === ' ') e.preventDefault(); if (auto && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { setAuto(false); toast('手動接管'); } keys[k] = true; if (!e.repeat && ACT[k]) ACT[k](); });
+addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (!playing) { if (k === 'enter' && !$('menu').hidden && !document.activeElement?.closest('button')) start(); return; } if (ui.key(e, k)) return; if (k === 'c' && pl.foot) { if (!e.repeat) foot.duck(); return; } if (k === 'u' && !ACT.u) return void ACT.home(); if (!e.repeat && arms && '123456'.includes(k)) return arms.pick(+k - 1); if (k === 'e' && pl.foot && !e.repeat) return void ACT.jab(); if (k === 'r' && !e.repeat) { if (pl.foot) arms.reload(); else toast('車上開槍改成 E 鍵', 1800); } if (k.startsWith('arrow') || k === ' ') e.preventDefault(); if (auto && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { setAuto(false); toast('手動接管'); } keys[k] = true; if (!e.repeat && ACT[k]) ACT[k](); });
 addEventListener('pointerdown', () => land(), true);
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur', release);
 document.addEventListener('visibilitychange', () => { paused = document.hidden; audio.mute(paused); last = 0; });
@@ -315,7 +316,7 @@ function sim(dt) {
   if (playing && ware) dt = ware.pace(dt); /* 慢門：玩家照常，世界變慢 */
   /* 每一塊各自防護：一塊出錯只停那一塊，不會連武器、敵人一起卡住 */ if (playing) { guard('直升機', () => sky?.update(dt, foot)); guard('停放的車', () => foot?.world(dt, time)); } guard('行人', () => people?.step(dt, time)); guard('車流', () => tr.step(dt, time, pl));
   if (fly && (pl.foot || auto)) land(true); if (fly && (Object.values(keys).some(Boolean) || Object.values(touch).some(Boolean) || pad.now.some(Boolean) || pad.stick(0)[2] > 0.3)) land();
-  if (playing && !fly) { guard('任務', () => game?.update(dt, time)); if (!sky?.on) guard('武器', () => arms?.step(ware?.k ? real : dt, time, trigger())); guard('車損', () => crash?.update(dt, time)); if (!auto) guard('新聞', () => { news?.update(dt); horn?.update(dt); game?.chat?.update(dt); }); guard('店家', () => game?.inside?.update(dt)); guard('電梯', () => lifts?.update(dt)); guard('據點', () => dens?.update(dt)); }
+  if (playing && !fly) { guard('任務', () => game?.update(dt, time)); if (!sky?.on) guard('武器', () => arms?.step(ware?.k ? real : dt, time, trigger())); guard('車損', () => crash?.update(dt, time)); if (!auto) guard('新聞', () => { news?.update(dt); horn?.update(dt); game?.chat?.update(dt); }); guard('店家', () => game?.inside?.update(dt)); guard('電梯', () => lifts?.update(dt)); guard('據點', () => dens?.update(dt)); guard('街頭', () => game?.street?.update(dt)); }
   guard('特效', () => E.fx?.update(dt, time, { pl, tr, game: playing ? game : null }));
 }
 // 實例表：前 uRtN 列會進入光追場景

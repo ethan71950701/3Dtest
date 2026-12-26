@@ -11,7 +11,9 @@ export const FOOT = [
   { id: 'shotgun', name: '碎浪', type: '霰彈槍', mag: 6, cd: 0.82, dmg: 0.062, n: 9, spread: 0.042, bloom: 0, kick: 0.085, back: 0.085, reload: 2.1, aim: 56, sight: 7.6, col: [0.9, 0.06, 0.08], snd: 'shotgun', shake: 0.8, at: [-0.115, -0.15, 0.47] },
   { id: 'rail', name: '雷針', type: '電磁步槍', mag: 4, cd: 1.05, dmg: 0.8, n: 1, spread: 0.02, bloom: 0, kick: 0.06, back: 0.07, reload: 2.2, aim: 24, sight: 11, col: [0.35, 0.3, 1], snd: 'rifle', beam: true, shake: 0.7, at: [-0.12, -0.155, 0.47] },
   { id: 'fist', name: '拳頭', type: '近身', melee: true, mag: 1, cd: 0.3, dmg: 0.12, n: 1, spread: 0.004, bloom: 0, kick: 0, back: 0, reload: 1, aim: 82, sight: 0, col: [0.95, 0.72, 0.02], shake: 0, at: [0, 0, 0] }, // 模型與出招在 fists.js
+  { id: 'loot', name: '鏽鉤', type: '撿來的步槍', take: true, mag: 60, cd: 0.108, dmg: 0.088, n: 1, spread: 0.011, bloom: 0.0055, kick: 0.017, back: 0.026, reload: 1, aim: 46, sight: 9.85, col: [0.95, 0.09, 0.05], snd: 'mg', shake: 0.24, at: [-0.115, -0.15, 0.45] }, // 守衛掉的槍：不能換彈，打完就丟；mag 是最多能帶幾發
 ];
+export const LOOT = FOOT.findIndex((w) => w.take);
 /** 車載：由車頂砲塔發射，靠熱量限制 */
 export const CAR = [
   { id: 'mg', name: '雙管機槍', cd: 0.085, dmg: 0.062, n: 1, spread: 0.008, heat: 0.024, snd: 'mg', shake: 0.14, col: [1, 0.55, 0.12] },
@@ -63,6 +65,11 @@ const BUILD = {
     both(S, 1.87, 5.4, 4, 0.03, 0.5, 4.6, G.PAINT); both(S, 1.87, 2.9, 12, 0.03, 0.14, 3.4, G.GLOW); ext(S, [[-9, 5.6], [-9, 3.4], [-15, 2.4], [-15, 5.8]], 0.7, 0.25, G.METAL); ext(S, [[-15, 6.4], [-17, 6.4], [-16.6, -2.6], [-14.8, -2.6]], 1.4, 0.4, G.POLY); rail(S, 7.2, -5, 14); dotSight(S, 7.4, 1); box(S, 0, 5.2, -9.04, 1, 0.6, 0.02, G.SCREEN); ext(S, [[2, 4.6], [7, 4.6], [7, 6], [2, 6]], 0.08, 0.02, G.BORE, -1.84);
     box(L, 2, 6, 10, 0.6, 0.35, 0.5, G.CHROME); ext(M, [[7, -1], [10, -1], [10.6, -9], [12.4, -16.6], [9.2, -17.4], [7.6, -9.6]], 1.1, 0.25, G.METAL); ext(M, [[9.1, -17], [12.7, -16.2], [12.9, -17.4], [9.1, -18.3]], 1.35, 0.2, G.POLY); for (let i = 0; i < 4; i++) both(M, 1.11, -8.5 - i * 1.7, 9 + i * 0.35, 0.02, 0.4, 0.75, G.BORE); handR(S); handL(p.hand, false, [0, 2, 18]); return { muzzle: [0, 4.5, 28], port: [-2, 5.3, 4.5], slide: 5 };
   },
+  loot(p) { // 守衛的步槍：短護木、長槍管、彎彈匣，補過漆又磨掉的舊貨
+    const { body: S, slide: L, mag: M } = p; grip(S); ext(S, [[-8, 1.8], [-8.6, 5.6], [-7, 6.6], [13, 6.6], [13, 1.8], [10, 1], [0, 1.2], [-3.6, 1.6]], 1.7, 0.4, G.METAL); ext(S, [[-8, 5.8], [-8, 3.6], [-21, 2.6], [-21, 5.4]], 0.9, 0.3, G.METAL); ext(S, [[-20, 6], [-23, 5.8], [-23, -4.6], [-20.6, -4.2], [-18.6, 2]], 1.5, 0.45, G.POLY); ext(S, [[13, 2], [29, 2.6], [29, 6.2], [13, 6.5]], 1.75, 0.5, G.POLY); for (let i = 0; i < 5; i++) both(S, 1.75, 4.5, 15.4 + i * 2.8, 0.05, 0.7, 0.8, G.BORE);
+    cyl(S, 0, 4.5, 28, 42, 0.8, G.METAL, G.BORE); cyl(S, 0, 4.5, 40.5, 46, 1.25, G.METAL, G.BORE); for (const z of [41.8, 43.2, 44.6]) both(S, 1.2, 4.5, z, 0.1, 0.4, 0.4, G.BORE); ext(S, [[30, 5], [32, 5], [31.6, 8.6], [30.6, 8.6]], 0.35, 0.1, G.METAL); both(S, 1.72, 5.4, 2.6, 0.03, 0.5, 4.4, G.PAINT); both(S, 1.77, 5.7, 20.5, 0.03, 0.13, 6, G.GLOW); rail(S, 6.8, -6, 12); dotSight(S, 7.2, 2); box(S, 0, 4.6, -8.64, 0.9, 0.55, 0.02, G.SCREEN); ext(S, [[2, 4], [7.6, 4], [7.6, 5.6], [2, 5.6]], 0.08, 0.02, G.BORE, -1.7);
+    box(L, -2.2, 4.8, 8, 0.6, 0.3, 0.45, G.CHROME); ext(M, [[6.4, 1.6], [11, 1.6], [12, -5], [15, -12.6], [10.6, -14.2], [7.6, -6.4]], 1.05, 0.25, G.METAL); for (let i = 0; i < 4; i++) both(M, 1.06, -2.5 - i * 2.5, 9.2 + i * 0.85, 0.02, 0.35, 1.3, G.BORE); handR(S); handL(p.hand, false, [0, 1.8, 21]); return { muzzle: [0, 4.5, 46.5], port: [-2, 4.9, 5], slide: 4.5 };
+  },
   shotgun(p) {
     const { body: S, slide: L, mag: M } = p; grip(S); ext(S, [[-7, 2], [-8.6, 5.4], [-7.4, 6.4], [13, 6.4], [13, 1.6], [0, 1.2], [-3.4, 1.6]], 1.9, 0.5, G.METAL); ext(S, [[-7, 5.8], [-7, 2.2], [-14, -0.6], [-21, -2.6], [-21, 4.9]], 1.7, 0.55, G.POLY); cyl(S, 0, 5, 12, 44, 1.15, G.METAL, G.BORE, 24); cyl(S, 0, 2.4, 12, 38, 1.05, G.METAL, G.CHROME); ext(S, [[36, 1.2], [38, 1.2], [38, 6], [36, 6]], 1.35, 0.3, G.POLY); cyl(S, 0, 5, 41, 46, 1.5, G.POLY, G.BORE); for (let i = 0; i < 3; i++) both(S, 1.45, 5, 42.2 + i * 1.2, 0.1, 0.5, 0.35, G.BORE);
     ext(S, [[13, 6.4], [36, 6.3], [36, 6.6], [13, 6.8]], 0.5, 0.08, G.POLY); both(S, 1.92, 4.6, 1, 0.03, 0.55, 5, G.PAINT); both(S, 1.92, 2.7, 6, 0.03, 0.13, 4, G.GLOW); ext(S, [[2.6, 3.4], [9, 3.4], [9, 5.4], [2.6, 5.4]], 0.08, 0.02, G.BORE, -1.9); for (let i = 0; i < 5; i++) { cyl(S, 2.7, 3.6, -4 + i * 2.3, -2.2 + i * 2.3, 0.88, G.PAINT, G.CHROME, 12); } box(S, 0, 7, 43, 0.14, 0.75, 0.3, G.GLOW); both(S, 0.7, 7.3, -5, 0.28, 0.5, 0.4, G.POLY); for (const [y, z] of [[2.3, -2], [2.3, 10.5], [5.4, -5]]) both(S, 1.91, y, z, 0.04, 0.28, 0.28, G.CHROME); ext(S, [[-7.2, 6.3], [12, 6.3], [12, 6.75], [-6.8, 6.75]], 0.75, 0.12, G.POLY); rail(S, 6.85, -2, 11); for (const z of [18, 33.5]) cyl(S, 0, 5, z, z + 1, 1.35, G.CHROME); ext(S, [[-20.8, -2.8], [-22, -2.9], [-22, 5.1], [-20.8, 5.1]], 1.75, 0.3, G.POLY);
@@ -82,7 +89,7 @@ export function buildGun(id) {
 /** 介面用的側面剪影 */
 const ICON = {
   fist: 'M14 8h7v9h-7zM23 6h7v11h-7zM32 7h7v10h-7zM41 9h6v9h-6zM12 19h26l3 5-4 3H22v2h18l8-5v-4h2v9l-8 5H18l-6-6z',
-  pistol: 'M8 9h40v8H28l-2 4h-6l4 13H12L8 18z', smg: 'M4 12l10-2V7h34v4h12v4H44l-6 3v14h-6V19h-6l4 12h-8l-4-12H14L4 20z', shotgun: 'M2 14l16-5h16v2h28v3H34v4H22l3 9h-7l-5-9-11 5z', rail: 'M2 14l14-5h4V4h16v5h26v2H38v3h24v2H36v5h-6v5h-5v-5l3 9h-7l-5-9-14 4z',
+  pistol: 'M8 9h40v8H28l-2 4h-6l4 13H12L8 18z', loot: 'M2 11h6l10 2 3-4h10V5h8v4h9v2h14v3H48v3H34l5 12-7 2-5-14h-4l3 11h-7l-3-10-14 5z', smg: 'M4 12l10-2V7h34v4h12v4H44l-6 3v14h-6V19h-6l4 12h-8l-4-12H14L4 20z', shotgun: 'M2 14l16-5h16v2h28v3H34v4H22l3 9h-7l-5-9-11 5z', rail: 'M2 14l14-5h4V4h16v5h26v2H38v3h24v2H36v5h-6v5h-5v-5l3 9h-7l-5-9-14 4z',
   mg: 'M20 22h20v8H20zM22 10h16v12H22zM38 11h24v3H38zM38 17h24v3H38z', cannon: 'M20 22h20v8H20zM18 8h22v14H18zM40 9h22v2H40zM40 18h22v2H40zM42 13h18v3H42z',
 };
 export const icon = (id) => `<svg viewBox="0 0 64 36" aria-hidden="true"><path d="${ICON[id]}" fill="currentColor"/></svg>`;

@@ -48,7 +48,7 @@ cd ../web && ROOT=/路徑/3Dtest node itx.js a                                  
 | 直升機、滑翔翼、滑索、電梯 | `src/heli.js`、`wing.js`、`zips.js`、`lifts.js` |
 | 武器 | `src/arms.js`、`guns.js` |
 | 路人 | `src/people.js`（行為）、`acts.js`（做什麼）、`cast.js`（動作）、`chat.js`（台詞） |
-| 據點、守衛、無人機 | `src/dens.js`（流程）、`thugs.js`（真人守衛）、`armor.js`（守衛護甲）、`fall.js`（倒地、掉槍、挨打與揮槍托的姿勢，倒地只支援平地）、`fists.js`（近身肉搏與雙手）、`gigs.js`（無人機與步行委託） |
+| 據點、守衛、無人機 | `src/dens.js`（流程）、`thugs.js`（真人守衛）、`armor.js`（守衛護甲）、`fall.js`（倒地、掉槍、挨打與揮槍托的姿勢，倒地只支援平地）、`fists.js`（近身肉搏與雙手）、`street.js`（街頭打架、勸架）、`gigs.js`（無人機與步行委託） |
 | 任務、警察、存檔 | `src/game.js`；主線 `story.js`、支線 `side.js`、當面談 `meet.js`、聲望 `rep.js` |
 | 店裡買東西、義體 | `src/inside.js`、`ware.js` |
 | 介面、選單、手把選單 | `src/ui.js`、`style.css`；地圖圖示只改 `src/mapkit.js` |
