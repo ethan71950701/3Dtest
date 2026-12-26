@@ -38,4 +38,4 @@ if(part==='a'){
  q=await p.evaluate(()=>{const {game:G,pl,foot,arms}=__nh,f=SET(3);const r=G.gigs.spawn([{x:pl.x+Math.sin(pl.yaw)*1.3,z:pl.z+Math.cos(pl.yaw)*1.3,y:DD.y,on:null}],{den:DD,roof:true,mode:'hunt',gun:99});IDLE(f);f.x-=0;arms.pick(4);F(1);let n=0;while(!r.wreck&&n++<40){foot.hp=1;IDLE(f);r.x=pl.x+Math.sin(pl.yaw)*1.3;r.z=pl.z+Math.cos(pl.yaw)*1.3;r.vx=r.vz=0;HOLD('fire',1);F(2);HOLD('fire',0);F(22)}return{n,wreck:!!r.wreck}});ok('近身打得掉無人機',q.wreck,q);
  q=await p.evaluate(()=>{const {game:G,arms,people:P}=__nh,f=SET(1.4);F(5);f.daze=1;f.blow=.2;F(5);const m=f.man;G.gigs.thugs.free(f);G.gigs.foes=[];F(5);return{blow:m.blow,dz:m.dz,mode:m.mode}});ok('歸還路人時清掉近身動作',q.blow===undefined&&!q.dz,q);
 }
-console.log('失敗',bad);await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,300));process.exit()});
+console.log('失敗',bad);await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,300));process.exit(1)});

@@ -15,4 +15,4 @@ for(const k of process.argv.slice(2)){const [n,tod,wx,P,L]=k.split(':');const r=
  return {clk:ui.clk?.(),exp:+E.U.uExp.value.toFixed(2),split:E.split,job:E.day?.job}},[tod,wx,P,L,+(process.env.N||14)]);
  await p.evaluate(()=>{document.getElementById('gl').toBlob;window.__cap=new Promise(r=>{__nh.api.draw(.016);document.getElementById('gl').toBlob(async b=>{const a=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));r(btoa(s))})})});
  fs.writeFileSync(`${process.env.OUT||''}${n}.png`,Buffer.from(await p.evaluate(()=>window.__cap),'base64'));console.log(n,JSON.stringify(r),((Date.now()-t0)/1000).toFixed(0)+'s')}
-await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,600));process.exit()});
+await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,600));process.exit(1)});

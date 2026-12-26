@@ -19,4 +19,4 @@ await p.evaluate(()=>{const l=LF('雙塔上層空橋',4);PUT(l.x,l.z,l.y1,0,-.1)
 q=await p.evaluate(()=>{const {game:G,pl,foot,tr}=__nh,o={};const l=LF('鋼架塔',1);foot.enter(foot.own,true);F(20);pl.on=null;pl.y=0;o.dx=-99;for(const z of [-30,-22,-14,14,22,30]){pl.x=l.x-58;pl.z=l.z+z;pl.on=null;pl.y=0;for(let i=0;i<150;i++){pl.vx=10;pl.vz=0;pl.yaw=Math.PI/2;F(1)}o.dx=Math.max(o.dx,pl.x-l.x);if(o.dx>-42)break}pl.vx=pl.vz=0;F(30);foot.use();F(140);o.foot=!!pl.foot;return o});ok('車開得進廣場',q.dx>-42&&q.foot,q);
 }
 console.log('失敗',bad);process.exit();
-await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,300));process.exit()});
+await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,300));process.exit(1)});

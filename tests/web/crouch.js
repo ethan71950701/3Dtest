@@ -28,4 +28,4 @@ q=await p.evaluate(()=>{const {game:G,pl,foot}=__nh,o={};const d=GO(2);o.lift=+M
 await p.evaluate(()=>{__nh.foot.low=false;F(25)});await shot('cr1.png');
 }
 console.log('失敗',bad);process.exit();
-await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,300));process.exit()});
+await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,300));process.exit(1)});

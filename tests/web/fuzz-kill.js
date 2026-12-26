@@ -16,4 +16,4 @@ const slay=(w)=>{console.log("HB "+(performance.now()-T0|0)+" "+n+" "+kills+" "+
 if(PART==='den')while(performance.now()-T0<30000){const d=D.list[n++%15];if(D.cur)D.sleep(D.cur);D.done.clear();pl.x=d.x;pl.z=d.z;pl.y=.15;pl.on=null;foot.h=d.y-.15;foot.vh=0;foot.air=false;for(let i=0;i<40&&!D.cur;i++)step();if(n%3===2&&d.crate){D.loot(d);step(30)}slay(n%4)}
 else{const M=G.missions.filter(m=>m.type==='walk');while(performance.now()-T0<30000){const m=M[n++%M.length];ctx=m.id;if(G.cur)G.abort?.();try{const s=m.site||m;const c=G.cur={m,i:0,t:0,score:0,count:0,dmg:0,pts:[],limit:null,late:false,open:null,aim:null,way:null};G.gigs.start(c);const h=G.gigs.home;pl.x=h.x;pl.z=h.z;pl.y=h.y||0;pl.on=h.on?{...h.on}:null;foot.h=0;step(60)}catch(e){log(e)}for(let w=0;w<5;w++)slay(w%4);G.gigs.wipe();G.cur=null;step(5)}}
 return{PART,n,kills,E}},PART);console.log(JSON.stringify(q,null,1));process.exit();
-await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,300));process.exit()});
+await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,300));process.exit(1)});

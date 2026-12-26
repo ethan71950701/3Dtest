@@ -13,4 +13,4 @@ await p.evaluate(()=>{window.GO=(lvl)=>{const {game:G}=__nh,D=G.dens;if(D.cur)D.
 
 q=await p.evaluate(()=>{const {game:G,pl,foot,api,tr,crash,arms}=__nh,o={};const d=GO(2),L=G.dens.live(d);const inj=(ob,k,f)=>{const v=ob[k];ob[k]=()=>{throw new TypeError("Cannot read properties of undefined (reading 'x')")};const r=f();ob[k]=v;return r};const tk=()=>{arms.pick(1);F(40);const a=arms.fi;arms.pick(2);F(60);return arms.fi!==a};
 o.正常=tk();o.車流壞=inj(tr,'step',tk);o.停車壞=inj(foot,'world',tk);o.任務壞=inj(G,'update',tk);o.toast=document.getElementById('toast').textContent;const bad=L[0],n=L.length,fl=G.gigs.fly.bind(G.gigs);G.gigs.fly=(f,dt)=>{if(f===bad)throw new TypeError('x');return fl(f,dt)};F(10);delete G.gigs.fly;o.敵人=[n,G.dens.live(d).length];o.還會動=tk();return o});ok('一塊壞掉，武器和其他敵人照常',q.正常&&q.車流壞&&q.停車壞&&q.任務壞&&q.敵人[1]===q.敵人[0]-1&&q.還會動,q);console.log('失敗',bad);process.exit();
-await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,300));process.exit()});
+await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,300));process.exit(1)});

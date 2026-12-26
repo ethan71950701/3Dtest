@@ -14,7 +14,7 @@ function walk(g){const c=g.cur,m=c.m,G1=g.gigs,p=g.pl;const car={};G1.foot={own:
  if(m.end)tp(g,G1.end(m));else tp(g,{x:p.x>0?p.x-250:p.x+250,z:p.z,y:0});step(g,3)}
 /** 跑一段；way：結局索引；alt：在電塔選一起走 */
 function run(g,pick,way,first){const st=g.story,m=st.step,id=m.id;let n=0;need(!g.missions.includes(m),'還沒來電就出現 '+id);
- while(!st.s.called&&n++<4000){if(st.ring<=0&&!st.busy&&!st.after)st.wait=Math.min(st.wait,.02);if(st.ring>0){g.ui.at(-1);st.ring=.001}step(g);if(st.busy&&st.ring<=0)talk(g,pick)}
+ while(!st.s.called&&n++<4000){if(g.school.errand&&!st.busy)g.school.end('bye');/* 順路小事由 web/school.js 測，這裡直接跳過 */if(st.ring<=0&&!st.busy&&!st.after)st.wait=Math.min(st.wait,.02);if(st.ring>0){g.ui.at(-1);st.ring=.001}step(g);if(st.busy&&st.ring<=0)talk(g,pick)}
  need(st.s.called&&g.missions[0]===m,'沒有解鎖 '+id);
  if(first){need(!solids.inside(m.x,m.z,2),'起點在建築裡 '+id);const r=g.go(g.pl,m);need(r.length>1&&r.every(q=>isFinite(q.x+q.z)),'到不了起點 '+id)}
  tp(g,{x:m.x+(m.x>0?-60:60),z:m.z});need(g.accept(id),'接不了 '+id);step(g,3);need(g.cur||g.book===id||g.lead?.id===id,'沒有預約或追蹤');tp(g,m);step(g,3);need(g.cur?.m===m,'沒有開始 '+id);const c=g.cur;

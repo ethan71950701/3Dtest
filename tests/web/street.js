@@ -46,4 +46,4 @@ if(part==='c'){const snap=async(n)=>{await p.evaluate(()=>{for(let i=0;i<5;i++){
  await p.evaluate(()=>{const {arms,foot}=__nh;T.stop();arms.loot({n:30});F(260);foot.e=0;F(30)});await snap('3hip');
  await p.evaluate(()=>{const {arms}=__nh;const s=arms.step.bind(arms);arms.step=(a,b,i)=>s(a,b,{fire:false,aim:true});F(60)});await snap('4ads');await p.evaluate(()=>{__nh.arms.pick(1);F(90)});await snap('5smg');
 }
-console.log('失敗',bad);await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,400));process.exit()});
+console.log('失敗',bad);await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,400));process.exit(1)});

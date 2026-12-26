@@ -20,4 +20,4 @@ for(const [name,k,front] of cases.filter(c=>!process.env.CASES||process.env.CASE
  q=await p.evaluate(()=>{const {pl}=__nh,g=G=>G.gigs.thugs.lying(pl.x,pl.z).find(q=>q.k===FF.id),i=g(__nh.game);return i&&{y:+(i.y-DD.y).toFixed(3),r:+Math.hypot(i.x-FF.x,i.z-FF.z).toFixed(2),roll:+i.roll.toFixed(2),from:!!FF.grip,rang:!!FF.drop.rang}});ok('槍躺在旁邊 '+name,q&&Math.abs(q.y-.03)<.01&&q.r>.5&&q.r<1.1&&Math.abs(Math.abs(q.roll)-1.57)<.02&&q.from&&q.rang,q);
 }
 console.log('每張',JSON.stringify(await p.evaluate(()=>{const {api,E,pl,foot}=__nh,g=E.r.getContext(),px=new Uint8Array(4),L=[];for(let i=0;i<14;i++){const t=performance.now();api.draw(.016);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);L.push(performance.now()-t)}L.sort((a,b)=>a-b);return{ms:Math.round(L[7])}})));
-console.log('失敗',bad);await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,300));process.exit()});
+console.log('失敗',bad);await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,300));process.exit(1)});

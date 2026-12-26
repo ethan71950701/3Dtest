@@ -19,4 +19,4 @@ q=await p.evaluate(()=>{const {game:G,pl,foot,arms}=__nh,D=G.dens,d=DD,o={log:[]
 q=await p.evaluate(async()=>{const {game:G,pl,foot,ui}=__nh,D=G.dens,d=DD,o={};const c=d.crate;const s=d.spots.slice().sort((a,b)=>Math.hypot(a[0]-c.x,a[1]-c.z)-Math.hypot(b[0]-c.x,b[1]-c.z)).find(s=>Math.hypot(s[0]-c.x,s[1]-c.z)>1);PUT(s[0],s[1],d.y,0,0);foot.hp=1;F(6);o.t=G.gigs.prompt?.t;foot.use();F(3);o.mode=ui.mode;ui.brk?.finish(true);await new Promise(r=>setTimeout(r,2500));F(40);o.open=c.open;o.state=d.state;o.more=D.live(d).length;const m=G.data.money;PUT(d.x+80,d.z,.2,0,0);foot.hp=1;F(40);o.paid=G.data.money-m;o.done=D.cleared(d);o.cur=!!D.cur;F(60);o.foes=G.gigs.foes.filter(f=>f.mode!=='gone'&&!f.wreck).length;return o});ok('開箱、增援、離開後結算',/撬開/.test(q.t)&&q.open&&q.more>0&&q.paid>500&&q.done&&!q.cur&&!q.foes,q);
 }
 console.log('失敗',bad);process.exit();
-await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,300));process.exit()});
+await b.close();process.exit()})();process.on('unhandledRejection',e=>{console.log('CRASH',e.message.slice(0,300));process.exit(1)});
