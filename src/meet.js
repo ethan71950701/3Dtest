@@ -90,7 +90,7 @@ export class Meet {
 
   // ---------- 每幀 ----------
   update(dt) {
-    if (!this.people) return; const g = this.g, p = g.pl, S = g.story, id = !g.cur && this.want(g.book) ? g.book : null; if (id !== this.id && !this.talk) { this.leave(this.actor); this.actor = null; this.id = id; this.late = 0; }
+    if (!this.people) return; const g = this.g, p = g.pl, S = g.story, go = g.book || g.lead?.id, id = !g.cur && this.want(go) ? go : null; if (id !== this.id && !this.talk) { this.leave(this.actor); this.actor = null; this.id = id; this.late = 0; }
     // 起點的中間人
     if (this.id && !this.talk) {
       const m = g.missions.find((q) => q.id === this.id), d = m ? hyp(m.x - p.x, m.z - p.z) : 1e9; if (m && !this.actor && d < SHOW) { const at = this.curb(m); if (at) { this.bye = this.bye.filter((b) => b.key !== 'meet' || (this.people.fire('meet'), false)); this.actor = this.put('meet', this.spec(this.id)[0], at); } else this.late = 99; }

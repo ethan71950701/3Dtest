@@ -151,7 +151,7 @@ export const ENDS = {
 
 const pick = (a) => a.filter(Boolean), LINES = (x, f, r) => pick((typeof x === 'function' ? x(f, r) : x) || []);
 const TUNED = ['heat', 'hot', 'limit', 'pace', 'skill', 'level', 'points', 'real', 'drones'];
-const FRESH = () => ({ v: 2, i: 0, called: false, f: {}, end: null, ends: [], log: [] });
+const FRESH = () => ({ v: 2, i: 0, called: false, off: false, f: {}, end: null, ends: [], log: [] });
 export class Story {
   /** game：Game 實例；onUi(kind, data)：ring / line / choice / quiet / sms / ending */
   constructor(game) {
@@ -164,7 +164,7 @@ export class Story {
   /** 讀存檔：看不懂的欄位一律用預設值。沒有版本號的是只有十段的舊存檔，把第幾段換成新順序裡的同一段 */
   read(s) {
     const d = this.own(FRESH()), n = STEPS.length; if (!s || typeof s !== 'object') return d; const i = Number.isInteger(s.i) ? Math.max(0, s.i) : 0;
-    d.i = s.v >= 2 ? Math.min(n, i) : i >= OLD.length ? n : STEPS.findIndex((m) => m.id === OLD[i]); d.called = !!s.called;
+    d.i = s.v >= 2 ? Math.min(n, i) : i >= OLD.length ? n : STEPS.findIndex((m) => m.id === OLD[i]); d.called = !!s.called; d.off = !!s.off;
     if (s.f && typeof s.f === 'object') for (const k in s.f) if (k !== 'lv' && Number.isFinite(s.f[k])) d.f[k] = s.f[k];
     if (Array.isArray(s.ends)) d.ends = Object.keys(ENDS).filter((k) => s.ends.includes(k)); if (Array.isArray(s.log)) d.log = s.log.filter((l) => Array.isArray(l) && typeof l[1] === 'string').slice(-200);
     if (d.i >= n) { d.called = false; d.end = Object.keys(ENDS).includes(s.end) ? s.end : null; if (!d.end) d.i = n - 1; } return d;
@@ -182,7 +182,7 @@ export class Story {
   clear() { this.q = []; this.calling = false; this.line = this.choice = this.after = null; this.left = 0; this.ring = 0; this.onUi('quiet'); }
   /** 依旗標調整這一段：每次都從原始資料重算，不會疊加，也不動 STEPS */
   tune(m) { const f = this.s.f, b = STEPS[this.steps.indexOf(m)]; if (!b) return; for (const k of TUNED) if (k in b) m[k] = b[k]; b.aid?.(f, m); for (const w of m.ways ? [...m.ways, ...this.alt] : []) { w.hot = b.ways.find((q) => q.id === w.id).hot; w.aid?.(f, w); } }
-  unlock(quiet) { const m = this.step, g = this.g; if (!m || g.missions.includes(m)) return; this.tune(m); g.missions.unshift(m); if (!quiet) this.onUi('unlock', m); }
+  unlock(quiet) { const m = this.step, g = this.g; if (!m || g.missions.includes(m)) return; this.tune(m); g.missions.unshift(m); if (!quiet) { this.s.off = false; this.onUi('unlock', m); } }
   /** 打斷目前的對話；上一個任務的收尾（簡訊、結局）照樣送達 */
   cut() { const f = this.after, call = this.calling; if (!call) this.hush(); this.clear(); if (f && !call) f(); }
   /** 支線：接案來電、途中對話、結尾與訊息。看過結尾之後重玩就不再重播 */
