@@ -48,6 +48,7 @@ ROOT=/路徑/遊戲 DEV=phone OUT=前綴 node newbie.js   # 新玩家開場：ph
 ROOT=/路徑/遊戲 DEV=phone OUT=前綴 node school.js   # 主線第 1～7 段帶出的玩法：圖層、教學提示、免費改裝、第一個據點
 ROOT=/路徑/遊戲 DEV=phone OUT=前綴 node school2.js  # 第 9～16 段帶出的玩法：駭入、高樓、滑索、義體、直升機、每件都能跳過、舊存檔
 ROOT=/路徑/遊戲 DEV=desk CM=0 node spillcam.js   # 摔車後站起來，鏡頭接回第一人稱不能閃（CM=1 第一人稱騎車）
+ROOT=/路徑/遊戲 OUT=前綴 node turn.js   # 手機直拿也顯示橫的、觸控方向、按開始就全螢幕（其他測試的網址都加 ?flat，不包外框）
 ROOT=/路徑/遊戲 DEV=desk OUT=前綴 node hand.js  # 只拍照：駭入時的手與投影鍵盤（有面板／沒面板），要自己看
 ROOT=/路徑/遊戲 PART=a DEV=phone OUT=前綴 node saves.js   # 存檔管理：a 切換與匯入、b 重新開始與兩個分頁；邏輯在 logic/saves.mjs
 ROOT=/路徑/遊戲 DEV=desk OUT=前綴 node hackstill.js   # 玩駭入小遊戲時主角站定
