@@ -43,7 +43,7 @@ export class UI {
     this.h = h; this.game = this.E = this.pl = this.tr = this.wp = this.view = this.cash = null; this.mode = 'intro'; this.tab = 'map'; this.t = this.fps = 0; this.dev = h.touch ? 'touch' : 'kb'; this.txt = new Map(); this.perf = h.store.get('nh-perf') === '1';
     const load = (k, d) => { try { return { ...d, ...JSON.parse(h.store.get(k) || '{}') }; } catch { return d; } }; this.wait = null; this.dl = null; try { Promise.resolve(window.claude?.use?.('downloads')).then((d) => { this.dl = d || null; }, () => {}); } catch { /* 一般網頁沒有這項能力 */ }
     this.vol = load('nh-vol', { master: 0.8, music: 0.8, sfx: 0.8, rain: 0.5, ...h.audio?.vol }); this.parts = load('nh-hud', { map: 1, speed: 1, mission: 1, pop: 1 }); this.applyParts();
-    $('go').onclick = () => h.start(false); $('gofs').onclick = () => h.start(true); for (const [id, tab] of [['goset', 'set'], ['gohelp', 'help'], ['gosave', 'set']]) $(id).onclick = () => { h.start(false); if (id === 'gosave') this.sv.open = true; this.openMenu(tab); }; this.glOn = h.store.get('nh-gl') !== '0'; this.titleGlitch(); $('fs').onclick = () => { h.fullscreen(); $('fs').blur(); }; $('gear2').onclick = () => this.openMenu(); $('cru').onclick = () => { $('cru').blur(); this.h.act('v'); }; $('near').onclick = () => { $('near').blur(); this.h.act('again'); }; $('card').onclick = () => this.hideCard();
+    $('go').onclick = () => h.start(!!h.auto); /* 手機按開始就全螢幕 */ if (h.auto) $('gofs').hidden = true; $('gofs').onclick = () => h.start(true); for (const [id, tab] of [['goset', 'set'], ['gohelp', 'help'], ['gosave', 'set']]) $(id).onclick = () => { h.start(false); if (id === 'gosave') this.sv.open = true; this.openMenu(tab); }; this.glOn = h.store.get('nh-gl') !== '0'; this.titleGlitch(); $('fs').onclick = () => { h.fullscreen(); $('fs').blur(); }; $('gear2').onclick = () => this.openMenu(); $('cru').onclick = () => { $('cru').blur(); this.h.act('v'); }; $('near').onclick = () => { $('near').blur(); this.h.act('again'); }; $('card').onclick = () => this.hideCard();
     $('perf').hidden = !this.perf; this.buildMenu(); this.buildPhoto(); this.buildMusic(); addEventListener('resize', () => { if (this.frozen) h.wake(); if (this.mode === 'menu' && this.tab === 'map') this.drawBig(); });
   }
 
@@ -464,7 +464,7 @@ export class UI {
   async savePhoto(blob) { // 只有確定存好才說已儲存
     const name = `neon-harbor-${Date.now()}.png`, img = $('pho').querySelector('img'), say = (s) => { $('pho').querySelector('figcaption').textContent = s; }, hand = this.touch ? '長按圖片，選「儲存圖片」' : '在圖片上按右鍵，選「另存圖片」'; URL.revokeObjectURL(this.url); this.url = URL.createObjectURL(blob);
     img.onerror = () => { img.onerror = null; const r = new FileReader(); r.onload = () => { img.src = r.result; }; r.readAsDataURL(blob); }; img.src = this.url; $('pho').hidden = false; this.h.audio?.sfx?.('ui');
-    if (this.dl) { say('等待確認儲存…'); try { await this.dl.save({ filename: name, data: blob }); say('已儲存'); } catch { say('沒有儲存。' + hand); } } else if (window.self === window.top) { const a = document.createElement('a'); a.href = this.url; a.download = name; a.click(); say('已交給瀏覽器下載。沒有出現時，' + hand); } else say(hand);
+    if (this.dl) { say('等待確認儲存…'); try { await this.dl.save({ filename: name, data: blob }); say('已儲存'); } catch { say('沒有儲存。' + hand); } } else if (window.self === window.top || window.frameElement?.id === 'fr') { const a = document.createElement('a'); a.href = this.url; a.download = name; a.click(); say('已交給瀏覽器下載。沒有出現時，' + hand); } else say(hand);
   }
 
   // ---------- 鍵盤與手把 ----------

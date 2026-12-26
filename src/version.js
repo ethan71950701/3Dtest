@@ -1,5 +1,5 @@
 // 版本顯示與檢查更新。每次上線都要改 VERSION（同一天第幾版），再跑 node tools/stamp.mjs
-export const VERSION = '2026.12.26-20';
+export const VERSION = '2026.12.26-21';
 
 const say = { idle: '點我檢查更新', busy: '檢查中…', ok: '已是最新版', fail: '現在查不到，請確認網路', load: '更新中…' };
 let state = 'idle', latest = '';
@@ -15,7 +15,7 @@ export async function check() {
 }
 /** 把載入過的程式全部重新下載一次再重整，不必等瀏覽器的暫存過期 */
 async function update() {
-  set('load'); const own = new URL('../', import.meta.url).href, urls = new Set([location.href.split('#')[0], ...performance.getEntriesByType('resource').map((e) => e.name.split('?')[0]).filter((u) => u.startsWith(own) && /\.(js|css|html)$/.test(u))]);
+  set('load'); const own = new URL('../', import.meta.url).href, urls = new Set([location.href.split('#')[0], ...(window.frameElement?.id === 'fr' ? [window.parent.location.href.split('#')[0]] : []), ...performance.getEntriesByType('resource').map((e) => e.name.split('?')[0]).filter((u) => u.startsWith(own) && /\.(js|css|html)$/.test(u))]);
   const all = await Promise.allSettled([...urls].map((u) => fetch(u, { cache: 'reload' }).then((r) => { if (!r.ok) throw r.status; return r.arrayBuffer(); }))); if (all.some((r) => r.status === 'rejected')) return set('fail'); location.reload();
 }
 addEventListener('click', (e) => { if (e.target.closest?.('.ver')) state === 'new' ? update() : check(); });

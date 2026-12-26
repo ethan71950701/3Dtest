@@ -164,10 +164,11 @@ let freeCam = null, master = null;
 const weather = (i) => { wx = i; const [, wet, rain, fog] = WX[i]; E.U.uWet.value = wet; E.U.uRain.value = rain; E.U.uFog.value = fog; };
 
 // ---------- 全螢幕 ----------
-const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const HOST = window.frameElement?.id === 'fr' ? window.parent : window; /* 手機的遊戲在會轉向的外框裡（index.html），全螢幕要由外框來開 */
+const fsEl = () => HOST.document.fullscreenElement || HOST.document.webkitFullscreenElement;
 async function fullscreen(on = !fsEl()) { // 必須由點擊或按鍵觸發；iPhone 的 Safari 與部分內嵌視窗不允許
-  const d = document, r = d.documentElement;
-  try { if (on) { const f = r.requestFullscreen || r.webkitRequestFullscreen; if (!f) throw new Error('unsupported'); await f.call(r, { navigationUI: 'hide' }); if (isTouch) await screen.orientation?.lock?.('landscape').catch(() => {}); } else await (d.exitFullscreen || d.webkitExitFullscreen).call(d); }
+  const d = HOST.document, r = d.documentElement;
+  try { if (on) { const f = r.requestFullscreen || r.webkitRequestFullscreen; if (!f) throw new Error('unsupported'); await f.call(r, { navigationUI: 'hide' }); if (isTouch) await HOST.screen.orientation?.lock?.('landscape').catch(() => {}); } else await (d.exitFullscreen || d.webkitExitFullscreen).call(d); }
   catch { toast(ui.dev === 'pad' ? '瀏覽器不讓手把切換全螢幕，請按鍵盤 G 或點畫面上的按鈕' : isTouch ? '這個瀏覽器不支援全螢幕' : '這裡不允許全螢幕，請改按 F11'); }
 }
 
@@ -232,7 +233,7 @@ for (const o of OPTS) if (!'qm'.includes(o.k)) /* 畫質與音樂只在設定裡
 const release = () => { mouse = aim = false; foot?.unlock(); dragEnd(); for (const k in keys) keys[k] = false; for (const k in touch) touch[k] = 0; };
 /** 換裝置：放掉上一種裝置殘留的輸入 */
 function device(d) { for (const k in touch) touch[k] = 0; if (d !== 'kb') { mouse = false; foot?.unlock(); } if (foot) { foot.touch = d === 'touch'; foot.tn = null; } if (arms) { arms.touch = d === 'touch'; arms.assist = d !== 'kb'; if (d !== 'touch') { arms.auto = false; $('ta').classList.remove('on'); } } if (look.pad) { look.pad = look.held = false; look.ta = look.te = 0; } }
-const ui = new UI({ glitch: (k) => storm?.glitch(k), device, gar, useCar, touch: isTouch, store, audio, bench, limit, opts: OPTS, act: (k) => ACT[k]?.(), start, fullscreen, release, manual: () => { if (auto) setAuto(false); }, wake: () => { still = 40; }, time: () => time, clock: () => E.day.clock(), free: (c) => { freeCam = c; if (!c) { cut = true; cam.init = false; } }, shot: () => master, capture: (cb) => { if (master && !master.live && master.n >= master.first) E.present(); else draw(1 / 60); $('gl').toBlob(cb, 'image/png'); } }); // 繪圖緩衝不保留，畫完要馬上擷取
+const ui = new UI({ auto: isTouch && Math.min(screen.width, screen.height) <= 600 && !!(HOST.document.documentElement.requestFullscreen || HOST.document.documentElement.webkitRequestFullscreen), glitch: (k) => storm?.glitch(k), device, gar, useCar, touch: isTouch, store, audio, bench, limit, opts: OPTS, act: (k) => ACT[k]?.(), start, fullscreen, release, manual: () => { if (auto) setAuto(false); }, wake: () => { still = 40; }, time: () => time, clock: () => E.day.clock(), free: (c) => { freeCam = c; if (!c) { cut = true; cam.init = false; } }, shot: () => master, capture: (cb) => { if (master && !master.live && master.n >= master.first) E.present(); else draw(1 / 60); $('gl').toBlob(cb, 'image/png'); } }); // 繪圖緩衝不保留，畫完要馬上擷取
 { // 自動偵測目前使用的裝置；手把由 ui.poll 偵測
   let far = 0, at = 0; const wake = () => { if (audio.c?.state === 'suspended') audio.c.resume().catch(() => {}); };
   addEventListener('keydown', (e) => { wake(); if (e.target.tagName === 'TEXTAREA') return; /* 手機的螢幕鍵盤不算換成鍵盤操作 */ if (!pad.now.some(Boolean)) ui.setDev('kb'); }, true); addEventListener('pointerdown', (e) => { wake(); ui.setDev(e.pointerType === 'touch' ? 'touch' : 'kb'); }, true);
