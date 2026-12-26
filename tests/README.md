@@ -39,12 +39,21 @@ ROOT=/路徑/遊戲 node dens.js bar:i '' a          # 滑翔翼與滑索；b �
 ROOT=/路徑/遊戲 OUT=前綴 node daylight.js "名:時段:天氣:x,y,z:看向x,y,z,視野"   # 各時段截圖；DET=1 可逐像素比對
 ROOT=/路徑/遊戲 node thugs.js bar:i '' x         # 真人守衛
 ROOT=/路徑/遊戲 node ware.js bar:i '' x          # 義體
+ROOT=/路徑/遊戲 node crouch.js bar:i '' a        # 蹲下操作；b 掩體與反應時間，c、d 脫身。觸控版面用 crouch-touch.js x 844x390 touch
+ROOT=/路徑/遊戲 node den-retreat.js bar:i '' x   # 據點增援跟丟玩家後回去巡邏
+ROOT=/路徑/遊戲 node isolate.js bar:i '' x       # 一塊出錯時其他系統照常
+ROOT=/路徑/遊戲 node react.js 名稱 1             # 路人反應狀態被清掉時不出錯
+ROOT=/路徑/遊戲 node fuzz-city.js bar:i '' x drive   # 自動亂玩找錯：drive、foot、sky；另有 fuzz-traffic.js（tr、car）、fuzz-kill.js（den、gig）
+ROOT=/路徑/遊戲 node prepass.js 名稱 1           # 深度先畫，G-buffer 逐值比對
+ROOT=/路徑/遊戲 node overdraw.js 名稱 1          # 每像素重複上色幾次
+ROOT=/路徑/遊戲 node framecpu.js 名稱 1          # 每幀的處理器時間；載入用 loadprof.js
+API='Direct3D 11' ROOT=/路徑/遊戲 node bench.js 名稱 1   # 遊戲內的效能檢測
 ROOT=/路徑/遊戲 node load.js 名稱 1 par        # 載入：重複編譯、多重輸出的大著色器
 ROOT=/路徑/遊戲 node map.js x                    # 地圖圖示、打烊與休息
 ROOT=/路徑/遊戲 node hours/pop.js                # 各時段的人車數量
 ROOT=/路徑/遊戲 node storywalk.js                # 主線的步行段落
 ```
-每行開頭 `OK`／`FAIL`。沒有顯示卡時用軟體算圖，很慢，一次跑兩三個就好；載入逾時不算通過，要重跑。`gpx.js b` 的「準星設導航」偶爾會剛好停在任務圖示上而失敗，重跑即可。
+每行開頭 `OK`／`FAIL`。沒有顯示卡時用軟體算圖，很慢，一次跑兩三個就好（`fuzz-*` 很吃記憶體，一次一個）；載入逾時不算通過，要重跑。第三個參數 `par` 是模擬「支援平行編譯」，會讓路人載不進來，要測路人就不要加。測試開頭通常會關掉劇情來電與碰面，和這兩者有關的錯誤要另外測。`gpx.js b` 的「準星設導航」偶爾會剛好停在任務圖示上而失敗，重跑即可。
 
 其餘 `*.js` 與 `run.ps1` 是在 Windows 電腦的真顯示卡上測效能與畫面用的：`run.ps1 腳本 參數…`。
 

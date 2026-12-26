@@ -1,4 +1,4 @@
-// 載入時的處理器剖析：ROOT=… node cprof.js
+// 載入時的處理器剖析：ROOT=… node loadprof.js
 const {chromium}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path');const root=process.env.ROOT;const mt={'.js':'text/javascript','.html':'text/html','.css':'text/css'};
 const srv=http.createServer((q,r)=>{const f=path.join(root,decodeURIComponent(q.url.split('?')[0]).replace(/\/$/,'/index.html'));fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':mt[path.extname(f)]||'application/octet-stream'});r.end(d)})});
 (async()=>{await new Promise(r=>srv.listen(0,r));const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:480,height:270}});await p.route(/fonts\.g/,r=>r.abort());
