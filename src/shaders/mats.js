@@ -18,9 +18,13 @@ vec3 M(vec2 u){
   float n=fb(u,7.,7), g=fb(u,120.,3), d=fb(vec2(u.x,u.y)+.3,26.,3); return vec3(g*.35+d*.2,.5+(d-.5)*.55+(g-.5)*.2,n); }
 void main(){ float e=1./${SIZE}.; vec3 c=M(vUv),x=M(vUv+vec2(e,0.)),y=M(vUv+vec2(0.,e)); float k=uK==0?1.9:uK==1?1.5:uK==2?2.6:3.; o=vec4(clamp(vec2(c.x-x.x,c.x-y.x)*k+.5,0.,1.),clamp(c.y,0.,1.),clamp(c.z,0.,1.)); }`;
 
-export function bakeMats(r, aniso) {
+/** 烘焙用的小場景。電腦會先送去編譯（bakeMats 的 pre），用到時已經編好 */
+export function bakeScene() {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, uniforms: { uK: { value: 0 } }, depthTest: false, depthWrite: false }), q = new THREE.Mesh(g, m), s = new THREE.Scene(), c = new THREE.Camera(); q.frustumCulled = false; s.add(q); return { g, m, s, c };
+}
+export function bakeMats(r, aniso, pre) {
   const rt = new THREE.WebGLArrayRenderTarget(SIZE, SIZE, 4, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, format: THREE.RGBAFormat, type: THREE.UnsignedByteType, anisotropy: Math.min(aniso, r.capabilities.getMaxAnisotropy()) });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, uniforms: { uK: { value: 0 } }, depthTest: false, depthWrite: false }), q = new THREE.Mesh(g, m), s = new THREE.Scene(), c = new THREE.Camera(); q.frustumCulled = false; s.add(q);
+  const { g, m, s, c } = pre || bakeScene();
   for (let k = 0; k < 4; k++) { rt.texture.generateMipmaps = k === 3; /* 畫完最後一層才產生縮圖 */ m.uniforms.uK.value = k; m.uniformsNeedUpdate = true; r.setRenderTarget(rt, k); r.render(s, c); }
   r.setRenderTarget(null); g.dispose(); m.dispose(); return rt.texture;
 }
