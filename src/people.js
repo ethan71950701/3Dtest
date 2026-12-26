@@ -111,7 +111,7 @@ export class People {
   react(p, act, t, late, face) { p.re = { act, t, late, face }; if (BUSY.has(act)) p.umb = false; }
   /** 附近有好看的車：停在旁邊有人拍照，在眼前甩尾有人歡呼鼓掌 */
   crowdShow(dt) {
-    const pl = this.pl, v = hyp(pl.vx, pl.vz); this.cool = (this.cool || 0) - dt; this.calm = (this.calm || 0) - dt; if (pl.foot) return; this.dr = v > 9 && pl.slip > 4.5 ? (this.dr || 0) + dt : 0; this.st = v < 0.8 ? (this.st || 0) + dt : 0; if (v > 4) { this.seen = 0; this.calm = 0; } const show = this.dr > 0.35 && this.cool <= 0; if (!show && !(this.st > 1.3 && (this.seen || 0) < 3 && this.calm <= 0)) return; const R = show ? 32 : 11; let n = 0;
+    const pl = this.pl, v = hyp(pl.vx, pl.vz); this.cool = (this.cool || 0) - dt; this.calm = (this.calm || 0) - dt; if (pl.foot) return; this.dr = v > 9 && (pl.slip > 4.5 || pl.knee > 0.5) ? (this.dr || 0) + dt : 0; this.st = v < 0.8 ? (this.st || 0) + dt : 0; if (v > 4) { this.seen = 0; this.calm = 0; } const show = this.dr > 0.35 && this.cool <= 0; if (!show && !(this.st > 1.3 && (this.seen || 0) < 3 && this.calm <= 0)) return; const R = show ? 32 : 11; let n = 0;
     for (const p of this.list) { if (!p.on || p.foe || p.re || p.fear > 0 || p.cross || p.seat || p.mode === 'go' || p.at?.kind === 'vend' || Math.abs((pl.y || 0) - p.y) > 3) continue; const d = hyp(p.x - pl.x, p.z - pl.z); if (d > R || d < 1.8 || Math.random() > (show ? 0.55 : 0.4)) continue; if (++n > 9) break; this.react(p, show ? pick(['cheer', 'clap', 'cheer', 'photo', 'wave', 'photo']) : pick(['photo', 'photo', 'photo', 'look', 'wave']), show ? rnd(5, 3) : rnd(8, 5), rnd(0.9, 0.1), true); }
     if (show) this.cool = 2.2; else { this.calm = n ? 6 : 1; if (n) this.seen = (this.seen || 0) + 1; } }
   /** 位置上的人：輪流做事、坐下與起身、同伴換人說話；回傳要面向的方向 */

@@ -8,7 +8,7 @@ export const CARS = [
   { kind: 9, name: 'KAIJU 4X', cls: '越野車', desc: '高車身大輪胎，非常耐撞', mul: { engine: 0.96, top: 0.9, grip: 0.96, nitro: 1.1, armor: 0.62 } },
   { kind: 10, name: 'TSUBAME 86', cls: '復古甩尾', desc: '輕巧方正，轉彎最靈活', mul: { engine: 0.97, top: 0.94, grip: 1.14, nitro: 1.12, armor: 1.1 } },
   { kind: 11, name: 'ONI X', cls: '賽道原型車', desc: '巨大尾翼，又快又脆', mul: { engine: 1.1, top: 1.06, grip: 1.1, nitro: 1, armor: 1.35 } },
-  { kind: 20, name: 'HAYATE 9', cls: '機車', desc: '車身很窄，能鑽車縫；加速最快，但很不耐撞', mul: { engine: 1.2, top: 1.03, grip: 1.12, nitro: 0.95, armor: 1.5 } },
+  { kind: 20, name: 'HAYATE 9', cls: '機車', desc: '車身很窄，能鑽車縫；加速最快但不耐撞；不能甩尾，改成壓低過彎', mul: { engine: 1.2, top: 1.03, grip: 1.12, nitro: 0.95, armor: 1.5 } },
 ];
 export const STATS = [['加速', (m) => (m.engine - 0.8) / 0.4], ['極速', (m) => (m.top - 0.8) / 0.32], ['操控', (m) => (m.grip - 0.75) / 0.45], ['氮氣', (m) => (m.nitro - 0.75) / 0.45], ['耐撞', (m) => (1.55 - m.armor) / 1.05]];
 export const COLORS = [['警示黃', 0xffbb00], ['熔岩橙', 0xff5a0a], ['緋紅', 0xc8102e], ['霓虹粉', 0xff2a8a], ['毒藤紫', 0x6a1fd0], ['午夜藍', 0x10245e], ['電光藍', 0x0a6cff], ['冰河青', 0x12c8d8], ['翡翠綠', 0x0a7a4a], ['酸液綠', 0x9be600], ['沙漠褐', 0x9a7446], ['香檳金', 0xc9a25a], ['珍珠白', 0xe4e4ea], ['鈦灰', 0x7c838c], ['石墨', 0x2c3036], ['曜石黑', 0x0c0c10]].map(([n, h]) => ({ n, css: '#' + h.toString(16).padStart(6, '0'), c: lin(h) }));

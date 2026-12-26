@@ -3,7 +3,7 @@
 import { tools, seq, mix } from './shell.js';
 export { MOTO, STAND, FELL, lean } from './vehicles.js';
 export const RIDER = 21; // TYPES 裡的索引（機車是 20，寫在 vehicles.js）
-export const FORK = 11, SCREEN = 4, TOP = 1; // 可分開的零件：車頭轉向總成、風鏡、騎士的頭與上身
+export const FORK = 11, SCREEN = 4, TOP = 1, DOWN = 2, UP = 3; // 可分開的零件：車頭轉向總成、風鏡、騎士的頭與上身、撐地的腿、踩踏板的腿（兩種腿一次只顯示一種）
 export const HEAD = 0.5; // 轉向軸的前後位置
 export const MOTO_TYPE = { name: 'moto', bike: true, rim: 'turbine', dish: 0.01, wf: 0.75, wr: -0.705, tx: 0, r: 0.325, tw: 0.075, ws: [[0.8, 0.925], [1.27, 0.985]] /* 前後輪的寬與大小 */, hs: [0.38, 1.08], jet: [0.07, 0.885, -0.93], eye: [1.4, -0.16], nose: [0.95, 0.95], hl: 1.0 };
 /** 翹孤輪時以後輪為支點，車身要抬高多少 */
@@ -30,8 +30,8 @@ export const motoBuilders = ({ key, M }) => ({
       const C = (s, y, o = 0) => [cw(y) * Math.sin(s * 1.5708) ** 0.92 + o * s, y + o * 0.35, cz(y) - cd(y) * s ** 2.3 + o * (1 - 0.6 * s)];
       // 貼在曲面上的四邊形：a b c d 為（s, y），順序是內下、內上、外上、外下
       const patch = (a, b, c, d, o, m, k = 12, l = 6, one) => grid(seq(0, 1, n(k, 4)).map((u) => seq(0, 1, n(l, 2)).map((v) => { const p = [0, 1].map((e) => mix(mix(a[e], b[e], v), mix(d[e], c[e], v), u)); return C(p[0], p[1], o); })), m, one ? { one } : {});
-      patch([0, 0.7], [0, 1.02], [1, 1.02], [1, 0.72], 0, M.PAINT, 22, 16); patch([0.62, 1.02], [0.66, 1.2], [1, 1.2], [1, 1.02], 0, M.PAINT, 8, 8);
-      grid(seq(1.02, 1.2, n(8, 3)).map((y) => [C(1, y), [C(1, y)[0] - 0.02, y - 0.004, C(1, y)[2] - 0.03]]), M.BLACK); grid(seq(0.66, 1, n(8, 3)).map((q) => [C(q, 1.2), [C(q, 1.2)[0], 1.186, C(q, 1.2)[2] - 0.02]]), M.PAINT);
+      patch([0, 0.7], [0, 1.02], [1, 1.02], [1, 0.72], 0, M.PAINT, 22, 16); patch([0.62, 1.02], [0.66, 1.16], [1, 1.07], [1, 1.02], 0, M.PAINT, 8, 8);
+      grid(seq(1.02, 1.07, n(8, 3)).map((y) => [C(1, y), [C(1, y)[0] - 0.02, y - 0.004, C(1, y)[2] - 0.03]]), M.BLACK); grid(seq(0.66, 1, n(8, 3)).map((q) => { const y = mix(1.16, 1.07, (q - 0.66) / 0.34), e = C(q, y); return [e, [e[0], y - 0.014, e[2] - 0.02]]; }), M.PAINT);
       // 側面：車頭罩往後接到油箱兩側
       grid(seq(0.73, 1.1, n(10, 4)).map((y) => seq(0, 1, n(8, 3)).map((u) => { const p = C(1, y); return [mix(p[0], 0.19, u * u), mix(y, 0.7 + (y - 0.73) * 0.72, u), mix(p[2], 0.2, u)]; })), M.PAINT);
       // 下巴的進氣口與大燈外框
@@ -79,7 +79,10 @@ export const motoBuilders = ({ key, M }) => ({
     const { both, grid, tube, blob } = tools(S, hi), n = (a, b) => (hi ? a : b);
     // 可變粗細的肢體：P 每點 [x, y, z, 半徑]，中間用平滑曲線補點
     const limb = (P, m, k = 20) => { const f = [0, 1, 2, 3].map((i) => key(P.map((p, j) => [j, p[i]]))), N = n(k, P.length * 2), C = seq(0, P.length - 1, N).map((t) => f.map((g) => g(t))), R = C.map((p, i) => { const a = C[Math.max(0, i - 1)], b = C[Math.min(N, i + 1)], d = [0, 1, 2].map((q) => b[q] - a[q]), l = Math.hypot(...d) || 1, D = d.map((v) => v / l), up = Math.abs(D[1]) > 0.94 ? [0, 0, 1] : [0, 1, 0], A = [D[1] * up[2] - D[2] * up[1], D[2] * up[0] - D[0] * up[2], D[0] * up[1] - D[1] * up[0]], q = Math.hypot(...A), X = A.map((v) => v / q), Y = [D[1] * X[2] - D[2] * X[1], D[2] * X[0] - D[0] * X[2], D[0] * X[1] - D[1] * X[0]]; return seq(0, 6.28319, n(14, 6)).map((t) => [0, 1, 2].map((e) => p[e] + (X[e] * Math.cos(t) + Y[e] * Math.sin(t)) * p[3])); }); grid(R, m); };
-    S.pt = 0;
+    // 停下來時雙腳撐地
+    S.pt = DOWN; limb([[0.07, 0.915, -0.3, 0.085], [0.15, 0.86, -0.25, 0.088], [0.24, 0.68, -0.12, 0.072], [0.285, 0.56, -0.05, 0.061]], M.CLOTH); limb([[0.285, 0.57, -0.055, 0.06], [0.3, 0.43, -0.08, 0.06], [0.305, 0.25, -0.13, 0.05], [0.305, 0.15, -0.16, 0.044]], M.CLOTH);
+    S.box(0.3, 0.57, 0.005, 0.045, 0.062, 0.03, M.CARBON, { mirror: true, rx: -0.2, taper: 0.7 }); limb([[0.305, 0.27, -0.125, 0.058], [0.305, 0.15, -0.16, 0.054], [0.305, 0.075, -0.18, 0.05]], M.RUBBER, 10); limb([[0.305, 0.045, -0.23, 0.04], [0.307, 0.05, -0.14, 0.047], [0.315, 0.036, -0.03, 0.035], [0.317, 0.026, 0.03, 0.02]], M.RUBBER, 14);
+    S.pt = UP;
     // 腿：大腿夾著油箱，小腿往後收
     limb([[0.07, 0.915, -0.3, 0.085], [0.13, 0.905, -0.16, 0.088], [0.205, 0.845, 0.04, 0.074], [0.245, 0.785, 0.17, 0.062]], M.CLOTH); limb([[0.248, 0.79, 0.165, 0.058], [0.24, 0.69, 0.06, 0.06], [0.215, 0.55, -0.1, 0.05], [0.2, 0.47, -0.2, 0.043]], M.CLOTH);
     both((s) => { S.box(s * 0.252, 0.8, 0.2, 0.045, 0.062, 0.03, M.CARBON, { rx: 0.55, taper: 0.7 }); S.box(s * 0.258, 0.8, 0.225, 0.02, 0.03, 0.012, M.PAINT, { rx: 0.55 }); });
