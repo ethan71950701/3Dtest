@@ -1,5 +1,6 @@
 // 據點裡的人：巡邏、起疑、呼叫同伴、找掩體、探頭開槍、從側面包抄；沒發現你的可以從背後放倒。
 // 每個人同時是 gigs.foes 裡的一筆（血量、鎖定、傷害沿用無人機那一套）和 people.js 裡的一個路人（外觀與動作）。
+import { heading } from './fall.js';
 import { RIG, PIECE, only } from './rig.js';
 const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a, b) => a + Math.random() * (b - a), pick = (l) => l[Math.floor(Math.random() * l.length)];
 const CELL = 1.3, SEE = 15, HALF = 0.95, GUN = only(PIECE.RIFLE);
@@ -31,7 +32,7 @@ export class Thugs {
   /** 放倒：沒發現你、在你面前、你在他背後 */
   get prey() { const p = this.g.g.pl, w = this.g.g.ware, any = w?.has('arm'); if (!p.foot || p.foot.film || p.foot.air) return null; for (const f of this.g.foes) { if (!f.man || f.wreck || Math.abs(this.g.feet() - f.den.y) > 1) continue; const dx = f.x - p.x, dz = f.z - p.z, l = hyp(dx, dz); if (l > 1.75 || l > 0.2 && (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / l < 0.5) continue; const back = Math.cos(f.yaw - Math.atan2(dx, dz)) > 0.25; if (any || (back && (f.mode === 'patrol' || f.plan === 'search'))) return f; } return null; }
   take(f) { const loud = f.mode === 'hunt' && f.plan !== 'search'; f.quiet = !loud; f.hp = 0; this.g.audio?.sfx('grab'); this.g.kill(f); this.g.g.pl.foot.bob = 1; return true; }
-  down(f) { const p = this.g.g.pl; f.wreck = this.g.time || 1e-3; f.man.fallT = 0; f.man.fallA = wrap(Math.atan2(f.x - p.x, f.z - p.z) - f.yaw); f.man.arm = ''; this.g.audio?.sfx('hurt'); if (!f.quiet) { const L = this.g.foes.filter((o) => o.den === f.den && o.man && !o.wreck); if (L.length) this.say('down', L[0]); } }
+  down(f) { const p = this.g.g.pl; f.wreck = this.g.time || 1e-3; { const S = this.g.g.sky, m = f.man, d = f.den, a = heading(f.x, f.z, Math.atan2(f.x - p.x, f.z - p.z), (x, z) => d.inside(x, z) && !S.hit(x, z, 0.22, d.y + 0.08, d.y + 0.6)); m.fallT = 0; m.fallA = wrap(a - m.yaw); m.fallB = Math.cos(m.fallA) < 0; m.fallM = Math.random() < 0.5; } f.man.arm = ''; this.g.audio?.sfx('hurt'); if (!f.quiet) { const L = this.g.foes.filter((o) => o.den === f.den && o.man && !o.wreck); if (L.length) this.say('down', L[0]); } }
   // ---------- 每幀 ----------
   step(f, dt) {
     const G = this.g, pl = G.g.pl, p = f.man, d = f.den, T = G.time, dist = hyp(pl.x - f.x, pl.z - f.z); f.flash = Math.max(0, f.flash - dt); f.t -= dt; let v = 0, face = f.yaw; f.vx = f.vz = 0;
