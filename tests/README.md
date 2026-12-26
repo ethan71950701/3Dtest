@@ -19,6 +19,7 @@ ROOT=/路徑/遊戲 node --import ./hook.mjs flow.mjs /路徑/遊戲
 | heli.mjs | 直升機物理 |
 | zips.mjs | 滑索淨空、滑翔落地、據點平台 |
 | lifts.mjs | 每座電梯、頂樓欄杆、爛尾樓樓梯 |
+| fall.mjs | 守衛倒地：貼地、穿地、避牆（十種人物的真實網格） |
 | airwall.mjs | 量空氣牆：後面加 foot 或 car |
 
 ## 瀏覽器測試 `web/`（每個約一分鐘，需要 Playwright 與 Chromium）
@@ -38,6 +39,7 @@ ROOT=/路徑/遊戲 node lifts.js bar:i '' a         # 搭電梯；b 是廣場�
 ROOT=/路徑/遊戲 node dens.js bar:i '' a          # 滑翔翼與滑索；b 是幫派據點
 ROOT=/路徑/遊戲 OUT=前綴 node daylight.js "名:時段:天氣:x,y,z:看向x,y,z,視野"   # 各時段截圖；DET=1 可逐像素比對
 ROOT=/路徑/遊戲 node thugs.js bar:i '' x         # 真人守衛
+ROOT=/路徑/遊戲 OUT=前綴 node fall.js bar:i '' x   # 倒地：站、蹲、跑、舉槍各截四張圖
 ROOT=/路徑/遊戲 node ware.js bar:i '' x          # 義體
 ROOT=/路徑/遊戲 node crouch.js bar:i '' a        # 蹲下操作；b 掩體與反應時間，c、d 脫身。觸控版面用 crouch-touch.js x 844x390 touch
 ROOT=/路徑/遊戲 node den-retreat.js bar:i '' x   # 據點增援跟丟玩家後回去巡邏
