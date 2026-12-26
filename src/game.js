@@ -123,6 +123,8 @@ export class Game {
     for (let i = 0; i < 3; i++) this.cops.push(new Cop(rng(900 + i * 17), POLICE())); tr.extra = []; pl.onBump = (imp, car) => this.bump(imp, car); this.dispatch = new Dispatch(this, store); this.stunts = new Stunts(this); this.gigs = new Gigs(this); this.meet = new Meet(this); this.shards = new Shards(this, store); this.story = new Story(this); /* 主線一定要最後：有進度的存檔會立刻設導航點，用到前面兩個 */ this.publish();
   }
 
+  /** 新玩家：第一段主線還沒完成，也沒做過任何事（聲望 0、沒有結局）。舊存檔一定不是；用來先收起地圖圖示與路上的提示 */
+  get green() { const s = this.story?.s; return !!s && s.i === 0 && !s.ends.length && !(this.data.rep > 0); }
   // ---------- 位置 ----------
   node(f) { const N = this.N; return [clamp(Math.round(f[0] * M), -N, N), clamp(Math.round(f[1] * M), -N, N)]; }
   clear(x, z, r) { return !this.solids.inside(x, z, r) && !this.tr.parked.some((c) => hyp(c.x - x, c.z - z) < r + 3); }

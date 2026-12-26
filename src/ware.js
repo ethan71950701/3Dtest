@@ -15,7 +15,7 @@ export class Ware {
   has(id) { return this.own.has(id); }
   /** 在診所裡才能裝 */
   get here() { return this.game.inside?.here?.type === 'clinic'; }
-  buy(id) { const w = WARE.find((q) => q.id === id), G = this.game; if (!w || this.has(id)) return false; if (!this.here) { this.toast('要到診所才能安裝，地圖上標「醫」的店', 2800); return false; } if (G.data.money < w.price) { this.toast(`餘額不足，還差 $${(w.price - G.data.money).toLocaleString()}`, 2600); return false; } G.pay(-w.price, w.name); this.own.add(id); this.store?.set(KEY, JSON.stringify([...this.own])); this.audio?.sfx('complete'); this.toast(`${w.name}安裝完成`, 2600); return true; }
+  buy(id) { const w = WARE.find((q) => q.id === id), G = this.game; if (!w || this.has(id)) return false; if (!this.here) { this.toast('要到診所才能安裝：地圖打開「店家」，找十字圖示', 2800); return false; } if (G.data.money < w.price) { this.toast(`餘額不足，還差 $${(w.price - G.data.money).toLocaleString()}`, 2600); return false; } G.pay(-w.price, w.name); this.own.add(id); this.store?.set(KEY, JSON.stringify([...this.own])); this.audio?.sfx('complete'); this.toast(`${w.name}安裝完成`, 2600); return true; }
   /** 慢門突觸 */
   fire() { if (!this.pl.foot || !this.has('nerve')) { if (this.pl.foot) this.toast('還沒安裝慢門突觸，到診所看看', 2200); return; } if (this.slow > 0) return void (this.slow = 0.01); if (this.cd > 0) { this.audio?.sfx('dry'); this.toast(`還要 ${Math.ceil(this.cd)} 秒`, 900); return; } this.slow = LAST; this.cd = REST; this.audio?.sfx('leap'); }
   /** 這一格世界要走多少時間；玩家自己照常 */

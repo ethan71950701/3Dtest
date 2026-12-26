@@ -225,3 +225,7 @@ body.sky:not(.touch) #speedo{width:172px}
 #stl{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 16px 8px 10px;background:rgba(9,8,11,.78);border-left:3px solid var(--c);color:var(--c);font-size:15px;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}#stl[hidden]{display:none}#stl svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}#stl b{font-weight:600}#stl u{position:absolute;left:0;right:0;bottom:0;height:3px;background:currentColor;transform-origin:left}#stl.warn,#stl.seek{color:var(--y);border-color:var(--y)}#stl.hot{color:#ff5068;border-color:#ff3350}.meet #stl{visibility:hidden}#tk{left:164px;bottom:18px}.touch #stl{bottom:auto;top:12px}
 @media(max-height:560px) and (max-width:760px){#pmt span{display:none}#pm nav button{font-size:15px;padding:6px 1px}}
 @media(max-width:700px) and (orientation:portrait){#pm nav{gap:0}#pm nav button{font-size:clamp(14px,4vw,16px);padding:8px 1px}#pmt h2,#pmt span{white-space:nowrap}}@media(max-width:380px) and (orientation:portrait){#pmt span small{display:none}}
+
+/* 小地圖與主線提醒都能點開地圖 */
+#map,#mission[data-k=story]{pointer-events:auto;cursor:pointer}#mission[data-k=story] #mk{color:var(--y)}#mission[data-k=story]{border-left:3px solid var(--y)}
+.lyn,#card p.new{color:var(--y)}.acts.adv{margin-top:10px}.acts.adv[hidden]{display:none}

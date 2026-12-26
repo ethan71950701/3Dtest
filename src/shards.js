@@ -26,7 +26,7 @@ export class Shards {
   feet() { const p = this.g.pl; return p.y + (p.foot?.h || 0); }
   update(dt) {
     this.t += dt; const p = this.g.pl; if (p.foot && !this.busy) { const f = this.feet(); for (const q of this.list) if (!q.got && !q.node && hyp(q.x - p.x, q.z - p.z) < 1.5 && Math.abs(q.y - f) < 1.2) this.take(q); }
-    if (!this.tip && !this.g.cur && this.list.some((q) => !q.got && hyp(q.x - p.x, q.z - p.z) < 38)) { this.tip = true; this.say('附近高處有記憶碎片，下車爬上去看看', 4200); }
+    if (!this.tip && !this.g.cur && !this.g.green && this.list.some((q) => !q.got && hyp(q.x - p.x, q.z - p.z) < 38)) { this.tip = true; this.say('附近高處有記憶碎片，下車爬上去看看', 4200); }
   }
   get prompt() { const p = this.g.pl; if (!p.foot || this.busy) return null; const f = this.feet(); for (const q of this.list) if (q.node && !q.got && hyp(q.tx - p.x, q.tz - p.z) < 1.9 && Math.abs(q.y - f) < 1.2) return { t: '駭入節點', k: 'shard', p: q }; return null; }
   press(q) { const ui = this.g.gigs.ui; if (!ui?.breach) { this.take(q); return true; } this.busy = q; ui.breach({ title: '記憶節點', ease: this.g.rep.hack, level: 1 + (this.found > 7) + (this.found > 15), done: (ok) => { this.busy = null; if (ok) this.take(q); } }); return true; }

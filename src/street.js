@@ -66,5 +66,5 @@ export class Street {
     const p = this.pl, G = this.game, any = this.G.foes.some((f) => f.street); if (this.palT > 0 && (this.palT -= dt) <= 0 && this.list.length > 1) this.say('mate');
     if (any) { if (this.fail || G.cur || G.dens?.cur || this.G.foes.every((f) => !f.street || hyp(f.x - p.x, f.z - p.z) > 85)) this.stop(); this.fail = false; if (this.feud) this.next = Math.max(this.next, rnd(110, 200)); return; } this.fail = false;
     if ((this.t -= dt) > 0) return; this.t = 0.5; if (!this.closed && !this.sky.m && p.foot) { this.sky.job ||= this.sky.index(); this.t = 0; const t = performance.now(); while (performance.now() - t < 2 && !this.sky.m) this.sky.job.next(); return; } // 碰撞索引分幾幀慢慢做
-    if (this.closed || G.cur || G.heatP >= 1 || G.dead > 0 || G.meet?.talk || G.story?.busy || p.on || !p.foot || p.foot.h > 1.5 || !this.sky.m) return; if ((this.next -= 0.5) > 0) return; this.next = this.begin() ? rnd(110, 200) : 6; }
+    if (this.closed || G.green || G.cur || G.heatP >= 1 || G.dead > 0 || G.meet?.talk || G.story?.busy || p.on || !p.foot || p.foot.h > 1.5 || !this.sky.m) return; if ((this.next -= 0.5) > 0) return; this.next = this.begin() ? rnd(110, 200) : 6; }
 }
