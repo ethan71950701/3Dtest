@@ -92,7 +92,7 @@ export class Spill {
     const s = Math.sin(c.yaw), q = Math.cos(c.yaw), x = c.x + (c.ox || 0), z = c.z + (c.oz || 0); if (hyp(x - this.pl.x, z - this.pl.z) > 160) { c.down = 0; return; } const v = [s * c.v * 0.8 + clamp(c.vox || 0, -k, k) * 0.7 + push[0], up, q * c.v * 0.8 + clamp(c.voz || 0, -k, k) * 0.7 + push[1]];
     const d = new Doll(this, { x, y: c.y ?? groundY(x, z), z, yaw: c.yaw + (c.oy || 0), pitch: c.pitch, roll: c.roll }, v, 1.5 + k * 0.3, c.col, c); d.mode = 'npc'; this.list.push(d); c.down = Math.random() < 0.5 ? 1 : -1; d.tag = c.down; c.v = 0; const o = this.list.filter((e) => e.mode === 'npc'); if (o.length >= SPILL.most) this.end(o[0]);
   }
-  end(d) { this.list = this.list.filter((e) => e !== d); if (d.mode === 'npc') { if (!d.c.wreck) d.c.down = 0; } else if (this.mine === d) { this.mine = null; this.pl.down = 0; } }
+  end(d) { this.list = this.list.filter((e) => e !== d); if (d.mode === 'npc') { if (!d.lost && !d.c.wreck) d.c.down = 0; } else if (this.mine === d) { this.mine = null; this.pl.down = 0; } }
   cancel() { const d = this.mine; if (d) this.end(d); this.blend = this.view = null; }
   clear() { for (const d of [...this.list]) this.end(d); this.blend = this.view = null; }
   /** 倒地的機車自己滑：取代 Player.step */
@@ -105,21 +105,34 @@ export class Spill {
     this.time = time; const p = this.pl; for (const w of this.walks) { const i = WALK.indexOf(w); if (i >= 0) WALK.splice(i, 1); } this.walks.length = 0; if (this.blend && (this.blend.t += dt) > this.blend.T) this.blend = null; if (!this.list.length || !(dt > 0)) return;
     const cars = [...this.foot.all(), ...(this.game.rivals || [])], sp = hyp(p.vx, p.vz), s = Math.sin(p.yaw), c = Math.cos(p.yaw);
     for (const d of [...this.list]) {
-      if (d.mode === 'npc' ? d.c.down !== d.tag && !d.c.wreck : d !== this.mine && d.state !== 'ghost') { this.end(d); continue; } const o = d.hip; if (!Number.isFinite(o[0] + o[1] + o[2])) { if (d === this.mine) this.back(d); else this.end(d); continue; }
+      if (d.mode === 'npc' ? !d.lost && d.c.down !== d.tag && !d.c.wreck : d !== this.mine && d.state !== 'ghost') { this.end(d); continue; } const o = d.hip; if (!Number.isFinite(o[0] + o[1] + o[2])) { if (d === this.mine) this.back(d); else this.end(d); continue; }
       if (d.mode === 'npc') { if (hyp(o[0] - p.x, o[2] - p.z) > 150) { this.end(d); continue; } const x = o[0] - p.x, z = o[2] - p.z, a = x * c - z * s, b = x * s + z * c, h = HS[p.kind]; if (!p.foot && !p.down && sp > 2.5 && Math.abs(a) < h[0] + 0.3 && Math.abs(b) < h[1] + 0.35 && Math.abs(o[1] - p.y) < 1.4) { const e = (Math.sign(a) || 1) * (2 + sp * 0.12); d.shove(o[0], o[2], p.vx * 0.6 + c * e, p.vz * 0.6 - s * e); } } // 被玩家的車碰到：往旁邊推開
       if (d.state === 'fly') { if (d.fall(dt, cars)) { d.state = 'lie'; d.w = d.mode === 'npc' ? rnd(1.4, 3) : d.mode === 'race' ? 0.1 : 0.45; d.settle(); } }
-      else if (d.state === 'lie') { if (d.mode === 'dead') { if (!(this.game.dead > 0)) this.back(d); } else if (!(d.mode === 'npc' && d.c.wreck) && (d.w -= dt) <= 0) { d.state = 'up'; d.t = 0; } }
+      else if (d.state === 'lie') { if (d.mode === 'dead') { if (!(this.game.dead > 0)) this.back(d); } else if ((d.lost || !(d.mode === 'npc' && d.c.wreck)) && (d.w -= dt) <= 0) { d.state = 'up'; d.t = 0; } }
       else if (d.state === 'up') { d.t += dt / (d.mode === 'npc' ? 1.7 : d.mode === 'race' ? 0.8 : 1.25); d.rise(Math.min(1, d.t)); if (d.t >= 1) { if (d.mode === 'npc') { d.state = 'walk'; d.t = d.ph = 0; } else if (d.mode === 'race') this.back(d); else this.rise(d); } }
-      else if (d.state === 'walk') this.home(d, dt); else if (d.state === 'mount') { d.t += dt / 0.7; const q = d.c, x = q.x + q.ox, z = q.z + q.oz, m = pose([], x, q.y ?? groundY(x, z), z, q.yaw + q.oy, q.pitch || 0, (q.roll || 0)), k = ease(d.t); d.put(RIDE.map((r, i) => lerp3(d.lie[i], [0, 1, 2].map((j) => m[j * 4] * r[0] + m[j * 4 + 1] * r[1] + m[j * 4 + 2] * r[2] + m[j * 4 + 3]), k))); d.bones(3); if (d.t >= 1) { this.end(d); continue; } }
+      else if (d.state === 'walk') { if (d.lost) { if (this.chase(d, dt)) { this.end(d); continue; } } else this.home(d, dt, cars); } else if (d.state === 'mount') { d.t += dt / 0.7; const q = d.c, x = q.x + q.ox, z = q.z + q.oz, m = pose([], x, q.y ?? groundY(x, z), z, q.yaw + q.oy, q.pitch || 0, (q.roll || 0)), k = ease(d.t); d.put(RIDE.map((r, i) => lerp3(d.lie[i], [0, 1, 2].map((j) => m[j * 4] * r[0] + m[j * 4 + 1] * r[1] + m[j * 4 + 2] * r[2] + m[j * 4 + 3]), k))); d.bones(3); if (d.t >= 1) { this.end(d); continue; } }
       else if (d.state === 'ghost' && (d.t -= dt) <= 0) { this.end(d); continue; }
       if (d.state !== 'fly' && d.state !== 'ghost' && d.state !== 'mount' && !this.game.off) { const h = d.hip, w = { x: h[0], z: h[2], y: d.on ? h[1] : 0 }; this.walks.push(w); WALK.push(w); } // 車流會讓
     }
   }
+  /** 玩家把倒地的機車騎走了：騎士爬起來追幾步，追不到就算了 */
+  robbed(c) { const d = this.list.find((e) => e.mode === 'npc' && e.c === c && !e.lost); if (!d) return; d.lost = true; d.gone = 0; d.c = { x: c.x, z: c.z, ox: 0, oz: 0, wreck: 0 }; if (d.state === 'mount') { d.settle(); d.state = 'lie'; d.w = 0.4; } }
+  chase(d, dt) {
+    const p = this.pl, l = hyp(p.x - d.root[0], p.z - d.root[1]); d.gone += dt; if (l > 60 || (d.gone > 14 && l > 25) || d.gone > 40) return true; if (!d.told) { d.told = true; if (l < 30) this.game.inside?.tell('騎士', '喂！那是我的車！'); }
+    const run = d.gone < 7 && l > 2.6, a = Math.atan2(p.x - d.root[0], p.z - d.root[1]); this.stride(d, dt, a, run ? 3.6 : 0, [...this.foot.all(), ...(this.game.rivals || [])]); return false; }
+  /** 這個位置有沒有車擋著（c：自己的車不算） */
+  taken(d, x, z, cars, r = 0.36) { for (const c of cars) { if (c === d.c || Math.abs(c.x + (c.ox || 0) - x) + Math.abs(c.z + (c.oz || 0) - z) > 14 || Math.abs((c.y ?? 0) - (d.on ? d.gy ?? 0 : c.y ?? 0)) > 2.5) continue; const [a, b] = this.foot.local(c, x, z), h = HS[c.kind]; if (Math.abs(a) < h[0] + r && Math.abs(b) < h[1] + r) return c; } return null; }
+  /** 往 a 方向走一步：前面有車或牆就往旁邊繞，繞的方向記住不來回換 */
+  stride(d, dt, a, sp, cars) {
+    const [x, z] = d.root, walled = (X, Z) => (!d.on || d.flat) && !!this.solids.push(X, Z, 0.3), bad = (o, r) => { const s = Math.sin(a + o), c = Math.cos(a + o); for (const k of r ? [0.5, 1, 1.5] : [0.45, 0.9]) if (this.taken(d, x + s * k, z + c * k, cars, r) || walled(x + s * k, z + c * k)) return true; return false; };
+    if (sp > 0 && bad(0, d.w1 ? 0.5 : undefined) /* 繞到一半要看得更遠才回正 */) { const T = [0.5, 0.9, 1.3, 1.7, 2.2, 2.7], find = (w) => T.find((o) => !bad(o * w)); if (!d.w1) { const l = find(1) ?? 9, r = find(-1) ?? 9; d.w1 = l <= r ? 1 : -1; } let o = find(d.w1); if (o === undefined) { d.w1 = -d.w1; o = find(d.w1); } if (o !== undefined) a += o * d.w1; d.w2 = 0.8; } else if ((d.w2 = (d.w2 || 0) - dt) <= 0) d.w1 = 0;
+    d.a += clamp(wrap(a - d.a), -dt * 6, dt * 6); const v = sp * Math.max(0, Math.cos(wrap(a - d.a))), X = x + Math.sin(d.a) * v * dt, Z = z + Math.cos(d.a) * v * dt; d.root[0] = X; d.root[1] = Z; { const c = this.taken(d, X, Z, cars, 0.3); if (c) { /* 貼著車身滑過去，不穿進車裡 */ const [p, q] = this.foot.local(c, X, Z), h = HS[c.kind], ep = h[0] + 0.3 - Math.abs(p), eq = h[1] + 0.3 - Math.abs(q), y = c.yaw + (c.oy || 0), s = Math.sin(y), k = Math.cos(y), m = Math.min(ep, eq, dt * 4 + 0.02), e = ep < eq ? Math.sign(p) || 1 : Math.sign(q) || 1; if (ep < eq) { d.root[0] += k * e * m; d.root[1] -= s * e * m; } else { d.root[0] += s * e * m; d.root[1] += k * e * m; } } } if (!d.on || d.flat) { const b = this.solids.push(d.root[0], d.root[1], 0.35); if (b) { d.root[0] += b.nx * b.d; d.root[1] += b.nz * b.d; } } d.ph += v * dt / (v > 2.5 ? 1.05 : 0.72); d.put(d.world(v > 0.2 ? walk(d.ph) : STAND)); return v;
+  }
   /** 路上的騎士走回自己的車旁，扶起來騎走 */
-  home(d, dt) {
+  home(d, dt, cars) {
     const c = d.c, y = c.yaw + c.oy, x = c.x + c.ox, z = c.z + c.oz, e = Math.sign((d.root[0] - x) * Math.cos(y) - (d.root[1] - z) * Math.sin(y)) || 1, tx = x + Math.cos(y) * e * 0.62, tz = z - Math.sin(y) * e * 0.62, dx = tx - d.root[0], dz = tz - d.root[1], l = hyp(dx, dz); d.t += dt; if (c.wreck) { d.settle(); d.state = 'lie'; return; }
-    if (l < 0.25 || d.t > 16) { if (d.t > 16 && l > 3) return this.end(d); d.state = 'mount'; d.t = 0; d.lie = d.p.map((q) => [...q]); c.down = d.tag = 1e-3; /* 車開始立起來 */ return; }
-    d.a += clamp(wrap(Math.atan2(dx, dz) - d.a), -dt * 6, dt * 6); const v = Math.min(1.75, l * 3) * Math.max(0, Math.cos(Math.atan2(dx, dz) - d.a)); d.root[0] += Math.sin(d.a) * v * dt; d.root[1] += Math.cos(d.a) * v * dt; if (!d.on || d.flat) { const b = this.solids.push(d.root[0], d.root[1], 0.35); if (b) { d.root[0] += b.nx * b.d; d.root[1] += b.nz * b.d; } } d.ph += v * dt / 0.72; d.put(d.world(v > 0.2 ? walk(d.ph) : STAND));
+    if (l < 0.25 || d.t > 22) { if (d.t > 22 && l > 3) return this.end(d); d.state = 'mount'; d.t = 0; d.lie = d.p.map((q) => [...q]); c.down = d.tag = 1e-3; /* 車開始立起來 */ return; }
+    this.stride(d, dt, Math.atan2(dx, dz), Math.min(1.75, l * 3), l < 1.2 ? [] : cars);
   }
   /** 任務中或報廢後：直接回到車上 */
   back(d) { const p = this.pl; this.shift(0.7); this.end(d); p.roll *= 0.5; p.vx = p.vz = 0; }

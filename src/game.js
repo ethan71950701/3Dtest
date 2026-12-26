@@ -175,7 +175,7 @@ export class Game {
     const m = this.missions.find((q) => q.id === id); if (!m || this.cur) return false; if (this.pl.foot && m.type !== 'walk') { this.emit('toast', { text: '先上車才能開始' }); return false; } this.shy = false; this.way = null; this.book = null; this.dr = { cur: 0, t: 0, idle: 0, combo: 1 };
     const c = this.cur = { m, i: 0, t: 0, score: 0, count: 0, dmg: 0, pts: m.pts, limit: null, late: false, open: m.ways || null, aim: null, way: null, hot: m.hot, tip: hours.tip(m.type) }; this.pos = 1;
     if (m.type === 'race') { c.count = 3; this.spawnRivals(m); if (this.rep.friend('dj')) this.pl.boost = 1; }
-    if (m.type === 'delivery' && m.pace) { let l = 0, a = m; for (const q of m.pts) { l += pathLen(this.go(a, q, false)); a = q; } c.limit = Math.round(l / m.pace + 8 + m.pts.length * 3); }
+    if (m.type === 'delivery' && m.pace) { let l = 0, a = m; for (const q of m.pts) { l += pathLen(this.go(a, q, false)); a = q; } c.limit = Math.round(l / m.pace + 8 + (m.story ? m.pts.length * 3 : 3 + (m.pts.length - 1) * 0.5)); /* 中間點不用減速，每點只留半秒；要停的只有終點 */ }
     if (m.type === 'drift') c.limit = m.limit; if (m.type === 'walk') this.gigs.start(c);
     this.pl.hold = c.count > 0; this.rt = this.mt = 0; this.emit('start', { id, type: m.type, name: m.name, limit: c.limit, text: `${m.typeName}：${m.name}` }); if (m.type === 'chase') this.setHeat(m.heat + 0.05); this.publish(); return true;
   }
