@@ -17,7 +17,7 @@ function run(g,pick,way,first){const st=g.story,m=st.step,id=m.id;let n=0;need(!
  while(!st.s.called&&n++<4000){if(st.ring<=0&&!st.busy&&!st.after)st.wait=Math.min(st.wait,.02);if(st.ring>0){g.ui.at(-1);st.ring=.001}step(g);if(st.busy&&st.ring<=0)talk(g,pick)}
  need(st.s.called&&g.missions[0]===m,'沒有解鎖 '+id);
  if(first){need(!solids.inside(m.x,m.z,2),'起點在建築裡 '+id);const r=g.go(g.pl,m);need(r.length>1&&r.every(q=>isFinite(q.x+q.z)),'到不了起點 '+id)}
- tp(g,{x:m.x+(m.x>0?-60:60),z:m.z});need(g.accept(id),'接不了 '+id);step(g,3);need(g.cur||g.book===id,'沒有預約');tp(g,m);step(g,3);need(g.cur?.m===m,'沒有開始 '+id);const c=g.cur;
+ tp(g,{x:m.x+(m.x>0?-60:60),z:m.z});need(g.accept(id),'接不了 '+id);step(g,3);need(g.cur||g.book===id||g.lead?.id===id,'沒有預約或追蹤');tp(g,m);step(g,3);need(g.cur?.m===m,'沒有開始 '+id);const c=g.cur;
  if(m.type==='chase'){need(g.heatP>=m.heat,'星等');talk(g,pick);step(g,2);c.t=60;st.update(.01);talk(g,pick);lose(g)}
  else if(m.type==='drift'){talk(g,pick);c.t=m.limit-20;st.update(.01);talk(g,pick);c.score=m.target+50;c.t=m.limit;step(g)}
  else if(m.type==='walk'){talk(g,pick);walk(g)}
