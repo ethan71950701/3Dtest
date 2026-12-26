@@ -11,6 +11,8 @@ export const MOVES = {
   quick: { side: 1, dur: 0.44, at: 0.12, dmg: 0.14, push: 1.8, daze: 0.55, reach: 1.95 },
   grab: { side: 1, dur: 0.62, at: 0.1 },
 };
+/** 駭入時的手：左前臂橫在胸前當終端，右手在上面點。寫法同 P */
+const WIRE = { 1: [-0.13, -0.2, 0.44, 0.35, 0.95, 0.5], [-1]: [-0.13, -0.13, 0.4, 0.25, 0.6, 0.25] };
 const COMBO = ['jab', 'cross', 'hook'], PARRY = 0.26;
 /** 手的位置與角度，都用右手寫，左手自動左右相反：[x 左正, y 上, z 前（公尺）, 抬起, 往內轉, 拇指往上翻] */
 const P = {
@@ -52,7 +54,7 @@ export class Fists {
     const P = a.game.chat?.people, s = sin(p.yaw), c = cos(p.yaw); if (P?.list?.some((q) => q.on && !q.foe && abs(q.y - (p.y + p.foot.h)) < 2 && hypot(q.x - p.x - s, q.z - p.z - c) < 1.3)) P.scare(p.x, p.z, 7); // 揮空：旁邊的人會嚇跑
   }
   step(dt, free, i) {
-    const a = this.a, p = a.pl; this.dt = dt; this.ready = free && !a.foot.busy && !(a.game.dead > 0) && !p.foot?.wing; this.strong = !!a.game.ware?.has('arm'); this.idle += dt; this.want = max(0, this.want - dt); if (!this.ready) { this.mv = null; this.ch = this.held = 0; this.blocking = false; this.tap = false; this.was = !!i.fire; this.bk = max(0, this.bk - dt * 8); this.k = 0; return; }
+    const a = this.a, p = a.pl, wd = !!p.foot && a.foot.wired; this.wd = clamp((this.wd || 0) + (wd && a.out < 0.05 ? dt : -dt) * 4.5, 0, 1); /* 武器收好才抬手 */ this.dt = dt; this.ready = free && !a.foot.busy && !(a.game.dead > 0) && !p.foot?.wing; this.strong = !!a.game.ware?.has('arm'); this.idle += dt; this.want = max(0, this.want - dt); if (!this.ready) { this.mv = null; this.ch = this.held = 0; this.blocking = false; this.tap = false; this.was = !!i.fire; this.bk = max(0, this.bk - dt * 8); this.k = 0; return; }
     const on = this.on && a.out > 0.8, press = on && ((i.fire && !this.was) || this.tap), let_go = this.was && !i.fire; if (press) { this.want = 0.32; this.held = 0; } this.tap = false; this.held = on && i.fire ? this.held + dt : 0; const chg = this.ch;
     const wasB = this.blocking; this.blocking = on && !!i.aim && !this.mv; this.bt = this.blocking ? (wasB ? this.bt + dt : 0) : 9; if (this.blocking) { this.ch = 0; this.held = 0; } this.bk += ((this.blocking ? 1 : 0) - this.bk) * min(1, dt * 20);
     if (on && !this.mv && !this.blocking) { if (this.want > 0) { this.n = this.idle > 0.75 ? 0 : (this.n + 1) % 3; this.start(COMBO[this.n]); } else if (this.held > 0.3) this.ch = min(1, this.ch + dt / 0.55); else if (let_go && chg > 0.45) this.start('heavy'); else if (!i.fire) this.ch = 0; } this.was = !!i.fire; // 按下馬上出拳；一直按著就蓄力，放開打出去
@@ -68,10 +70,10 @@ export class Fists {
   }
   /** 畫雙手；put 同 Arms.view */
   view(put, cut) {
-    for (const k in this.sets) for (const s of [1, -1]) this.sets[k][s].m.visible = false; const a = this.a, p = a.pl, own = this.on, fast = this.mv === 'quick' || this.mv === 'grab', up = own ? ease(a.out) : 0; if (!p.foot || a.foot.film || !(up > 0.01 || fast)) { this.pv = {}; return; }
+    for (const k in this.sets) for (const s of [1, -1]) this.sets[k][s].m.visible = false; const a = this.a, p = a.pl, own = this.on, fast = this.mv === 'quick' || this.mv === 'grab', up = own ? ease(a.out) : 0, wk = this.mv ? 0 : ease(this.wd || 0); if (!p.foot || a.foot.film || !(up > 0.01 || fast || wk > 0.01)) { this.pv = {}; return; }
     const st = this.strong ? 'cy' : 'std', M = (this.sets[st] ||= { 1: a.E.solo(arm(1, this.strong), -42), [-1]: a.E.solo(arm(-1, this.strong), -42) }), C = a.E.cam, S = a.sp, b = a.foot.bob, ph = a.foot.phase * Math.PI, R = own ? this.run = (this.run || 0) + ((this.mv || this.blocking ? 0 : clamp((p.speed - 4.6) / 2.4, 0, 1)) - (this.run || 0)) * min(1, (this.dt || 0.016) * 9) : 0, gun = !own && a.out > 0.01;
     for (const s of [1, -1]) {
-      if (s < 0 && !own && (gun || this.mv !== 'grab')) { this.pv[s] = null; continue; } let q = own ? mix(P.off, P.guard, up) : P.off; if (own && up > 0.99) q = P.guard; if (own) { q = mix(q, P.block, this.bk); if (s < 0 && this.ch > 0) q = mix(q, P.cock, ease(this.ch * 1.6)); } q = this.pose(s, q).slice();
+      if (s < 0 && !own && !(wk > 0.01) && (gun || this.mv !== 'grab')) { this.pv[s] = null; continue; } let q = own ? mix(P.off, P.guard, up) : P.off; if (own && up > 0.99) q = P.guard; if (own) { q = mix(q, P.block, this.bk); if (s < 0 && this.ch > 0) q = mix(q, P.cock, ease(this.ch * 1.6)); } q = this.pose(s, q).slice(); if (wk > 0) { q = mix(q, WIRE[s], wk); if (s < 0) { const n = a.time * 5.5, u = Math.floor(n), f = n - u, tap = u % 7 < 5 ? sin(f * Math.PI) ** 2 : 0; q[0] += sin(u * 2.4) * 0.018 * wk; q[1] -= tap * 0.022 * wk; q[3] -= tap * 0.12 * wk; } }
       const busy = this.mv ? 0.3 : 1, sw = sin(ph + (s > 0 ? 0 : 1.2)), br = sin(a.time * 1.7 + s) * 0.003, sh = this.ch > 0.9 && s < 0 ? sin(a.time * 70) * 0.0025 : 0; q[0] += sw * 0.012 * b * busy + sh; q[1] += br - abs(cos(ph)) * 0.014 * b * busy - S.sy.x * 0.1 - R * 0.05 + sin(ph * 1 + (s > 0 ? 0 : Math.PI)) * 0.05 * R; q[2] += S.z.x + sin(ph + (s > 0 ? 0 : Math.PI)) * 0.07 * R; q[3] -= R * 0.25;
       a.v.set(-s * q[0] + S.sx.x * 0.12, q[1], q[2]); a.eu.set(-q[3] + S.sy.x * 0.4, -s * q[4] + S.sx.x * 0.4, -s * q[5] + S.r.x * 0.3, 'YXZ'); a.L.compose(a.v, a.q.setFromEuler(a.eu), a.one); const e = C.matrixWorld.elements, m = a.P.set(-e[0], e[4], -e[8], e[12], -e[1], e[5], -e[9], e[13], -e[2], e[6], -e[10], e[14], 0, 0, 0, 1).multiply(a.L).elements, B = new Float32Array([m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14]]), o = this.pv[s], h = M[s];
       h.id.array[0] = put(B, !cut && o ? o : B, this.strong ? [1, 0.4, 0.05] : [0.95, 0.72, 0.02], 40, 0, 0); h.id.needsUpdate = true; h.m.visible = true; this.pv[s] = B;
