@@ -48,6 +48,9 @@ ROOT=/路徑/遊戲 DEV=phone OUT=前綴 node newbie.js   # 新玩家開場：ph
 ROOT=/路徑/遊戲 DEV=phone OUT=前綴 node school.js   # 主線第 1～7 段帶出的玩法：圖層、教學提示、免費改裝、第一個據點
 ROOT=/路徑/遊戲 DEV=phone OUT=前綴 node school2.js  # 第 9～16 段帶出的玩法：駭入、高樓、滑索、義體、直升機、每件都能跳過、舊存檔
 ROOT=/路徑/遊戲 DEV=desk CM=0 node spillcam.js   # 摔車後站起來，鏡頭接回第一人稱不能閃（CM=1 第一人稱騎車）
+ROOT=/路徑/遊戲 node cpu.js drive 0           # 每幀程式時間（drive／foot），不受顯示卡影響；最後的數字是列出幾個最耗時的函式
+ROOT=/路徑/遊戲 node gsame.js 輸出檔           # 八個地點的 G-buffer 雜湊；新舊兩版各跑一次再 cmp。車流用 logic/same.mjs 舊 新
+MV=20 ROOT=/路徑/遊戲 OUT=前綴 node lowq.js eco 780x360 0.45   # 低畫質行進中截圖；最後是自動降解析度的倍率，要自己看
 ROOT=/路徑/遊戲 OUT=前綴 node turn.js   # 手機直拿也顯示橫的、觸控方向、按開始就全螢幕（其他測試的網址都加 ?flat，不包外框）
 ROOT=/路徑/遊戲 DEV=desk OUT=前綴 node hand.js  # 只拍照：駭入時的手與投影鍵盤（有面板／沒面板），要自己看
 ROOT=/路徑/遊戲 PART=a DEV=phone OUT=前綴 node saves.js   # 存檔管理：a 切換與匯入、b 重新開始與兩個分頁；邏輯在 logic/saves.mjs
