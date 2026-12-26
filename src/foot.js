@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { P, N, rng, RIM, WATER_Z, halfW } from './city.js';
 import { HELI } from './heli.js';
 import { Wing } from './wing.js';
-import { ride, rails, groundY, pose } from './vehicles.js';
+import { ride, rails, groundY, pose, MOTO } from './vehicles.js';
 import { surface, probe, at, cutAt } from './ways.js';
 import { HS } from './damage.js';
 import { Driver } from './game.js';
@@ -50,7 +50,8 @@ export class Foot {
   roll(c, from, side, into, la = 0, lb = 0) {
     const [hw, hl] = HS[c.kind], eye = this.E.types[c.kind].eye || [1.2, 0.6], zs = eye[1] - 0.75, top = Math.min(eye[0] + 0.32, 1.6), K = [], F = { c, side, into, t: 0, from: null, fov: from.fov, K, id: side > 0 ? 5 : 6 }, L = (p) => this.toCar(c, p); F.from = [L([from.p.x, from.p.y, from.p.z]), L([from.p.x + from.f.x * 5, from.p.y + from.f.y * 5, from.p.z + from.f.z * 5])];
     const cab = this.view() === 1, add = (t, p, l) => K.push({ t, p, l }), door = [side * (hw + 0.75), 1.5, zs - 0.4], inn = [side * (hw + 0.22), top, zs - 0.1], swing = [side * (hw + 1.5), 1.62, -hl * 0.55]; add(0, F.from[0], F.from[1]);
-    if (!side) { add(0.6, [0, 2.6, -hl * 0.3], [0, 1, 2]); add(1.2); F.lock = 0.9; F.open = null; }
+    if (c.kind === MOTO) { add(into ? 0.42 : 0.4, [(side || 1) * 1.35, 1.7, -1.15], [0, 0.95, 0.5]); add(into ? 0.95 : 0.85); F.lock = into ? 0.42 : 0.45; F.open = null; } /* 機車沒有門：繞到車後跨上去 */
+    else if (!side) { add(0.6, [0, 2.6, -hl * 0.3], [0, 1, 2]); add(1.2); F.lock = 0.9; F.open = null; }
     else if (into) { let t = 0; if (Math.sign(la) !== side && Math.abs(lb) < hl) { t = 0.45; add(t, [0, 2.7, zs], [side * hw, 1, zs]); } else if (Math.abs(lb) > hl * 0.75) { t = 0.35; add(t, [side * (hw + 0.8), 1.62, Math.sign(lb) * hl * 0.8], [side * hw * 0.6, 0.9, zs]); }
       t += clamp(hyp(la - door[0], lb - door[2]) * 0.16, 0.3, t ? 0.36 : 0.6); add(t, door, [side * 0.2, 0.75, zs + 0.45]); F.open = [t - 0.25, t + 0.15]; t += 0.42; add(t, inn, [0, top - 0.28, zs + 1.5]);
       if (cab) { add(t + 0.3, [side * 0.25, eye[0], zs + 0.45], [0, eye[0] - 0.05, zs + 6]); F.shut = [t + 0.3, t + 0.6]; add(t + 0.7); } else { F.shut = [t + 0.1, t + 0.42]; add(t + 0.42, swing, [0, 0.95, 0.8]); add(t + 0.98); } F.lock = F.shut[1]; }
@@ -118,7 +119,7 @@ export class Foot {
   halt(c, on) { if (c.path === undefined && this.tr.cars.includes(c)) c.halt = on; }
   seize(c) { if (!this.tr.cars.includes(c)) return c; const q = { x: c.x + c.ox, z: c.z + c.oz, y: c.y, on: this.real(c), yaw: wrap(c.yaw + c.oy), pitch: c.pitch || 0, kind: c.kind, col: c.col, mass: c.mass, dmg: c.dmg, hp: c.hp }; if (c.dmg) { this.crash.hurt.delete(c); this.crash.hurt.add(q); } c.halt = false; c.place(this.pl.x, this.pl.z, 130, 260); return this.loose(q); }
   get unlockT() { return UNLOCK * this.game.rep.pick * (this.game.inside?.fast ?? 1); }
-  can(c) { return !c.own && !c.wreck && !c.open && !(c.wait > this.time); }
+  can(c) { return !(c.kind === MOTO && this.tr.cars.includes(c)) /* 上面有人騎 */ && !c.own && !c.wreck && !c.open && !(c.wait > this.time); }
   hack(c) { if (!this.on || this.job || !this.can(c)) return; this.target = c; this.job = { c, t: 0 }; this.halt(c, true); this.audio.sfx('hack'); }
   blocked(c, d) { const p = this.pl, n = Math.ceil(d / 2), y = Math.abs(p.y) > 2 || Math.abs(c.y || 0) > 2; if (y) return p.on?.id !== (c.on || this.way(c))?.id; for (let i = 1; i < n; i++) { const x = p.x + (c.x - p.x) * i / n, z = p.z + (c.z - p.z) * i / n; for (const s of this.solids.near(x, z)) { if (s.hx < 1.4 || s.hz < 1.4) continue; const dx = x - s.x, dz = z - s.z, a = s.yaw || 0; if (Math.abs(Math.cos(a) * dx - Math.sin(a) * dz) < s.hx && Math.abs(Math.sin(a) * dx + Math.cos(a) * dz) < s.hz) return true; } } return false; }
   scan() {
@@ -136,7 +137,7 @@ export class Foot {
     this.time = time; const p = this.pl, L = this.tr.loose;
     this.reel(dt); for (const c of L) { if (c.drv) this.chauffeur(c, dt); else this.physics(c, dt); if (c.on) c.side = false; else { const f = (v) => { const k = clamp(Math.round(v / P), -N, N); return Math.abs(v - k * P) > (halfW(k) > 10 ? 10.5 : 5.9); }; c.side = f(c.x) && f(c.z); } }
     for (const c of [...L]) if (!c.own && (hyp(c.x - p.x, c.z - p.z) > (c.kind === HELI ? 900 : 260) || (c.wreck && time - c.wreck > 30 && hyp(c.x - p.x, c.z - p.z) > 90) || (L.length > 16 && c.kind !== HELI && hyp(c.x - p.x, c.z - p.z) > 90))) { this.crash.hurt.delete(c); this.drop(c); }
-    const J = this.job; if (J) { if (!this.on || J.c.wreck || hyp(J.c.x - p.x, J.c.z - p.z) > REACH + 8) { this.halt(J.c, false); this.job = null; } else if ((J.t += dt) >= this.unlockT) { this.job = null; const c = J.c, ok = () => { const o = this.seize(c); o.open = true; this.target = null; this.audio.sfx('accept'); this.toast('車門已解鎖'); }; if (!this.breach || !this.play) ok(); else this.breach({ title: NAME[c.kind] || '車輛', level: [8, 11, 7].includes(c.kind) ? 2 : 1, ease: this.game.rep.hack, done: (y) => { if (y) return ok(); this.halt(c, false); c.wait = this.time + 8; this.game.crime(0.3); this.toast('觸發防盜警報，8 秒後才能再試'); } }); } }
+    const J = this.job; if (J) { if (!this.on || J.c.wreck || hyp(J.c.x - p.x, J.c.z - p.z) > REACH + 8) { this.halt(J.c, false); this.job = null; } else if ((J.t += dt) >= this.unlockT) { this.job = null; const c = J.c, ok = () => { const o = this.seize(c); o.open = true; this.target = null; this.audio.sfx('accept'); this.toast(c.kind === MOTO ? '機車已解鎖' : '車門已解鎖'); }; if (!this.breach || !this.play) ok(); else this.breach({ title: NAME[c.kind] || '車輛', level: [8, 11, 7].includes(c.kind) ? 2 : 1, ease: this.game.rep.hack, done: (y) => { if (y) return ok(); this.halt(c, false); c.wait = this.time + 8; this.game.crime(0.3); this.toast('觸發防盜警報，8 秒後才能再試'); } }); } }
   }
   /** 蹲下：走得慢、沒有腳步聲、比較難被看到，矮掩體擋得住。快跑、跳、離地會自動站起來 */
   duck(v = !this.low) { if (v && (!this.on || this.air || this.pull || this.wing || this.film || this.talk)) return; if (!!this.low === v) return; this.low = v; this.audio.sfx('step'); }

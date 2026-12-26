@@ -3,7 +3,7 @@ import { Soup, pack, M, TYPES } from './carmesh.js';
 import { HS } from './damage.js';
 export const C = { DASH: 36, TRIM: 37, MIRROR: 38, STRIP: 39 };
 /** 眼睛位置 [左右, 高度, 前後] */
-export const seat = (t) => { const e = TYPES[t].eye || [1.2, 0.6]; return [Math.min(0.36, HS[t][0] - 0.55), e[0], e[1] - 0.65]; };
+export const seat = (t) => { const e = TYPES[t].eye || [1.2, 0.6]; if (TYPES[t].bike) return [0, ...e]; return [Math.min(0.36, HS[t][0] - 0.55), e[0], e[1] - 0.65]; };
 export const WHEEL = [0, -0.405, 0.46]; // 方向盤中心（相對眼睛）
 const norm = (v) => { const l = Math.hypot(...v); return v.map((a) => a / l); };
 function bar(S, a, b, w, d, m) { // 兩點之間的方柱（A 柱、C 柱）

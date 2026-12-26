@@ -11,7 +11,7 @@ import { build, bald } from './armor.js';
 import { PPL_VERT, PPL_FRAG } from './shaders/people.js';
 export const CROWD = [0, 25, 60], MAX = 64, CAP = 60, RTP = 20, ROW0 = 640; // 每一檔的人數；光追裡最多幾人；人體膠囊在 tInst 的起始列
 const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a = 1, b = 0) => b + Math.random() * (a - b), pick = (a) => a[Math.floor(Math.random() * a.length)], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
-const DENS = { corp: 0.75, neontown: 1, lotus: 0.95, harbor: 0.35, coast: 0.4 }, LEN = (i) => P - halfW(i) - halfW(i + 1), HW = { 0: 0.98, 3: 1.2, 6: 1.27 };
+const DENS = { corp: 0.75, neontown: 1, lotus: 0.95, harbor: 0.35, coast: 0.4 }, LEN = (i) => P - halfW(i) - halfW(i + 1), HW = { 0: 0.98, 3: 1.2, 6: 1.27, 20: 0.42 };
 // 反射用的人形：每段兩根骨頭、半徑、顏色（0 上衣 1 褲子 2 皮膚 3 頭髮）
 const CAPS = [['Pelvis', 'Spine2', 0.145, 0], ['Spine2', 'Neck', 0.13, 0], ['Head', 'Head', 0.1, 2, 0.09], ['L_Thigh', 'L_Calf', 0.08, 1], ['L_Calf', 'L_Foot', 0.058, 1], ['R_Thigh', 'R_Calf', 0.08, 1], ['R_Calf', 'R_Foot', 0.058, 1], ['L_UpperArm', 'L_Forearm', 0.048, 0], ['L_Forearm', 'L_Hand', 0.042, 0], ['R_UpperArm', 'R_Forearm', 0.048, 0], ['R_Forearm', 'R_Hand', 0.042, 0]];
 const TOP = { f1: [0.03, 0.026, 0.028], f2: [0.085, 0.016, 0.02], f3: [0.02, 0.048, 0.052], f4: [0.02, 0.02, 0.023], f5: [0.026, 0.028, 0.036], m1: [0.026, 0.034, 0.028], m2: [0.034, 0.036, 0.038], m3: [0.16, 0.1, 0.012], m4: [0.022, 0.032, 0.058], m5: [0.052, 0.046, 0.058], lu: [0.15, 0.062, 0.016], luo: [0.03, 0.04, 0.058], mai: [0.024, 0.022, 0.026], po: [0.028, 0.03, 0.034], ke: [0.044, 0.05, 0.048] }, LEG = { f1: [0.052, 0.05, 0.04], m1: [0.058, 0.048, 0.036], m4: [0.085, 0.092, 0.1] }, SKIN = { f5: 0.16, m1: 0.18, m4: 0.08, m5: 0.07 };
@@ -153,7 +153,7 @@ export class People {
     // 危險：槍口火光與爆炸、衝過來的車
     for (const f of this.E.U.uFl.value) if (f.w > 0.02) this.scare(f.x, f.z, 48);
     const cars = []; if (!pl.foot) cars.push([pl.x, pl.z, pl.vx, pl.vz, pl.yaw, pl.kind, pl.y, pl]); for (const L of [this.tr.cars, this.tr.loose, this.game?.cops, this.game?.rivals, this.tr.parked]) if (L) for (const c of L) if (Math.abs(c.x - cam.x) + Math.abs(c.z - cam.z) < 130) cars.push([c.x + (c.ox || 0), c.z + (c.oz || 0), Math.sin(c.yaw) * (c.v || 0) + (c.vox || 0), Math.cos(c.yaw) * (c.v || 0) + (c.voz || 0), c.yaw, c.kind, c.y || 0, c]);
-    for (const q of cars) { q.v = hyp(q[2], q[3]); q.s = Math.sin(q[4]); q.c = Math.cos(q[4]); q.hw = HW[q[5]] || 0.98; q.hl = q[5] === 6 ? 3.8 : q[5] === 14 ? 5.4 : 2.45; } this.cars = cars; this.slow = cars.filter((q) => q.v < 3.2 && Math.abs(q[6] || 0) < 2);
+    for (const q of cars) { q.v = hyp(q[2], q[3]); q.s = Math.sin(q[4]); q.c = Math.cos(q[4]); q.hw = HW[q[5]] || 0.98; q.hl = q[5] === 6 ? 3.8 : q[5] === 14 ? 5.4 : q[5] === 20 ? 1.1 : 2.45; } this.cars = cars; this.slow = cars.filter((q) => q.v < 3.2 && Math.abs(q[6] || 0) < 2);
     this.rounds(dt); this.crowdShow(dt); WALK.length = 0; for (const p of this.all) { if (!p.on) continue; if (p.foe) { if (p.fallT !== undefined) p.fallT += dt; else { this.anim(p, dt); if (p.foe.street) WALK.push(p); } continue; } if (p.fix) { if (hyp(p.x - cam.x, p.z - cam.z) < 160) { this.post(p, dt); this.bodies(p, dt); this.anim(p, dt); if (p.off > 0.5) WALK.push(p); } continue; } this.danger(p, cars, dt); this.move(p, dt, time); this.bodies(p, dt); this.anim(p, dt); if (p.cross || p.off > 0.5) WALK.push(p); }
   }
   /** 演員：留在指定的位置；被車或玩家推開就走回來，p.face 時身體轉向玩家 */

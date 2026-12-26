@@ -1,6 +1,6 @@
 // 武器與警方火力：步行四把槍（第一人稱）、車頂砲塔、追蹤飛彈、警察開槍，以及命中與中彈回饋。
 import * as THREE from 'three';
-import { groundY } from './vehicles.js';
+import { groundY, MOTO, pose } from './vehicles.js';
 import { HS } from './damage.js';
 import { FOOT, CAR, LOOT, icon } from './guns.js';
 import { Fists } from './fists.js';
@@ -40,11 +40,11 @@ export class Arms {
   reload() { const w = FOOT[this.fi]; if (!this.pl.foot || w.take || this.rl > 0 || this.next >= 0 || this.ammo[this.fi] >= w.mag) return false; this.rl = this.rl0 = w.reload * this.game.rep.reload; this.shown = Math.max(this.shown, 6); this.audio.gun(w.id === 'shotgun' ? 'pump' : w.id === 'pistol' ? 'rel1' : 'rel2', { g: 0.7 }); return true; }
   // ---------- 位置 ----------
   /** 車頂高度：直接從模型量，每種車只量一次 */
-  mount(t) { return this.roof[t] ??= (() => { const p = this.E.cars.raster[t].pos, z = (this.E.types[t].eye?.[1] ?? 0.4) - 0.75; let h = 0.9; for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i]) < 0.4 && Math.abs(p[i + 2] - z) < 0.45 && p[i + 1] < 2.6) h = Math.max(h, p[i + 1]); return [h, z]; })(); }
+  mount(t) { if (t === MOTO) return [0.86, 0.68]; /* 機車裝在車頭上 */ return this.roof[t] ??= (() => { const p = this.E.cars.raster[t].pos, z = (this.E.types[t].eye?.[1] ?? 0.4) - 0.75; let h = 0.9; for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i]) < 0.4 && Math.abs(p[i + 2] - z) < 0.45 && p[i + 1] < 2.6) h = Math.max(h, p[i + 1]); return [h, z]; })(); }
   /** 槍口的世界座標 */
   gun() {
     const p = this.pl; if (p.foot) { const g = this.E.gun(FOOT[this.fi].id).info, v = this.v.set(...g.muzzle).applyMatrix4(this.M); if (!this.seen) v.set(0.12, -0.1, -0.8).applyQuaternion(this.E.cam.quaternion).add(this.E.cam.position); return [v.x, v.y, v.z]; }
-    const [h, z] = this.mount(p.kind), s = Math.sin(p.yaw), c = Math.cos(p.yaw), a = Math.sin(this.yaw), b = Math.cos(this.yaw), o = this.side2 * 0.07; return [p.x + s * z + a * 0.95 + b * o, p.y + h + 0.24 + Math.sin(this.pit) * 0.95, p.z + c * z + b * 0.95 - a * o];
+    const [h, z] = this.mount(p.kind), s = Math.sin(p.yaw), c = Math.cos(p.yaw), a = Math.sin(this.yaw), b = Math.cos(this.yaw), n = p.kind === MOTO ? 0.6 : 1, o = this.side2 * 0.07 * n, l = 0.95 * n; return [p.x + s * z + a * l + b * o, p.y + h + 0.24 * n + Math.sin(this.pit) * l, p.z + c * z + b * l - a * o];
   }
   /** 鎖定：開車時 360 度，優先挑鏡頭看著的方向；步行時只認準星附近（手把與觸控的輔助瞄準） */
   lock() {
@@ -144,7 +144,7 @@ export class Arms {
   /** 給實例表：車頂砲塔 */
   items() {
     if (this.foot.talk) return []; // 談話時把槍收起來
-    const p = this.pl, out = []; if (!p.foot && this.up > 0.02) { const [h, z] = this.mount(p.kind), s = Math.sin(p.yaw), c = Math.cos(p.yaw), l = h - 0.36 * (1 - this.up), k = this.last < 0.07 ? -0.03 : 0; out.push({ k: 'tur', t: TURRET, x: p.x + s * z * Math.cos(p.pitch) + s * h * p.pitch + Math.sin(this.yaw) * k, y: p.y + l - z * Math.sin(p.pitch), z: p.z + c * z * Math.cos(p.pitch) + c * h * p.pitch + Math.cos(this.yaw) * k, yaw: this.yaw, pitch: -this.pit, roll: 0, col: this.w.col, brake: 0, d: -0.5 }); }
+    const p = this.pl, out = []; if (!p.foot && this.up > 0.02) { const [h, z] = this.mount(p.kind), s = Math.sin(p.yaw), c = Math.cos(p.yaw), l = h - 0.36 * (1 - this.up), k = this.last < 0.07 ? -0.03 : 0; out.push({ k: 'tur', t: TURRET, x: p.x + s * z * Math.cos(p.pitch) + s * h * p.pitch + Math.sin(this.yaw) * k, y: p.y + l - z * Math.sin(p.pitch), z: p.z + c * z * Math.cos(p.pitch) + c * h * p.pitch + Math.cos(this.yaw) * k, yaw: this.yaw, pitch: -this.pit, roll: 0, col: this.w.col, brake: 0, d: -0.5 }); if (p.kind === MOTO) { const q = out[out.length - 1], r = p.roll, w = p.wheelie || 0; q.x -= c * Math.sin(r) * l; q.z += s * Math.sin(r) * l; q.y += l * (Math.cos(r) - 1) + (z + 0.72) * Math.sin(w); const m = pose([], 0, 0, 0, q.yaw, q.pitch, 0); q.R = [0, 1, 2, 4, 5, 6, 8, 9, 10].map((i) => m[i] * 0.6); q.d = 131; /* 機車上的砲塔縮小；縮過的矩陣不能進光追 */ } }
     return out;
   }
   hud(cam) {

@@ -6,10 +6,11 @@ import { fleetBuilders, FLEET_TYPES } from './fleet.js';
 import { heliBuilders } from './heli.js';
 import { liftBuilders } from './lifts.js';
 import { wingBuilders } from './wing.js';
+import { motoBuilders, MOTO_TYPE } from './moto.js';
 import { heroBuilder } from './hero.js';
 import { rigBuilder } from './rig.js';
 import { buildWheel } from './shell.js';
-export const M = { PAINT: 20, GLASS: 21, BLACK: 22, RUBBER: 23, HEAD: 24, TAIL: 25, RIM: 26, GLOW: 27, CABIN: 28, JET: 29, BARR: 30, BARB: 31, WHITE: 32, PLATE: 33, AMBER: 34, SCREEN: 35, /* 36–47 是座艙與手持武器 */ CARBON: 48, MESH: 49, DISC: 50, CALIPER: 51, TREAD: 52, SPOKE: 53, CALIPER2: 54 };
+export const M = { PAINT: 20, GLASS: 21, BLACK: 22, RUBBER: 23, HEAD: 24, TAIL: 25, RIM: 26, GLOW: 27, CABIN: 28, JET: 29, BARR: 30, BARB: 31, WHITE: 32, PLATE: 33, AMBER: 34, SCREEN: 35, /* 36–47 是座艙與手持武器 */ CARBON: 48, MESH: 49, DISC: 50, CALIPER: 51, TREAD: 52, SPOKE: 53, CALIPER2: 54, CLOTH: 22 };
 
 export class Soup {
   constructor() { this.p = []; this.m = []; this.pt = 0; this.cur = 0; } // pt：接下來的形狀屬於哪個可脫落零件；[左, 右] 依 x 正負挑
@@ -78,7 +79,7 @@ const builders = {
     S.box(0, 1.75, 0, 1.45, 1.55, 9.6, M.RIM); S.box(0, 3.4, 0, 1.2, 0.12, 9.3, M.BLACK); S.box(1.455, 2.15, 0, 0.01, 0.55, 9.0, M.CABIN, { mirror: true }); S.box(1.455, 1.15, 0, 0.01, 0.05, 9.4, M.GLOW, { mirror: true }); for (let z = -8; z <= 8; z += 4) S.box(1.465, 2.15, z, 0.012, 0.6, 0.12, M.BLACK, { mirror: true }); S.box(0, 0.12, 0, 1.1, 0.12, 9.2, M.BLACK); S.box(0, 1.3, 9.61, 1.1, 0.06, 0.03, M.HEAD); S.box(0, 2.4, 9.61, 1.2, 0.5, 0.02, M.GLASS); S.box(0, 1.3, -9.61, 1.1, 0.06, 0.03, M.TAIL);
   },
 };
-Object.assign(builders, garageBuilders({ key, inner, M }), fleetBuilders({ key, inner, M }), heliBuilders({ key, M }), liftBuilders({ M }), wingBuilders({ M }), {
+Object.assign(builders, garageBuilders({ key, inner, M }), fleetBuilders({ key, inner, M }), heliBuilders({ key, M }), liftBuilders({ M }), wingBuilders({ M }), motoBuilders({ key, M }), {
   rig: rigBuilder({ M }), // 15：步行任務的機具
   // 12：車頂砲塔，原點在車頂；雙管、散熱套、彈箱與瞄具
   turret(S, hi) {
@@ -96,7 +97,7 @@ export const TYPES = [
   { name: 'turret' }, // 12：車頂砲塔，跟車一樣用實例畫，倒影裡也看得到
   ...FLEET_TYPES, // 13 無人計程車、14 公車
   { name: 'rig' }, // 15：無人機、終端、貨箱…（rig.js）
-  { name: 'heli', nose: [1.15, 3.0], eye: [1.75, 1.5] }, { name: 'rotor' }, { name: 'lift' }, { name: 'wing' }, // 16、17：直升機與旋翼（heli.js）
+  { name: 'heli', nose: [1.15, 3.0], eye: [1.75, 1.5] }, { name: 'rotor' }, { name: 'lift' }, { name: 'wing' }, MOTO_TYPE, { name: 'rider', lod: true }, /* 20、21：機車與騎士（moto.js） */ // 16、17：直升機與旋翼（heli.js）
 ];
 
 function smoothNormals(p, crease = 0.82) { // 位置相同的頂點共用法線；用整數編號代替字串，省下一半以上的時間
@@ -121,7 +122,7 @@ export function buildCars() {
   const parts = [], raster = [], far = [], nodes = [], tris = [], meta = [], quant = []; let nb = 0, tb = 0;
   for (const T of TYPES) {
     const H = new Soup(); builders[T.name](H, true); raster.push(pack(H)); parts.push(split(raster[raster.length - 1]));
-    const S = new Soup(); builders[T.name](S, false); far.push(T.r ? pack(S) : null); /* 遠處的車直接用光追低模畫 */ if (T.r) for (const z of [T.wf, T.wr, ...(T.ax || [])]) for (const s of [-1, 1]) S.cylX(s * T.tx, T.r, z, T.r, T.tw, 10, M.RUBBER, M.BLACK);
+    const S = new Soup(); builders[T.name](S, false); far.push(T.r || T.lod ? pack(S) : null); /* 遠處的車直接用光追低模畫 */ if (T.r) for (const z of [T.wf, T.wr, ...(T.ax || [])]) for (const s of T.bike ? [1] : [-1, 1]) S.cylX(s * T.tx, T.r, z, T.r, T.tw, 10, M.RUBBER, M.BLACK);
     const n = S.m.length, b = new Float32Array(n * 6); let rad = 0; for (let i = 0; i < n; i++) { const o = i * 9; for (let a = 0; a < 3; a++) { b[i * 6 + a] = Math.min(S.p[o + a], S.p[o + 3 + a], S.p[o + 6 + a]) - 1e-4; b[i * 6 + 3 + a] = Math.max(S.p[o + a], S.p[o + 3 + a], S.p[o + 6 + a]) + 1e-4; } for (let v = 0; v < 3; v++) rad = Math.max(rad, Math.hypot(S.p[o + v * 3], S.p[o + v * 3 + 1] - 0.7, S.p[o + v * 3 + 2])); }
     const { data, nodeCount, org, inv } = buildBVH(b, n, 1, null, tb); nodes.push(data); meta.push([nb, nodeCount, rad + 0.05, 0]); quant.push([...org, 0], [...inv, 0]); nb += nodeCount;
     const t = new Float32Array(n * 12); for (let i = 0; i < n; i++) { const p = S.p, o = i * 9; t.set([p[o], p[o + 1], p[o + 2], S.m[i], p[o + 3] - p[o], p[o + 4] - p[o + 1], p[o + 5] - p[o + 2], 0, p[o + 6] - p[o], p[o + 7] - p[o + 1], p[o + 8] - p[o + 2], 0], i * 12); } tris.push(t); tb += n;
@@ -132,5 +133,5 @@ export function buildCars() {
   for (let i = 0; i < n; i++) { const a = i / n * 6.28319, b = (i + 1) / n * 6.28319; for (let k = 0; k < prof.length - 1; k++) { const v = (q, t) => [prof[q][0] * 0.15, Math.sin(t) * prof[q][1] * 0.37, Math.cos(t) * prof[q][1] * 0.37]; W.quad(v(k, a), v(k + 1, a), v(k + 1, b), v(k, b), M.RUBBER); } }
   for (const s of [-1, 1]) { for (let i = 0; i < n; i++) { const a = i / n * 6.28319, b = (i + 1) / n * 6.28319, v = (x, r, t) => [x, Math.sin(t) * r, Math.cos(t) * r]; W.quad(v(s * 0.148, 0.268, a), v(s * 0.148, 0.268, b), v(s * 0.13, 0.245, b), v(s * 0.13, 0.245, a), M.RIM); W.tri([s * 0.06, 0, 0], v(s * 0.06, 0.25, a), v(s * 0.06, 0.25, b), M.BLACK); W.quad(v(s * 0.13, 0.245, a), v(s * 0.13, 0.245, b), v(s * 0.06, 0.25, b), v(s * 0.06, 0.25, a), M.BLACK); }
     for (let i = 0; i < 5; i++) for (const e of [-0.13, 0.13]) { const a = i / 5 * 6.28319 + e, c = Math.cos(a), q = Math.sin(a), p = [-q, c], w = 0.017, P = (r, k, x) => [x, q * r + p[1] * k * w, c * r + p[0] * k * w]; W.quad(P(0.03, -1, s * 0.125), P(0.03, 1, s * 0.125), P(0.255, 1, s * 0.142), P(0.255, -1, s * 0.142), M.RIM); W.quad(P(0.03, 1, s * 0.125), P(0.03, 1, s * 0.08), P(0.255, 1, s * 0.1), P(0.255, 1, s * 0.142), M.RIM); W.quad(P(0.03, -1, s * 0.125), P(0.03, -1, s * 0.08), P(0.255, -1, s * 0.1), P(0.255, -1, s * 0.142), M.RIM); } W.cylX(s * 0.11, 0, 0, 0.045, 0.025, 10, M.BLACK); }
-  const wheels = {}; TYPES.forEach((T, t) => { if (T.rim) { const Q = new Soup(); buildWheel(Q, M, { style: T.rim, dish: T.dish, r: T.r, tw: T.tw }); wheels[t] = pack(Q); } }); return { raster, far, parts, wheel: pack(W), wheels, nodes: cat(nodes), tris: cat(tris), meta, quant };
+  const wheels = {}; TYPES.forEach((T, t) => { if (T.rim) { const Q = new Soup(); buildWheel(Q, M, { style: T.rim, dish: T.dish, r: T.r, tw: T.tw }); if (T.bike) { const n = Q.p.length; for (let i = 0; i < n; i += 9) { const p = Q.p.slice(i, i + 9), k = Q.m[i / 9]; if (k === M.RUBBER || k === M.TREAD) continue; Q.tri([-p[0], p[1], p[2]], [-p[6], p[7], p[8]], [-p[3], p[4], p[5]], k); } const at = (x, r, i) => { const t = i / 48 * 6.28319; return [x, Math.sin(t) * r, Math.cos(t) * r]; }; for (const x of [0.077, -0.077]) for (let i = 0; i < 48; i++) Q.quad(at(x, 0.234, i), at(x, 0.24, i), at(x, 0.24, i + 1), at(x, 0.234, i + 1), M.GLOW); } /* 機車的輪子兩面都看得到，輪框一圈燈 */ wheels[t] = pack(Q); } }); return { raster, far, parts, wheel: pack(W), wheels, nodes: cat(nodes), tris: cat(tris), meta, quant };
 }

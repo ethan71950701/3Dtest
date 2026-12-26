@@ -119,7 +119,7 @@ export class FX {
     this.dt = dt; { const L = this.E.U.uFl.value; for (const [i, k] of [[0, 34], [1, 5]]) { L[i].w *= Math.exp(-dt * k); if (L[i].w < 0.02) L[i].w = 0; } }
     if (!pl) return; const R = (a, b) => a + Math.random() * (b - a), s = Math.sin(pl.yaw), c = Math.cos(pl.yaw), at = (x, z) => [pl.x + c * x + s * z, pl.z - s * x + c * z], sp = Math.abs(pl.speed), wet = this.E.U.uWet.value, U = this.u;
     // 尾燈照亮後方的煙與水霧
-    { const [x, z] = at(0, -2.45); U.uTail.value.set(x, pl.y + 0.72, z, 0.35 + 1.1 * Math.max(0, pl.brake)); }
+    { const [x, z] = at(0, this.E.types[pl.kind].bike ? -1.05 : -2.45); U.uTail.value.set(x, pl.y + 0.72, z, 0.35 + 1.1 * Math.max(0, pl.brake)); }
     // 打滑：煙 + 胎痕
     const sl = Math.min(1, Math.max(0, (pl.slip - 2.6) / 6)), { tx, wr } = this.E.types[pl.kind], wheels = [at(-tx, wr), at(tx, wr)];
     if (sl > 0 && sp > 2) for (let i = this.rate('smoke', 70 * sl * (1 - 0.55 * wet), dt); i-- > 0;) { const w = wheels[i & 1]; this.part(SMOKE, time - Math.random() * dt, w[0] + R(-0.15, 0.15), pl.y + 0.12, w[1] + R(-0.15, 0.15), pl.vx * 0.22 + R(-0.7, 0.7), R(0.2, 0.9), pl.vz * 0.22 + R(-0.7, 0.7), R(1.1, 2.1), R(0.8, 1.25), 0.42 * (0.4 + 0.6 * sl)); }
