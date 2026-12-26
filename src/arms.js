@@ -40,7 +40,7 @@ export class Arms {
   reload() { const w = FOOT[this.fi]; if (!this.pl.foot || w.take || this.rl > 0 || this.next >= 0 || this.ammo[this.fi] >= w.mag) return false; this.rl = this.rl0 = w.reload * this.game.rep.reload; this.shown = Math.max(this.shown, 6); this.audio.gun(w.id === 'shotgun' ? 'pump' : w.id === 'pistol' ? 'rel1' : 'rel2', { g: 0.7 }); return true; }
   // ---------- 位置 ----------
   /** 車頂高度：直接從模型量，每種車只量一次 */
-  mount(t) { if (t === MOTO) return [0.86, 0.68]; /* 機車裝在車頭上 */ return this.roof[t] ??= (() => { const p = this.E.cars.raster[t].pos, z = (this.E.types[t].eye?.[1] ?? 0.4) - 0.75; let h = 0.9; for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i]) < 0.4 && Math.abs(p[i + 2] - z) < 0.45 && p[i + 1] < 2.6) h = Math.max(h, p[i + 1]); return [h, z]; })(); }
+  mount(t) { if (t === MOTO) return [0.86, 0.6]; /* 機車裝在車頭上 */ return this.roof[t] ??= (() => { const p = this.E.cars.raster[t].pos, z = (this.E.types[t].eye?.[1] ?? 0.4) - 0.75; let h = 0.9; for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i]) < 0.4 && Math.abs(p[i + 2] - z) < 0.45 && p[i + 1] < 2.6) h = Math.max(h, p[i + 1]); return [h, z]; })(); }
   /** 槍口的世界座標 */
   gun() {
     const p = this.pl; if (p.foot) { const g = this.E.gun(FOOT[this.fi].id).info, v = this.v.set(...g.muzzle).applyMatrix4(this.M); if (!this.seen) v.set(0.12, -0.1, -0.8).applyQuaternion(this.E.cam.quaternion).add(this.E.cam.position); return [v.x, v.y, v.z]; }
