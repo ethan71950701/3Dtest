@@ -166,7 +166,7 @@ export class Gigs {
   hud() {
     const e = (this.el ||= Object.fromEntries(['gig', 'gx', 'gd', 'gu', 'ga2'].map((i) => [i, document.getElementById(i)]))), p = this.g.pl, c = this.cur, J = this.job, set = (el, k, v) => { if (el[k] !== v) el[k] = v; }; let v = null; const eye = (c || this.g.dens?.cur) && p.foot ? this.foes.reduce((m, d) => (!d.wreck && d.mode === 'patrol' ? Math.max(m, d.eye) : m), 0) : 0;
     if (eye > 0.06) v = this.g.dens?.cur && this.foes.some((d) => d.man && !d.wreck && d.eye === eye) ? ['有人起疑', '躲到掩體後面', eye, 'warn'] : ['被掃描到', '快離開光照範圍', eye, 'warn']; else if (J) v = [J.name, Math.round(clamp(J.t / J.T, 0, 1) * 100) + '%', J.t / J.T, ''];
-    else if (this.g.dens?.cur && p.foot && ['hot', 'seek'].includes((v = this.thugs.status())?.[0])) v = v[0] === 'hot' ? ['被發現了', this.foot?.low ? '換到他們看不到的地方' : '離開視線，蹲下躲好', 1, 'warn'] : ['他們在找你', '躲好別動', v[2], ''];
+    else if (this.g.dens?.cur && p.foot && ['hot', 'seek'].includes((v = this.thugs.status())?.[0])) v = v[0] === 'hot' ? this.arms?.fist.on ? null : /* 打近身時別擋住手 */ ['被發現了', this.foot?.low ? '換到他們看不到的地方' : '離開視線，蹲下躲好', 1, 'warn'] : ['他們在找你', '躲好別動', v[2], ''];
     else if (v = null, this.ping > 0 && c?.m.kind === 'find' && c.stage === 'work' && p.foot && this.near) { const d = hyp(this.near.x - p.x, this.near.z - p.z); v = [d < 7 ? '訊號很強' : d < 18 ? '訊號中等' : '訊號微弱', Math.round(d) + ' m', clamp(1 - d / 45, 0.06, 1), 'scan']; e.ga2.style.transform = `rotate(${(-wrap(Math.atan2(this.near.x - p.x, this.near.z - p.z) - p.yaw) * 57.3).toFixed(0)}deg)`; }
     set(e.gig, 'hidden', !v); if (!v) return; set(e.gig, 'className', v[3]); set(e.gx, 'textContent', v[0]); set(e.gd, 'textContent', v[1]); e.gu.style.width = Math.round(clamp(v[2], 0, 1) * 100) + '%';
   }

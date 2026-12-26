@@ -14,6 +14,14 @@ const LAY = {
   // 趴著：臉轉一側，一手舉在頭旁、一手在身側，一腳往側邊彎
   front: { Pelvis: [78, 0, 0], Spine: [10, 0, -3], Spine1: [-3, 0, 2], Neck: [28, 35, -1], Head: [4, 38, 12], L_Thigh: [-4, 56, 50], L_Calf: [31, -5, 0], L_Foot: [24, -16, -7], R_Thigh: [2, 30, 12], R_Calf: [4, 2, 0], R_Foot: [46, 0, -1], L_Clavicle: [0, -4, 3], L_UpperArm: [12, -14, 72], L_Forearm: [14, -20, 52], R_UpperArm: [0, -1, -22], R_Forearm: [8, -17, -12] },
 };
+/** 只動上半身的姿勢：挨打往後仰、舉起槍托、砸下來 */
+Object.assign(LAY, {
+  daze: { Spine: [-12, 14, 5], Spine1: [-12, 12, 4], Neck: [-14, 22, 6], Head: [-8, 16, 4], L_UpperArm: [-30, 0, 8], L_Forearm: [-50, 0, 0], R_UpperArm: [-12, 0, 6], R_Forearm: [-42, 0, 0] },
+  wind: { Spine: [-6, -18, 0], Spine1: [-6, -20, 0], Neck: [4, 22, 0], R_UpperArm: [-70, 0, 22], R_Forearm: [-100, 0, 0], L_UpperArm: [-58, 0, -6], L_Forearm: [-84, 0, 0] },
+  smash: { Spine: [16, 20, 0], Spine1: [14, 22, 0], Neck: [-14, -22, 0], R_UpperArm: [-78, 0, -20], R_Forearm: [-26, 0, 0], L_UpperArm: [-34, 0, -14], L_Forearm: [-88, 0, 0] },
+});
+/** 槍托打到人的時間（秒） */
+export const BLOW = 0.5;
 const FLIP = (n) => (n[1] === '_' ? (n[0] === 'L' ? 'R' : 'L') + n.slice(1) : n);
 /** 某一具骨架擺成某個姿勢時，每根骨頭的區域旋轉；m＝左右相反 */
 function local(C, rig, name, m) {
@@ -28,6 +36,11 @@ export function collapse(C, p) {
   const put = (name, k0, h, kr = k0) => { if (kr <= 0) return; for (const [i, v] of local(C, p.rig, name, p.fallM)) { const k = i ? k0 : kr; let q = v; if (i === 0) q = mul(mul([0, S(h / 2), 0, K(h / 2)], v[0]), v[1]); const o = i * 4, s = Q[o] * q[0] + Q[o + 1] * q[1] + Q[o + 2] * q[2] + Q[o + 3] * q[3] < 0 ? -1 : 1; let l = 0; for (let e = 0; e < 4; e++) { Q[o + e] = Q[o + e] * (1 - k) + q[e] * k * s; l += Q[o + e] ** 2; } l = 1 / Math.sqrt(l); for (let e = 0; e < 4; e++) Q[o + e] *= l; } };
   const up = clamp((C.root[1] - 0.45) / 0.35, 0, 1); /* 本來就蹲著的直接倒，不會先站起來 */ put(B ? 'buckleB' : 'buckleF', ease(t / 0.3) * up, turn * 0.6); const u = clamp((t - 0.16) / 0.5, 0, 1), k = u * u * (1.6 - 0.6 * u); put(B ? 'back' : 'front', k, turn, k + (1 - k) * (1 - up) * ease(t / 0.42)); /* 蹲著的先倒身體、腿再伸直 */ // 越倒越快
   const d = 0.14 * ease(t / 0.3) + 0.42 * k; C.root[0] = C.root[0] * (1 - k) + S(p.fallA) * d; C.root[2] = C.root[2] * (1 - k) + K(p.fallA) * d;
+}
+/** 挨打與揮槍托：疊在原本動作上。p：dz 踉蹌程度、dzT 挨打後幾秒、blow 揮擊經過秒數 */
+export function brawl(C, p) {
+  const Q = C.q, put = (name, k) => { if (k <= 0.004) return; const L = local(C, p.rig, name, false); for (const n in LAY[name]) { const i = C.ix[n], q = L.get(i), o = i * 4, s = Q[o] * q[0] + Q[o + 1] * q[1] + Q[o + 2] * q[2] + Q[o + 3] * q[3] < 0 ? -1 : 1; let l = 0; for (let e = 0; e < 4; e++) { Q[o + e] = Q[o + e] * (1 - k) + q[e] * k * s; l += Q[o + e] ** 2; } l = 1 / Math.sqrt(l); for (let e = 0; e < 4; e++) Q[o + e] *= l; } };
+  if (p.blow !== undefined) { const t = p.blow, end = 1 - ease((t - BLOW - 0.12) / 0.33); put('wind', ease(t / 0.32) * end); put('smash', clamp((t - BLOW + 0.1) / 0.1, 0, 1) * end); } put('daze', (p.dz || 0) * (0.8 + 0.2 * K(p.dzT * 9)));
 }
 /** 選倒下的方向：先照子彈的方向，前面有牆、欄杆或樓邊就換一邊。free(x, z) 為能不能躺；回傳世界方向 */
 export function heading(x, z, a, free) {

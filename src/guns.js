@@ -10,6 +10,7 @@ export const FOOT = [
   { id: 'smg', name: '蜂群', type: '衝鋒槍', mag: 36, cd: 0.075, dmg: 0.052, n: 1, spread: 0.014, bloom: 0.0045, kick: 0.011, back: 0.017, reload: 1.7, aim: 48, sight: 10.05, col: [0.02, 0.75, 0.85], snd: 'smg', shake: 0.16, at: [-0.115, -0.145, 0.43] },
   { id: 'shotgun', name: '碎浪', type: '霰彈槍', mag: 6, cd: 0.82, dmg: 0.062, n: 9, spread: 0.042, bloom: 0, kick: 0.085, back: 0.085, reload: 2.1, aim: 56, sight: 7.6, col: [0.9, 0.06, 0.08], snd: 'shotgun', shake: 0.8, at: [-0.115, -0.15, 0.47] },
   { id: 'rail', name: '雷針', type: '電磁步槍', mag: 4, cd: 1.05, dmg: 0.8, n: 1, spread: 0.02, bloom: 0, kick: 0.06, back: 0.07, reload: 2.2, aim: 24, sight: 11, col: [0.35, 0.3, 1], snd: 'rifle', beam: true, shake: 0.7, at: [-0.12, -0.155, 0.47] },
+  { id: 'fist', name: '拳頭', type: '近身', melee: true, mag: 1, cd: 0.3, dmg: 0.12, n: 1, spread: 0.004, bloom: 0, kick: 0, back: 0, reload: 1, aim: 82, sight: 0, col: [0.95, 0.72, 0.02], shake: 0, at: [0, 0, 0] }, // 模型與出招在 fists.js
 ];
 /** 車載：由車頂砲塔發射，靠熱量限制 */
 export const CAR = [
@@ -80,6 +81,7 @@ export function buildGun(id) {
 }
 /** 介面用的側面剪影 */
 const ICON = {
+  fist: 'M14 8h7v9h-7zM23 6h7v11h-7zM32 7h7v10h-7zM41 9h6v9h-6zM12 19h26l3 5-4 3H22v2h18l8-5v-4h2v9l-8 5H18l-6-6z',
   pistol: 'M8 9h40v8H28l-2 4h-6l4 13H12L8 18z', smg: 'M4 12l10-2V7h34v4h12v4H44l-6 3v14h-6V19h-6l4 12h-8l-4-12H14L4 20z', shotgun: 'M2 14l16-5h16v2h28v3H34v4H22l3 9h-7l-5-9-11 5z', rail: 'M2 14l14-5h4V4h16v5h26v2H38v3h24v2H36v5h-6v5h-5v-5l3 9h-7l-5-9-14 4z',
   mg: 'M20 22h20v8H20zM22 10h16v12H22zM38 11h24v3H38zM38 17h24v3H38z', cannon: 'M20 22h20v8H20zM18 8h22v14H18zM40 9h22v2H40zM40 18h22v2H40zM42 13h18v3H42z',
 };
