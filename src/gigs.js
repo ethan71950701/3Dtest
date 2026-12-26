@@ -141,8 +141,8 @@ export class Gigs {
       const near = left.slice().sort((a, b) => hyp(a.x - p.x, a.z - p.z) - hyp(b.x - p.x, b.z - p.z))[0], all = this.pts.filter((q) => q.real).length, n = all - left.length; this.near = near; if (m.kind !== 'find') c.goal = near; c.obj = this.brk || J ? `${J ? J.name : '入侵中'}，別被看見` : { hack: `入侵終端 ${n}/${all}`, plant: `${m.boom ? '裝設炸藥' : '裝設中繼器'} ${n}/${all}`, find: `掃描尋找${m.item} ${n}/${all}` }[m.kind]; if (J && !STEALTH(m)) c.obj = J.name; return;
     }
     if (c.stage === 'back') { c.goal = on ? car : null; c.obj = '回到車上'; if (on) return; c.stage = 'leave'; c.limit = null; for (const d of this.foes) d.mode = 'gone'; this.say('car', m.end ? '前往交付地點' : '離開現場'); }
-    const h = G.heatP >= 1, e = m.end && this.end(m); c.goal = h ? null : e || null; if (on) { c.goal = car; c.obj = '回到車上'; return; } c.obj = h ? '先甩開警方' : e ? (G.dist(e) < 45 && hyp(p.vx, p.vz) > 14 ? '減速停靠' : m.drop || '前往交付地點') : '離開現場 150 公尺'; if (h) return;
-    if (e ? G.dist(e) < 13 && hyp(p.vx, p.vz) < 14 : far > 150) { const quiet = STEALTH(m) && !c.alarms; G.complete(quiet ? 1.25 : 1, c.t, quiet ? '全程沒被發現　酬勞 +25%' : `耗時 ${Math.floor(c.t / 60)}:${String(Math.floor(c.t % 60)).padStart(2, '0')}`); }
+    const h = G.heatP >= 1, e = m.end && this.end(m); c.goal = h ? null : e || null; if (on) { c.goal = car; c.obj = '回到車上'; return; } c.obj = h ? '先甩開警方' : e ? (hyp(p.vx, p.vz) > 18 && G.dist(e) < Math.max(45, hyp(p.vx, p.vz) * 3) ? '減速停靠' : m.drop || '前往交付地點') : '離開現場 150 公尺'; if (h) return;
+    if (e ? G.dist(e) < 16 && hyp(p.vx, p.vz) < 18 : far > 150) { const quiet = STEALTH(m) && !c.alarms; G.complete(quiet ? 1.25 : 1, c.t, quiet ? '全程沒被發現　酬勞 +25%' : `耗時 ${Math.floor(c.t / 60)}:${String(Math.floor(c.t % 60)).padStart(2, '0')}`); }
   }
   end(m) { const [a, b] = this.g.node(m.end); return { x: a * this.g.P, z: b * this.g.P }; }
   /** 清除：一波打完才來下一波 */
