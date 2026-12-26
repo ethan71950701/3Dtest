@@ -220,7 +220,7 @@ const ACT = {
   leave: () => { if (!foot || !playing) return; if (auto) setAuto(false); foot.use(); },
   wp: () => { if (playing) arms?.cycle(1); }, stow: () => { if (playing) arms?.stow(); },
   t: () => { if (playing && arms && !sky.on) { if (auto) setAuto(false); arms.launch(); } },
-  h: () => ui.hudHidden(), g: () => { fullscreen(); }, b: () => ui.openPhoto(), again: () => { if (game?.interact()) { if (auto) setAuto(false); audio.sfx?.('accept'); } },
+  h: () => ui.hudHidden(), g: () => { fullscreen(); }, b: () => { if (low0 !== null && pad.b(B.L3)) foot.duck(low0); low0 = null; ui.openPhoto(); }, /* 兩支搖桿一起按：先碰到左邊而蹲下的要還原 */ again: () => { if (game?.interact()) { if (auto) setAuto(false); audio.sfx?.('accept'); } },
   n: () => ui.nextStation(), k: () => { if (game && playing && !pl.foot) { if (!pl.dmg && game.health > 0.98) toast('車況良好，不用修'); else if (game.repair(pl.dmg?.sum || 0)) audio.sfx?.('accept'); } },
   x: () => { if (pl.foot) return foot.recall(); if (sky.on) return toast('直升機停在原地，下機後可以叫車'); if (cruise) setCruise(0); auto = null; if (pl.on) { const q = probe(pl.on, pl.x, pl.z), d = Math.sin(pl.yaw) * q.tx + Math.cos(pl.yaw) * q.tz < 0 ? -1 : 1, g = at(q.id, clamp(q.s, 4, q.w.L - 4), -3 * d); pl.x = g.x; pl.z = g.z; pl.y = g.y; pl.yaw = Math.atan2(g.tx * d, g.tz * d); pl.vx = pl.vz = pl.vy = 0; cut = true; cam.init = false; return; } const a = Math.abs(Math.cos(pl.yaw)) > 0.7 ? 0 : 1, k = clamp(Math.round((a ? pl.z : pl.x) / P), -N, N); const w = cutAt(a, k * P, a ? pl.x : pl.z, 14) ? 9 : 3; if (a) { pl.z = k * P + w; pl.yaw = Math.PI / 2; } else { pl.x = k * P - w; pl.yaw = 0; } pl.vx = pl.vz = 0; cut = true; cam.init = false; },
 };
@@ -271,7 +271,7 @@ function trigger() { const f = !!pl.foot; return { fire: !!((keys.e && !f) || mo
   p.addEventListener('pointerdown', (e) => { p.setPointerCapture(e.pointerId); mv(e); }); p.addEventListener('pointermove', (e) => { if (p.hasPointerCapture(e.pointerId)) mv(e); }); for (const n of ['pointerup', 'pointercancel']) p.addEventListener(n, end);
   const j = $('tj'); j.addEventListener('pointerdown', (e) => { e.preventDefault(); touch.j = 1; }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) j.addEventListener(n, () => { touch.j = 0; });
 }
-let sprint = false, l3 = 0, l3d = false; // 左搖桿：輕按快跑，按住蹲下或站起
+let sprint = false, low0 = null; // 手把步行：RB 快跑（放開左搖桿才停）；按左搖桿立刻蹲下或站起，low0 記住按之前的姿勢
 /** 第一次轉視角時說明怎麼轉回來 */
 function tipLook() { if (Math.abs(look.ta) < 0.5 || store.get('nh-tl')) return; store.set('nh-tl', 1); toast(ui.dev === 'pad' ? '按下右搖桿，鏡頭轉回車後' : ui.dev === 'touch' ? '點兩下畫面，鏡頭轉回車後' : '雙擊畫面或按 U，鏡頭轉回車後', 4500); }
 /** 右搖桿環視：自由視角是持續旋轉；自動回正時是推哪邊看哪邊，往下看後面，放開就回 */
@@ -283,7 +283,7 @@ function padLook(dt) {
 }
 function walk(dt) { // 步行輸入：s 為正 = 左
   let f = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) + (touch.my || 0), s = (keys.a ? 1 : 0) - (keys.d ? 1 : 0) + (touch.mx || 0), run = keys.shift || Math.hypot(touch.mx || 0, touch.my || 0) > 0.93, jump = keys[' '] || touch.j; const t = (keys.arrowleft ? 1 : 0) - (keys.arrowright ? 1 : 0); if (t) foot.look(-t * dt * 2.4, 0, 1);
-  if (pad.g) { const [x, y, m] = pad.stick(0), [u, v, q] = pad.stick(1); f -= y; s -= x; if (foot.wing) { if (pad.hit(B.L3)) sprint = !sprint; } else if (pad.b(B.L3)) { l3 += dt; if (pad.b(B.R3)) l3d = true; if (l3 > 0.32 && !l3d) { l3d = true; sprint = false; foot.duck(); } } else { if (l3 > 0 && !l3d) sprint = !sprint; l3 = 0; l3d = false; } if (m < 0.2) sprint = false; run ||= sprint || m > 0.97; jump ||= pad.b(B.A); if (q) foot.look(u * q * dt * 3.4, v * q * dt * 2.4, 1); }
+  if (pad.g) { const [x, y, m] = pad.stick(0), [u, v, q] = pad.stick(1); f -= y; s -= x; if (pad.hit(B.RB)) sprint = true; if (pad.hit(B.L3) && !pad.b(B.R3)) { low0 = !!foot.low; sprint = false; foot.duck(); } else if (!pad.b(B.L3)) low0 = null; if (m < 0.2 || foot.wing) sprint = false; run ||= foot.wing ? pad.b(B.RB) : sprint || m > 0.97; /* 滑翔時推到底是俯衝，不能算衝刺 */ jump ||= pad.b(B.A); if (q) foot.look(u * q * dt * 3.4, v * q * dt * 2.4, 1); }
   return { f, s, run, jump, burst: (keys.shift || sprint) && Math.hypot(f, s) > 0.2 };
 }
 /** 直升機輸入：WASD 前後與轉向、空白鍵升、Shift 降、E 加速；手把 LS、RT 升、LT 降、LB 加速 */

@@ -22,7 +22,7 @@ export class Dens {
     let men = 0; for (let i = 0; i < Math.min(4, 2 + d.lvl); i++) { const a = F[Math.floor(F.length * (0.08 + 0.19 * i)) % F.length]; if (G.thugs.spawn(d, a, d.lvl > 1 && i === 0)) men++; } // 人；路人關掉時改用無人機
     for (let i = 0; i < (men ? Math.min(1, d.lvl - 1) : 1 + d.lvl); i++) { const a = F[Math.floor(F.length * (0.1 + 0.25 * i)) % F.length]; G.spawn([pt(a), pt(pick()), pt(pick())], o); }
     if (d.lvl > 2 || (d.lvl > 1 && !men)) { const far = L.find((q) => { const e = hyp(q[0] - c[0], q[1] - c[1]); return e > 3.5 && e < 11 && hyp(q[0] - l.x, q[1] - l.z) > 5; }); /* 哨戒砲守在貨箱附近 */ if (far) G.spawn([pt(far)], { ...o, piece: 'SENTRY', still: true, armor: 1.3, alt: 0, wait: 1e9 }); }
-    { const u = G.ui, k = u?.dev === 'pad' ? '按住左搖桿' : u?.dev === 'touch' ? '點「蹲下」' : '按 C'; this.toast(`${d.gang[0]}的據點。${k}蹲下，躲在掩體後面就看不到你`, 5200); } }
+    { const u = G.ui, k = u?.dev === 'pad' ? '按下左搖桿' : u?.dev === 'touch' ? '點「蹲下」' : '按 C'; this.toast(`${d.gang[0]}的據點。${k}蹲下，躲在掩體後面就看不到你`, 5200); } }
   live(d) { return this.game.gigs.foes.filter((f) => f.den === d && !f.wreck && f.mode !== 'gone'); }
   /** gigs.js 呼叫：據點的守衛發現玩家 */
   alarmed(d) { if (!d || d.alarm) return; d.alarm = true; this.audio?.sfx('heat'); this.toast('被發現了！離開視線、蹲下躲好，他們找不到就會放棄', 3600); }
