@@ -151,7 +151,7 @@ export const ENDS = {
 
 const pick = (a) => a.filter(Boolean), LINES = (x, f, r) => pick((typeof x === 'function' ? x(f, r) : x) || []);
 const TUNED = ['heat', 'hot', 'limit', 'pace', 'skill', 'level', 'points', 'real', 'drones'];
-const FRESH = () => ({ v: 2, i: 0, called: false, off: false, f: {}, end: null, ends: [], log: [], g: 1 /* 新玩家：照主線進度一樣一樣亮起，見 school.js */ });
+const FRESH = () => ({ v: 2, i: 0, called: false, off: false, f: {}, end: null, ends: [], log: [], g: 2 /* 新玩家：照主線進度一樣一樣亮起，見 school.js */ });
 export class Story {
   /** game：Game 實例；onUi(kind, data)：ring / line / choice / quiet / sms / ending */
   constructor(game) {
@@ -167,7 +167,7 @@ export class Story {
     d.i = s.v >= 2 ? Math.min(n, i) : i >= OLD.length ? n : STEPS.findIndex((m) => m.id === OLD[i]); d.called = !!s.called; d.off = !!s.off;
     if (s.f && typeof s.f === 'object') for (const k in s.f) if (k !== 'lv' && Number.isFinite(s.f[k])) d.f[k] = s.f[k];
     if (Array.isArray(s.ends)) d.ends = Object.keys(ENDS).filter((k) => s.ends.includes(k)); if (Array.isArray(s.log)) d.log = s.log.filter((l) => Array.isArray(l) && typeof l[1] === 'string').slice(-200);
-    if (d.i >= n) { d.called = false; d.end = Object.keys(ENDS).includes(s.end) ? s.end : null; if (!d.end) d.i = n - 1; } d.g = 'g' in s ? +!!s.g : +!(old || d.i || d.ends.length); return d;
+    if (d.i >= n) { d.called = false; d.end = Object.keys(ENDS).includes(s.end) ? s.end : null; if (!d.end) d.i = n - 1; } d.g = 'g' in s ? (s.g === 1 && d.i >= 7 ? 1 : s.g ? 2 : 0) : old || d.i || d.ends.length ? 0 : 2; return d;
   }
   /** 旗標多一個算出來的 lv（街頭聲望等級），不寫進存檔 */
   own(s) { const D = this.g.data; Object.defineProperty(s.f, 'lv', { get: () => 1 + Math.floor(Math.sqrt((D.rep || 0) / 60)), configurable: true }); return s; }

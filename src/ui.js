@@ -105,6 +105,7 @@ export class UI {
   /** 遊戲事件；data 的欄位都是選用的 */
   event(type, d = {}) {
     if (typeof d === 'string') d = { text: d }; d ||= {}; const n = d.name ?? '', t = d.time ?? d.elapsed;
+    if (type === 'lit') { for (const k of d.ids) this.kit.all[k] = 1; this.kit.save(); return; } // 主線介紹到的圖層
     if (type === 'toast' && /^(\d|出發！)$/.test(d.text)) { this.count(d.text); return; } // 起跑倒數
     if (type === 'toast' && /聲望提升/.test(d.text) && !$('card').hidden && $('card').querySelector('.gain.up')) return; // 完成卡片已經寫了升級
     if (['checkpoint', 'complete', 'fail', 'money', 'busted', 'escaped', 'drift', 'nearmiss', 'start'].includes(type) && !d.lost && !d.quit || (type === 'heat' && d.up !== false)) this.h.audio?.sfx?.(type);
@@ -131,7 +132,7 @@ export class UI {
   /** 這份委託做過了嗎：和交情用同一個算法 */
   didJob(m) { return this.game.rep?.done ? this.game.rep.done(m.id) : m.best != null; }
   locked(m) { return this.game?.rep?.locked(m) || null; }
-  tWare() { const W = this.game.ware, m = this.game.data.money, here = W.here; return `<div class="scroll"><div class="acts">${here ? '<button class="k pri" data-heal="1">治療 $120　體力全滿，五分鐘內比較耐打</button>' : '<p>安裝義體要到診所，地圖右邊打開「店家」，找十字圖示的店。</p>'}</div><div class="wg">${WARE.map((w) => { const on = W.has(w.id); return `<section class="${on ? 'on' : ''}"><small>${w.slot}・${w.tag}</small><h3>${w.name}</h3><p>${w.desc}${w.use ? `<br>發動：${this.dev === 'pad' ? glyph('LB') : this.touch ? '「慢門」按鈕' : '<kbd>Q</kbd>'}` : ''}</p>${on ? '<button class="k" disabled>已安裝</button>' : `<button class="k${here && m >= w.price ? ' pri' : ''}" data-ware="${w.id}">${cash(w.price)}</button>`}</section>`; }).join('')}</div></div>`; }
+  tWare() { const W = this.game.ware, m = this.game.data.money, here = W.here; return `<div class="scroll"><div class="acts">${here ? '<button class="k pri" data-heal="1">治療 $120　體力全滿，五分鐘內比較耐打</button>' : '<p>安裝義體要到診所，地圖右邊打開「店家」，找十字圖示的店。</p>'}</div><div class="wg">${WARE.map((w) => { const on = W.has(w.id); return `<section class="${on ? 'on' : ''}"><small>${w.slot}・${w.tag}</small><h3>${w.name}</h3><p>${w.desc}${w.use ? `<br>發動：${this.dev === 'pad' ? glyph('LB') : this.touch ? '「慢門」按鈕' : '<kbd>Q</kbd>'}` : ''}</p>${on ? '<button class="k" disabled>已安裝</button>' : `<button class="k${here && m >= W.cost(w) ? ' pri' : ''}" data-ware="${w.id}">${W.cost(w) ? cash(W.cost(w)) : '免費'}${W.cost(w) < w.price ? `　原價 ${cash(w.price)}` : ''}</button>`}</section>`; }).join('')}</div></div>`; }
   tPeople() {
     const G = this.game, s = G.state, l = s.level ?? 1, lo = 60 * (l - 1) ** 2, hi = s.repNext || 60 * l * l, has = (p) => (G.rep ? G.rep.has(p.id) : l >= p.lv), nx = PERKS.find((p) => !has(p)), L = CONTACTS.map((c) => [c, this.bond(c)]).sort((a, b) => a[1].ok - b[1].ok);
     return `<div class="scroll"><section class="k repu"><div class="lv"><small>聲望等級</small><b>${l}</b></div><div class="t"><p><b>${num(s.rep)} / ${num(hi)}</b><span>還差 ${num(hi - s.rep)} 升到 ${l + 1} 級</span></p><div class="lvb" role="img" aria-label="聲望 ${num(s.rep)}／${num(hi)}"><i style="width:${clamp((s.rep - lo) / (hi - lo), 0, 1) * 100}%"></i></div><small>完成任務、甩尾、甩開警方都會累積聲望</small></div>${nx ? `<div class="nx"><small>下一個能力　${nx.lv} 級</small><b>${esc(nx.name)}</b><p>${esc(nx.desc)}</p></div>` : '<div class="nx"><small>街頭能力</small><b>全部解鎖</b></div>'}</section>
