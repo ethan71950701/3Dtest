@@ -1,0 +1,13 @@
+// 機車。PART=v 造型截圖、p 駕駛與鏡頭、t 車流與偷車（OUT 為截圖前綴）
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');const R=process.env.ROOT,O=process.env.OUT||'',part=process.env.PART||'p';const T={'.js':'text/javascript','.css':'text/css','.html':'text/html'};
+const s=http.createServer((q,r)=>{const f=path.join(R,q.url.split('?')[0]==='/'?'index.html':q.url.split('?')[0]);fs.readFile(f,(e,d)=>{r.writeHead(e?404:200,{'content-type':T[path.extname(f)]||'application/octet-stream'});r.end(d)})}).listen(0);
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:part==='p'?960:800,height:part==='p'?540:500}});let bad=0,on=0;p.on('pageerror',e=>{bad++;console.log('ERR',e.message.slice(0,300),(e.stack||'').slice(0,300))});p.on('console',m=>{if(m.type()==='error'&&!/Failed to load/.test(m.text())){bad++;console.log('CON',m.text().slice(0,600));if(/at \w/.test(m.text())&&!on)process.exit(1)}});await p.route(/fonts\.g/,r=>r.abort());await p.addInitScript(()=>localStorage.setItem('nh-q','low'));
+await p.goto(`http://localhost:${s.address().port}/`);await p.waitForFunction(()=>window.__nh&&!document.getElementById('menu').hidden,null,{timeout:100000});
+on=1;const ok=(n,v,x='')=>{if(!v)bad++;console.log(v?'OK':'FAIL',n,x===''?'':JSON.stringify(x))};
+await p.evaluate(()=>{const {api,ui,game}=__nh;api.manual=true;ui.closeMenu?.();window.F=n=>{for(let i=0;i<n;i++)if(!ui.frozen){api.step(1/60,1);ui.frame(.06)}};window.KEY=(k,d)=>dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{key:k}));window.HOLD=(ks,n)=>{for(const k of ks)KEY(k,1);F(n);for(const k of ks)KEY(k,0)};ui.glOn=false;ui.h.glitch=()=>{};document.getElementById('go').click();F(20);game.story.wait=1e9;game.story.clear();game.meet.want=()=>false;api.set({car:6})});
+const shot=async(n,k=12)=>{await p.evaluate(k=>{for(let i=0;i<k;i++)__nh.api.draw(.016)},k);await p.screenshot({path:`${O}${n}.png`})};
+const free=(a,l,f=40)=>p.evaluate(([a,l,f])=>{const {pl,api}=__nh,s=Math.sin(pl.yaw),c=Math.cos(pl.yaw),w=v=>[pl.x+c*v[0]+s*v[2],pl.y+v[1],pl.z-s*v[0]+c*v[2]];api.freeCam(w(a),w(l),f)},[a,l,f]);
+if(part==='v'){console.log(JSON.stringify(await p.evaluate(()=>({kind:__nh.pl.kind,free:Object.keys(__nh.api),tri:[20,21].map(i=>__nh.E.cars.raster[i].mat.length/3)}))));
+ for(const [n,a,l] of [['v1',[.55,.9,2.5],[0,.72,0]],['v2',[-1.7,1.1,1.9],[0,.7,.1]],['v3',[2.7,.8,0],[0,.75,0]],['v4',[0,1,2.2],[0,.75,0]]]){await free(a,l,38);await shot(n)}}
+await require('./moto-parts.js')({part,p,ok,shot,free});
+console.log('失敗',bad);await b.close();s.close();process.exit(bad?1:0)})();
