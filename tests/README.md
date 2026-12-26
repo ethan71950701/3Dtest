@@ -23,6 +23,8 @@ ROOT=/路徑/遊戲 node --import ./hook.mjs flow.mjs /路徑/遊戲
 | limit.mjs | 極限測試的判斷：假的顯示卡（升速慢、會發熱） |
 | armor.mjs | 守衛護甲：十種身形的網格、權重、有沒有飛走的頂點 |
 | fall.mjs | 守衛倒地：貼地、穿地、避牆（十種人物的真實網格） |
+| cmpcity.mjs | 兩個版本的街景是否完全相同（舊路徑 新路徑） |
+| airgrid.mjs | 全城每 0.8 公尺量空氣牆（比 airwall 準；地下道入口會誤報） |
 | airwall.mjs | 量空氣牆：後面加 foot 或 car |
 
 ## 瀏覽器測試 `web/`（每個約一分鐘，需要 Playwright 與 Chromium）
@@ -44,6 +46,7 @@ ROOT=/路徑/遊戲 OUT=前綴 node daylight.js "名:時段:天氣:x,y,z:看向x
 ROOT=/路徑/遊戲 node thugs.js bar:i '' x         # 真人守衛
 ROOT=/路徑/遊戲 OUT=前綴 node fall.js bar:i '' x   # 倒地：站、蹲、跑、舉槍各截四張圖；CASES=stand,run 只跑幾種
 ROOT=/路徑/遊戲 node limit.js bar:i '' x          # 極限測試整個流程（假時鐘）；PART=real 真的算圖，約四分鐘
+ROOT=/路徑/遊戲 OUT=前綴 node walkto.js '[["名稱",x,z,面向,仰角,走幾格]]'   # 站到某處往前走並截圖
 ROOT=/路徑/遊戲 OUT=前綴 PART=a node street.js   # 街頭打架：a 打路人、b 互打與勸架、g 撿槍、c 截圖（不要加其他參數）
 ROOT=/路徑/遊戲 DEV=phone OUT=前綴 node newbie.js   # 新玩家開場：phone 觸控、desk 鍵盤、pad 手把
 ROOT=/路徑/遊戲 DEV=phone OUT=前綴 node school.js   # 主線第 1～7 段帶出的玩法：圖層、教學提示、免費改裝、第一個據點
@@ -57,7 +60,7 @@ ROOT=/路徑/遊戲 OUT=前綴 node turn.js   # 手機直拿也顯示橫的、�
 ROOT=/路徑/遊戲 DEV=desk OUT=前綴 node hand.js  # 只拍照：駭入時的手與投影鍵盤（有面板／沒面板），要自己看
 ROOT=/路徑/遊戲 PART=a DEV=phone OUT=前綴 node saves.js   # 存檔管理：a 切換與匯入、b 重新開始與兩個分頁；邏輯在 logic/saves.mjs
 ROOT=/路徑/遊戲 DEV=desk OUT=前綴 node hackstill.js   # 玩駭入小遊戲時主角站定
-ROOT=/路徑/遊戲 OUT=前綴 PART=p node moto.js     # 機車：s 摔車、p 駕駛與鏡頭、t 車流偷車與碰撞、k 倒車與壓低過彎、v 造型截圖
+ROOT=/路徑/遊戲 OUT=前綴 PART=p node moto.js     # 機車：r 騎士繞車走回去與騎走倒地機車、s 摔車、p 駕駛與鏡頭、t 車流偷車與碰撞、k 倒車與壓低過彎、v 造型截圖
 ROOT=/路徑/遊戲 OUT=前綴 node menus.js 866x400,740x360   # 選單每個分頁在各種手機尺寸有沒有重疊或超出
 ROOT=/路徑/遊戲 OUT=前綴 PART=a node melee.js bar:i '' x   # 近身：a 雙手與出招截圖，b 命中、格擋、還手；手把用 gpx.js m
 ROOT=/路徑/遊戲 OUT=前綴 RIGS=m1,f1 node armor.js bar:i '' x   # 守衛護甲：各身形正面與背面截圖
