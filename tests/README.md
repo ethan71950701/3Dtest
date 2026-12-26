@@ -44,7 +44,8 @@ ROOT=/路徑/遊戲 node thugs.js bar:i '' x         # 真人守衛
 ROOT=/路徑/遊戲 OUT=前綴 node fall.js bar:i '' x   # 倒地：站、蹲、跑、舉槍各截四張圖；CASES=stand,run 只跑幾種
 ROOT=/路徑/遊戲 node limit.js bar:i '' x          # 極限測試整個流程（假時鐘）；PART=real 真的算圖，約四分鐘
 ROOT=/路徑/遊戲 OUT=前綴 PART=a node street.js   # 街頭打架：a 打路人、b 互打與勸架、g 撿槍、c 截圖（不要加其他參數）
-ROOT=/路徑/遊戲 OUT=前綴 PART=p node moto.js     # 機車：p 駕駛與鏡頭、t 車流偷車與碰撞、v 造型截圖
+ROOT=/路徑/遊戲 OUT=前綴 PART=p node moto.js     # 機車：p 駕駛與鏡頭、t 車流偷車與碰撞、k 倒車與壓低過彎、v 造型截圖
+ROOT=/路徑/遊戲 OUT=前綴 node menus.js 866x400,740x360   # 選單每個分頁在各種手機尺寸有沒有重疊或超出
 ROOT=/路徑/遊戲 OUT=前綴 PART=a node melee.js bar:i '' x   # 近身：a 雙手與出招截圖，b 命中、格擋、還手；手把用 gpx.js m
 ROOT=/路徑/遊戲 OUT=前綴 RIGS=m1,f1 node armor.js bar:i '' x   # 守衛護甲：各身形正面與背面截圖
 ROOT=/路徑/遊戲 node ware.js bar:i '' x          # 義體
