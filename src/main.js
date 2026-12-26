@@ -12,6 +12,7 @@ import { Guide } from './navline.js';
 import { Foot } from './foot.js';
 import { Intro, SPOT } from './intro.js';
 import { Arms, TURRET } from './arms.js';
+import { probeLimit } from './limit.js';
 import { Crash } from './damage.js';
 import * as THREE from 'three';
 import { Engine, PRESETS } from './engine.js';
@@ -131,7 +132,7 @@ async function bench(say) {
     const cs = E.costs ? '　（' + E.costs.map(f).join('／') + ' ms）' : ''; say([`${E.gpu.name}　${E.gpu.api}`, head, solo ? `整幀 ${f(T[1])} ms（分段）` : `整幀 單段 ${f(T[0])} ms／分段 ${f(T[1])} ms → 使用${best ? '分段' : '單段'}`, `最高畫質約 ${Math.round(1000 / all)} FPS　${cpu}　目標 ${goal()} 幀 → 解析度倍率 ${Math.round(E.dyn * 100)}%${cs}`, '占比　' + Object.entries(o).map(([k, v]) => `${k} ${Math.round(v / sum * 100)}%`).join('　')].join('\n'));
   } catch (e) { console.error(e); E.prof = null; E.tax = 0; E.dyn = d0; await E.useSplit(was).catch(() => {}); say('檢測失敗：' + e.message); } testing = false;
 }
-/** 極限測試：固定地點、天氣與車速，測完各品質×解析度，再用目前設定連續滿載，看發熱後剩多少 */
+/** 極限測試：固定地點、天氣與車速。流程與判斷在 limit.js，這裡只負責畫與計時 */
 let testBlur = 0;
 async function limit(say) {
   if (testing) return; testing = true; const raf = () => new Promise((r) => requestAnimationFrame(r)), s = { q: E.preset, res: E.res, dyn: E.dyn, wx, time, cam: freeCam }, fpsOf = (ms) => Math.round(1000 / ms), P2 = [720, 1080].filter((r) => r <= screenP() * 1.03); if (!P2.length) P2.push(screenP());
@@ -140,15 +141,13 @@ async function limit(say) {
   const run = (k, warm, n) => { for (let i = 0; i < warm; i++) shot(k); const t = E.sync(); for (let i = 0; i < n; i++) shot(k); return (E.sync() - t) / n; };
   // 每批都要連續出力夠久：批次太短，顯卡會在批次之間閒置而降頻，量到的就偏慢
   const batch = (ms, len) => clamp(Math.round(len / ms), 4, 40);
-  const measure = async () => { let sum = 0, ms = 40; for (let k = 0; k < 2; k++) { for (let t = 0; t < 300;) { const n = batch(ms, 100); ms = run(k, 0, n); t += ms * n; } let best = 1e9; for (let i = 0; i < 2; i++) { await raf(); best = Math.min(best, run(k, 2, batch(ms, 200))); } sum += ms = best; } return sum / 2; };
+  const measure = async () => { let sum = 0, ms = 40; for (let k = 0; k < 2; k++) { for (let t = 0, was = 0; t < 1500;) { const n = batch(ms, 100); ms = run(k, 0, n); t += ms * n; if (t > 500 && Math.abs(ms - was) < was * 0.04) break; was = ms; } /* 速度穩定了才開始量 */ let best = 1e9; for (let i = 0; i < 2; i++) { await raf(); best = Math.min(best, run(k, 2, batch(ms, 200))); } sum += ms = best; } return sum / 2; };
   try {
-    weather(1); time = 40; testBlur = 1; const rows = [], keys = Object.keys(PRESETS); let i = 0;
-    for (const k of keys) { const row = []; for (const r of P2) { say(`極限測試 ${++i}/${keys.length * P2.length}：${PRESETS[k].name} ${r}P…\n請不要切換畫面`); await raf(); await raf(); E.setQuality(k); E.res = r; row.push(await measure()); if (stopped) throw new Error('測試時離開了畫面，請重新測一次'); } rows.push([PRESETS[k].name, row]); }
-    E.setQuality(s.q); E.res = s.res; const T = 40e3, t0 = performance.now(), L = []; let shown = -1; await raf();
-    while (performance.now() - t0 < T) { const left = Math.ceil((T - performance.now() + t0) / 5000) * 5; if (left !== shown) say(`發熱測試：剩約 ${shown = left} 秒…\n請不要切換畫面`); await raf(); const ms = L.length ? L[L.length - 1][1] : 40, n = batch(ms, 150); L.push([performance.now() - t0, (run(0, 1, n) + run(1, 1, n)) / 2]); if (stopped) throw new Error('測試時離開了畫面，請重新測一次'); }
-    const med = (a, b) => { const l = L.filter((x) => x[0] >= a && x[0] < b).map((x) => x[1]).sort((x, y) => x - y); return l[l.length >> 1] || L[L.length - 1][1]; }, h0 = med(1000, 9000), h1 = med(T - 8000, 1e9);
-    const best = (f) => { let o = '無'; for (const [n, row] of rows) row.forEach((ms, j) => { if (ms <= 850 / f) o = `${n} ${P2[j]}P`; }); return o; };
-    alive(); say([`${E.gpu.name}　${E.gpu.api}　極限 FPS（不受螢幕與幀數上限限制）`, ...rows.map(([n, row]) => `${n}　` + row.map((ms, j) => `${P2[j]}P ${fpsOf(ms)}（${ms.toFixed(1)} ms）`).join('　')), `連續滿載：${PRESETS[s.q].name} ${E.ow}×${E.oh} 開始 ${fpsOf(h0)} → 40 秒後 ${fpsOf(h1)} FPS（剩 ${Math.round(h0 / h1 * 100)}%）`, `可穩定 60 幀的最高檔：${best(60)}　30 幀：${best(30)}`].join('\n'));
+    weather(1); time = 40; testBlur = 1; const keys = Object.keys(PRESETS), names = keys.map((k) => PRESETS[k].name), tell = (t) => say(`極限測試　${t}\n請不要切換畫面`), check = () => { alive(); if (stopped) throw new Error('測試時離開了畫面，請重新測一次'); }, use = async (i, j) => { await raf(); await raf(); E.setQuality(keys[i]); E.res = P2[j]; };
+    const load = async (T, tick) => { const t0 = performance.now(), L = []; while (performance.now() - t0 < T) { tick?.(Math.ceil((T - performance.now() + t0) / 5000) * 5); await raf(); const n = batch(L.length ? L[L.length - 1][1] : 40, 150); L.push([performance.now() - t0, (run(0, 1, n) + run(1, 1, n)) / 2]); check(); } return L; };
+    const R = await probeLimit({ names, P2, say: tell, warm: async () => { await use(Math.min(2, keys.length - 1), 0); await load(4000); }, measure: async (i, j) => { await use(i, j); const ms = await measure(); check(); return ms; },
+      soak: async (i, j, tag) => { await use(i, j); const T = 40e3; let shown = -1; const L = await load(T, (left) => { if (left !== shown) tell(`發熱測試（${tag}）：剩約 ${shown = left} 秒…`); }), med = (a, b) => { const l = L.filter((x) => x[0] >= a && x[0] < b).map((x) => x[1]).sort((x, y) => x - y); return l[l.length >> 1] || L[L.length - 1][1]; }, end = med(T - 8000, 1e9); return [med(1000, 9000), end, end > med(T - 18000, T - 10000) * 1.04]; } });
+    const [h0, h1, still] = R.heat, B = (b) => (b ? `${b.name}（熱機實測 ${fpsOf(b.ms)}）` : '無'); say([`${E.gpu.name}　${E.gpu.api}　極限 FPS（不受螢幕與幀數上限限制）`, ...R.rows.map((row, i) => `${names[i]}　` + row.map((ms, j) => `${P2[j]}P ${fpsOf(ms)}（${ms.toFixed(1)} ms）`).join('　')), `連續滿載：${R.on} 開始 ${fpsOf(h0)} → 40 秒後 ${fpsOf(h1)} FPS（剩 ${Math.round(h0 / h1 * 100)}%${still ? '，還在變慢' : ''}）`, `發熱後仍有 60 幀的最高檔：${B(R.b60)}　30 幀：${B(R.b30)}`].join('\n'));
   } catch (e) { console.error(e); say('測試中斷：' + e.message); }
   document.removeEventListener('visibilitychange', vis); testBlur = 0; E.setQuality(s.q); E.res = s.res; E.dyn = s.dyn; freeCam = s.cam; weather(s.wx); time = s.time; cut = true; cam.init = false; E.reset = 1; last = 0; still = 40; testing = false; retune(); calib = 2;
 }
