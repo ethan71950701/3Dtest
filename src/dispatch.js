@@ -21,7 +21,7 @@ export class Dispatch {
   /** 接上畫面端：槍要打得到這輛車、受損要冒煙 */
   link({ foot, crash }) { this.crash = crash; const f = foot.all; foot.all = () => (this.car ? [...f.call(foot), this.car] : f.call(foot)); }
   /** 只有自由駕駛才會有通報 */
-  get free() { const g = this.g; return this.live && !g.green && !g.cur && !g.book && g.heatP < 1 && !g.pl.foot && !(g.dead > 0); }
+  get free() { const g = this.g; return this.live && g.school.open('dispatch') && !g.cur && !g.book && g.heatP < 1 && !g.pl.foot && !(g.dead > 0); }
   clear() { const c = this.car, g = this.g; if (!c) return; this.car = this.mark = null; c.dmg = null; g.rivals = g.rivals.filter((o) => o !== c); g.mt = 0; this.next = this.R.range(...GAP); }
 
   // ---------- 每幀（要在 game.race 之前跑，任務一開始就先收車） ----------

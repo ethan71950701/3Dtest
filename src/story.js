@@ -151,7 +151,7 @@ export const ENDS = {
 
 const pick = (a) => a.filter(Boolean), LINES = (x, f, r) => pick((typeof x === 'function' ? x(f, r) : x) || []);
 const TUNED = ['heat', 'hot', 'limit', 'pace', 'skill', 'level', 'points', 'real', 'drones'];
-const FRESH = () => ({ v: 2, i: 0, called: false, off: false, f: {}, end: null, ends: [], log: [] });
+const FRESH = () => ({ v: 2, i: 0, called: false, off: false, f: {}, end: null, ends: [], log: [], g: 1 /* 新玩家：照主線進度一樣一樣亮起，見 school.js */ });
 export class Story {
   /** game：Game 實例；onUi(kind, data)：ring / line / choice / quiet / sms / ending */
   constructor(game) {
@@ -163,11 +163,11 @@ export class Story {
   }
   /** 讀存檔：看不懂的欄位一律用預設值。沒有版本號的是只有十段的舊存檔，把第幾段換成新順序裡的同一段 */
   read(s) {
-    const d = this.own(FRESH()), n = STEPS.length; if (!s || typeof s !== 'object') return d; const i = Number.isInteger(s.i) ? Math.max(0, s.i) : 0;
+    const d = this.own(FRESH()), n = STEPS.length, D = this.g.data, old = D.rep > 0 || Object.keys(D.best).length > 0; if (!s || typeof s !== 'object') { if (old) d.g = 0; return d; } const i = Number.isInteger(s.i) ? Math.max(0, s.i) : 0;
     d.i = s.v >= 2 ? Math.min(n, i) : i >= OLD.length ? n : STEPS.findIndex((m) => m.id === OLD[i]); d.called = !!s.called; d.off = !!s.off;
     if (s.f && typeof s.f === 'object') for (const k in s.f) if (k !== 'lv' && Number.isFinite(s.f[k])) d.f[k] = s.f[k];
     if (Array.isArray(s.ends)) d.ends = Object.keys(ENDS).filter((k) => s.ends.includes(k)); if (Array.isArray(s.log)) d.log = s.log.filter((l) => Array.isArray(l) && typeof l[1] === 'string').slice(-200);
-    if (d.i >= n) { d.called = false; d.end = Object.keys(ENDS).includes(s.end) ? s.end : null; if (!d.end) d.i = n - 1; } return d;
+    if (d.i >= n) { d.called = false; d.end = Object.keys(ENDS).includes(s.end) ? s.end : null; if (!d.end) d.i = n - 1; } d.g = 'g' in s ? +!!s.g : +!(old || d.i || d.ends.length); return d;
   }
   /** 旗標多一個算出來的 lv（街頭聲望等級），不寫進存檔 */
   own(s) { const D = this.g.data; Object.defineProperty(s.f, 'lv', { get: () => 1 + Math.floor(Math.sqrt((D.rep || 0) / 60)), configurable: true }); return s; }
@@ -203,7 +203,7 @@ export class Story {
     else if (type === 'fail') { this.clear(); this.say(m.fail || ['ye:沒關係。回到起點，我們再走一次。']); }
     else if (type === 'complete') {
       const w = d.way; this.say((w || m).done, { pos: d.pos }); this.g.missions = this.g.missions.filter((q) => q !== m);
-      const s = this.s; s.f['x_' + m.id] = 1; s.i++; s.called = false; this.wait = 7; if (w) { s.end = w.id; for (const k of w.alt ? ['free', w.id] : [w.id]) if (!s.ends.includes(k)) s.ends.push(k); this.after = () => this.onUi('ending', w.id); } else if (m.sms) this.after = () => { const [a, b] = split(typeof m.sms === 'function' ? m.sms(s.f) : m.sms); this.put(a, b, 'sms'); this.save(); this.onUi('sms', { who: a, text: b }); }; this.save();
+      const s = this.s; s.f['x_' + m.id] = 1; s.i++; s.called = false; this.wait = 7; this.g.school.passed(); if (w) { s.end = w.id; for (const k of w.alt ? ['free', w.id] : [w.id]) if (!s.ends.includes(k)) s.ends.push(k); this.after = () => this.onUi('ending', w.id); } else if (m.sms) this.after = () => { const [a, b] = split(typeof m.sms === 'function' ? m.sms(s.f) : m.sms); this.put(a, b, 'sms'); this.save(); this.onUi('sms', { who: a, text: b }); }; this.save();
     }
   }
   answer(i) { // i 為 null 代表沉默
@@ -220,7 +220,7 @@ export class Story {
     if (this.ring > 0) { if ((this.ring -= dt) <= 0) { this.say(m.call); this.calling = true; this.after = () => { this.calling = false; this.s.called = true; this.unlock(); this.save(); }; this.next(); } return; }
     if (this.line && (this.left -= dt) > 0) return; if (this.line || this.q.length) { this.next(); return; }
     if (this.after) { const f = this.after; this.after = null; f(); return; }
-    if (!m || this.s.called || c || g.book || g.heatP >= 1 || g.dead > 0) return; if ((this.wait -= dt) > 0) return; this.ring = 2.6; this.onUi('ring', split(LINES(m.call, this.s.f)[0])[0]);
+    if (!m || this.s.called || c || g.book || g.heatP >= 1 || g.dead > 0 || g.school.errand) return; if ((this.wait -= dt) > 0) return; this.ring = 2.6; this.onUi('ring', split(LINES(m.call, this.s.f)[0])[0]);
   }
   next() {
     this.line = null; let x = this.q.shift(); while (typeof x === 'function') { this.q.unshift(...x()); x = this.q.shift(); } if (x === undefined) { this.onUi('quiet'); if (this.s.log.length) this.save(); return; }
@@ -228,6 +228,6 @@ export class Story {
     const [who, text] = split(x); this.line = { who, text }; this.left = Math.max(2.2, 1 + text.length * 0.15); this.put(who, text); this.onUi('line', this.line);
   }
   /** 結局之後：回到最後的抉擇，或整個重來（保留已解鎖的結局） */
-  rewind(all) { if (this.g.cur) return false; const ends = this.s.ends; this.clear(); this.g.missions = this.g.missions.filter((q) => !q.story); if (all) { const f = this.s.f, mine = new Set(['ask', 'told', 'holt', 'more', 'keep', 'fox', 'gu', 'debt', 'hua', 'bro', 'read', 'dad', 'voice', 'egg', 'all', 'lv']), keep = {}; for (const k in f) if (!mine.has(k) && !/^x_[sn]\d+$/.test(k)) keep[k] = f[k]; /* 主線重來，做過的委託與交情留著 */ Object.assign(this.s, FRESH(), { ends, f: keep }); this.own(this.s); this.wait = 3; } else { this.s.i = STEPS.length - 1; this.s.end = null; this.s.called = true; this.g.clearWaypoint(); this.unlock(); } this.save(); return true; }
+  rewind(all) { if (this.g.cur) return false; const ends = this.s.ends; this.clear(); this.g.missions = this.g.missions.filter((q) => !q.story); if (all) { const f = this.s.f, mine = new Set(['ask', 'told', 'holt', 'more', 'keep', 'fox', 'gu', 'debt', 'hua', 'bro', 'read', 'dad', 'voice', 'egg', 'all', 'lv']), keep = {}; for (const k in f) if (!mine.has(k) && !/^x_[sn]\d+$/.test(k)) keep[k] = f[k]; /* 主線重來，做過的委託與交情留著 */ Object.assign(this.s, FRESH(), { ends, f: keep, g: 0 }); this.own(this.s); this.wait = 3; } else { this.s.i = STEPS.length - 1; this.s.end = null; this.s.called = true; this.g.clearWaypoint(); this.unlock(); } this.save(); return true; }
 }
 const split = (s) => { const i = s.indexOf(':'); return [s.slice(0, i), s.slice(i + 1)]; };

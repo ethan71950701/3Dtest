@@ -80,7 +80,7 @@ export class News {
   play(n) { const t = typeof n.t === 'function' ? n.t(this.game.story.s.f) : n.t; this.last = n.id; this.q = [...t]; this.el.firstChild.textContent = n.by; if (n.need) { this.seen.add(n.id); this.store.set('nh-newsed', JSON.stringify([...this.seen])); } this.audio?.sfx?.('ui'); this.next(); }
   next() { const s = this.q.shift(); if (s === undefined) return this.stop(); this.el.lastChild.textContent = s; this.left = Math.max(3.4, 1.4 + s.length * 0.16); this.el.hidden = false; }
   update(dt) {
-    const g = this.game, busy = !this.on || g.green || g.cur || g.heatP >= 1 || g.dead > 0 || g.pl.foot || g.story.busy || g.story.calling; if (!this.el.hidden) { if (busy) return this.stop(); if ((this.left -= dt) <= 0) this.next(); return; }
+    const g = this.game, busy = !this.on || !g.school.open('news') || g.cur || g.heatP >= 1 || g.dead > 0 || g.pl.foot || g.story.busy || g.story.calling; if (!this.el.hidden) { if (busy) return this.stop(); if ((this.left -= dt) <= 0) this.next(); return; }
     if (busy) { this.wait = Math.max(this.wait, 8); return; } if ((this.wait -= dt) > 0) return; this.wait = 150 + Math.random() * 60; this.play(this.pick());
   }
 }

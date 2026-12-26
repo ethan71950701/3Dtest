@@ -229,3 +229,4 @@ body.sky:not(.touch) #speedo{width:172px}
 /* 小地圖與主線提醒都能點開地圖 */
 #map,#mission[data-k=story]{pointer-events:auto;cursor:pointer}#mission[data-k=story] #mk{color:var(--y)}#mission[data-k=story]{border-left:3px solid var(--y)}
 .lyn,#card p.new{color:var(--y)}.acts.adv{margin-top:10px}.acts.adv[hidden]{display:none}
+#less{width:100%;margin:2px 0 0;padding:8px 10px;background:rgba(7,6,8,.72);border-left:3px solid var(--c);font-size:15px;line-height:1.65}#less[hidden]{display:none}#less kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;background:var(--c);color:#04191b;font-size:13px;font-weight:700;text-shadow:none;vertical-align:1px}.meet #less{visibility:hidden}@media (orientation:landscape){.touch #less{position:absolute;left:calc(100% + 10px);top:124px;width:min(380px,calc(100vw - 420px))}.touch #hud:has(#foot:not([hidden])) #less{top:60px}}

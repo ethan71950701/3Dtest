@@ -56,7 +56,7 @@ export class Stunts {
   get max() { return this.list.length * 3; }
   static stars(q, v) { return (v >= q.goal[0]) + (v >= q.goal[1]) + (v >= q.goal[2]); }
   /** 步行、自動駕駛、任務中、倒數或拖吊時不計 */
-  get off() { const g = this.g; return !!(g.cur || g.pl.foot || g.pl.hold || g.dead > 0 || this.auto()); }
+  get off() { const g = this.g; return !!(!g.school.open('stunt') || g.cur || g.pl.foot || g.pl.hold || g.dead > 0 || this.auto()); }
 
   // ---------- 每幀 ----------
   update(dt) {

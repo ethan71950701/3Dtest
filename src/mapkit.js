@@ -2,6 +2,7 @@
 import { SHOP } from './inside.js';
 import { hours } from './hours.js';
 import { PADS } from './heli.js';
+import { OPEN } from './school.js';
 const Y = '#fcee0a', C = '#25e6f0', R = '#ff3350', W = '#f1eff0', DIM = '#7b747a', BG = '#070608', KEY = 'nh-mapf';
 /** 24×24 的線條圖形，畫布與網頁共用 */
 export const GLYPH = {
@@ -28,12 +29,12 @@ export const LAYERS = [
 ];
 const BY = Object.fromEntries(LAYERS.map((l) => [l.id, l]));
 export class MapKit {
-  constructor(store) { this.store = store; this.first = { story: 1 }; this.fresh = () => false; this.all = Object.fromEntries(LAYERS.map((l) => [l.id, l.on])); try { const s = JSON.parse(store?.get(KEY) || 'null'); if (s && typeof s === 'object') for (const l of LAYERS) if (l.id in s) this.all[l.id] = s[l.id] ? 1 : 0; } catch { /* 用預設 */ } }
-  /** 新玩家先只看主線；這時候的開關不存檔，第一段主線完成後就照正常的來 */
-  get on() { return this.fresh() ? this.first : this.all; }
-  save() { if (!this.fresh()) this.store?.set(KEY, JSON.stringify(this.all)); }
-  toggle(id) { this.on[id] = this.on[id] ? 0 : 1; this.save(); }
-  preset(k) { for (const l of LAYERS) this.on[l.id] = k === 'all' ? 1 : this.fresh() ? +(l.id === 'story') : l.on; this.save(); }
+  constructor(store) { this.store = store; this.peek = {}; this.gate = () => true; this.stage = () => -1; this.all = Object.fromEntries(LAYERS.map((l) => [l.id, l.on])); try { const s = JSON.parse(store?.get(KEY) || 'null'); if (s && typeof s === 'object') for (const l of LAYERS) if (l.id in s) this.all[l.id] = s[l.id] ? 1 : 0; } catch { /* 用預設 */ } }
+  /** 新玩家照主線進度一層一層亮起：還沒介紹到的先關著，自己打開也行（不存檔） */
+  get on() { const n = this.stage(); if (n < 0) return this.all; if (this.vn !== n) { this.vn = n; this.view = Object.fromEntries(LAYERS.map((l) => [l.id, this.gate(l.id) ? this.all[l.id] : this.peek[l.id] || 0])); } return this.view; }
+  save() { this.vn = null; this.store?.set(KEY, JSON.stringify(this.all)); }
+  toggle(id) { const v = this.on[id] ? 0 : 1; (this.gate(id) ? this.all : this.peek)[id] = v; this.save(); }
+  preset(k) { for (const l of LAYERS) if (this.gate(l.id)) this.all[l.id] = k === 'all' ? 1 : l.on; else this.peek[l.id] = +(k === 'all'); this.save(); }
   /** 目前要顯示的東西；all 為真時不看開關（算數量用） */
   items(ui, all) {
     const G = ui.game, L = [], add = (layer, id, x, z, glyph, name, desc, o = {}) => { if (all || this.on[layer]) L.push({ poi: true, id: 'p:' + id, layer, x, z, glyph, name, desc, col: BY[layer].col, ...o }); }; if (!G) return L;
@@ -44,7 +45,7 @@ export class MapKit {
     for (const q of G.stunts?.list || []) add('stunt', '', q.x, q.z, 'stunt', q.name, '', { id: '*' + q.id, src: q, stars: q.stars });
     PADS.forEach((q, i) => add('heli', 'pd' + i, q[0], q[1], 'heli', '停機坪', '走到直升機旁邊就能登機，免費。'));
     for (const d of G.dens?.list || []) { const s = G.dens.cleared(d); add('den', 'dn' + d.id, d.x, d.z, 'den', `${d.gang[0]}的據點`, s ? '已經清掉了。全部清完一輪之後，他們會再搬回來。' : `在 ${Math.round(d.y)} 公尺高的頂樓，難度 ${'★'.repeat(d.lvl)}。搭電梯、開直升機或滑翔過去都可以。`, { dim: s }); }
-    for (const m of G.missions || []) { const st = !!m.story; add(st ? 'story' : 'job', '', m.x, m.z, st ? 'story' : m.type, m.name, m.desc, { id: m.id, src: m, dim: !!ui.locked(m), lock: !!ui.locked(m) }); }
+    for (const m of G.missions || []) { const st = !!m.story; if (!st && !all && !this.peek.job && !this.gate(m.type) && m.id !== G.book && m !== G.cur?.m) continue; add(st ? 'story' : 'job', '', m.x, m.z, st ? 'story' : m.type, m.name, m.desc, { id: m.id, src: m, dim: !!ui.locked(m), lock: !!ui.locked(m) }); }
     return L; }
   /** 一個圖示：深色底、有色外框、白話的圖形 */
   draw(g, q, x, y, r, hot) {
@@ -55,6 +56,6 @@ export class MapKit {
   pic(g, k, x, y, size, col) { const s = size / 24; g.save(); g.translate(x - 12 * s, y - 12 * s); g.scale(s, s); g.lineWidth = 2.6; g.lineJoin = g.lineCap = 'round'; g.strokeStyle = col; g.stroke(path(k)); g.restore(); }
   /** 右側的圖示說明 */
   legend(ui) {
-    const n = {}; for (const q of this.items(ui, true)) n[q.layer] = (n[q.layer] || 0) + 1; const row = (l) => `<li><button class="ly" data-ly="${l.id}" role="switch" aria-checked="${!!this.on[l.id]}">${svg(l.glyph || l.id, l.col, 26)}<span><b>${l.name}${n[l.id] ? `<em>${n[l.id]}</em>` : ''}</b><small>${l.desc}</small></span><i></i></button>${l.id === 'job' && this.on.job ? `<ul class="lyj">${Object.entries(JOBS).map(([k, v]) => `<li>${svg(k, Y, 18)}<b>${v[0]}</b>${v[1]}</li>`).join('')}</ul>` : ''}</li>`;
-    return `${this.fresh() ? '<p class="lyn">先跟著主線走。完成第一段之後，委託、據點和直升機就會出現在地圖上。</p>' : ''}<div class="acts lyb"><button class="k" data-lp="key">只看重點</button><button class="k" data-lp="all">全部顯示</button></div><ul class="lys">${LAYERS.map(row).join('')}</ul><h3>線條</h3><ul id="legend"><li><i style="background:${Y};height:4px"></i>粗黃線：高架道路</li><li><i style="border-top:4px dashed ${C};height:0"></i>青虛線：地下道</li><li><i style="border-top:2px dashed ${W};height:0"></i>白虛線：高架列車</li><li><i style="background:${W}"></i>白箭頭：你</li><li><i style="background:linear-gradient(90deg,${R} 50%,#4d8bff 50%)"></i>紅藍箭頭：警車</li></ul>`; }
+    const n = {}; for (const q of this.items(ui, true)) n[q.layer] = (n[q.layer] || 0) + 1; const row = (l) => `<li><button class="ly" data-ly="${l.id}" role="switch" aria-checked="${!!this.on[l.id]}">${svg(l.glyph || l.id, l.col, 26)}<span><b>${l.name}${n[l.id] ? `<em>${n[l.id]}</em>` : ''}</b><small>${this.gate(l.id) ? l.desc : `主線第 ${OPEN[l.id]} 段後介紹。`}</small></span><i></i></button>${l.id === 'job' && this.on.job ? `<ul class="lyj">${Object.entries(JOBS).map(([k, v]) => `<li>${svg(k, Y, 18)}<b>${v[0]}</b>${v[1]}</li>`).join('')}</ul>` : ''}</li>`;
+    return `${this.gate('den') ? '' : '<p class="lyn">先跟著主線走，其他東西會一樣一樣出現在地圖上。</p>'}<div class="acts lyb"><button class="k" data-lp="key">只看重點</button><button class="k" data-lp="all">全部顯示</button></div><ul class="lys">${LAYERS.map(row).join('')}</ul><h3>線條</h3><ul id="legend"><li><i style="background:${Y};height:4px"></i>粗黃線：高架道路</li><li><i style="border-top:4px dashed ${C};height:0"></i>青虛線：地下道</li><li><i style="border-top:2px dashed ${W};height:0"></i>白虛線：高架列車</li><li><i style="background:${W}"></i>白箭頭：你</li><li><i style="background:linear-gradient(90deg,${R} 50%,#4d8bff 50%)"></i>紅藍箭頭：警車</li></ul>`; }
 }
