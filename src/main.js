@@ -39,7 +39,7 @@ import { hours } from './hours.js';
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const angLerp = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches; if (isTouch) document.body.classList.add('touch');
-const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* 無痕模式 */ } } };
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, off: false /* 換存檔、準備重新載入時不再寫入 */, set(k, v) { if (this.off) return; try { localStorage.setItem(k, v); } catch { /* 無痕模式 */ } } };
 const gar = new Garage(store); // 車庫：目前的車款與塗裝
 const VIEWS = ['最終畫面', '漫射光', '反射', '反照率', '法線'], CAMS = ['追車', '遠距追車', '車內', '車頭'], CAMI = [0, 4, 1, 5] /* 內部編號；2 環繞、3 電影只供開場與測試 */, WX = [['暴雨', 1, 1, 0.0078], ['雨後', 1, 0, 0.0058], ['乾燥', 0, 0, 0.004]];
 
@@ -235,7 +235,7 @@ function device(d) { for (const k in touch) touch[k] = 0; if (d !== 'kb') { mous
 const ui = new UI({ glitch: (k) => storm?.glitch(k), device, gar, useCar, touch: isTouch, store, audio, bench, limit, opts: OPTS, act: (k) => ACT[k]?.(), start, fullscreen, release, manual: () => { if (auto) setAuto(false); }, wake: () => { still = 40; }, time: () => time, clock: () => E.day.clock(), free: (c) => { freeCam = c; if (!c) { cut = true; cam.init = false; } }, shot: () => master, capture: (cb) => { if (master && !master.live && master.n >= master.first) E.present(); else draw(1 / 60); $('gl').toBlob(cb, 'image/png'); } }); // 繪圖緩衝不保留，畫完要馬上擷取
 { // 自動偵測目前使用的裝置；手把由 ui.poll 偵測
   let far = 0, at = 0; const wake = () => { if (audio.c?.state === 'suspended') audio.c.resume().catch(() => {}); };
-  addEventListener('keydown', () => { wake(); if (!pad.now.some(Boolean)) ui.setDev('kb'); }, true); addEventListener('pointerdown', (e) => { wake(); ui.setDev(e.pointerType === 'touch' ? 'touch' : 'kb'); }, true);
+  addEventListener('keydown', (e) => { wake(); if (e.target.tagName === 'TEXTAREA') return; /* 手機的螢幕鍵盤不算換成鍵盤操作 */ if (!pad.now.some(Boolean)) ui.setDev('kb'); }, true); addEventListener('pointerdown', (e) => { wake(); ui.setDev(e.pointerType === 'touch' ? 'touch' : 'kb'); }, true);
   addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || ui.dev === 'kb') return; const t = performance.now(); if (t - at > 300) far = 0; at = t; far += Math.hypot(e.movementX, e.movementY); if (far > 14) ui.setDev('kb'); }, true); // 桌子的輕微震動不算
   addEventListener('focusin', (e) => { if (ui.dev === 'pad') e.target.classList?.add('pf'); }); addEventListener('focusout', (e) => e.target.classList?.remove('pf'));
 }
