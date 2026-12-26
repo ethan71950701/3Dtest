@@ -7,7 +7,7 @@ export const GANGS = { corp: ['白噪', '他們偷的是資料，賣的是安靜
 export class Dens {
   /** o：game pl foot audio store toast lifts sky */
   constructor(o) {
-    Object.assign(this, o); let n = 0; this.list = this.lifts.list.filter((l) => /交叉|鋼架|疊樓|爛尾/.test(l.name) && n++ % 2 === 0).map((l, i) => ({ l, id: i, x: l.x, y: l.y1, z: l.z, gang: GANGS[districtOf(l.x, l.z)] || GANGS.neontown, lvl: 1 + i % 3, state: 'idle', spots: null, crate: null }));
+    Object.assign(this, o); let n = 0; this.list = this.lifts.list.filter((l) => /交叉|鋼架|疊樓|爛尾/.test(l.name) && n++ % 2 === 0).map((l, i) => ({ l, id: i, x: l.x, y: l.y1, z: l.z, gang: GANGS[districtOf(l.x, l.z)] || GANGS.neontown, kind: districtOf(l.x, l.z), lvl: 1 + i % 3, state: 'idle', spots: null, crate: null }));
     this.done = new Set(); try { const s = JSON.parse(o.store?.get(KEY) || '[]'); if (Array.isArray(s)) for (const k of s) if (this.list.some((d) => d.l.key === k)) this.done.add(k); } catch { /* 存檔壞掉就重來 */ } this.cur = null; this.t = 0; this.busy = null; }
   save() { this.store?.set(KEY, JSON.stringify([...this.done])); }
   feet() { return this.pl.y + (this.pl.foot?.h || 0); }
@@ -35,6 +35,7 @@ export class Dens {
   update(dt) {
     if ((this.t -= dt) > 0) return; this.t = 0.2; const p = this.pl, G = this.game, y = p.foot ? this.feet() : p.y, d = this.cur;
     if (d) { const r = hyp(d.x - p.x, d.z - p.z), off = r > AWAY || y < d.y - 14; if (d.state === 'run') { if (off && p.foot && !(G.dead > 0)) return this.finish(d); if (r > 260) this.finish(d); } else if (r > 95 || y < d.y - 40 || G.cur) this.sleep(d); if (this.fail) { this.fail = false; if (this.cur) this.sleep(d); } return; }
+    const P = G.gigs.thugs?.people; if (P && !this.arming && this.list.some((q) => !this.cleared(q) && hyp(q.x - p.x, q.z - p.z) < 160)) { const g = P.rigs.find((g) => !g.armJob); if (g) { this.arming = true; P.arm(g).finally(() => (this.arming = false)); } } /* 快到據點時先把護甲做好，一次一種身形 */
     this.fail = false; if (G.cur || this.lifts.ride || y < 14) { const R = this.lifts.ride; if (!R || G.cur || R.b < R.a || R.t / R.T < 0.45) return; } for (const q of this.list) if (!this.cleared(q) && hyp(q.x - p.x, q.z - p.z) < 30 && (this.lifts.ride?.l === q.l || Math.abs(y - q.y) < 16)) return this.wake(q); }
   items(cx, cz) { const L = []; for (const d of this.list) { const c = d.crate, r = hyp(d.x - cx, d.z - cz); if (!c || r > 200) continue; L.push({ k: 'dn' + d.id, t: RIG, x: c.x, y: d.y, z: c.z, yaw: c.yaw, pitch: 0, roll: 0, col: c.open ? OFF : GOLD, brake: 0, d: r, dmg: CRATE, fresh: false }); } return L; }
   marks(k) { const d = this.cur; if (d?.crate && !d.crate.open && !this.live(d).some((f) => f.mode === 'hunt')) k.push({ x: d.crate.x, z: d.crate.z, y: d.y, r: 1.2, col: [0.5, 0.34, 0.03], kind: 'check' }); }

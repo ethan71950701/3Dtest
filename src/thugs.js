@@ -1,6 +1,7 @@
 // 據點裡的人：巡邏、起疑、呼叫同伴、找掩體、探頭開槍、從側面包抄；沒發現你的可以從背後放倒。
 // 每個人同時是 gigs.foes 裡的一筆（血量、鎖定、傷害沿用無人機那一套）和 people.js 裡的一個路人（外觀與動作）。
 import { heading, toss, dropped } from './fall.js';
+import { dye, KIT, LIGHT, HEAVY } from './armor.js';
 import { RIG, PIECE, only } from './rig.js';
 const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a, b) => a + Math.random() * (b - a), pick = (l) => l[Math.floor(Math.random() * l.length)];
 const CELL = 1.3, SEE = 15, HALF = 0.95, GUN = only(PIECE.RIFLE);
@@ -12,8 +13,8 @@ export class Thugs {
   /** 找得到人演就回傳一筆敵人；路人沒開或還沒載入就回傳 null，改用無人機 */
   spawn(d, at, heavy) {
     const P = this.people, p = P?.enlist?.(at[0], at[1], d.y); if (!p) return null; const f = this.g.spawn([{ x: at[0], z: at[1], y: d.y, on: null, face: Math.random() * 6 }], { den: d, roof: true, man: p, piece: 'RIFLE', alt: 0, armor: heavy ? 1.05 : 1.9, heavy, act: 'wait', t: rnd(1, 4), way: null, shots: 0, gun: rnd(0.6, 1.6), aim: 0 });
-    f.y = d.y; f.eye = 0; p.foe = f; p.gear = heavy ? 1 & p.rig.gear || p.gear : p.gear; p.size = heavy ? 1.07 : 1; return f; }
-  free(f) { if (f.man) { f.man.foe = null; f.man.on = false; f.man.fallT = undefined; f.man.aimK = 0; f.man.size = 1; f.man.wild = false; f.man = null; } }
+    f.y = d.y; f.eye = 0; p.foe = f; p.own = [p.gear, p.seed]; p.kit = true; p.gear = KIT | (heavy ? HEAVY : LIGHT | p.rig.gear & 3); p.seed = dye(d.kind); this.people.arm(p.rig); /* 重裝戴全罩頭盔，一般守衛是頭盔加護目鏡與面罩 */ p.size = heavy ? 1.07 : 1; return f; }
+  free(f) { if (f.man) { f.man.foe = null; f.man.on = false; f.man.fallT = undefined; f.man.aimK = 0; f.man.size = 1; f.man.wild = false; if (f.man.own) [f.man.gear, f.man.seed] = f.man.own; f.man.own = null; f.man.kit = false; f.man = null; } }
   say(k, f) { const n = this.g.time; if (n < this.sayT) return; this.sayT = n + 3.2; this.g.g.inside?.tell(f.den.gang[0], pick(SAY[k])); }
   // ---------- 平台格子 ----------
   key(d, x, z) { return `${Math.round((x - d.l.x) / CELL)},${Math.round((z - d.l.z) / CELL)}`; }
