@@ -327,7 +327,7 @@ export class Story {
     if (this.ring > 0) { if ((this.ring -= dt) <= 0) { this.say(m.call); this.calling = true; this.after = () => { this.calling = false; this.s.called = true; this.unlock(); this.save(); }; this.next(); } return; }
     if (this.line && (this.left -= dt) > 0) return; if (this.line || this.q.length) { this.next(); return; }
     if (this.after) { const f = this.after; this.after = null; f(); return; }
-    if (!m || this.live || c || g.book || g.heatP >= 1 || g.dead > 0 || g.school.errand) return; if ((this.wait -= dt) > 0) return; this.ring = 2.6; this.onUi('ring', split(LINES(m.call, this.s.f)[0])[0]);
+    if (!m || this.live || c || g.book || g.heatP >= 1 || g.dead > 0 || g.school.errand || g.turf?.hot) return; if ((this.wait -= dt) > 0) return; this.ring = 2.6; this.onUi('ring', split(LINES(m.call, this.s.f)[0])[0]);
   }
   next() {
     this.line = null; let x = this.q.shift(); while (typeof x === 'function') { this.q.unshift(...x()); x = this.q.shift(); } if (x === undefined) { this.onUi('quiet'); if (this.s.log.length) this.save(); return; }

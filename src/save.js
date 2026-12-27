@@ -1,7 +1,7 @@
 // 存檔管理：四格進度。正在玩的那格直接放在各系統自己的欄位（KEYS），其他格打包放在 nh-s1～nh-s4。
 // 切換＝把現在的打包收好、換成另一格、重新載入頁面。畫質、音量等設定不跟著存檔走。新系統多存一個進度欄位時，要加進 KEYS。
 import { levelOf } from './rep.js';
-export const KEYS = ['nh-game', 'nh-dens', 'nh-shards', 'nh-tops', 'nh-ware', 'nh-car', 'nh-newsed', 'nh-mapf', 'nh-hour'];
+export const KEYS = ['nh-game', 'nh-dens', 'nh-turf', 'nh-shards', 'nh-tops', 'nh-ware', 'nh-car', 'nh-newsed', 'nh-mapf', 'nh-hour'];
 export const MAX = 4; const APP = 'neon-harbor-2088', UNDO = 'nh-undo', SLOT = 'nh-slot', BIG = 400000;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), cash = (v) => '$' + v.toLocaleString('en-US');
 const parse = (t) => { try { const v = JSON.parse(t); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { return null; } };

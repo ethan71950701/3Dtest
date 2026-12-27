@@ -12,7 +12,7 @@ const ADDS = { 2: '阿樺要送你一次免費改裝', 4: '地圖上多了委託
 /** 順路小事：完成第 at 段之後、下一通電話之前。做完、跳過或失敗一次就往下走，不會卡住主線 */
 const ERRANDS = [
   { id: 'up', at: 2, name: '阿樺的見面禮', max: 75, say: ['hua:先等等。第一次改裝算我的，選一樣，我現在就裝。'], bye: [] },
-  { id: 'den', at: 7, name: '麥姨的箱子', say: ['mai:順路幫我拿個箱子。被人搬到頂樓去了，還派了人看著。', 'mai:蹲低一點，別跟他們講道理。拿到就走。'], done: ['mai:箱子到了。裡面是茶葉。別笑，那茶很貴。'], bye: ['mai:箱子不急，人比較急。以後想拿再去拿。'] },
+  { id: 'den', at: 5, name: '麥姨的箱子', say: ['mai:順路幫我拿個箱子。被人搬到頂樓去了，還派了人看著。', 'mai:蹲低一點，別跟他們講道理。拿到就走。'], done: ['mai:箱子到了。裡面是茶葉。別笑，那茶很貴。', 'mai:那棟頂樓現在是你的了，每隔一陣子上去收錢。他們要是想搬回去，我會打給你。'], bye: ['mai:箱子不急，人比較急。以後想拿再去拿。'] },
   { id: 'hack', at: 9, name: '天橋上的訊號', say: ['ye:附近的天橋上有個訊號，斷斷續續的，聽起來跟我有點像。', 'ye:可以幫我看看嗎？走樓梯上去，駭進那個節點就行。'], done: ['ye:不是我。是另一個人，把自己切成很多片，藏在高的地方。', 'ye:剩下的，有空再幫忙撿吧。'], bye: ['ye:沒關係。它在那裡很久了，不急。'],
     pick: (g) => near(g.shards?.list.filter((q) => q.node && !q.got), g), ok: (g, d) => d.got, text: (g, d, far) => far ? '開到有訊號的天橋' : !g.pl.foot ? '下車，走樓梯上天橋' : '從人行道的樓梯上天橋，駭入節點' },
   { id: 'top', at: 10, name: '換個高度', say: ['fox:在地上被追了一整晚，換個高度吧。附近有棟樓，電梯直達屋頂。', 'fox:上去以後往下跳。別緊張，你外套裡縫了滑翔翼，我親手縫的。'], done: ['fox:沒有尖叫？比我第一次好多了。'], bye: ['fox:怕高就說怕高，我又不會笑你。……好，我會。'],
@@ -37,7 +37,7 @@ const TIPS = [
   { id: 'guns', max: 40, when: (g, i) => (g.beats.step?.on === 'wreck' || (i >= 2 && g.heatP >= 2 && !g.pl.foot)) && !g.story.choice, done: (g) => (g.beats.crew || []).some((c) => c.wreck), kb: '按住 {E} 開火，{T} 發射飛彈', pad: '按住 {RB} 開火，{L3} 發射飛彈', touch: '按住「射擊」開火，「飛彈」會自己追' },
   { id: 'jobs', max: 25, when: (g, i) => i === 4 && !g.cur && !g.story.busy, done: (g) => !!(g.book || g.cur), kb: '想賺錢就按 {Tab} 開地圖，點黃色圖示接委託', pad: '想賺錢就按 {VIEW} 開地圖，選黃色圖示接委託', touch: '想賺錢就點小地圖，再點黃色圖示接委託' },
   { id: 'drift', max: 40, when: (g) => g.cur?.m.id === 's6' && !g.cur.count, done: (g) => g.dr.cur > 350, kb: '按著 {W}，打方向再點一下 {空白鍵} 甩尾', pad: '踩著 {RT}、推方向，再點一下 {LT} 甩尾', touch: '按著「油門」、打方向，再點一下「甩尾」' },
-  { id: 'sneak', max: 30, when: (g) => !!g.pl.foot && !!g.dens?.cur, done: (g) => g.dens?.cur?.state === 'run', kb: '按 {C} 蹲下，從背後靠近按 {F} 放倒；被發現就躲到掩體後', pad: '按一下 {L3} 蹲下，從背後靠近按 {B} 放倒；被發現就躲到掩體後', touch: '點「蹲下」，從背後靠近再點右側按鈕放倒；被發現就躲到掩體後' },
+  { id: 'sneak', max: 30, when: (g) => !!g.pl.foot && !!g.dens?.cur && !g.dens.cur.raid, done: (g) => g.dens?.cur?.state === 'run', kb: '按 {C} 蹲下，從背後靠近按 {F} 放倒；被發現就躲到掩體後', pad: '按一下 {L3} 蹲下，從背後靠近按 {B} 放倒；被發現就躲到掩體後', touch: '點「蹲下」，從背後靠近再點右側按鈕放倒；被發現就躲到掩體後' },
   { id: 'wing', max: 40, when: (g, i) => (i >= 10 || g.beats.leap) && !!g.pl.foot && !g.pl.foot.film && (g.beats.leap || !g.dens?.cur) && !g.lifts?.ride && !g.zips?.ride && feet(g) > 30, done: (g) => !!g.pl.foot?.wing, kb: '按 {空白鍵} 往外跳，空中再按一次張開滑翔翼，{Shift} 衝刺', pad: '按 {A} 往外跳，空中再按一次張開滑翔翼，{RB} 衝刺', touch: '點「跳」往外跳，空中再點一次張開滑翔翼' },
   { id: 'fly', max: 40, when: (g) => !!g.sky?.on, done: (g) => g.sky.up && g.sky.alt > 25, kb: '按住 {空白鍵} 升高　{Shift} 下降　{W} {S} 前後　{A} {D} 轉向', pad: '{RT} 升高　{LT} 下降　{LS} 前後與轉向', touch: '按住「上升」離地，按「油門」前進，左下滑桿轉向' },
   { id: 'walk', max: 14, when: (g) => !!g.pl.foot && !g.pl.foot.film, done: () => false, kb: '{W} {A} {S} {D} 走路　{Shift} 快跑　{空白鍵} 跳　{F} 上車或動手', pad: '{LS} 走路　{RB} 快跑　{A} 跳　{B} 上車或動手', touch: '左下搖桿走路，推到底是快跑，右側按鈕動手' },
@@ -59,8 +59,8 @@ export class School {
   get errand() { const s = this.s; if (!this.on || this.g.story.live) return null; const e = ERRANDS.find((q) => q.at === s.i); return e && !s.f['e_' + e.id] && (e.pick ? this.goal(e) : e.id !== 'den' || this.den) ? e : null; }
   /** 這件事的地點：第一次問的時候挑離玩家最近的，之後不換 */
   goal(e) { if (this.at?.id === e.id) return this.at.d; const d = e.pick(this.g); if (d) this.at = { id: e.id, d }; return d; }
-  /** 麥姨的箱子在哪：第七段終點附近最簡單的據點 */
-  get den() { const D = this.g.dens; if (!D) return null; if (this.box && !D.cleared(this.box)) return this.box; const q = this.g.story.steps[6].pts.at(-1); return (this.box = D.list.filter((d) => d.lvl === 1 && !D.cleared(d)).sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0] || null); }
+  /** 麥姨的箱子在哪：第五段終點附近最簡單的據點 */
+  get den() { const D = this.g.dens; if (!D) return null; if (this.box && !D.cleared(this.box)) return this.box; const q = this.g.story.steps[4].pts.at(-1); return (this.box = D.list.filter((d) => d.lvl === 1 && !D.cleared(d)).sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0] || null); }
   /** 任務列要顯示的：名稱、目標、要去哪 */
   get now() {
     const g = this.g, e = !g.cur && !g.book && !g.way && g.heatP < 1 && !(g.dead > 0) && !g.story.busy && this.errand; if (!e) return null; if (e.id === 'up') return { id: 'e:up', name: e.name, text: '打開選單的「改裝」，免費升級一項', at: null };

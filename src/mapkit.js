@@ -3,6 +3,7 @@ import { SHOP } from './inside.js';
 import { hours } from './hours.js';
 import { PADS } from './heli.js';
 import { OPEN } from './school.js';
+import { MINE } from './turf.js';
 const Y = '#fcee0a', C = '#25e6f0', R = '#ff3350', W = '#f1eff0', DIM = '#7b747a', BG = '#070608', KEY = 'nh-mapf';
 /** 24×24 的線條圖形，畫布與網頁共用 */
 export const GLYPH = {
@@ -18,7 +19,7 @@ export const JOBS = { race: ['競速', '照路線跑完，比時間'], delivery:
 export const LAYERS = [
   { id: 'story', name: '主線劇情', col: Y, shape: 'dia', on: 1, desc: '故事的下一步。' },
   { id: 'job', name: '委託', col: Y, shape: 'dia', on: 1, glyph: 'delivery', desc: '賺錢和聲望的工作，點下去可以直接接。灰色是聲望還不夠。' },
-  { id: 'den', name: '幫派據點', col: R, shape: 'cir', on: 1, desc: '頂樓有守衛和貨箱。搶到貨、離開頂樓就有錢。灰色是清過了。' },
+  { id: 'den', name: '幫派據點', col: R, shape: 'cir', on: 1, desc: '頂樓有守衛和貨箱。搶到貨、離開頂樓，那棟就是你的。綠色是你的地盤，在閃的是有人來搶。' },
   { id: 'heli', name: '直升機', col: W, shape: 'cir', on: 1, desc: '停機坪，走過去就能開。' },
   { id: 'shop', name: '店家', col: C, shape: 'sq', on: 0, glyph: 'konbini', desc: '走得進去的店：補體力、買消息、裝義體、解除通緝。灰色是還沒開門。' },
   { id: 'top', name: '觀景大樓', col: C, shape: 'cir', on: 0, desc: '有電梯上頂樓，第一次到有 $150。灰色是去過了。' },
@@ -44,7 +45,7 @@ export class MapKit {
     for (const q of G.meet?.homes || []) add('who', 'hm' + q.id, q.x, q.z, 'who', q.name, '平常待在這個轉角，走過去可以聊天。');
     for (const q of G.stunts?.list || []) add('stunt', '', q.x, q.z, 'stunt', q.name, '', { id: '*' + q.id, src: q, stars: q.stars });
     PADS.forEach((q, i) => add('heli', 'pd' + i, q[0], q[1], 'heli', '停機坪', '走到直升機旁邊就能登機，免費。'));
-    for (const d of G.dens?.list || []) { const s = G.dens.cleared(d); add('den', 'dn' + d.id, d.x, d.z, 'den', `${d.gang[0]}的據點`, s ? '已經清掉了。全部清完一輪之後，他們會再搬回來。' : `在 ${Math.round(d.y)} 公尺高的頂樓，難度 ${'★'.repeat(d.lvl)}。搭電梯、開直升機或滑翔過去都可以。`, { dim: s }); }
+    for (const d of G.dens?.list || []) { const s = G.dens.cleared(d), T = G.turf, hit = T?.hit(d); add('den', 'dn' + d.id, d.x, d.z, 'den', s ? '你的地盤' : `${d.gang[0]}的據點`, hit ? `${d.gang[0]}要來搶，趕到頂樓就能打退他們。` : s ? `${T?.name(d) ?? d.l.name}。目前累積 $${T?.pot(d) ?? 0}，上頂樓就能領，最多存到 $600。` : `在 ${Math.round(d.y)} 公尺高的頂樓，難度 ${'★'.repeat(d.lvl)}。搭電梯、開直升機或滑翔過去都可以。`, s ? { col: hit && performance.now() % 700 < 350 ? '#ff3350' : MINE } : {}); }
     for (const m of G.missions || []) { const st = !!m.story; if (!st && !all && !this.peek.job && !this.gate(m.type) && m.id !== G.book && m !== G.cur?.m) continue; add(st ? 'story' : 'job', '', m.x, m.z, st ? 'story' : m.type, m.name, m.desc, { id: m.id, src: m, dim: !!ui.locked(m), lock: !!ui.locked(m) }); }
     return L; }
   /** 一個圖示：深色底、有色外框、白話的圖形 */
