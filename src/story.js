@@ -61,11 +61,20 @@ export const STEPS = [
   { id: 's6', ch: 1, name: '她的簽名', type: 'drift', at: [0.5, 0.16, 0, 1], target: 2400, limit: 75, reward: 1000, desc: '用她的招牌甩尾，打開鎖住的行車紀錄。',
     call: ['ye:狐狸說的那個彎，我知道怎麼開。身體知道。', 'ye:可是我沒有身體了。借我你的手。'], start: ['ye:進彎晚一點。再晚一點。……現在。'], when: { 28: ['ye:對，就是這樣。輪胎在唱歌。'] }, fail: ['ye:沒關係，再來一次。我有的是時間。……算了，不好笑。'],
     done: ['ye:解開了。……裡面有錄音。', 'log:控制室：「煞車警告是感測器誤報。繼續。」', 'log:沈夜：「不是誤報，我已經踩到底了。」', 'log:控制室：「繼續。投資人在看。」', 'ye:原來我最後一句話，是在跟人吵架。'], sms: 'fox:我聽了錄音。聽了十一次。' },
-  { id: 'n1', ch: 1, name: '五號測試道', type: 'delivery', at: [1, -0.6667, 1, -1], pts: [{ w: 'low', s: 160 }, { w: 'low', s: 520 }, { w: 'low', s: 900 }, [-0.3333, 0.1667]], pass: [0, 1], goals: ['開進深層隧道', '往前開，在心裡數四十秒', '在補過的牆邊慢下來', '開出隧道'], reward: 900, desc: '五號測試道沒有拆，現在叫深層隧道。緋狐想再走一次。',
-    call: (f) => ['fox:錄音我聽到第十二次，把它關了。', 'fox:五號測試道後來沒拆，兩頭接上馬路，改名叫深層隧道。每天六萬台車從她旁邊開過去。', 'fox:陪我走一次。我開在你後面，有些話看著車尾比較好講。', f.lv > 3 && 'fox:對了，最近路口都在傳你。說你開車像旁邊有人在唸。'],
+  // 事件推進：夜鶯收著油門開四十秒，踩不踩煞車會聽到不同的話（f.held），再下車走到牆前。pts 只用來算附近的據點（school.den）
+  { id: 'n1', ch: 1, name: '五號測試道', type: 'walk', at: [1, -0.6667, 1, -1], pts: [[-0.3333, 0.1667]], site: { w: 'low', s: 966, lat: -4.9 }, reward: 900, desc: '五號測試道沒有拆，現在叫深層隧道。緋狐想再走一次。',
+    call: (f) => ['fox:錄音我聽到第十二次，把它關了。', 'fox:五號測試道後來沒拆，兩頭接上馬路，改名叫深層隧道。每天六萬台車從她旁邊開過去。', 'fox:陪我走一次。我在牆那邊等你，有些話要站著講。', f.lv > 3 && 'fox:對了，最近路口都在傳你。說你開車像旁邊有人在唸。'],
     start: ['ye:入口我認得。……不用導航也認得。'],
-    cp: { 1: ['fox:警告是從前面開始亮的。四十秒，你數數看。', 'ye:……三、四、五。比我記得的長。'], 2: ['fox:那台車，前一個星期是我開的。煞車軟了一下，我寫進報告。', 'fox:他們叫我改成「駕駛習慣」。我改了。那個月的獎金很漂亮。'],
-      3: ['fox:就是這面牆。補過的水泥，顏色不一樣。', { c: [['叫她繼續開的不是你。', { fox: 1 }, ['fox:……你講得很慢，像怕我沒聽到。', 'ye:狐狸，我聽到了。下次早點講。']], ['你當時應該說的。', { fox: 0 }, ['fox:對。', 'fox:每個人都叫我別多想。你是第一個沒有的。']]], d: [{ fox: 2 }, ['fox:不用回答。我只是想在這裡把它講完。']] }] },
+    beats: [
+      { on: 'in', goal: '開進深層隧道' },
+      { on: 'hold', secs: 40, goal: '跟那天一樣，四十秒不踩煞車', enter: ['ye:油門我幫你收著，跟那天一樣快。你只要握方向盤。', 'fox:警告是從這裡開始亮的。四十秒，控制室叫她繼續，她就沒有踩煞車。'],
+        at: { 12: ['ye:……十一、十二。比我記得的長。'], 17: ['fox:那台車，前一個星期是我開的。煞車軟了一下，我寫進報告。', 'fox:他們叫我改成「駕駛習慣」。我改了。那個月的獎金很漂亮。'], 34: ['ye:三十四。三十五。'] },
+        held: ['ye:四十。', 'ye:……就是這裡。後面我沒有了。'], cut: ['ye:你踩了。', 'ye:……燈熄了。原來踩下去是這種感覺。'] },
+      { on: 'foot', who: 'fox', goal: '在補過的牆邊停車，下車', hint: ['fox:我看到你的車燈了。停旁邊就好，走過來。'] },
+      { on: 'talk', who: 'fox', goal: '走到牆邊，跟緋狐說話', say: (f) => [f.held ? 'fox:你一次都沒踩。我在這裡數，數到手心都是汗。' : 'fox:你踩了煞車。我在這裡聽到的。……好聽。', 'fox:就是這面牆。補過的水泥，顏色不一樣。', { c: [['叫她繼續開的不是你。', { fox: 1 }, ['fox:……你講得很慢，像怕我沒聽到。', 'ye:狐狸，我聽到了。下次早點講。']], ['你當時應該說的。', { fox: 0 }, ['fox:對。', 'fox:每個人都叫我別多想。你是第一個沒有的。']]], d: [{ fox: 2 }, ['fox:不用回答。我只是想在這裡把它講完。']] }], hint: ['fox:這裡，靠牆這邊。'] },
+      { on: 'car', goal: '回到車上', enter: ['fox:你們先走。我再站一下。'] },
+      { on: 'out', goal: '開出隧道', enter: ['ye:走吧。後面那一段，我還沒開過。'] },
+    ],
     done: (f) => ['ye:出來了。原來這條路後面還有路。', f.fox === 1 ? 'fox:明天我去把那份報告改回來。晚了三年，字還是我的字。' : 'fox:明天我去把那份報告改回來。先改，再睡。', 'fox:還有，控制室那個聲音我認得。姓顧。出事以後，沒有人再見過他。'], sms: 'fox:報告改好了。承辦人問「駕駛習慣」那行要不要刪。我說留著，劃掉就好。' },
   { id: 'n2', ch: 2, name: '買家', type: 'walk', kind: 'find', at: [-0.5, 0.1667, 1, 1], go: { w: 'well', s: 354 }, where: '霓虹井停車場底層', site: [354, 0], item: '工作日誌', points: [[342, -7], [348, 9], [354, -10], [360, 10], [366, -9], [372, 9], [373, -3]], real: [1, 2, 5], end: [-0.1667, 0.5], drop: '把日誌帶給麥姨', reward: 1200, desc: '失蹤的買家在霓虹井底住了一個月。人走了，箱子還在。',
     aid: (f, m) => { if (f.x_d9 || f.x_d8) { const keep = [0, 1, 2, 5]; m.points = keep.map((i) => m.points[i]); m.real = [1, 2, 3]; } },
@@ -118,7 +127,12 @@ export const STEPS = [
     aid: (f, m) => { if (f.x_c3 || did(f, 'luo') > 1) m.heat = 3; },
     call: (f) => [!f.x_n2 && 'mai:買家找到了。姓顧，以前在控制室。錄音裡叫她「繼續」的，就是他。', 'mai:今晚顧工要把話講完。三家媒體，一個律師，一間借來的錄音室。', f.gu === 1 ? 'gu:你問過我要不要離開。我想好了，離開以前先去一個地方。' : 'gu:那天我只講了兩個字。今天想多講幾句。', 'mai:VANTA 報了警，說他偷走公司一支原子筆。', 'mai:他過去要一分鐘。這一分鐘，讓整個分局都來追你。'],
     start: (f) => ['ye:他們來了。……很多。你今晚很受歡迎。', (f.x_c3 || did(f, 'luo') > 1) && 'luo:我是洛叔。最兇的那一組，派車單上的地址是他們自己的停車場。單子我寫的，格式很標準。'],
-    when: { 18: ['mai:他上車了。抱著一箱泡麵，說是證物。'], 40: ['mai:到了。他在門口站了一下，把識別證拿掉。'] },
+    // 事件推進：前一分鐘不能逃，要讓警察一直看得到你，等顧工到了才准甩掉。wheels：全程不能下車
+    wheels: true, beats: [
+      { on: 'lure', hot: true, secs: 60, goal: (g) => (!g.cur.met ? '警察快到了，讓他們看到你' : g.cur.eyed ? '別急著甩掉，讓警察一直看到你' : '他們跟丟了，回去讓他們看到你'), enter: ['mai:記住，不要逃太快。他們看不到你，就會去看別人。'],
+        at: { 18: ['mai:他上車了。抱著一箱泡麵，說是證物。'], 40: ['mai:到了。他在門口站了一下，把識別證拿掉。'] }, gone: ['mai:他們掉頭了，往他那邊去。快讓他們看到你。'] },
+      { on: 'lose', hot: true, goal: '他到了，現在甩掉警察', enter: ['mai:門關上了。他坐下來了，麥克風也開了。', 'mai:好了，現在可以甩掉他們。'] },
+    ],
     fail: ['mai:警車繞回來了，他先躲進便利商店。沒關係，他說他可以等。'],
     done: (f) => ['gu:「警告是真的，誤報是我說的。」第一句講完，後面就順了。', 'gu:投資人的座位表我也念了。從前排開始。', { c: [['她有話想跟你說。', { voice: 1 }, ['ye:顧工。那天你的聲音在抖，我有聽到。', 'gu:……', 'ye:我沒有要原諒你。我只是想讓你知道，有人聽到。']], ['回去睡一覺吧。', { voice: 0 }, ['gu:三年沒睡好了。今天大概也睡不好，不過理由不一樣。']]], d: [{ voice: 0 }, ['gu:不用說什麼。錄音機還開著，我去關掉。']] }], sms: 'mai:VANTA 發了聲明，說那支原子筆很有紀念價值。' },
 
@@ -248,6 +262,6 @@ export class Story {
   /** 重玩結束或放棄：把旗標和原本的主線放回去 */
   unre() { const r = this.re; if (!r) return; this.re = null; const f = this.s.f; for (const k in f) if (k !== 'lv' && !(k in r.f)) delete f[k]; for (const k in r.f) if (k !== 'lv') f[k] = r.f[k]; this.s.off = this.off0; const g = this.g; g.missions = g.missions.filter((q) => !q.story); this.wait = Math.max(this.wait, 7); if (this.step && this.s.called) this.unlock(true); g.rt = g.mt = 0; this.save(); }
   /** 結局之後：回到最後的抉擇，或整個重來（保留已解鎖的結局） */
-  rewind(all) { if (this.g.cur) return false; this.unre(); const ends = this.s.ends; this.clear(); this.g.missions = this.g.missions.filter((q) => !q.story); if (all) { const f = this.s.f, mine = new Set(['ask', 'told', 'holt', 'more', 'keep', 'fox', 'gu', 'debt', 'hua', 'bro', 'read', 'dad', 'voice', 'egg', 'all', 'lv']), keep = {}; for (const k in f) if (!mine.has(k) && !/^x_[sn]\d+$/.test(k)) keep[k] = f[k]; /* 主線重來，做過的委託與交情留著 */ Object.assign(this.s, FRESH(), { ends, f: keep, g: 0 }); this.own(this.s); this.wait = 3; } else { this.s.i = STEPS.length - 1; this.s.end = null; this.s.called = true; this.g.clearWaypoint(); this.unlock(); } this.save(); return true; }
+  rewind(all) { if (this.g.cur) return false; this.unre(); const ends = this.s.ends; this.clear(); this.g.missions = this.g.missions.filter((q) => !q.story); if (all) { const f = this.s.f, mine = new Set(['ask', 'told', 'holt', 'more', 'keep', 'fox', 'gu', 'debt', 'hua', 'bro', 'read', 'dad', 'voice', 'egg', 'all', 'held', 'lv']), keep = {}; for (const k in f) if (!mine.has(k) && !/^x_[sn]\d+$/.test(k)) keep[k] = f[k]; /* 主線重來，做過的委託與交情留著 */ Object.assign(this.s, FRESH(), { ends, f: keep, g: 0 }); this.own(this.s); this.wait = 3; } else { this.s.i = STEPS.length - 1; this.s.end = null; this.s.called = true; this.g.clearWaypoint(); this.unlock(); } this.save(); return true; }
 }
 const split = (s) => { const i = s.indexOf(':'); return [s.slice(0, i), s.slice(i + 1)]; };

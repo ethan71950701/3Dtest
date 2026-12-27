@@ -45,6 +45,7 @@ export class Meet {
   want(id) { return !!id && !!this.spec(id) && !!this.people && !this.met.has(id) && this.g.story.s.f['x_' + id] !== 1; }
   /** 支線接案時電話裡說的話；null 代表照舊在電話裡全部講完 */
   hi(id) { return SIDES[id] && this.want(id) ? SIDES[id][1] : null; }
+  nick(w) { return name(w); }
   name(id) { return name(this.spec(id)?.[0]); }
 
   // ---------- 平常待的地方 ----------
