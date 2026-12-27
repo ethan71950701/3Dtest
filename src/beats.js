@@ -34,7 +34,7 @@ export class Beats {
   get meet() { return this.g.meet; }
 
   start(c) {
-    const m = c.m, s = m.site; this.den = null; if (this.g.turf) this.g.turf.ko = false; this.gang = null; this.crew = null; this.box = null; this.door = null; Object.assign(c, { beat: true, n: -1, bt: 0, late: false, quick: false, note: '', left: null, miss: 0, helped: false }); this.wipe(); this.lift = null; this.spot = null; { const k = this.mark; if (m.keep && k?.id === m.id && k.n > 0) { c.n = k.n - 1; c.from = k.n; } this.mark = null; } if (!s) return this.next(true);
+    const m = c.m, s = m.site; this.den = null; if (this.g.turf) this.g.turf.ko = false; this.gang = null; this.crew = null; this.box = null; this.door = null; Object.assign(c, { beat: true, n: -1, bt: 0, late: false, quick: false, note: '', left: null, miss: 0, helped: false }); this.wipe(); this.lift = null; this.spot = null; { const k = this.mark; if (k?.id === m.id) { this.mark = null; const n = (m.back || {})[k.n] ?? k.n; if (n > 0) { c.n = n - 1; c.from = n; c.loud = k.loud; c.heat1 = n === k.n ? k.heat : 0; c.all = 1; /* 接著做的不算一次就過 */ } } } if (!s) return this.next(true);
     if (s.w) { const q = at(s.w, s.s, s.lat), r = at(s.w, s.s, 0); this.spot = { x: q.x, z: q.z, y: q.y, w: s.w, s: s.s, yaw: Math.atan2(r.x - q.x, r.z - q.z) }; return this.next(true); } this.spot = null;
     // 電梯沒載入時（測試）用資料裡的位置頂著，流程照樣走得完
     this.lift = (this.g.lifts?.list || []).filter((l) => hyp(l.x - s.x, l.z - s.z) < 6).sort((a, b) => Math.abs(a.y1 - s.y1) - Math.abs(b.y1 - s.y1))[0] || { x: s.x, z: s.z, y0: 0.2, y1: s.y1, y: 0.2 };
@@ -46,7 +46,7 @@ export class Beats {
   /** 往下一小段 */
   next(first) {
     const c = this.cur, G = this.g; if (!c) return; c.n++; c.bt = 0; c.nag = 0; c.k = 0; c.best = 1e9; c.stray = 0; c.told = 0; c.guide = false; c.left = null; c.seen = new Set(); this.wait = this.press = this.gone = 0; this.ran = false; const b = this.step; if (!b) { this.finish(c); return; }
-    this.door = null; if (b.home != null && b.who && this.guest && this.guest.who !== b.who) { this.meet?.leave(this.guest); this.guest = null; } if (b.heat) G.setHeat(Math.max(G.heatP, c.m.heat + 0.05));
+    this.door = null; if (b.home != null && b.who && this.guest && this.guest.who !== b.who) { this.meet?.leave(this.guest); this.guest = null; } if (b.heat) G.setHeat(Math.max(G.heatP, c.m.heat + 0.05)); else if (first && c.heat1 >= 1 && b.on === 'lose') G.setHeat(Math.max(G.heatP, Math.floor(c.heat1) + 0.05)); /* 甩警察時失敗：警察還在追 */
     if (!first) { G.emit('checkpoint', { i: c.n, n: c.m.beats.length, text: this.text(b) }); } if (b.enter && !first) G.story.say(b.scene && !c.loud ? [{ scene: b.scene, lines: b.enter.slice(0, 1) }, ...b.enter.slice(1)] : b.enter); /* 被追著跑時不演，免得打斷 */ /* 第一步的由 story 接在開場白後面，不然會被清掉 */ G.rt = G.mt = 0; G.plan = null;
   }
   finish(c) { if (c.m.gift) { c.quick = true; c.note = '三碗麵都送到了'; } if (c.m.eyes && !c.helped) { c.quick = true; c.note = '沒有靠導航，自己找到的'; } const q = c.quick, t = `${Math.floor(c.t / 60)}:${String(Math.floor(c.t % 60)).padStart(2, '0')}`; this.wipe(); this.g.complete(q ? 1.25 : 1, c.t, q ? `${c.note || '動作夠快，當場嚇跑他'}　酬勞 +25%` : c.note || `耗時 ${t}`); }
@@ -120,7 +120,7 @@ export class Beats {
     else if (b.on === 'out') { if (!p.foot && !p.on) this.next(); }
     else if (b.on === 'hold') this.hold(c, b, dt);
     else if (b.on === 'lure') this.lure(c, b, dt);
-    else if (b.on === 'lose') { if (b.chase && hot && !c.met) { if (G.met > 20 && G.lost < 1) c.met = true; else { G.met = Math.min(G.met, 10); if (c.bt > 4 && (this.tail = (this.tail || 0) - dt) <= 0) { this.tail = 2; this.follow(); } } } if (!hot) this.next(); }
+    else if (b.on === 'lose') { if ((b.chase || c.from === c.n) && hot && !c.met) { if (G.met > 20 && G.lost < 1) c.met = true; else { G.met = Math.min(G.met, 10); if (c.bt > 4 && (this.tail = (this.tail || 0) - dt) <= 0) { this.tail = 2; this.follow(); } } } if (!hot) this.next(); }
     else if (b.on === 'top') { const R = G.lifts?.ride; if (b.raid && !this.den && ((R?.l === this.lift && R.b > R.a && R.t / R.T > 0.5) || (this.up && !R))) this.guard(c.m); if (this.up && !R) this.next(); else if (b.raid && G.sky && !G.sky.m && p.foot) this.index(); }
     else if (b.on === 'talk') { // 人物載不到：改用耳機講完，不會卡住
       if (!this.guest?.p && (b.home == null || (p.foot && hyp(c.pts[b.home].x - p.x, c.pts[b.home].z - p.z) < 40)) && (!b.high || this.up || this.wait > LATE) && !hot && (this.wait += dt) > LATE && !this.said) { this.said = 1; S.cut(); S.say(b.say); } else if (this.said && !S.busy) { this.said = 0; this.next(); }

@@ -36,7 +36,7 @@ export class Gigs {
 
   // ---------- 開始、失敗、重試 ----------
   start(c, keep) {
-    const m = c.m; this.wipe(); this.retry = null; Object.assign(c, { walk: true, goal: null, obj: '', stage: 'out', alarms: 0, wave: keep?.wave || 0, line: 1 + (keep?.done.length || 0) }); this.home = this.spot(m, m.site); c.stage = m.go && this.away() > 30 ? 'drive' : 'out';
+    const m = c.m; this.wipe(); this.retry = this.saved = null; Object.assign(c, { walk: true, goal: null, obj: '', stage: 'out', alarms: 0, wave: keep?.wave || 0, line: 1 + (keep?.done.length || 0) }); this.home = this.spot(m, m.site); c.stage = m.go && this.away() > 30 ? 'drive' : 'out';
     for (const [i, q] of (m.points || []).entries()) { const p = this.fit(this.spot(m, q)), done = !!keep?.done.includes(i); this.pts.push({ ...p, i, id: ++uid, yaw: m.kind === 'find' ? i * 1.7 : p.face, piece: LOOK[m.kind] || (m.boom ? 'TOWER' : 'BEACON'), done, seen: done, real: m.kind !== 'find' || m.real.includes(i), lock: 0 }); }
     if (STEALTH(m)) for (const r of m.drones || []) this.spawn(r.map((q) => this.spot(m, q))); if (m.late && this.pts.filter((q) => q.real && q.done).length >= m.late[0]) this.patrol(c);
   }
@@ -48,7 +48,7 @@ export class Gigs {
   wipe() { this.g.dens?.cur && this.g.dens.sleep(this.g.dens.cur); this.g.street?.stop(); this.foes = []; this.pts = []; this.fx = []; this.cones = []; this.job = null; this.count = 0; this.ping = 0; this.shut(); }
   shut() { if (!this.brk) return; this.brk = null; this.ui?.breachClose?.(); }
   /** game.fail 呼叫：機具飛走，留下重試提示；已完成的點保留 */
-  failed(c) { this.shut(); this.job = null; this.retry = { id: c.m.id, t: AGAIN, keep: { wave: c.wave, done: c.armed ? [] : this.pts.filter((p) => p.done).map((p) => p.i) } }; for (const d of this.foes) d.mode = 'gone'; if (this.g.heatP >= 1) this.g.standDown(false); }
+  failed(c) { this.shut(); this.job = null; this.saved = null; this.retry = { id: c.m.id, t: AGAIN, keep: { wave: c.wave, done: c.armed ? [] : this.pts.filter((p) => p.done).map((p) => p.i) } }; if (c.m.story) this.saved = this.retry; /* 提示過了再回來，主線的進度也還在 */ for (const d of this.foes) d.mode = 'gone'; if (this.g.heatP >= 1) this.g.standDown(false); }
   /** 失敗後原地重來；離現場太遠就照一般流程重新接 */
   again() { const R = this.retry, G = this.g; if (!R || G.cur || G.heatP >= 1 || G.dead > 0) return false; const m = G.missions.find((q) => q.id === R.id); this.home = this.spot(m, m.site); if (this.away() > 130) { this.retry = null; return G.pl.foot ? (this.toast('先上車才能接任務'), false) : G.accept(m.id); } G.story.cut(); G.way = null; G.book = null; const c = G.cur = { m, i: 0, t: 0, score: 0, count: 0, dmg: 0, pts: [], limit: null, late: false, open: null, aim: null, way: null }; this.start(c, R.keep); this.toast(R.keep.done.length || R.keep.wave ? '從上次的進度繼續' : '重新開始'); G.publish(); return true; }
   get card() { const R = this.retry, m = R && !this.g.cur && this.g.heatP < 1 && !(this.g.dead > 0) && this.g.missions.find((q) => q.id === R.id); return m ? { id: m.id, again: true, name: m.name, type: 'walk', typeName: '重試任務', desc: m.desc, reward: m.reward } : null; }
