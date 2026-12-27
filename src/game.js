@@ -222,7 +222,7 @@ export class Game {
   // ---------- 警方 ----------
   need(h) { return (4 + h * 1.4) * this.rep.hide * (this.turf?.here('lotus') ? 0.5 : 1); } // 脫離視線多久才會解除通緝
   setHeat(v) { const cm = this.cur?.m; if (cm?.type === 'chase' && v > this.heatP) v = Math.min(v, cm.heat + 0.9); const a = Math.floor(this.heatP); // 追逐任務的星等有上限
-    this.heatP = clamp(v, 0, 5.99); const b = Math.floor(this.heatP); if (b !== a) if (b > a) { if (!a) this.for = this.why || (this.cur ? '任務的一部分' : '警方盯上你'); this.why = ''; } this.emit('heat', { heat: b, up: b > a, text: b > a ? (a ? '' : `因為${this.for}。`) + `通緝等級 ${b}：${['', '警方要求你停車', '警方獲准開火', '警方設置路障', '大批警力出動', '特勤隊出動'][b]}` : b ? `通緝降至 ${b}` : '' }); if (b > a) { if (!a) { this.lost = this.bust = 0; this.rb = 6; this.met = 0; } this.callCops(); } }
+    this.heatP = clamp(v, 0, 5.99); const b = Math.floor(this.heatP); if (b === a) return; /* 沒有升降就不要通知，警察看著你時每一幀都會進來 */ if (b > a) { if (!a) this.for = this.why || (this.cur ? '任務的一部分' : '警方盯上你'); this.why = ''; } this.emit('heat', { heat: b, up: b > a, text: b > a ? (a ? '' : `因為${this.for}。`) + `通緝等級 ${b}：${['', '警方要求你停車', '警方獲准開火', '警方設置路障', '大批警力出動', '特勤隊出動'][b]}` : b ? `通緝降至 ${b}` : '' }); if (b > a) { if (!a) { this.lost = this.bust = 0; this.rb = 6; this.met = 0; } this.callCops(); } }
   /** 離車子遠時提醒可以叫車；car 沒給就一定提醒 */
   callTip(car) { const F = this.gigs.foot, p = this.pl, d = this.gigs.ui?.dev; if (!F?.own || (car && hyp(car.x - p.x, car.z - p.z) < 60)) return ''; return d === 'touch' ? '，可以點「叫車」' : d === 'pad' ? '，可以按十字鍵下叫車' : '，可以按 X 叫車'; }
   /** why：做了什麼（會寫在通緝提示與逮捕卡片上）；seen=false：沒有警察看到，只累積到快滿，不會憑空被通緝 */
