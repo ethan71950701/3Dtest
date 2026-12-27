@@ -13,6 +13,7 @@ for(const id of ids.slice(a,b)){const r=await t.ev((id)=>{const{game:G,pl,foot,u
  else{for(const d of g.foes)d.x+=500,d.route.forEach(q=>q.x+=500);
   for(const p of [...g.pts]){if(p.done||c.stage!=='work')continue;near(p);S(2);const pr=g.prompt?.t;if(m.kind==='find'&&p.i===0){}TAP('f');if(ui.mode==='hack'){ui.brk.solve();ui.brk.close()}S(230);L.push([p.i,pr,p.done||p.seen])}
   if(m.boom){L.push(['裝完',c.armed,G.state.objective]);const o=foot.own;put({x:o.x-30,z:o.z+2,y:0});let q=null;for(let i=0;i<40&&!q;i++){put({x:o.x-10-i*2,z:o.z,y:0});S(1);q=g.prompt}L.push(q?.t);TAP('f');S(240);L.push([c.stage,G.heatP.toFixed(2)])}}
+ if(c.stage==='guard'){let i=0;for(;i<60*70&&c.stage==='guard';i++){foot.hp=1;S(1)}L.push(['守住',i/60|0,c.stage])}
  L.push([c.stage,G.state.objective,c.limit&&+(c.limit-c.t).toFixed(0)]);const hp=foot.hp;L.push(['上車',inc(),!pl.foot,c.stage]);S(3);L.push(G.state.objective);if(G.heatP>=1){G.standDown(true);S(2);L.push(G.state.objective)}
  if(m.end){goalcar();S(4)}else{car({x:m.x-200,z:m.z,y:0});S(4)}
  for(let i=0;i<1500&&(st.busy||st.after);i++){if(st.choice)st.answer(0);st.skip();S(1)}L.push(['旗標',JSON.stringify(st.s.f),st.step.id]);return{L,done:!G.cur&&st.s.f['x_'+id]===1,best:m.best,gain:G.data.money-money,card:document.getElementById('card').innerText.replace(/\s+/g,' '),foes:g.foes.length}},id);ok(id,r.done&&r.gain>0,r)}
