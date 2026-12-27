@@ -29,7 +29,7 @@ export class Street {
   release(f, scared) { const p = f.man; this.G.foes = this.G.foes.filter((o) => o !== f); f.dead = true; if (!p) return; f.man = null; Object.assign(p, { foe: null, blow: undefined, dz: 0, aimK: 0, act: 'wait' }); this.people.leave(p); if (scared) this.people.scare(this.pl.x, this.pl.z, hyp(p.x - this.pl.x, p.z - this.pl.z) + 0.5); }
   /** 全部收掉：接任務、被打倒、走遠 */
   stop() { for (const f of this.G.foes.filter((f) => f.street)) if (f.wreck || f.tale) { this.G.thugs.free(f); f.dead = true; } else this.release(f); this.G.foes = this.G.foes.filter((f) => !f.dead); }
-  cops() { const G = this.game; if (G.cops.some((c) => !c.wreck && G.sight(c, 55))) G.crime(0.7); } // 警車看得到才算
+  cops() { const G = this.game; if (G.cops.some((c) => !c.wreck && G.sight(c, 55))) G.crime(0.7, '在警察面前打人'); } // 警車看得到才算
   /** 面前最近的路人（出拳時也用來往前跨一步） */
   aim(r) { if (this.closed || this.pl.on) return null; const p = this.pl, s = Math.sin(p.yaw), c = Math.cos(p.yaw); let b = null, bd = r; for (const q of this.people.list) { const x = q.x - p.x, z = q.z - p.z, l = hyp(x, z); if (l > bd || !this.able(q) || Math.abs(q.y - this.G.feet()) > 1 || (l > 0.5 && (x * s + z * c) / l < 0.72)) continue; b = q; bd = l; } return b; }
   /** fists.js：拳頭揮到的路人。回傳他變成的對手 */

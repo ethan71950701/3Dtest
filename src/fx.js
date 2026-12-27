@@ -142,7 +142,7 @@ export class FX {
     if (pl.hit > this.hit + 0.04) { const l = Math.hypot(...this.v) || 1, dx = this.v[0] / l, dz = this.v[1] / l, n = Math.round(18 + 55 * pl.hit), x = pl.x + dx * 1.9, z = pl.z + dz * 1.9; for (let i = 0; i < n; i++) { const a = R(0, 6.283), v = R(1.5, 9) * (0.5 + pl.hit); this.part(SPARK, time, x + R(-0.4, 0.4), pl.y + R(0.25, 0.8), z + R(-0.4, 0.4), Math.cos(a) * v + pl.vx * 0.6, R(0.5, 5.5), Math.sin(a) * v + pl.vz * 0.6, R(0.35, 1.0), 1, R(0.5, 1)); } }
     this.hit = pl.hit; this.v = [pl.vx, pl.vz];
     // 氮氣尾焰
-    const m = this.jt.m; m.visible = pl.boosting > 0.02; if (m.visible) { const cp = Math.cos(pl.pitch), q = Math.sin(pl.pitch), cr = Math.cos(pl.roll), r = Math.sin(pl.roll); U.uJ0.value.set(c * cr + s * q * r, -c * r + s * q * cr, s * cp, pl.x); U.uJ1.value.set(cp * r, cp * cr, -q, pl.y); U.uJ2.value.set(-s * cr + c * q * r, s * r + c * q * cr, c * cp, pl.z); U.uJet.value = pl.boosting; { const T = this.E.types[pl.kind]; U.uJP.value.set(...T.jet, 0); } if (!this.jetUp) { this.jetUp = true; this.jt.at.iJ.needsUpdate = true; } }
+    const m = this.jt.m; m.visible = pl.boosting > 0.02 && !!this.E.types[pl.kind]?.jet; /* 直升機沒有尾焰 */ if (m.visible) { const cp = Math.cos(pl.pitch), q = Math.sin(pl.pitch), cr = Math.cos(pl.roll), r = Math.sin(pl.roll); U.uJ0.value.set(c * cr + s * q * r, -c * r + s * q * cr, s * cp, pl.x); U.uJ1.value.set(cp * r, cp * cr, -q, pl.y); U.uJ2.value.set(-s * cr + c * q * r, s * r + c * q * cr, c * cp, pl.z); U.uJet.value = pl.boosting; { const T = this.E.types[pl.kind]; U.uJP.value.set(...T.jet, 0); } if (!this.jetUp) { this.jetUp = true; this.jt.at.iJ.needsUpdate = true; } }
     // 任務標記
     this.scan.update(game?.gigs?.cones);
     this.nav.update(dt, pl, this.clean ? null : game?.nav);

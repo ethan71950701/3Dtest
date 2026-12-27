@@ -114,7 +114,8 @@ export class UI {
     else if (type === 'checkpoint') this.toast(d.text || `檢查點 ${d.i}/${d.n}`, 1300);
     else if (type === 'complete') this.card(true, '任務完成', n, [['成績', d.note || (t ? clock(t) : d.score ? num(d.score) : '')], ['獎金', d.reward != null ? '+' + cash(d.reward) : null, 1], ['聲望', d.rep ? '+' + d.rep : null, 1], d.record ? ['紀錄', d.first ? '首次完成' : '刷新個人最佳', 1] : null], this.game.school.adds(d) ? 9000 : 6500, (this.game.school.adds(d) ? `<p class="new">${this.game.school.adds(d)}</p>` : '') + this.gain(d));
     else if (type === 'fail' && d.quit) this.toast(`已放棄：${n}`, 2200); else if (type === 'fail') this.card(false, '任務失敗', n, [['原因', d.reason ?? d.text]], 5000);
-    else if (type === 'busted') this.card(false, '遭到逮捕', '', [['罰款', d.fine != null ? '-' + cash(d.fine) : d.text]], 5000);
+    else if (type === 'towed') this.card(false, '拖吊完成', '車子炸掉了，拖吊車把它送修', [['爆炸的原因', d.why], ['維修費', d.fee ? '-' + cash(d.fee) : '免費（拖吊會員）']], 8000, '<p>車子快壞時，6 秒不要再撞就會慢慢修好。不想車子會壞，可以在設定關掉「車輛損毀」</p>');
+    else if (type === 'busted') this.card(false, '遭到逮捕', d.name ? `任務失敗：${d.name}` : '', [['被追的原因', d.why], ['被抓的原因', '在警車旁邊停了 3 秒'], ['罰款', d.fine != null ? '-' + cash(d.fine) : d.text]], 8000, '<p>下次被追：別停下來，離開警察視線幾秒就會解除</p>');
     else if (type === 'money') this.money(d.total ?? this.game?.state.money, d.delta);
     else if (type === 'drift') { if (d.lost) this.pop('撞到了　甩尾分數', '−' + num(d.lost)); else this.pop(d.name || '甩尾', d.combo > 1 ? `${num(d.base)} ×${d.combo} ＝ ${num(d.score)} 分` : `${num(d.score)} 分`, 0, d.pay ? '+' + cash(d.pay) : ''); } else if (type === 'nearmiss') this.pop(d.n > 1 ? `連續擦身 ${d.n} 次` : '驚險擦身', d.reward != null ? '+' + cash(d.reward) : null);
     else if (d.text) this.toast(d.text, d.ms ?? 1900); // heat、escaped、toast 與日後新增的事件
@@ -204,6 +205,7 @@ export class UI {
   /** 定速顯示：0 = 關閉 */
   cruise(v) { const b = $('cru'); b.classList.toggle('on', !!v); b.setAttribute('aria-pressed', !!v); this.set('cru', v ? `定速 ${v}` : '定速'); }
   hud() {
+    { const D = this.game?.dead || 0, on = D > 0 && D < 3.7, e = $('tow'); if (e.hidden === on) e.hidden = !on; if (on) { e.style.opacity = Math.min(1, (3.7 - D) / 0.5, D / 1.5).toFixed(2); e.querySelector('s').style.width = Math.min(100, (3.7 - D) / 2.2 * 100) + '%'; } }
     const s = this.game?.state, heat = s?.heat | 0, tl = s?.timeLeft, lead = s?.kind === 'story', on = lead && (s.trail === 'e:den' || !this.game.dens?.cur) || !!s && !!(s.mode || s.book || (heat && (s.objective || tl != null))); this.teach(); $('mission').hidden = !on; $('mission').classList.toggle('hot', heat > 0); this.tag(on ? s.kind : null);
     if (on) { this.set('mt', s.title || (s.mode ? ty(s.mode)[0] : '警方搜索中')); this.set('mo', s.objective || ''); this.set('mc', tl != null ? clock(tl) : s.elapsed != null ? clock(s.elapsed) : ''); $('mc').classList.toggle('low', tl != null && tl < 10); this.set('mp', [s.distance != null ? metres(s.distance) : '', s.progress && !/\d\/\d/.test(s.objective) ? `${s.progress[0]}/${s.progress[1]}` : '', s.score != null ? num(s.score) + ' 分' : ''].filter(Boolean).join('　'));
       const w = s.wanted, v = w ? (w.bust > 0.02 ? w.bust : w.hidden ? w.escape : 0) : 0; $('wb').hidden = !v; if (v) { const b = w.bust > 0.02; $('wb').className = b ? 'bust' : ''; this.set('wt', b ? '逮捕中' : '躲藏中'); $('wb').lastElementChild.firstChild.style.width = v * 100 + '%'; } }

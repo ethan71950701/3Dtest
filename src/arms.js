@@ -76,7 +76,7 @@ export class Arms {
       const g = Math.random() * 6.283, m = Math.sqrt(Math.random()) * sp, x = Math.cos(g) * m, y = Math.sin(g) * m, d = [0, 1, 2].map((k) => b[k] + R[k] * x + Up[k] * y), r = this.ray(from, d, w.beam ? 150 : 110, w.beam), e = [0, 1, 2].map((k) => from[k] + d[k] * r.t);
       if (w.beam) this.beam(o, e); else if (w.n < 2 || i % 2 === 0) this.tracer(on ? COPS : MINE, o, e); for (const h of r.hits) { const q = [0, 1, 2].map((k) => from[k] + d[k] * h.t), S = sum.get(h.c) || { k: 0, p: q, crit: false }; S.k += w.dmg * (h.crit ? 1.7 : 1); S.crit ||= h.crit; sum.set(h.c, S); this.impact(q, d, true, w.beam); } if (r.solid) this.impact(e, d, false, w.beam);
     }
-    for (const [c, S] of sum) if (c.street && !c.tale) this.game.crime(0.2); for (const [c, S] of sum) this.damage(c, S.k, S.p[0], S.p[2], S.crit, S.p);
+    for (const [c, S] of sum) if (c.street && !c.tale) this.game.crime(0.2, '開槍打路人'); for (const [c, S] of sum) this.damage(c, S.k, S.p[0], S.p[2], S.crit, S.p);
     // 槍口火光、煙、彈殼、後座力
     this.fx.flash(...o, this.time, w.beam ? 0.26 : w.n > 1 ? 0.3 : on ? 0.14 : 0.42, w.n > 1 ? 1 : 0.55, w.beam ? [0.45, 0.4, 1] : [1, 0.62, 0.28]); this.audio.gun(w.snd, { g: on ? 1 : 0.8 }); if (w.beam) this.audio.sfx('rail'); this.fx.part(SMOKE, this.time, ...o, b[0] * 1.5, 0.5, b[2] * 1.5, rnd(0.4, 0.8), w.n > 1 ? 0.4 : 0.2, 0.35); this.punch = Math.max(this.punch, w.shake);
     if (on) { const S = this.sp, k = 1 - 0.35 * this.ads; S.z.v -= w.back * 34; S.p.v += w.kick * 42 * k; S.r.v += rnd(-1, 1) * w.kick * 22; S.cp.v += w.kick * 15 * k; S.cy.v += rnd(-1, 1) * w.kick * 6 * k; this.foot.e = clamp(this.foot.e + w.kick * 0.22 * k, -1.35, 1.35); if (!w.beam && w.id !== 'shotgun') this.shell(); }
@@ -86,7 +86,7 @@ export class Arms {
   /** 電磁光束：主光束加幾段錯開的電弧 */
   beam(a, b) { const d = b.map((v, i) => v - a[i]), l = hyp(...d) || 1; this.fx.part(BEAM, this.time, ...a, ...d, 0.42, 0.045, 1); for (let i = 0, n = Math.min(14, l / 2.2); i < n; i++) { const q = (i + Math.random()) / n, j = () => rnd(-0.16, 0.16); this.fx.part(BEAM, this.time, a[0] + d[0] * q + j(), a[1] + d[1] * q + j(), a[2] + d[2] * q + j(), d[0] / l * 1.2 + j(), d[1] / l * 1.2 + j(), d[2] / l * 1.2 + j(), rnd(0.15, 0.4), 0.012, 0.7); } }
   damage(c, k, x, z, crit = false, at = null) { // 打到無辜的車也算犯罪
-    const cop = this.game.cops.includes(c); if (c.foe) { k *= c.armor; } else if (cop && !c.chasing && !c.block) this.game.setHeat(Math.max(2.1, this.game.heatP)); else if (!cop && !this.game.rivals.includes(c)) { if (c === this.foot.own) k *= 0.3; else this.game.crime(k * 1.2); }
+    const cop = this.game.cops.includes(c); if (c.foe) { k *= c.armor; } else if (cop && !c.chasing && !c.block) { this.game.why = '攻擊警車'; this.game.setHeat(Math.max(2.1, this.game.heatP)); } else if (!cop && !this.game.rivals.includes(c)) { if (c === this.foot.own) k *= 0.3; else this.game.crime(k * 1.2, '攻擊別人的車'); }
     if (c.foe) this.game.gigs.hit(c, k / c.armor); else this.crash.shoot(c, k, x, z); const dead = !!c.wreck; this.hm = dead ? 0.55 : 0.22; this.hk = dead; this.hc = crit; this.audio.sfx(dead ? 'kill' : crit ? 'crit' : 'tick'); const n = this.nums.reduce((a, b) => (b.t > a.t ? b : a)); Object.assign(n, { t: 0, p: at || [x, this.y(c) + 1, z], j: rnd(-26, 26) }); n.e.textContent = dead ? (c.man ? '擊倒' : '擊毀') : Math.round(k * 1000 * rnd(0.93, 1.07)); n.e.className = dead ? 'dead' : crit ? 'crit' : '';
   }
   /** 自己中彈：方向指示、畫面故障、震動 */
@@ -108,7 +108,7 @@ export class Arms {
     const G = this.game, p = this.pl, h = Math.floor(G.heatP); if (h < 2 || G.dead > 0 || p.hold) return; let n = 0; const sp = hyp(p.vx, p.vz);
     for (const c of this.enemies()) { if (c.foe) continue; const d = hyp(c.x - p.x, c.z - p.z); c.gun ??= rnd(1.5, 3); if (!c.see || d > 48 || Math.abs(this.y(c) - p.y) > 3) { c.gun = Math.max(c.gun, 0.6); continue; } if (n >= GUNS[h]) continue; n++; c.gun -= dt; if (c.gun > 0) continue; if (c.gun < -0.75) { c.gun = rnd(1.8, 3.2); continue; } if ((c.sh = (c.sh || 0) - dt) > 0) continue; c.sh = 0.13;
       const hit = Math.random() < (0.55 - d * 0.007) * (1 - Math.min(sp / 75, 0.45)), s = Math.sin(c.yaw), q = Math.cos(c.yaw), a = [c.x + q * 0.95 + s * 0.4, this.y(c) + 1.15, c.z - s * 0.95 + q * 0.4], m = hit ? 0.5 : 2, e = [p.x + rnd(-m, m), p.y + rnd(0.4, 1.2), p.z + rnd(-m, m)]; this.tracer(COPS, a, e); this.fx.flash(...a, this.time, 0.5, 0.4, [1, 0.6, 0.25]); this.audio.gun('pistol', this.side(c, { far: clamp(d / 55, 0.15, 1), g: 0.55 })); if (!hit) { if (Math.random() < 0.5) this.sparks(e[0], p.y + 0.05, e[2], 2); if (Math.random() < 0.35) this.audio.sfx('whiz'); continue; }
-      const k = c.elite ? 1.4 : 1; this.struck(c); if (p.foot) this.foot.shot(0.035 * k); else { G.health = clamp(G.health - 0.014 * k * p.mul.armor * (G.cur?.m.type === 'chase' ? 0.6 : 1), 0, 1); G.heal = 0; this.sparks(...e, 2); this.crash.graze(e[0], e[2]); this.audio.sfx('ping'); } }
+      const k = c.elite ? 1.4 : 1; this.struck(c); if (p.foot) this.foot.shot(0.035 * k); else { (G.harm ||= { hit: 0, shot: 0 }).shot += 0.014 * k; G.health = clamp(G.health - 0.014 * k * p.mul.armor * (G.cur?.m.type === 'chase' ? 0.6 : 1), 0, 1); G.heal = 0; this.sparks(...e, 2); this.crash.graze(e[0], e[2]); this.audio.sfx('ping'); } }
   }
   /** 每幀；i：{ fire 扳機, aim 瞄準 } */
   step(dt, time, i) {

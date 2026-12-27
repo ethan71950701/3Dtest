@@ -70,7 +70,7 @@ export class Crash {
     for (const id of Object.keys(d.parts).map(Number)) if (!d.gone(id)) { d.off |= 1 << id; if (id < 7 || Math.random() < 0.5) this.drop(c, d, id, rnd(4, 8)); }
     if (T.r) for (const i of [Math.floor(rnd(0, 2)), Math.floor(rnd(2, 4))]) { if (d.wheels & (1 << i)) continue; d.wheels |= 1 << i; this.drop(c, d, 0, rnd(4, 7), [(i & 1 ? 1 : -1) * T.tx, T.r, i < 2 ? T.wf : T.wr]); }
     const pd = Math.hypot(q.x - this.pl.x, q.z - this.pl.z); this.boom(q, t, pd); if (!me) this.onWreck?.(c);
-    if (!me) { c.wreck = this.time || 1e-3; c.siren = c.chasing = false; c.brake = -0.2; c.v = 0; c.vox = (c.vox || 0) * 0.6; c.voz = (c.voz || 0) * 0.6; c.voy = rnd(-1, 1); c.hv = 4.6; c.hy = 0; if (this.game?.cops.includes(c) && !c.repo) this.game.crime(0.4); if (pd < 8) { const p = this.pl, k = 5 * (1 - pd / 9); p.vx += (p.x - q.x) / Math.max(pd, 1) * k; p.vz += (p.z - q.z) / Math.max(pd, 1) * k; p.hit = Math.max(p.hit, 0.6); this.game?.bump(0.55, null); } }
+    if (!me) { c.wreck = this.time || 1e-3; c.siren = c.chasing = false; c.brake = -0.2; c.v = 0; c.vox = (c.vox || 0) * 0.6; c.voz = (c.voz || 0) * 0.6; c.voy = rnd(-1, 1); c.hv = 4.6; c.hy = 0; if (this.game?.cops.includes(c) && !c.repo) this.game.crime(0.4, '炸掉警車'); if (pd < 8) { const p = this.pl, k = 5 * (1 - pd / 9); p.vx += (p.x - q.x) / Math.max(pd, 1) * k; p.vz += (p.z - q.z) / Math.max(pd, 1) * k; p.hit = Math.max(p.hit, 0.6); this.game?.bump(0.55, null); } }
     this.blasts.push({ x: q.x, z: q.z, at: this.time + 0.16, src: c }); // 波及旁邊的車，稍微延後才有連鎖感
   }
   boom(q, t, pd) { this.fx.blast(q.x, q.y + 0.6, q.z, this.time, t === 6 || t === 14 ? 1.6 : 1); this.flash = { x: q.x, y: q.y + 2.4, z: q.z, t: 0 }; this.audio?.sfx?.(pd < 60 ? 'explode' : 'boom'); }
