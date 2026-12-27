@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><script>/* 舊版存檔另外放，不動到正式版的進度 */(()=>{const P=Storage.prototype,g=P.getItem,s=P.setItem,d=P.removeItem,k=(x)=>'old-'+x;P.getItem=function(x){return g.call(this,k(x))};P.setItem=function(x,y){return s.call(this,k(x),y)};P.removeItem=function(x){return d.call(this,k(x))}})()</script>
+<title>霓港 2088</title>
+<meta name="claude:search" content="在瀏覽器裡開車的賽博朋克夜城遊戲。玩家駕駛楔形跑車穿過雨中的霓虹街道，跟著有來電對話與三個結局的主線劇情，也接競速、送貨、甩尾與躲避警車的任務，也能看地圖設定導航、改裝車輛、聽電台或播放自己的音樂、用拍照模式取景。畫面偏暗、高對比，濕路面有即時光線追蹤的倒影、陰影與反彈光。類型是開放城市的街頭賽車，支援鍵盤、觸控與手把。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;500;600;700&family=Noto+Sans+TC:wght@500;900&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div id="flybar"><span class="fly-k">按任意鍵跳過</span><span class="fly-t">點一下跳過</span></div>
+<div id="hud" hidden>
+  <div id="place"><b id="pz"></b><span id="pe"></span></div>
+  <div id="side">
+    <div id="map"><canvas id="mm" width="360" height="360" aria-label="小地圖"></canvas></div>
+    <div id="info"><b id="clk"></b><span id="pos"></span></div>
+    <div id="heat" role="img" hidden></div>
+    <section id="mission" aria-label="目前任務" hidden><div class="h"><i></i><b id="mt"></b><span id="mc"></span></div><p id="mo"></p><div id="mp"></div><div id="wb" hidden><span id="wt"></span><div><i></i></div></div></section>
+  </div>
+  <pre id="perf" hidden></pre>
+  <div id="cash" role="status"></div>
+  <div id="combo" role="status"></div>
+  <div id="count" role="status"></div>
+  <button id="near" hidden></button>
+  <button id="use" hidden></button>
+  <div id="foot" hidden><i id="xh"></i><div id="xr"><i></i><i></i><i></i><i></i></div><div id="gun" hidden><div id="gs"></div><div id="gr"><div><b id="gn"></b><small id="gt"></small></div><strong id="ga"></strong><em id="gm"></em></div></div><div id="tgt" hidden></div><section id="hack" aria-label="駭入" hidden><div class="h"><b id="hn"></b><small id="hd"></small></div><div id="hb"><i id="hu"></i></div></section><div id="body"><div id="fhb"><i id="fhp"></i></div></div></div>
+  <section id="call" aria-live="polite" aria-label="通話" hidden><canvas id="cf" width="144" height="144" aria-hidden="true"></canvas><div><div class="h"><b id="cn"></b><small id="cr"></small></div><p id="cx"></p><div id="cc"></div><div id="cb"><i></i></div></div></section>
+  <div id="speedo"><div id="num">0</div><div id="su"><span>km/h</span><b id="gear">1</b></div><button id="cru" type="button" aria-pressed="false">定速</button><div id="rpm"><i></i></div><div id="nos"><i></i></div><div id="hp" hidden><i></i></div><div id="wpn" hidden><span id="wn">雙管機槍</span><u><i id="wg"></i></u><span>飛彈</span><u><i id="wr"></i></u></div></div>
+  <div id="dn" aria-hidden="true"></div><div id="hd2" aria-hidden="true"></div><div id="hm" hidden><i></i><i></i><i></i><i></i></div>
+  <div id="lk" hidden><div><i id="lh"></i></div></div>
+</div>
+<div id="tools" hidden><button id="gear2" aria-label="選單（Tab）" title="選單（Tab）"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 5h16M2 10h16M2 15h10"/></svg></button><button id="fs" aria-label="全螢幕（G）" title="全螢幕（G）"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg></button></div>
+<div id="touch" hidden><div id="joy"><i></i></div><button id="tj" aria-label="跳">跳</button><div id="pad"><i></i></div><button id="tb" aria-label="氮氣">氮氣</button><button id="th" aria-label="手煞車">甩尾</button><button id="tr" aria-label="煞車">煞車</button><button id="tg" aria-label="油門">油門</button><button id="tf">下車</button><button id="ta" aria-label="機槍">射擊</button><button id="tm" aria-label="飛彈">飛彈</button><button id="tw" aria-label="切換武器">換槍</button></div>
+<div id="card" role="status" hidden></div>
+<section id="pm" role="dialog" aria-modal="true" aria-label="選單" hidden></section>
+<section id="photo" aria-label="拍照模式" hidden></section>
+<input id="files" type="file" accept="audio/*" multiple hidden>
+<div id="drop" hidden><b>放開以加入我的音樂</b></div>
+<div id="toast" role="status"></div>
+<main id="intro">
+  <div class="box">
+    <h1 class="logo" aria-label="霓港 2088"><span class="lg" data-t="霓港" aria-hidden="true">霓港</span><span class="yr" data-t="2088" aria-hidden="true">2088</span><small aria-hidden="true">NEON HARBOR</small></h1>
+    <div id="load"><div id="bar"><i></i></div><div id="lr"><span id="msg">載入中</span><b id="pct">000</b></div></div>
+    <div id="menu" hidden>
+      <p id="save" hidden></p>
+      <div id="starts"><button id="go" class="mi" data-t="開始駕駛">開始駕駛</button><button id="gofs" class="mi" data-t="全螢幕開始">全螢幕開始</button><button id="goset" class="mi" data-t="設定">設定</button><button id="gohelp" class="mi" data-t="操作說明">操作說明</button></div>
+      <fieldset id="qual"><legend>光追品質</legend></fieldset>
+      <button class="ver" type="button"></button>
+    </div>
+  </div>
+  <p id="sys" aria-hidden="true"></p>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,159 @@
+// 玩家車輛物理、車流 AI、浮空車、單軌列車
+import { P, N, EDGE, RIM, HALF, WATER_Z, halfW, rng, RAIL_Z, RAIL_Y } from './city.js';
+import { WAYS, BY, POSTS, FOOT, LANE, FORKS, CROSS, COIL, probe, around, enter, surface, at, cutAt } from './ways.js';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+const local = (s, x, z) => { const dx = x - s.x, dz = z - s.z; return s.yaw ? [Math.cos(s.yaw) * dx - Math.sin(s.yaw) * dz, Math.sin(s.yaw) * dx + Math.cos(s.yaw) * dz] : [dx, dz]; };
+export class Solids { // 2D 碰撞格網（有 yaw 的是斜街旁轉了方向的房子）
+  constructor(list, cell = 20) { this.c = cell; this.m = new Map(); for (const s of list) { const r = s.yaw ? Math.hypot(s.hx, s.hz) : 0, ex = Math.max(s.hx, r) + 3, ez = Math.max(s.hz, r) + 3; for (let i = Math.floor((s.x - ex) / cell); i <= Math.floor((s.x + ex) / cell); i++) for (let j = Math.floor((s.z - ez) / cell); j <= Math.floor((s.z + ez) / cell); j++) { const k = i * 4096 + j; if (!this.m.has(k)) this.m.set(k, []); this.m.get(k).push(s); } } }
+  near(x, z) { return this.m.get(Math.floor(x / this.c) * 4096 + Math.floor(z / this.c)) || []; }
+  push(x, z, r) { // 圓對方塊：回傳推出向量
+    let hit = null; for (const s of this.near(x, z)) { const [dx, dz] = local(s, x, z), qx = clamp(dx, -s.hx, s.hx), qz = clamp(dz, -s.hz, s.hz); let ex = dx - qx, ez = dz - qz, d = Math.hypot(ex, ez); if (d > r) continue; if (d < 1e-4) { const ox = s.hx - Math.abs(dx), oz = s.hz - Math.abs(dz); if (ox < oz) { ex = Math.sign(dx) || 1; ez = 0; d = -ox; } else { ex = 0; ez = Math.sign(dz) || 1; d = -oz; } hit = { nx: ex, nz: ez, d: r - d }; } else hit = { nx: ex / d, nz: ez / d, d: r - d }; if (s.yaw) { const c = Math.cos(s.yaw), n = Math.sin(s.yaw), { nx, nz } = hit; hit.nx = c * nx + n * nz; hit.nz = c * nz - n * nx; } x += hit.nx * hit.d; z += hit.nz * hit.d; }
+    return hit && { ...hit, x, z };
+  }
+  inside(x, z, r) { for (const s of this.near(x, z)) { const [dx, dz] = local(s, x, z); if (Math.abs(dx) < s.hx + r && Math.abs(dz) < s.hz + r) return true; } return false; }
+}
+/** 路面高度；給了 y 就先找那個高度附近的高架或地下路面 */
+export const groundY = (x, z, y) => (y !== undefined && surface(x, z, y)?.h) || flatY(x, z);
+/** 車子在立體道路上的狀態：從貼地的頭尾開進來、從頭尾開出去。回傳目前所在位置的投影，在地面時為 null */
+export function ride(o) {
+  if (o.on) { const q = probe(o.on, o.x, o.z); if (q.end || (Math.abs(q.h) < FOOT && !q.rail && Math.abs(q.lat) > q.hw - 0.3)) { o.on = null; return null; } o.on = { id: q.id, i: q.i }; return q; }
+  if (Math.abs(o.y || 0) > 0.8) return null; const q = enter(o.x, o.z); if (q) o.on = { id: q.id, i: q.i }; return q;
+}
+/** 立體道路的護欄與柱子：半徑 r 的圓要被推多少 */
+export function rails(on, x, z, r) {
+  const q = probe(on, x, z); if (q.w.dead && q.raw > q.w.L - r) return { nx: -q.tx, nz: -q.tz, d: q.raw - q.w.L + r }; const over = Math.abs(q.lat) - (q.hw - r); if ((Math.abs(q.h) > FOOT || q.rail) && !q.end && over > 0) { const e = -Math.sign(q.lat); return { nx: e * q.tz, nz: -e * q.tx, d: over }; }
+  if (q.hw > 7) for (const p of POSTS) { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (p.id === on.id && d < p.r + r && d > 1e-3) return { nx: dx / d, nz: dz / d, d: p.r + r - d }; } return null;
+}
+const flatY = (x, z) => { if (z < -EDGE) return 0.15 * clamp((-EDGE - halfW(N) - z) / 0.35, 0, 1); const k = clamp(Math.round(x / P), -N, N), j = clamp(Math.round(z / P), -N, N); const dx = Math.abs(x - k * P) - halfW(k), dz = Math.abs(z - j * P) - halfW(j); return 0.15 * clamp(Math.min(dx, dz) / 0.35, 0, 1); };
+
+/** 寫入剛體矩陣（yaw→pitch→roll）到 3 列 */
+export function pose(out, x, y, z, yaw, pitch = 0, roll = 0) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
+  // R = Ry * Rx * Rz
+  out[0] = cy * cr + sy * sp * sr; out[1] = -cy * sr + sy * sp * cr; out[2] = sy * cp; out[3] = x;
+  out[4] = cp * sr; out[5] = cp * cr; out[6] = -sp; out[7] = y;
+  out[8] = -sy * cr + cy * sp * sr; out[9] = sy * sr + cy * sp * cr; out[10] = cy * cp; out[11] = z; return out;
+}
+
+const UNIT = { engine: 1, top: 1, grip: 1, nitro: 1, armor: 1 };
+export class Player {
+  constructor(solids) { this.S = solids; this.kind = 0; this.x = -3; this.z = -60; this.yaw = 0; this.vx = 0; this.vz = 0; this.steer = 0; this.pitch = 0; this.roll = 0; this.pv = 0; this.rv = 0; this.y = 0; this.vy = 0; this.spin = 0; this.brake = 0; this.speed = 0; this.slip = 0; this.boost = 1; this.boosting = 0; this.hit = 0; this.rpm = 0; this.gear = 1; this.throttle = 0; this.st = this.yr = this.dr = this.dir = this.off = 0; this.assist = true; }
+  /** 是否正在棋盤街道上（彎街與它平面相交時，直行的車不要被彎街帶走） */
+  grid() { const k = Math.round(this.x / P), j = Math.round(this.z / P), a = Math.abs(Math.sin(this.yaw)) > 0.7; return a ? Math.abs(this.z - j * P) < halfW(clamp(j, -N, N)) : Math.abs(this.x - k * P) < halfW(clamp(k, -N, N)); }
+  static T = { lat: 29, low: 0.2, rad: 4.8, ease: 0.7, scrub: 0.35, att: 7, attV: 3, ret: 22, exp: 1.3, yaw: 24, al: 5, alc: 0.9, slide: 32, kick: 1.5, spin: 8, push: 16 };
+  /**
+   * 街機式操控：直接決定「車頭每秒轉多少」與「側滑收斂多快」，不模擬輪胎。
+   * 重點：轉向隨速度收斂、打方向與回正速率分開、過彎不掉速、甩尾角度由輔助控制（不會打轉）、擦牆會滑過去。
+   */
+  step(dt, inp) {
+    const mu = this.mul || UNIT; if (this.hold) { inp = { ...inp, throttle: 0, boost: false }; const k = Math.exp(-dt * 5); this.vx *= k; this.vz *= k; } // mul：升級倍率；hold：起跑倒數時鎖定
+    const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw); let f = this.vx * sy + this.vz * cy, l = this.vx * cy - this.vz * sy; const sp = Math.abs(f), v0 = Math.hypot(f, l), wet = inp.wet || 0, S = clamp(inp.steer, -1, 1);
+    // 方向盤：打出去較緩（高速更緩），回正與反打很快
+    { const T = Player.T, c = this.st * S < 0 ? 0 : this.st, away = Math.abs(S) > Math.abs(c), rate = away ? T.att - T.attV * clamp(sp / 50, 0, 1) : T.ret; this.st = c + clamp(S - c, -rate * dt, rate * dt); } // 換邊時立即歸中，不用等方向盤慢慢轉回來
+    const wantBoost = inp.boost && this.boost > 0.02 && inp.throttle > 0; this.boosting += ((wantBoost ? 1 : 0) - this.boosting) * Math.min(1, dt * 5); this.boost = clamp(this.boost + (wantBoost ? -0.28 / mu.nitro : (0.11 + 0.14 * this.dr) * mu.nitro) * dt, 0, 1); // 甩尾會多回氮氣
+    const top = (62 + 24 * this.boosting) * mu.top; let acc = 0; this.brake = 0; this.throttle = Math.max(0, inp.throttle);
+    if (inp.throttle > 0) { acc = f < -0.5 ? 30 : (17 + 13 * this.boosting) * mu.engine * inp.throttle * Math.max(inp.throttle < 0.97 ? -0.5 : 0, 1 - Math.pow(Math.max(0, f) / (top * (inp.throttle < 0.97 ? 0.12 + 0.85 * inp.throttle : 1)), 1.35)); /* 油門踩一半就停在一半的速度，不會慢慢爬到極速 */ if (f < -0.5) this.brake = 1; }
+    if (inp.throttle < 0) { if (f > 0.6) { acc = 30 * inp.throttle; this.brake = 1; } else acc = 11 * inp.throttle * Math.max(0, 1 + f / 13); }
+    const T0 = Player.T, turn = Math.abs(this.st) * (1 - this.dr); if (acc > 0 && f > 0) acc *= (1 - T0.ease * turn * clamp((f - 9) / 12, 0, 1)) * (this.dir && inp.hand ? 0.35 : 1); acc -= f * (inp.throttle > 0 ? 0.012 : 0.1) + Math.sign(f) * Math.min(0.7, sp * 2) + Math.max(0, f - 14) * T0.scrub * turn * turn; // 打滿方向時自動收油、帶一點煞車，彎才收得進來
+     if (inp.hand) { this.brake = 1; if (this.dr < 0.3) acc -= Math.sign(f) * Math.min(7, sp * 3); }
+    // 車頭轉速上限：低速受最小迴轉半徑限制，高速受側向加速度限制；煞車時車頭更願意進彎
+    const T = Player.T, lat = T.lat * (1 + T.low * clamp(1 - sp / 32, 0, 1)) * (0.75 + 0.25 * mu.grip) * (1 - 0.08 * wet) * (inp.throttle < 0 && f > 6 ? 1.22 : inp.throttle === 0 ? 1.08 : 1), ra = sp / T.rad, rb = lat / Math.max(sp, 1), cap = ra * rb / Math.max(1e-6, Math.pow(ra ** 4 + rb ** 4, 0.25));
+    // 甩尾：手煞車 + 方向觸發，之後只要維持方向就會繼續滑；反打或回正一下就收
+    // 原地甩尾：低速時手煞＋油門＋方向同時按著就連續繞圈，不必先衝到甩尾門檻；放開任一個（容許短暫鬆手）才結束
+    { const on = inp.hand && inp.throttle > 0.25 && Math.abs(S) > 0.2 && f > -2; if (on && v0 < (this.donut ? 12 : 8.5)) { this.donut = 0.18; this.dside = Math.sign(S); } else this.donut = Math.max(0, (this.donut || 0) - dt); if (v0 > 12) this.donut = 0; }
+    if (this.donut > 0) { this.dir = 0; this.flip = 0; }
+    const beta = v0 > 3 && f > 0 ? Math.atan2(-l, f) : 0; if (!this.donut && inp.hand && f > 9 && !this.dir && Math.abs(this.st) > 0.25) { this.dir = Math.sign(this.st); this.off = 0; }
+    // 甩尾角沒有固定目標：方向、油門、手煞車把車尾推出去，輪胎把它拉回來，角度越大拉力越強（所以不會打轉）
+    this.flip = this.dir && inp.hand && S * this.dir < -0.3 ? 0.7 : Math.max(0, (this.flip || 0) - dt); if (this.dir && this.flip > 0 && S * this.dir < -0.3 && beta * this.dir < 0.08) { this.dir = -this.dir; this.flip = 0; } // 拉著手煞反打：直接接到另一邊
+    if (this.dir) { const bd = beta * this.dir, into = S * this.dir; this.off = inp.hand || into > 0.1 ? 0 : this.off + dt; if (f < 5 || (!inp.hand && bd < 0.2 && (this.off > 0.12 || inp.throttle < 0))) this.dir = 0; }
+    this.dr += ((this.dir || this.donut ? 1 : 0) - this.dr) * Math.min(1, dt * (this.dir || this.donut ? 5 : 4)); if (this.dr < 0.01) this.dr = 0; const D = this.dir;
+    let side = 0, yr = Math.sign(this.st) * Math.pow(Math.abs(this.st), T.exp) * cap * Math.sign(f || 1); if (D) {
+      const into = this.st * D, bd = beta * D, gas = inp.throttle > 0 ? inp.throttle : 0, K = T.kick, push = K * (0.85 * into + 0.8 * gas * clamp(0.15 + into, 0, 1) + (inp.hand ? 0.75 : 0)), pull = K * (bd * (inp.throttle < 0 && !inp.hand ? 2.6 : into < 0.1 ? 1.9 : 1.15) + bd * bd * bd);
+      side = D * (T.slide + 4 * into) * (0.75 + 0.25 * mu.grip) * (1 - 0.08 * wet) * (inp.hand ? 0.6 : 1) * Math.tanh(bd / 0.2) * clamp(v0 / 11, 0, 1); acc += T.push * (inp.throttle < 0 || inp.hand ? 0 : 0.5 + 0.5 * gas) * Math.min(1, Math.abs(bd) / 0.5) * clamp((52 - v0) / 30, 0, 1); /* 補回一部分橫滑掉的速度 */ // 滑動中輪胎往彎內拉的力：車身越橫，掉速越多
+      yr = (side * Math.cos(beta) + acc * Math.sin(beta)) / Math.max(v0, 5) + D * clamp(push - pull, -3.6, 3.6); } // 車頭轉速 = 路線彎曲 + 車尾甩出，帶慣性
+    if (this.donut) { const s = this.dside, k = Math.max(0.45, Math.abs(S)), q = Math.min(1, dt * 3.2), g = clamp(inp.throttle, 0.4, 1), v = 4.6 + 2.6 * g; yr = s * (1.5 + 1.2 * k + 0.6 * g); side = 0; acc = 0; f += (v * Math.cos(0.95) - f) * q; l += (-s * v * Math.sin(0.95) - l) * q; } // 車頭朝圈內、車尾繞外圈，速度固定才不會斷斷續續
+    // 直線輔助：手離開方向時，車頭慢慢對齊道路（道路都是正交的）
+    if (this.assist !== false && !D && !this.donut && this.dr < 0.2 && Math.abs(S) < 0.05 && Math.abs(this.st) < 0.3 && f > 5) { const q = Math.PI / 2; let e = wrap(Math.round(this.yaw / q) * q - this.yaw), m = 0.3; if (this.on && !(BY[this.on.id].flat && Math.abs(e) < 0.12 && this.grid())) { const p = probe(this.on, this.x, this.z), d = Math.sign(sy * p.tx + cy * p.tz) || 1, a = at(p.id, p.s + d * f * 0.22); e = wrap(Math.atan2(a.tx * d, a.tz * d) - this.yaw); m = 0.55; } /* 高架與隧道：對齊彎道切線 */ if (Math.abs(e) < m) yr += clamp(e * T.al, -T.alc, T.alc); }
+    this.yr += (yr - this.yr) * (D || this.donut ? 1 - Math.exp(-dt * T.spin) : Math.min(1, dt * T.yaw * (1 - 0.7 * this.dr))); l += side * dt; this.yaw = wrap(this.yaw + this.yr * dt); f += acc * dt;
+    // 抓地：平常側滑很快收斂，收掉的側向速度大多轉回前進（過彎不掉速）；甩尾時由輪胎側向力與引擎推力決定路線
+    let wx = sy * f + cy * l, wz = cy * f - sy * l;
+    const s2 = Math.sin(this.yaw), c2 = Math.cos(this.yaw); { let F = wx * s2 + wz * c2, L = wx * c2 - wz * s2; const v = Math.hypot(F, L), g = D || this.donut ? 0 : (11 - 2.5 * clamp(sp / 60, 0, 1)) * (1 - 0.14 * wet) * (0.6 + 0.4 * mu.grip) * (1 - 0.72 * this.dr); L *= Math.exp(-g * dt); if (F > 2) F += (Math.sqrt(Math.max(0, v * v - L * L)) - F) * 0.9; wx = s2 * F + c2 * L; wz = c2 * F - s2 * L; this.slip = Math.abs(L); }
+    this.vx = wx; this.vz = wz; this.steer = this.st * 0.5 / (1 + sp * 0.03) - (D ? beta * 0.55 : this.donut ? this.st * 0.35 : 0); // 只給畫面用的前輪角度，甩尾時自動反打
+    const x0 = this.x, z0 = this.z; let touch = false; this.x += this.vx * dt; this.z += this.vz * dt; this.hit = Math.max(0, this.hit - dt * 2.4);
+    const bump = (h, o) => { touch = true; this.x += h.nx * h.d; this.z += h.nz * h.d; const vn = this.vx * h.nx + this.vz * h.nz; if (vn >= 0) return;
+      this.vx -= h.nx * vn * 1.15; this.vz -= h.nz * vn * 1.15; const v = Math.hypot(this.vx, this.vz), k = 1 - Math.min(0.3, -vn * 0.012); this.vx *= k; this.vz *= k; // 只依撞擊力道扣速，貼著牆滑不會被黏住
+      if (vn < -2) { this.hit = Math.min(1, -vn / 16); this.onHit?.(this.hit); this.onBump?.(this.hit, null); this.onDent?.(this.hit, null, -(h.nx * c2 - h.nz * s2) * 0.98, o - (h.nx * s2 + h.nz * c2) * 0.98); if (vn < -6) this.dir = 0; }
+      if (v > 4 && f > 0) { const e = wrap(Math.atan2(this.vx, this.vz) - this.yaw); if (Math.abs(e) < 1.1) this.yaw += clamp(e, -0.6, 0.6) * Math.min(0.5, 0.1 - vn * 0.02); } // 車頭順著牆轉
+    };
+    const way = ride(this); for (const o of [1.35, 0, -1.35]) { if (this.on && !way?.w.flat) { const h = rails(this.on, this.x + s2 * o, this.z + c2 * o, 0.98); if (h) bump(h, o); continue; }
+      const h = this.S.push(this.x + s2 * o, this.z + c2 * o, 0.98); if (h) bump(h, o);
+      // 地圖外圈與岸邊也走同一套碰撞反應；只夾住位置的話速度會留著
+      const px = this.x + s2 * o, pz = this.z + c2 * o, L = RIM - 0.98, N0 = WATER_Z + 2.2; if (Math.abs(px) > L) bump({ nx: -Math.sign(px), nz: 0, d: Math.abs(px) - L }, o); if (pz > L) bump({ nx: 0, nz: -1, d: pz - L }, o); else if (pz < N0) bump({ nx: 0, nz: 1, d: N0 - pz }, o); }
+    // 保險：碰著東西又幾乎沒有真的前進（卡在夾縫），速度就歸零
+    { const v = Math.hypot(this.vx, this.vz); this.jam = touch && v > 1 && Math.hypot(this.x - x0, this.z - z0) < v * dt * 0.5 ? (this.jam || 0) + dt : Math.max(0, (this.jam || 0) - dt * 0.5); if (this.jam > 0.15) { this.vx *= 0.6; this.vz *= 0.6; } }
+    this.speed = this.vx * s2 + this.vz * c2; const g = way ? way.h : groundY(this.x, this.z), rise = way ? way.k * (this.vx * way.tx + this.vz * way.tz) : 0; this.y += rise * dt; /* 坡度直接跟上，彈簧只管起伏 */ this.vy += ((g - this.y) * 260 - this.vy * 22) * dt; this.y += this.vy * dt;
+    const pt = clamp(-acc * 0.0021, -0.045, 0.045) - (way ? Math.atan(way.k * (s2 * way.tx + c2 * way.tz)) : 0), rt = clamp(this.yr * f * 0.0026, -0.075, 0.075); this.pv += ((pt - this.pitch) * 90 - this.pv * 11) * dt; this.pitch += this.pv * dt; this.rv += ((rt - this.roll) * 80 - this.rv * 10) * dt; this.roll += this.rv * dt;
+    this.spin += this.speed / 0.37 * dt; const kmh = Math.abs(this.speed) * 3.6; const gears = [0, 45, 85, 130, 180, 240, 340]; this.gear = 1; while (this.gear < 6 && kmh > gears[this.gear]) this.gear++; const a = gears[this.gear - 1], b = gears[this.gear]; this.rpm = clamp(0.28 + 0.68 * (kmh - a * 0.55) / (b - a * 0.55), 0.12, 1);
+  }
+}
+
+const LANES = (k) => (halfW(k) > 10 ? [3, 9] : [4]);
+const RIDE = WAYS.filter((w) => !w.dead); // 一般車流會走的路線（螺旋停車場除外）
+export class Agent {
+  constructor(R, kind) { this.R = R; this.kind = kind; this.ox = this.oz = this.oy = 0; this.vox = this.voz = this.voy = 0; this.stuck = 0; this.brake = 0; this.place(); }
+  place(px, pz, near = 0, far = 1e9) { const R = this.R; this.dmg = null; this.wreck = 0; this.w = null; this.on = null; this.y = undefined; this.pitch = 0; this.hp = this.hv = undefined; this.hy = 0; /* 換一輛新的 */ for (let t = 0; t < 40; t++) { this.axis = R.int(0, 1); this.k = R.int(-N, N); this.dir = R.chance(0.5) ? 1 : -1; this.i = this.dir > 0 ? R.int(-N, N - 1) : R.int(-N + 1, N); this.lane = R.pick(LANES(this.k)); this.s = R.range(26, 90); this.turn = null; this.laneX = undefined; this.v = this.vmax = R.range(9, 15); if (this.kind !== 0 && R.chance(0.2)) { const w = R.pick(RIDE), wd = R.chance(0.5) ? 1 : -1; this.w = w.id; this.ws = R.range(30, w.L - 30); this.wd = wd; if (w.flat && CROSS[w.id].some((c) => { const a = (c.s - this.ws) * wd; return a > -c.half - 4 && a < c.half + 34; })) continue; /* 不要生成在路口的等候隊伍裡 */ this.wl = R.range(-0.3, 0.3); } else { this.w = null; this.y = undefined; if (this.lane < 5 && cutAt(this.axis, this.k * P, this.i * P + this.dir * this.s, 8)) this.lane = 9; } this.update(); if (px === undefined) break; const d = Math.hypot(this.x - px, this.z - pz); if (d > near && d < far) break; } this.choose(); this.fresh = true; }
+  at(axis, k, dir, i, lane, s) { const run = i * P + dir * s; return axis === 0 ? [k * P - dir * lane, run, dir > 0 ? 0 : Math.PI] : [run, k * P + dir * lane, dir > 0 ? Math.PI / 2 : -Math.PI / 2]; }
+  choose() { const j = this.i + this.dir, d = this.dir, opt = []; if (Math.abs(j + d) <= N) opt.push(0, 0, 0); const r = this.axis === 0 ? -d : d, l = -r; if (Math.abs(this.k + r) <= N) opt.push(1); if (Math.abs(this.k + l) <= N) opt.push(-1); this.next = this.R.pick(opt); if (this.next === 1) this.lane = Math.max(...LANES(this.k)); if (this.next === -1) this.lane = Math.min(...LANES(this.k)); }
+  // 立體道路上：沿中線靠右行駛，到頭就變回地面車
+  onWay(dt) { const w = BY[this.w]; this.ws += this.v * this.wd * dt; if (w.dead) { this.wd = -1; if (this.ws > 5) return this.update(); return this.leave(w); } if (this.wd > 0 ? this.ws < w.L - 6 : this.ws > 6) return this.update(); const e = this.wd > 0, q = w.S[e ? w.n : 0], tx = q.tx * this.wd, tz = q.tz * this.wd; this.axis = Math.abs(tx) > 0.7 ? 1 : 0; this.dir = Math.sign(this.axis ? tx : tz); this.k = Math.round((this.axis ? q.z : q.x) / P); const run = this.axis ? this.x : this.z; this.i = this.dir > 0 ? Math.floor(run / P) : Math.ceil(run / P); this.s = (run - this.i * P) * this.dir; this.lane = this.laneX = LANE; this.w = this.on = null; this.y = undefined; this.pitch = 0; this.turn = null; this.choose(); { const l = LANES(this.k); this.lane = this.next === 1 ? Math.max(...l) : Math.min(...l); } this.laneX = LANE; this.update(); }
+  update() { if (this.w) { const q = at(this.w, this.ws, -(LANE + this.wl) * this.wd); this.x = q.x; this.z = q.z; this.y = q.y; this.yaw = Math.atan2(q.tx * this.wd, q.tz * this.wd); this.pitch = -Math.atan(q.k * this.wd); this.on = { id: this.w, i: q.i }; return; } if (this.turn) { const t = this.turn, u = t.u, a = 1 - u; this.x = a * a * t.p[0] + 2 * a * u * t.c[0] + u * u * t.q[0]; this.z = a * a * t.p[1] + 2 * a * u * t.c[1] + u * u * t.q[1]; const dx = 2 * a * (t.c[0] - t.p[0]) + 2 * u * (t.q[0] - t.c[0]), dz = 2 * a * (t.c[1] - t.p[1]) + 2 * u * (t.q[1] - t.c[1]); this.yaw = Math.atan2(dx, dz); } else { if (this.laneX === undefined) this.laneX = this.lane; [this.x, this.z, this.yaw] = this.at(this.axis, this.k, this.dir, this.i, this.laneX, this.s); } }
+  /** 從停車場出來：右轉併入門前的街道 */
+  leave(w) { const q = w.S[0], ax = Math.abs(q.tx) > 0.7 ? 1 : 0, d = -Math.sign(ax ? q.tx : q.tz), nd = ax ? d : -d, na = 1 - ax, k = Math.round((ax ? q.x : q.z) / P), lane = Math.max(...LANES(k)), run = (ax ? this.z : this.x) + nd * 13, i = nd > 0 ? Math.floor(run / P) : Math.ceil(run / P), s = (run - i * P) * nd, e = this.at(na, k, nd, i, lane, s), c = na ? [this.x, e[1]] : [e[0], this.z], p = [this.x, this.z]; this.land(); this.axis = na; this.turn = { p, c, q: e, u: 0, len: (Math.hypot(c[0] - p[0], c[1] - p[1]) + Math.hypot(e[0] - c[0], e[1] - c[1])) * 0.82, axis: na, k, dir: nd, i, lane, s }; this.update(); }
+  land() { this.w = this.on = null; this.y = undefined; this.pitch = 0; }
+  /** 彎街遇到棋盤街道：橫向有車就停在路口前，最多等六秒 */
+  yield(w, want, all, dt) { for (const c of CROSS[w.id]) { const a = (c.s - this.ws) * this.wd - c.half - 5; if (a < -3 || a > 24) continue; const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), busy = all.some((o) => o !== this && o.w !== this.w && Math.abs(o.y || 0) < 2 && Math.hypot(o.x - c.x, o.z - c.z) < 30 && Math.abs(Math.sin(o.yaw) * fz - Math.cos(o.yaw) * fx) > 0.3 && (o.x - c.x) * Math.sin(o.yaw) + (o.z - c.z) * Math.cos(o.yaw) < 7 && o.v > 1); if (busy && (this.wait = (this.wait || 0) + (this.v < 1 ? dt : 0)) < 6) return Math.min(want, Math.max(0, a * 0.8)); if (this.v > 4) this.wait = 0; return Math.min(want, 9); } return want; }
+  green(t) { const ph = (t + (this.axis === 0 ? 0 : 10)) % 20; return ph < 8.6; }
+  step(dt, time, all, pl, noStop) {
+    if (this.wreck) { const k = Math.exp(-dt * 2.8); this.ox += this.vox * dt; this.oz += this.voz * dt; this.oy += this.voy * dt; this.vox *= k; this.voz *= k; this.voy *= k; this.v = 0; this.brake = -0.2; return; } // 殘骸留在原地
+    const j = this.i + this.dir, hc = halfW(clamp(j, -N, N)), stop = P - hc - 6.6 - 2.4; let want = this.vmax; if (this.next !== 0 && this.s > P - hc - 26) want = 7;
+    if (!this.turn && !noStop && !this.green(time) && this.s < stop + 1.5 && this.s > stop - 34) want = Math.min(want, Math.max(0, (stop - this.s) * 0.75)); if (this.turn) want = noStop ? 9 : 7;
+    if (this.w) { const w = BY[this.w]; want = this.vmax * (w.flat || w.dead ? 1 : 1.55); if (w.flat) want = this.yield(w, want, all, dt); } const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), my = this.y || 0; let blocked = false; const chk = (ox, oz, r, oy) => { if (Math.abs((oy || 0) - my) > 2.5) return; const dx = ox - this.x, dz = oz - this.z, a = dx * fx + dz * fz; if (a > 0.5 && a < 8 + this.v * 1.1) { const b = Math.abs(dx * fz - dz * fx); if (b < r) { want = Math.min(want, Math.max(0, (a - 7) * 0.9)); blocked = true; } } };
+    if (this.stuck < 5) for (const o of all) if (o !== this) chk(o.x + o.ox, o.z + o.oz, 1.9, o.y); if (pl) chk(pl.x, pl.z, 2.2, pl.y); this.stuck = this.v < 0.4 && blocked ? this.stuck + dt : Math.max(0, this.stuck - dt * 2);
+    const dv = want - this.v; this.brake += ((dv < -0.6 || this.v < 0.3 ? 1 : 0) - this.brake) * Math.min(1, dt * 8); this.v = Math.max(0, this.v + clamp(dv * 2.4, -17, 5.5) * dt);
+    if (this.w) this.onWay(dt); else if (this.turn) { this.turn.u += this.v * dt / this.turn.len; if (this.turn.u >= 1) { const t = this.turn; this.axis = t.axis; this.k = t.k; this.dir = t.dir; this.i = t.i; this.lane = this.laneX = t.lane; this.s = t.s; this.turn = null; this.choose(); } }
+    else { let lr = 2; { const run = this.i * P + this.dir * this.s, q = halfW(this.k) > 10 && cutAt(this.axis, this.k * P, run + this.dir * 8, 46); if (q) { // 前方是匝道：內側車道順向就開上去，否則靠外側繞過
+        const w = BY[q.id], e = Math.abs((q.ax ? w.S[0].x : w.S[0].z) - (q.a + q.b) / 2) < Math.abs((q.ax ? w.S[w.n].x : w.S[w.n].z) - (q.a + q.b) / 2) ? 0 : 1, m = w.S[e ? w.n : 0], d = e ? -1 : 1, into = Math.sign(q.ax ? m.tx : m.tz) * d === this.dir, st = (run - (q.ax ? m.x : m.z)) * this.dir; if (into && this.laneX < 3.6 && st < 4) { if (st > 0) { this.w = w.id; this.wd = d; this.ws = e ? w.L - st : st; this.wl = 0; this.next = 0; this.update(); return; } } else if (st < 60 || !into) { this.lane = 9; lr = 4.5; } } }
+      if (this.laneX < 4.6 && this.next === 0) for (const f of FORKS) { if (f.ax !== this.axis || f.k !== this.k || f.dir !== this.dir) continue; const st = (this.i * P + this.dir * this.s - f.run) * this.dir; if (st < 0 || st > this.v * dt + 0.01 || !this.R.chance(0.7)) continue; const w = BY[f.id]; this.w = w.id; this.wd = f.wd; this.ws = f.e ? w.L - st : st; this.wl = this.laneX - LANE; this.update(); return; } // 轉進彎街
+      this.laneX += clamp(this.lane - this.laneX, -dt * lr, dt * lr); this.s += this.v * dt; const end = P - hc - 2;
+      if (this.next === 0) { if (this.s >= P) { this.s -= P; this.i += this.dir; this.choose(); if (this.R.chance(0.3)) this.lane = this.next === 0 ? this.R.pick(LANES(this.k)) : this.lane; } }
+      else if (this.s >= end) { const d = this.dir, r = this.axis === 0 ? -d : d, nd = this.next === 1 ? r : -r, na = 1 - this.axis, ls = LANES(j), lane = this.next === 1 ? Math.max(...ls) : Math.min(...ls), s2 = halfW(this.k) + 2; const p = this.at(this.axis, this.k, d, this.i, this.laneX, this.s), q = this.at(na, j, nd, this.k, lane, s2); const c = this.axis === 0 ? [p[0], q[1]] : [q[0], p[1]]; const L = Math.hypot(c[0] - p[0], c[1] - p[1]) + Math.hypot(q[0] - c[0], q[1] - c[1]); this.turn = { p, c, q, u: 0, len: L * 0.82, axis: na, k: j, dir: nd, i: this.k, lane, s: s2 }; } }
+    this.update();
+    // 被撞後的位移會彈回車道
+    this.ox += this.vox * dt; this.oz += this.voz * dt; this.oy += this.voy * dt; const k = Math.exp(-dt * 2.6); this.vox = (this.vox - this.ox * 2.2 * dt) * k; this.voz = (this.voz - this.oz * 2.2 * dt) * k; this.voy = (this.voy - this.oy * 3 * dt) * k; const e = Math.exp(-dt * 0.7); this.ox *= e; this.oz *= e; this.oy *= e;
+  }
+}
+const srgb = (h) => [16, 8, 0].map((s) => Math.pow(((h >> s) & 255) / 255, 2.2));
+const PAINTS = [0x15171c, 0x8f979f, 0xb02020, 0x1c4e63, 0xd8d8d2, 0x3a2a55, 0xc06a10, 0x24282c, 0x0f5a4a].map(srgb);
+const NE = [0xff2a6d, 0x05d9e8, 0xfcd80a, 0xff6a00, 0xa13df0].map(srgb);
+
+export class Traffic {
+  constructor(n, solids, seed = 7) { const R = rng(seed); this.R = R; this.cars = []; for (let i = 0; i < n; i++) { const a = new Agent(R, R.chance(0.24) ? 2 : R.chance(0.13) ? 6 : 1); a.col = a.kind === 6 ? R.pick(NE) : a.kind === 2 ? R.pick([...NE, ...PAINTS]) : R.pick(PAINTS); a.vmax *= a.kind === 1 ? 1 : 0.85; if (a.kind === 1 && i % 4 === 1) a.kind = [8, 10, 9, 7][(i >> 2) % 4]; this.cars.push(a); }
+    this.parked = []; for (let t = 0; t < 2800 && this.parked.length < 230; t++) { const ax = R.int(0, 1), k = R.int(-N, N), j = R.int(-N, N - 1), side = R.chance(0.5) ? 1 : -1, w = halfW(k); if (w < 10) continue; const s = j * P + R.range(26, 94), a = side * (w - 1.35), x = ax ? s : k * P + a, z = ax ? k * P + a : s; if (this.parked.some((c) => Math.hypot(c.x - x, c.z - z) < 7) || around(x, z).some((q) => Math.abs(q.h) < 1 && Math.abs(q.lat) < q.hw + 3.5 && (!q.end || q.w.coil))) continue; this.parked.push({ x, z, yaw: ax ? (side > 0 ? Math.PI / 2 : -Math.PI / 2) : (side > 0 ? Math.PI : 0), kind: R.chance(0.2) ? 2 : this.parked.length % 5 === 2 ? 8 + (this.parked.length / 5 | 0) % 3 : 1, col: R.pick(PAINTS), brake: -0.2, parked: true, ox: 0, oz: 0, oy: 0, vox: 0, voz: 0 }); }
+    for (const w of WAYS) if (w.hall) for (let s = w.hall[0] + 12; s < Math.min(w.hall[1], w.L + 9) - 12; s += 5.8) for (const e of [-1, 1]) { if (R.chance(0.42)) continue; const q = at(w.id, s, e * 11.9), T = Math.atan2(q.tx, q.tz) + (e > 0 ? Math.PI / 2 : -Math.PI / 2); this.parked.push({ x: q.x, z: q.z, y: q.y, yaw: T, kind: R.pick([1, 2, 8, 9, 10, 7]), col: R.pick([...PAINTS, ...NE]), brake: -0.2, parked: true, ox: 0, oz: 0, oy: 0, vox: 0, voz: 0 }); } // 地下大廳的停車格
+    for (const w of WAYS) if (w.coil) for (let s = w.coil.s1 + 10; s < w.coil.s2 - 8; s += 4.2) { if (R.chance(0.6)) continue; const o = Math.sign((at(w.id, s).x - w.coil.c[0]) * at(w.id, s).tz - (at(w.id, s).z - w.coil.c[1]) * at(w.id, s).tx), q = at(w.id, s, o * 6.7); this.parked.push({ x: q.x, z: q.z, y: q.y, yaw: Math.atan2(q.tx, q.tz) + o * Math.PI / 2 * R.pick([1, -1]), kind: R.pick([1, 8, 9, 10]), col: R.pick([...PAINTS, ...NE]), brake: -0.2, parked: true, ox: 0, oz: 0, oy: 0, vox: 0, voz: 0 }); } // 螺旋坡道外圈的停車格
+    this.avs = []; for (let i = 0; i < 40; i++) this.avs.push({ axis: R.int(0, 1), k: R.int(-N, N), dir: R.chance(0.5) ? 1 : -1, h: R.pick([30, 44, 60, 78]) + R.range(-3, 3), off: R.range(-5, 5), s: R.range(-HALF, HALF), v: R.range(16, 30), kind: 3, col: R.pick(PAINTS), ph: R() * 6 }); this.trainS = -200; }
+  /** 路上車輛開關：收起來的車先存著，打開時放回原位；太靠近玩家的車流重新找位置 */
+  setTraffic(on, pl) { if (on === !this.off) return; this.off = !on; if (!on) { this.stash = [this.cars, this.parked]; this.cars = []; this.parked = []; return; } const near = (c) => Math.hypot(c.x - pl.x, c.z - pl.z); [this.cars, this.parked] = this.stash; this.stash = null; for (const c of this.cars) if (near(c) < 60) c.place(pl.x, pl.z, 130, 260); this.parked = this.parked.filter((c) => near(c) > 6); }
+  step(dt, time, pl) {
+    const lo = this.loose?.filter((c) => !c.side) || [], all = this.extra?.length || lo.length ? this.cars.concat(this.extra || [], lo) : this.cars; // extra：警車與競速對手（由 game.js 提供）
+    for (const c of this.cars) { const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d > 270 || (c.wreck && d > 110 && time - c.wreck > 30)) c.place(pl.x, pl.z, 130, 260); c.step(dt, time, all, pl); }
+    for (const a of this.avs) { a.s += a.v * dt; if (a.s > HALF + 40) { a.s = -HALF - 40; a.fresh = true; } const r = a.s * a.dir, bob = Math.sin(time * 0.8 + a.ph) * 0.5; a.x = a.axis ? r : a.k * P + a.off; a.z = a.axis ? a.k * P + a.off : r; a.y = a.h + bob; a.yaw = a.axis ? (a.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (a.dir > 0 ? 0 : Math.PI); a.roll = Math.sin(time * 0.6 + a.ph) * 0.05; }
+    this.trainS += 21 * dt; if (this.trainS > HALF + 120) { this.trainS = -HALF - 120; this.trainFresh = true; }
+  }
+  collide(pl) { // 玩家與其他車：兩圓近似
+    let imp = 0, who = null, at = null; const ps = Math.sin(pl.yaw), pc = Math.cos(pl.yaw); for (const list of [this.cars, this.parked, this.extra || [], this.loose || []]) for (const c of list) { const ms = c.mass || 1, cx = c.x + c.ox, cz = c.z + c.oz; if (Math.abs(cx - pl.x) + Math.abs(cz - pl.z) > 9 || Math.abs((c.y || 0) - pl.y) > 2) continue; const s = Math.sin(c.yaw + c.oy), q = Math.cos(c.yaw + c.oy); for (const a of [-1.3, 0, 1.3]) for (const b of [-1.3, 0, 1.3]) { const dx = pl.x + ps * a - cx - s * b, dz = pl.z + pc * a - cz - q * b, d = Math.hypot(dx, dz), r = 1.95; if (d < r && d > 1e-3) { const nx = dx / d, nz = dz / d, o = r - d; pl.x += nx * o * 0.6; pl.z += nz * o * 0.6; if (c.parked) { c.x -= nx * o * 0.4; c.z -= nz * o * 0.4; } else { c.ox -= nx * o * 0.4; c.oz -= nz * o * 0.4; } const cvx = c.parked ? 0 : s * c.v + c.vox, cvz = c.parked ? 0 : q * c.v + c.voz, vn = (pl.vx - cvx) * nx + (pl.vz - cvz) * nz; if (vn < 0) { pl.vx -= nx * vn * 0.7; pl.vz -= nz * vn * 0.7; if (!c.parked) { c.vox += nx * vn * 0.6 / ms; c.voz += nz * vn * 0.6 / ms; c.voy = (c.voy || 0) + vn * 0.06 * (b || 0.4) * (nx * q - nz * s); c.v *= 0.6; } if (-vn / 18 > imp) { imp = -vn / 18; who = c; at = [-(nx * pc - nz * ps), a - (nx * ps + nz * pc), nx * q - nz * s, b + nx * s + nz * q]; } } } } }
+    if (imp > 0.08) { pl.hit = Math.min(1, imp); pl.onHit?.(pl.hit); pl.onBump?.(pl.hit, who); pl.onDent?.(pl.hit, who, ...at); } }
+  train() { return [0, 1, 2].map((i) => ({ x: this.trainS - i * 19.8, y: RAIL_Y - 0.25, z: RAIL_Z, yaw: Math.PI / 2 })); }
+}
