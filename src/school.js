@@ -64,8 +64,8 @@ export class School {
   /** 任務列要顯示的：名稱、目標、要去哪 */
   get now() {
     const g = this.g, e = !g.cur && !g.book && !g.way && g.heatP < 1 && !(g.dead > 0) && !g.story.busy && this.errand; if (!e) return null; if (e.id === 'up') return { id: 'e:up', name: e.name, text: '打開選單的「改裝」，免費升級一項', at: null };
-    if (e.pick) { const d = this.goal(e), p = g.pl, far = hyp(d.x - p.x, d.z - p.z) > 45; return { id: 'e:' + e.id, name: e.name, at: up(g, d) || g.sky?.on || g.ware?.here ? null : { x: d.x, z: d.z }, text: e.text(g, d, far) }; }
-    const d = this.den, p = g.pl, near = Math.hypot(d.x - p.x, d.z - p.z) < 45, on = g.dens.cur === d; return { id: 'e:den', name: e.name, at: on ? null : { x: d.x, z: d.z }, text: on ? (d.state === 'run' ? '帶著箱子離開頂樓' : '找到箱子，打開它') : !near ? '開到那棟大樓' : p.foot ? '走進發光的電梯，上頂樓' : '下車，走進發光的電梯' };
+    if (e.pick) { const d = this.goal(e), p = g.pl, far = this.off = hyp(d.x - p.x, d.z - p.z) > (this.off ? 42 : 62); /* 進出留一段，文字才不會跳來跳去 */ return { id: 'e:' + e.id, name: e.name, at: up(g, d) || g.sky?.on || g.ware?.here ? null : { x: d.x, z: d.z }, text: e.text(g, d, far) }; }
+    const d = this.den, p = g.pl, near = this.close = Math.hypot(d.x - p.x, d.z - p.z) < (this.close ? 62 : 42), on = g.dens.cur === d; return { id: 'e:den', name: e.name, at: on ? null : { x: d.x, z: d.z }, text: on ? (d.state === 'run' ? '帶著箱子離開頂樓' : '找到箱子，打開它') : !near ? '開到那棟大樓' : p.foot ? '走進發光的電梯，上頂樓' : '下車，走進發光的電梯' };
   }
   end(how) { const e = this.errand; if (!e) return false; this.s.f['e_' + e.id] = 1; const g = this.g; g.story.wait = Math.max(g.story.wait, 5); if (e[how]?.length) g.story.say(e[how]); g.rt = g.mt = 0; g.persist(); return true; }
   /** 據點清掉了（dens 呼叫） */

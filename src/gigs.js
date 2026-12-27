@@ -2,7 +2,7 @@
 // 這裡管流程、無人機與機具的狀態；模型在 rig.js，掃描光在 scan.js，入侵小遊戲在 ui.breach（沒有時改用計時）。
 import { LOOT } from './guns.js';
 import { groundY, rails } from './vehicles.js';
-import { at, POSTS } from './ways.js';
+import { at, POSTS, BY } from './ways.js';
 import { RIG, PIECE, only } from './rig.js';
 import { GIGS } from './gigdata.js';
 import { Thugs } from './thugs.js';
@@ -120,7 +120,7 @@ export class Gigs {
 
   // ---------- 每幀 ----------
   update(dt, time) {
-    this.time = time; const G = this.g, p = G.pl, c = this.cur; if (G.lifts?.ride) this.calm = time + 4; /* 剛出電梯先看清楚環境，不會馬上被發現 */ if (this.retry && !G.cur && (this.retry.t -= dt) <= 0) this.retry = null; if (G.cur && !c) this.retry = null; this.ping = Math.max(0, this.ping - dt);
+    this.time = time; const G = this.g, p = G.pl, c = this.cur; if (G.lifts?.ride) { this.calm = time + 14; this.out0 = [p.x, p.z]; } else if (this.out0 && hyp(p.x - this.out0[0], p.z - this.out0[1]) > 4.5) { this.out0 = null; this.calm = Math.min(this.calm, time + 1.5); } /* 剛出電梯：離開電梯口之前（最多 14 秒）守衛看不到你，先看清楚環境 */ if (this.retry && !G.cur && (this.retry.t -= dt) <= 0) this.retry = null; if (G.cur && !c) this.retry = null; this.ping = Math.max(0, this.ping - dt);
     for (const f of this.fx) f.k += dt / 1.5; this.fx = this.fx.filter((f) => f.k < 1); for (const d of this.foes) if (!d.wreck) try { this.fly(d, dt); } catch (e) { console.error('敵人', d.piece, d.mode, d.plan || '', d.den ? '據點' : '', e); if (d.man) this.thugs.free(d); d.dead = true; } /* 一個敵人出錯就移走它，不要拖垮整場 */ for (const d of this.foes) if (d.man && d.wreck && time - d.wreck > 20) { this.thugs.free(d); d.dead = true; } this.foes = this.foes.filter((d) => !d.dead && !(d.wreck && !d.man && time - d.wreck > 0.2) && !(d.mode === 'gone' && d.alt > 24)); for (const q of this.pts) q.lock = Math.max(0, q.lock - dt);
     if (c) { this.props(); this.stage(c, dt); } else if (this.pts.length && this.away() > 90) this.pts = [];
     if (!c && !this.retry) for (const d of this.foes) if (!d.den) d.mode = 'gone';
@@ -141,7 +141,7 @@ export class Gigs {
       const near = left.slice().sort((a, b) => hyp(a.x - p.x, a.z - p.z) - hyp(b.x - p.x, b.z - p.z))[0], all = this.pts.filter((q) => q.real).length, n = all - left.length; this.near = near; if (m.kind !== 'find') c.goal = near; c.obj = this.brk || J ? `${J ? J.name : '入侵中'}，別被看見` : { hack: `入侵終端 ${n}/${all}`, plant: `${m.boom ? '裝設炸藥' : '裝設中繼器'} ${n}/${all}`, find: `掃描尋找${m.item} ${n}/${all}` }[m.kind]; if (J && !STEALTH(m)) c.obj = J.name; return;
     }
     if (c.stage === 'back') { c.goal = on ? car : null; c.obj = '回到車上' + (on ? G.callTip(car) : ''); if (on) return; c.stage = 'leave'; c.limit = null; for (const d of this.foes) d.mode = 'gone'; this.say('car', m.end ? '前往交付地點' : '離開現場'); }
-    const h = G.heatP >= 1, e = m.end && this.end(m); c.goal = h ? null : e || null; if (on) { c.goal = car; c.obj = '回到車上' + G.callTip(car); return; } c.obj = h ? '先甩開警方' : e ? (hyp(p.vx, p.vz) > 18 && G.dist(e) < Math.max(45, hyp(p.vx, p.vz) * 3) ? '減速停靠' : m.drop || '前往交付地點') : '離開現場 150 公尺'; if (h) return;
+    const h = G.heatP >= 1, e = m.end && this.end(m), cw = p.on && BY[p.on.id], ramp = !e && cw?.coil; /* 螺旋停車場裡：指向坡道出口 */ c.goal = h ? null : e || (ramp ? { x: cw.S[0].x - cw.S[0].tx * 14, z: cw.S[0].z - cw.S[0].tz * 14 } : null); if (on) { c.goal = car; c.obj = '回到車上' + G.callTip(car); return; } c.obj = h ? '先甩開警方' : e ? (hyp(p.vx, p.vz) > 18 && G.dist(e) < Math.max(45, hyp(p.vx, p.vz) * 3) ? '減速停靠' : m.drop || '前往交付地點') : ramp ? `沿著坡道開${cw.up ? '下' : '上'}去，離開現場` : '離開現場 150 公尺'; if (h) return;
     if (e ? G.dist(e) < 16 && hyp(p.vx, p.vz) < 18 : far > 150) { const quiet = STEALTH(m) && !c.alarms; G.complete(quiet ? 1.25 : 1, c.t, quiet ? '全程沒被發現　酬勞 +25%' : `耗時 ${Math.floor(c.t / 60)}:${String(Math.floor(c.t % 60)).padStart(2, '0')}`); }
   }
   end(m) { const [a, b] = this.g.node(m.end); return { x: a * this.g.P, z: b * this.g.P }; }

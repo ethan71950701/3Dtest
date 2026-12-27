@@ -5,7 +5,7 @@ import { P, N, rng, RIM, WATER_Z, halfW } from './city.js';
 import { HELI } from './heli.js';
 import { Wing } from './wing.js';
 import { ride, rails, groundY, pose, MOTO, FELL } from './vehicles.js';
-import { surface, probe, at, cutAt } from './ways.js';
+import { surface, probe, at, cutAt, BY } from './ways.js';
 import { HS } from './damage.js';
 import { Driver } from './game.js';
 import { CARS } from './garage.js';
@@ -95,7 +95,8 @@ export class Foot {
     const near = hyp(D.x - p.x, D.z - p.z); D.idle += dt; if (hyp(D.x - D.px, D.z - D.pz) > 7) { D.idle = 0; D.px = D.x; D.pz = D.z; }
     if (D.idle > 7 && !block) { D.idle = 0; if (near > 40 && !G.sight(c, 120) && D.path?.length > 1) { const e = D.path[Math.min(D.seg + 1, D.path.length - 1)]; if ((!e.w || !D.path[D.seg].w) && hyp(e.x - p.x, e.z - p.z) > 40) { D.x = e.x; D.z = e.z; D.on = null; D.y = undefined; c.fresh = true; } } this.plan(c); } // 卡住又沒人看見：從下一個路口接著開
     Object.assign(c, { x: D.x, z: D.z, y: D.y, on: D.on ? { ...D.on } : null, yaw: D.yaw, pitch: D.pitch || 0, v: D.v, brake: Math.max(0, D.brake) });
-    if (same && (d < 2.4 || (near < 7 && D.v < 3) || (d < 9 && D.idle > 3))) { c.drv = null; c.v = 0; c.brake = 0; this.toast('你的車到了'); }
+    /* 要停在走得到的那一條路上：隔著護欄或在地下道裡，看起來很近也不算到 */ const deck = (o) => (o && !BY[o.id].flat ? o.id : 0), here = deck(D.on) === deck(g.on); if (D.t > 75 && near < 90) { c.drv = null; this.bring(c); this.toast('你的車到了'); return; }
+    if (same && here && (d < 2.4 || (near < 7 && D.v < 3) || (d < 9 && D.idle > 3))) { c.drv = null; c.v = 0; c.brake = 0; this.toast('你的車到了'); }
   }
   free(x, z) { const p = this.pl; if (Math.abs(x) > RIM - 1 || z > RIM - 1 || z < WATER_Z + 1.6) return false; if (p.on && !probe(p.on, x, z).w.flat) return !rails(p.on, x, z, 0.42); return !this.solids.push(x, z, 0.42); }
   clear(g, me) { return this.all().every((c) => c === me || Math.abs((c.y || 0) - (g.y || 0)) > 2.5 || hyp(c.x - g.x, c.z - g.z) > 5.5) && hyp(g.x - this.pl.x, g.z - this.pl.z) > 3; }

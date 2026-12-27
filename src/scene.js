@@ -89,6 +89,37 @@ Object.assign(SCENES, {
     { d: 3.2, p: [LOW(640, 3.6, 2.6), LOW(652, 2, 1.6)], at: [LOW(668, 0, 0.6), LOW(690, 0, 1.2)], fov: [44, 48] }, // 現在：同一個地方，有顏色，沒有人
   ],
 });
+/** 人的高度與面向，當成 beside 的基準 */
+const man = (f, yaw) => ({ x: f.x, z: f.z, y: f.y || 0, yaw: yaw ?? f.yaw });
+Object.assign(SCENES, {
+  // 第 9 段：信封是空的，三個人從背後走上來。短，玩家馬上要動手
+  gang: (w, L) => {
+    const G = w.gang, n = G.length, m = { x: G.reduce((a, f) => a + f.x, 0) / n, z: G.reduce((a, f) => a + f.z, 0) / n, y: w.eye[1] - 1.6 }, b = { ...m, yaw: Math.atan2(w.eye[0] - m.x, w.eye[2] - m.z) }, f = G[0], d = { ...man(f), y: m.y, yaw: b.yaw }; // b：他們看著你的方向
+    return [
+      { d: 1.7, p: [beside(d, -1.7, 0.75, 0.32), beside(d, -1.3, 0.6, 0.36)], at: [beside(d, 6, -0.6, 0.75), beside(d, 6, -0.6, 0.9)], fov: [56, 54] }, // 從他們腳邊看過去
+      { line: 0, p: [[w.eye[0], w.eye[1], w.eye[2]], beside(b, 5.4, 0, 1.55)], at: [beside(b, 0, 0, 1.25), beside(b, 0, 0, 1.35)], fov: [74, 66] },
+      ...L.slice(1).map((_, i) => ({ line: i + 1, k: 0.85, p: i ? [beside(b, 3.4, -2.6, 1.3), beside(b, 3, -2.2, 1.35)] : [beside(d, 2.1, 0.7, 1.3), beside(d, 1.7, 0.6, 1.45)], at: i ? [beside(b, 0, 0, 1.3), beside(b, 0, 0, 1.35)] : [beside(d, 0, 0, 1.45), beside(d, 0, 0, 1.52)], fov: i ? [54, 50] : [40, 34] })),
+    ];
+  },
+  // 第 12 段：四十七把鑰匙，拿走七號
+  keys: (w) => {
+    const q = w.box || { x: w.eye[0], y: w.eye[1] - 1.6, z: w.eye[2], yaw: 0 }, y = q.y ?? w.eye[1] - 1.6, c = { x: q.x, z: q.z, y, yaw: Math.atan2(w.eye[0] - q.x, w.eye[2] - q.z) };
+    return [
+      { d: 2.2, p: [beside(c, 2.6, 0.9, 1.5), beside(c, 1.9, 0.5, 1.25)], at: [beside(c, 0, 0, 0.55), beside(c, 0, 0, 0.5)], fov: [50, 42] },
+      { d: 3, p: [beside(c, 1.9, 0.5, 1.25), beside(c, 1.5, 0.2, 1.6)], at: [beside(c, 0, 0, 0.5), beside(c, 0, 0, 0.45)], fov: [42, 40], list: [0, 0], lit: true },
+      { line: 0, k: 1.2, p: [beside(c, 7, 3, 3.2), beside(c, 15, 6, 9)], at: [beside(c, 0, 0, 0.8), beside(c, 0, 0, 1)], fov: [46, 50], list: [0, 0], seven: true },
+    ];
+  },
+  // 第 15 段：高架最高處，一個人
+  holt: (w) => {
+    const h = w.who, o = { x: h.x, z: h.z, y: h.y, yaw: w.out }, turn = () => { h.face = false; h.hyaw = w.out; };
+    return [
+      { d: 3, p: [beside(o, -1.6, 34, 3.2), beside(o, -1.2, 24, 2.4)], at: [beside(o, 0, 0, 1.6), beside(o, 0, 0, 1.4)], fov: [30, 26], act: turn },
+      { line: 0, k: 0.75, p: [beside(o, 0.9, 1.9, 1.6), beside(o, 0.6, 1.55, 1.6)], at: [beside(o, 0, 0, 1.55), beside(o, 0, 0, 1.58)], fov: [40, 34] },
+      { line: 0, k: 0.85, p: [beside(o, -1.8, -0.8, 1.8), beside(o, -3, -1.2, 2.3)], at: [beside(o, 30, 4, -1), beside(o, 30, 4, -2)], fov: [48, 54] },
+    ];
+  },
+});
 const META = { tape: { clear: LOW(640, 0, 0) }, free: { hour: [4.7, 5.5] }, all: { hour: [4.7, 5.6] }, back: { hour: [4.7, 5.2] }, stay: { hour: [6.05, 6.55], rain: 0, at: { x: -500, z: -967, yaw: Math.PI / 2 } } };
 
 export class Scene {
@@ -99,7 +130,7 @@ export class Scene {
   get on() { return !!this.run; }
   /** 開演；沒開演出或沒有這個名稱時回傳 false，由對話照常播 */
   play(name, lines, done) {
-    if (!SCENES[name] || !this.o.on() || this.run) return false; const w = this.o.ctx(); if (!w.car && META[name]?.hour) return false; const L = lines.map(split), len = L.map(([, t]) => Math.max(2.6, 1.2 + t.length * 0.15)), shots = SCENES[name](w).map((s) => ({ ...s, T: s.d ?? len[s.line] * (s.k ?? 1) }));
+    if (!SCENES[name] || !this.o.on() || this.run) return false; const w = this.o.ctx(); if ((name === 'gang' && !w.gang?.length) || (name === 'holt' && !w.who)) return false; if (!w.car && META[name]?.hour) return false; const L = lines.map(split), len = L.map(([, t]) => Math.max(2.6, 1.2 + t.length * 0.15)), shots = SCENES[name](w, L).map((s) => ({ ...s, T: s.d ?? len[s.line] * (s.k ?? 1) }));
     this.run = { shots, L, i: -1, t: 0, all: 0, total: shots.reduce((a, s) => a + s.T, 0), w, done, said: -1, face: w.who && [w.who.face, w.who.hyaw], hint: 0 }; const mt = META[name] || {}, pl = this.o.pl; this.run.hour = mt.hour; this.run.hold = [pl.hold, pl.x, pl.z, pl.yaw, pl.y, pl.on]; pl.hold = true; if (mt.at) { Object.assign(pl, mt.at, { y: 0, on: null, pitch: 0, roll: 0 }); } this.run.rain = mt.rain != null ? this.o.rain(mt.rain) : null; pl.vx = pl.vz = pl.speed = 0; this.off = 0; { const fx = this.o.E.fx; if (fx) { this.run.tidy = !!fx.clean; fx.tidy = true; } } /* 導航箭頭與光柱先收起來 */ document.body.classList.add('fly', 'scene'); this.o.clear?.(mt.clear ? { x: mt.clear[0], z: mt.clear[2] } : w.car); this.say(null); this.step(0); return true;
   }
   say(l) { const [b, s] = [this.el.querySelector('p b'), this.el.querySelector('p span')]; this.el.classList.toggle('say', !!l); if (!l) return; const c = CAST[l[0]] || CAST.ye; b.textContent = c.name; b.style.color = c.col; s.textContent = l[1]; }
@@ -126,7 +157,7 @@ export class Scene {
   }
   /** 四十七格名單：亮著的一格一格熄掉 */
   names(s) {
-    let e = this.gd; if (!s.list) { if (e) e.hidden = true; return; } if (!e) { e = this.gd = document.createElement('div'); e.className = 'gd'; e.innerHTML = Array.from({ length: 47 }, (_, i) => `<b>${String(i + 1).padStart(2, '0')}</b>`).join(''); this.el.append(e); } e.hidden = false; const R = this.run, n = Math.floor(s.list[0] + (s.list[1] - s.list[0]) * Math.min(1, R.t / (s.T * 0.8))), order = this.ord ||= Array.from({ length: 47 }, (_, i) => i).filter((i) => i !== 6).sort((a, b) => (a * 17) % 47 - (b * 17) % 47).concat(6); order.forEach((i, k) => e.children[i].classList.toggle('off', k < n)); // 七號最後
+    let e = this.gd; if (!s.list) { if (e) e.hidden = true; return; } if (!e) { e = this.gd = document.createElement('div'); e.className = 'gd'; e.innerHTML = Array.from({ length: 47 }, (_, i) => `<b>${String(i + 1).padStart(2, '0')}</b>`).join(''); this.el.append(e); } e.hidden = false; const R = this.run, n = Math.floor(s.list[0] + (s.list[1] - s.list[0]) * Math.min(1, R.t / (s.T * 0.8))), order = this.ord ||= Array.from({ length: 47 }, (_, i) => i).filter((i) => i !== 6).sort((a, b) => (a * 17) % 47 - (b * 17) % 47).concat(6); order.forEach((i, k) => e.children[i].classList.toggle('off', s.seven ? i === 6 : k < n)); // 七號最後；seven：只有七號被拿走
   }
   /** 按了任何鍵：第一次問、第二次才跳過，免得手滑錯過劇情 */
   nudge() { const R = this.run; if (!R || R.all < 0.6) return; if (R.hint > 0) return this.end(); R.hint = 2.5; this.el.classList.add('ask'); }
