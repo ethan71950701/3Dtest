@@ -57,9 +57,17 @@ export const STEPS = [
     ],
     done: (f) => [...(f.told ? ['ye:你回來了。你們在說我，對吧？', 'ye:沈夜。……沈夜。念起來像別人的名字。', 'ye:謝謝你。討厭的是，我相信你。'] : ['ye:你回來了。心跳有點快，是跑的，還是別的？', 'ye:沒關係。等你想說的時候再說。']), 'hua:有個辦法能拖慢損耗：讓她想起東西。走過的路，開過的彎。', 'hua:換車也行，我把盒子跟你的鑰匙配對了。你開哪台，她就在哪台。'], sms: 'hua:我把第四十一條印出來貼在廁所。每天看一次，免得哪天覺得它很合理。' },
 
-  { id: 's4', ch: 1, name: '花店的路', type: 'delivery', at: [-0.33, 0, 1, 1], pts: [[-0.66, -0.16], [-0.83, 0.33], [-0.33, 0.5]], pace: 18, soft: true, goals: ['找到花店', '她記得的那個路口', '最後一個地方'], reward: 900, desc: '三個她還記得的地方。訊號會跑掉，得快一點。',
-    call: ['ye:我可以打給你嗎？我就在車上，但這樣比較正式。', 'ye:我想起三個地方。訊號會跑掉，得快一點。', 'ye:逾時也沒關係。只是……能多撿一點是一點。'], start: ['ye:第一個是花店。我記得燈，不記得花。'],
-    cp: { 1: ['ye:到了。……現在是一間義眼診所。', 'ye:門口的燈還是壞的。是這裡沒錯。'], 2: ['ye:這個路口，有人在副駕駛座笑得很大聲。', 'ye:紅色外套。我都叫那個人「狐狸」。'] },
+  // 事件推進：她只記得樣子，不記得路。沒有導航線，照描述找三個真的看得到的東西（路口上空的錦鯉、紅色的蓮塔、塔旁邊的診所），最後下車走進去
+  { id: 's4', ch: 1, name: '花店的路', type: 'walk', at: [-0.3333, 0.6667, 1, 1], pts: [[0.6667, 0.6667]], eyes: true, reward: 900, desc: '她只記得那些地方的樣子，不記得在哪條路上。',
+    call: ['ye:我可以打給你嗎？我就在車上，但這樣比較正式。', 'ye:我想起三個地方。只記得樣子，不記得在哪條路上。', 'ye:花店不在我第一天說的那條街。我記錯了路，沒有記錯燈。', 'ye:導航幫不上忙。我來說，你來看，好嗎？'], start: ['ye:先找兩條魚。很大，會發光，游在路口的上面。'],
+    beats: [
+      { on: 'find', to: [0, 480], r: 42, goal: '找到游在路口上空的魚' },
+      { on: 'find', to: [418, 418], r: 88, goal: '找到紅色的塔', enter: ['ye:對，就是牠們。我以前每次都從底下開過去。', 'ye:再來是一座紅色的塔。屋簷一層一層的，像疊起來的盤子。'] },
+      { on: 'find', to: [474, 542], r: 26, goal: '花店就在塔附近，找亮白色的店面', enter: ['ye:這個路口，有人在副駕駛座笑得很大聲。', 'ye:紅色外套。我都叫那個人「狐狸」。', 'ye:最後是花店。就在塔的旁邊，要過一個路口。招牌我不記得，只記得店裡是整條街最亮的，白白的。'] },
+      { on: 'room', to: [459, 542], goal: '走進花店', enter: ['ye:停在這裡。……是這間。', 'ye:可是裡面沒有花。你可以幫我進去看看嗎？'], hint: ['ye:就是那間白色的，門開著。走進去就好。'] },
+      { on: 'hear', goal: '聽她說', enter: ['ye:……現在是一間義眼診所。', 'ye:門口的燈還是壞的。是這裡沒錯。', { c: [['櫃檯上有一個空花瓶。', { vase: 1 }, ['ye:……真的嗎？', 'ye:那他們搬走的時候，留了一樣東西給我。']], ['這裡聞起來像消毒水。', { vase: 0 }, ['ye:以前是百合。太香了，每次都害我打噴嚏。', 'ye:謝謝你老實告訴我。']]], d: [{ vase: 0 }, ['ye:你站了好久。沒關係，我也想多待一下。']] }] },
+      { on: 'car', goal: '回到車上' },
+    ],
     done: (f) => (f.told ? ['ye:我會買一束花放在儀表板上，一路開到花掉光。那是我，是沈夜，不是手冊。', 'ye:你告訴我的那個名字，現在合身一點了。'] : ['ye:有個人會買花放在儀表板上，一路開到花掉光。', 'ye:我說「有個人」。可是我記得那花的味道。', 'ye:你早就知道了，是不是？']), sms: 'hua:損耗慢下來了。你們做了什麼？繼續做。' },
   { id: 's5', ch: 1, name: '緋狐的賭局', type: 'race', at: [0.33, 0.5, 0, 1], pts: [[0.33, 0.83], [0.83, 0.83], [0.83, 0.33], [0.33, 0.33]], skill: 32, reward: 1200, desc: '沈夜以前的隊友要看看你配不配聽後面的事。',
     call: (f) => [f.x_r7 ? 'fox:又是我。月牙街那晚我就認出那台車了，一直沒講。' : f.x_r1 ? 'fox:又是我。大聲公的節目我是去玩的，這次不是。' : 'fox:你就是開那台車的人。別緊張，要搶我早就搶了。', 'fox:原本坐那個位子的人是我隊友。她死的那天，我在終點等她。', 'fox:跑一場。贏不贏隨你，我只看你怎麼開。'], start: ['fox:她從來不讓車。你也別讓。'],
@@ -288,6 +296,6 @@ export class Story {
   /** 重玩結束或放棄：把旗標和原本的主線放回去 */
   unre() { const r = this.re; if (!r) return; this.re = null; const f = this.s.f; for (const k in f) if (k !== 'lv' && !(k in r.f)) delete f[k]; for (const k in r.f) if (k !== 'lv') f[k] = r.f[k]; this.s.off = this.off0; const g = this.g; g.missions = g.missions.filter((q) => !q.story); this.wait = Math.max(this.wait, 7); if (this.step && this.s.called) this.unlock(true); g.rt = g.mt = 0; this.save(); }
   /** 結局之後：回到最後的抉擇，或整個重來（保留已解鎖的結局） */
-  rewind(all) { if (this.g.cur) return false; this.unre(); const ends = this.s.ends; this.clear(); this.g.missions = this.g.missions.filter((q) => !q.story); if (all) { const f = this.s.f, mine = new Set(['ask', 'told', 'holt', 'more', 'keep', 'fox', 'gu', 'debt', 'hua', 'bro', 'read', 'dad', 'voice', 'egg', 'all', 'held', 'lv']), keep = {}; for (const k in f) if (!mine.has(k) && !/^x_[sn]\d+$/.test(k)) keep[k] = f[k]; /* 主線重來，做過的委託與交情留著 */ Object.assign(this.s, FRESH(), { ends, f: keep, g: 0 }); this.own(this.s); this.wait = 3; } else { this.s.i = STEPS.length - 1; this.s.end = null; this.s.called = true; this.g.clearWaypoint(); this.unlock(); } this.save(); return true; }
+  rewind(all) { if (this.g.cur) return false; this.unre(); const ends = this.s.ends; this.clear(); this.g.missions = this.g.missions.filter((q) => !q.story); if (all) { const f = this.s.f, mine = new Set(['ask', 'told', 'holt', 'more', 'keep', 'fox', 'gu', 'debt', 'hua', 'bro', 'read', 'dad', 'voice', 'egg', 'all', 'held', 'vase', 'lv']), keep = {}; for (const k in f) if (!mine.has(k) && !/^x_[sn]\d+$/.test(k)) keep[k] = f[k]; /* 主線重來，做過的委託與交情留著 */ Object.assign(this.s, FRESH(), { ends, f: keep, g: 0 }); this.own(this.s); this.wait = 3; } else { this.s.i = STEPS.length - 1; this.s.end = null; this.s.called = true; this.g.clearWaypoint(); this.unlock(); } this.save(); return true; }
 }
 const split = (s) => { const i = s.indexOf(':'); return [s.slice(0, i), s.slice(i + 1)]; };

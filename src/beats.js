@@ -7,13 +7,16 @@
 //       steal 避開守衛打開箱子（dens.js 的據點借用在 m.site 的電梯頂樓）、away 離開頂樓；car 帶 alert：被發現過就有警察
 //       burn 坐在車上按一個鍵：自動停車、玩一次攔截（hack.js），成功才往下；失手兩次就算過，不會卡住
 //       reach 帶 pt：開到 pts[0] 停下；lose 帶 chase：一定會先碰到警察，不會悄悄結束
+//       find 照描述找一個看得到的東西（to、r）：沒有導航線，只顯示訊號強弱；沒有變近就說方向，再找不到才開導航（c.helped）
+//       room 走進 to 旁邊那間店；hear 站著聽完 enter 的話
 //   from：這個人從 [沿線, 橫向] 走過來，不是一開始就站在那裡
 //   goal 目標文字；enter 進入這一段說的話；hint 一陣子沒進展的提醒（卡住也走得下去）
 import { groundY } from './vehicles.js';
 import { P, halfW } from './city.js';
 import { at, probe, BY } from './ways.js';
+import { roomAt } from './rooms.js';
 
-const hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), LATE = 9, QUICK = 45, SHY = 9, FAR = 45, PACE = 20, DEEP = -6, FLED = 45, DROP = 14; // PACE：隧道裡夜鶯收著油門的車速（公尺／秒）
+const hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), LATE = 9, QUICK = 45, SHY = 9, FAR = 45, PACE = 20, DEEP = -6, FLED = 45, DROP = 14, RANGE = 560, STRAY = 12, GUIDE = 48; // 訊號多遠歸零；多久沒有變近就說方向、多久開導航 // PACE：隧道裡夜鶯收著油門的車速（公尺／秒）
 const val = (x, ...a) => (typeof x === 'function' ? x(...a) : x);
 
 export class Beats {
@@ -25,7 +28,7 @@ export class Beats {
   get meet() { return this.g.meet; }
 
   start(c) {
-    const m = c.m, s = m.site; this.den = null; this.gang = null; Object.assign(c, { beat: true, n: -1, bt: 0, late: false, quick: false, note: '', left: null, miss: 0 }); this.wipe(); this.lift = null; if (!s) return this.next(true);
+    const m = c.m, s = m.site; this.den = null; this.gang = null; Object.assign(c, { beat: true, n: -1, bt: 0, late: false, quick: false, note: '', left: null, miss: 0, helped: false }); this.wipe(); this.lift = null; this.spot = null; if (!s) return this.next(true);
     if (s.w) { const q = at(s.w, s.s, s.lat), r = at(s.w, s.s, 0); this.spot = { x: q.x, z: q.z, y: q.y, w: s.w, s: s.s, yaw: Math.atan2(r.x - q.x, r.z - q.z) }; return this.next(true); } this.spot = null;
     // 電梯沒載入時（測試）用資料裡的位置頂著，流程照樣走得完
     this.lift = (this.g.lifts?.list || []).filter((l) => hyp(l.x - s.x, l.z - s.z) < 6).sort((a, b) => Math.abs(a.y1 - s.y1) - Math.abs(b.y1 - s.y1))[0] || { x: s.x, z: s.z, y0: 0.2, y1: s.y1, y: 0.2 };
@@ -36,10 +39,10 @@ export class Beats {
   calm() { const G = this.g; for (const f of G.gigs?.foes || []) if (f.tale || f.den?.tale) { if (f.man) G.gigs.thugs.free(f); f.dead = true; } if (G.gigs) G.gigs.foes = G.gigs.foes.filter((f) => !f.dead); if (G.dens?.cur?.tale) { G.dens.busy = null; G.dens.cur = null; } this.den = this.gang = null; }
   /** 往下一小段 */
   next(first) {
-    const c = this.cur, G = this.g; if (!c) return; c.n++; c.bt = 0; c.nag = 0; c.k = 0; c.left = null; c.seen = new Set(); this.wait = this.press = this.gone = 0; this.ran = false; const b = this.step; if (!b) { this.finish(c); return; }
+    const c = this.cur, G = this.g; if (!c) return; c.n++; c.bt = 0; c.nag = 0; c.k = 0; c.best = 1e9; c.stray = 0; c.told = 0; c.guide = false; c.left = null; c.seen = new Set(); this.wait = this.press = this.gone = 0; this.ran = false; const b = this.step; if (!b) { this.finish(c); return; }
     if (!first) { G.emit('checkpoint', { i: c.n, n: c.m.beats.length, text: this.text(b) }); } if (b.enter) G.story.say(b.enter); G.rt = G.mt = 0; G.plan = null;
   }
-  finish(c) { const q = c.quick, t = `${Math.floor(c.t / 60)}:${String(Math.floor(c.t % 60)).padStart(2, '0')}`; this.wipe(); this.g.complete(q ? 1.25 : 1, c.t, q ? `${c.note || '動作夠快，當場嚇跑他'}　酬勞 +25%` : c.note || `耗時 ${t}`); }
+  finish(c) { if (c.m.eyes && !c.helped) { c.quick = true; c.note = '沒有靠導航，自己找到的'; } const q = c.quick, t = `${Math.floor(c.t / 60)}:${String(Math.floor(c.t % 60)).padStart(2, '0')}`; this.wipe(); this.g.complete(q ? 1.25 : 1, c.t, q ? `${c.note || '動作夠快，當場嚇跑他'}　酬勞 +25%` : c.note || `耗時 ${t}`); }
 
   // ---------- 位置 ----------
   feet() { const p = this.g.pl; return p.y + (p.foot?.h || 0); }
@@ -49,7 +52,7 @@ export class Beats {
   car() { const F = this.g.gigs.foot, L = this.g.tr.loose || []; return F?.own || L.filter((c) => c.taken && !c.wreck).at(-1) || null; }
   /** 現在該去的地方 */
   aim(b) {
-    const c = this.cur, p = this.g.pl, s = c.m.site, l = this.lift; if (['lure', 'lose', 'fight', 'away', 'burn'].includes(b.on)) return null; if (b.pt) return c.pts[0];
+    const c = this.cur, p = this.g.pl, s = c.m.site, l = this.lift; if (['lure', 'lose', 'fight', 'away', 'burn', 'hear'].includes(b.on)) return null; if (b.pt) return c.pts[0]; if (b.on === 'find') return c.guide ? { x: b.to[0], z: b.to[1] } : null; if (b.on === 'room') return { x: b.to[0], z: b.to[1] };
     if (b.on === 'steal' && this.up) { const k = this.den?.crate; return k && !k.open ? { x: k.x, z: k.z, y: l.y1 } : null; } if (b.on === 'steal') return { x: l.x, z: l.z, y: l.y0 };
     if (this.spot) { const w = BY[s.w]; if (b.on === 'in' || (b.on === 'hold' && !this.inside)) { const q = at(s.w, 160, 0); return { x: q.x, z: q.z, y: q.y, w: s.w, s: 160 }; } if (b.on === 'out') { const q = at(s.w, w.L, 0); return { x: q.x, z: q.z, y: q.y, w: s.w, s: w.L }; } if (b.on !== 'car') return this.spot; }
     if (b.on === 'top') return this.up ? null : { x: l.x, z: l.z, y: l.y0 };
@@ -58,7 +61,7 @@ export class Beats {
   }
   /** 車子在隧道裡面 */
   get inside() { const s = this.cur?.m.site, p = this.g.pl; return !!s?.w && p.on?.id === s.w && p.y < DEEP; }
-  text(b) { const p = this.g.pl; if (b.on === 'hold' && !this.inside) return '開回隧道裡'; if (b.on === 'steal' && !this.up) return p.foot ? '搭貨梯回到頂樓' : '下車，搭貨梯回到頂樓'; if (b.high && !this.up) return p.foot ? '搭電梯回到空橋上' : '下車，搭電梯回到空橋上'; if (p.foot && ['in', 'hold', 'out', 'lure', 'lose'].includes(b.on)) return '回到車上'; if (!p.foot && (b.on === 'talk' || b.on === 'fight' || (b.on === 'top' && !b.far))) return '下車，' + val(b.goal, this.g); return val(b.goal, this.g); }
+  text(b) { const p = this.g.pl; if (b.on === 'hold' && !this.inside) return '開回隧道裡'; if (b.on === 'steal' && !this.up) return p.foot ? '搭貨梯回到頂樓' : '下車，搭貨梯回到頂樓'; if (b.high && !this.up) return p.foot ? '搭電梯回到空橋上' : '下車，搭電梯回到空橋上'; if (p.foot && ['in', 'hold', 'out', 'lure', 'lose'].includes(b.on)) return '回到車上'; if (!p.foot && (b.on === 'talk' || b.on === 'fight' || b.on === 'room' || (b.on === 'top' && !b.far))) return '下車，' + val(b.goal, this.g); return val(b.goal, this.g); }
 
   // ---------- 人 ----------
   /** 讓阿樺站在這一段該在的地方；搭電梯時跟著一起上去 */
@@ -92,6 +95,9 @@ export class Beats {
     if (b.hint && c.nag < 1 && c.bt > (b.wait || 40) && !S.busy && !hot) { c.nag = 1; S.say(b.hint); }
     if (b.on === 'foot') { if (p.foot) this.next(); }
     else if (b.on === 'burn') this.burning(c, b, dt);
+    else if (b.on === 'find') this.find(c, b, dt);
+    else if (b.on === 'room') { const R = G.inside?.rooms, q = R && roomAt(R, p.x, p.z), d = hyp(b.to[0] - p.x, b.to[1] - p.z); if (p.foot && p.foot.h < 1 && d < 14 && (R ? !!q : d < 6)) this.next(); }
+    else if (b.on === 'hear') { if (!S.busy) this.next(); }
     else if (b.pt) { c.k += dt; this.cue(c, b); const q = c.pts[0]; if (!hot && !p.foot && !p.on && hyp(q.x - p.x, q.z - p.z) < 15 && hyp(p.vx, p.vz) < 16) this.next(); }
     else if (b.on === 'reach') { const q = this.spot; if (hyp(q.x - p.x, q.z - p.z) < 15 && Math.abs(p.y - q.y) < 2) this.next(); else if (G.sky && !G.sky.m) this.index(); }
     else if (b.on === 'fight') this.fight(c, b, dt);
@@ -113,6 +119,14 @@ export class Beats {
   }
   /** 樓頂的碰撞索引分幾幀慢慢做，不要到現場才卡一下 */
   index() { const S = this.g.sky; S.job ||= S.index(); const t = performance.now(); while (performance.now() - t < 2 && !S.m) S.job.next(); }
+
+  // ---------- 照她說的樣子找路 ----------
+  find(c, b, dt) {
+    const G = this.g, p = G.pl, S = G.story, d = hyp(b.to[0] - p.x, b.to[1] - p.z); if (d < b.r) { this.next(); return; }
+    c.obj = `${val(b.goal, G)}　訊號 ${Math.max(3, Math.round(100 * (1 - Math.max(0, d - b.r) / RANGE)))}%`; if (d < c.best - 8) { c.best = d; c.stray = 0; } else c.stray += dt;
+    if (S.busy || c.guide) return; if (c.stray > GUIDE || c.bt > 150) { c.guide = c.helped = true; G.rt = 0; S.say(['ye:沒關係，我把導航打開。剩下的，用看的就好。']); return; }
+    if (c.told < 2 && c.stray > STRAY * (c.told * 1.4 + 1)) { c.told++; const a = wrap(Math.atan2(b.to[0] - p.x, b.to[1] - p.z) - p.yaw), w = Math.abs(a) < 0.6 ? '就在前面' : Math.abs(a) > 2.4 ? '在我們後面' : a > 0 ? '在你的左手邊' : '在你的右手邊'; S.say([c.told > 1 ? `ye:我確定${w}。慢慢開，我會看著訊號。` : `ye:訊號${d > c.best + 25 ? '變弱了' : '沒有變強'}。應該${w}。`]); }
+  }
 
   // ---------- 坐在車上駭入 ----------
   /** 現在可以按的動作（gigs.js、foot.js 用）；任何車速都能按，按了會自動停車 */
