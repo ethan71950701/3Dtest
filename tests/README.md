@@ -76,6 +76,8 @@ ROOT=/路徑/遊戲 node wall61.js       # 貼牆鏡頭後退、找車帶路、�
 ROOT=/路徑/遊戲 node walk56.js       # 走路帶路、守衛不擠電梯口、蹲下提示
 ROOT=/路徑/遊戲 node silence.js      # 對話選項的「（沉默）」與不限時
 ROOT=/路徑/遊戲 node fixes53.js     # 第二次試玩的修正
+（邏輯）node --import ./hook.mjs play.mjs /路徑/遊戲 resume  # 主線每一步都先失敗一次，確認接得回來
+（邏輯）node --import ./hook.mjs resume.mjs /路徑/遊戲  # 接著做的細節
 （邏輯）node --import ./hook.mjs ending.mjs /路徑/遊戲  # 最後的抉擇只認選好的地方
 （邏輯）node --import ./hook.mjs witness.mjs /路徑/遊戲 # 第 16 段：提示、接著做、不罰錢
 （邏輯）node --import ./hook.mjs race.mjs /路徑/遊戲    # 連輸後對手放慢、比賽中不通緝
