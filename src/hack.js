@@ -1,8 +1,9 @@
-// 駭入小遊戲：碼鏈、接線、鎖頻三種輪流出現，單局約二十秒。世界不暫停，所以附近有威脅時要快。
+// 駭入小遊戲：碼鏈、接線、攔截三種輪流出現，單局約二十秒。世界不暫停，所以附近有威脅時要快。
 // 鍵盤、滑鼠、觸控、手把都靠一般按鈕操作；由 ui.js 的 breach() 開啟。
 const pick = (a) => a[Math.floor(Math.random() * a.length)], shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const CODES = ['K7', '3F', 'X0', '9D', 'V2', 'E5'], TIME = { chain: [24, 28, 32], wire: [26, 32, 38], ring: [18, 20, 22] }, NAME = { chain: '碼鏈', wire: '接線', ring: '鎖頻' };
-const HELP = { chain: '依序選出上方的代碼。第一碼選最上面一列，之後行、列輪流', wire: '轉動線路，把訊號從左邊接到右邊', ring: '指針進到亮區時按下' };
+const ROW = 8, CELL = 3.1, HIT = 0.6, hex = (n) => Array.from({ length: n }, () => '0123456789ABCDEF'[Math.floor(Math.random() * 16)]).join(''); // 攔截：一排幾格、一格多寬（em，要跟 style.css 一致）、離中央幾格內算中
+const CODES = ['K7', '3F', 'X0', '9D', 'V2', 'E5'], TIME = { chain: [24, 28, 32], wire: [26, 32, 38], ring: [18, 20, 22] }, NAME = { chain: '碼鏈', wire: '接線', ring: '攔截' };
+const HELP = { chain: '依序選出上方的代碼。第一碼選最上面一列，之後行、列輪流', wire: '轉動線路，把訊號從左邊接到右邊', ring: '黃色代碼滑進中間的框時按下' };
 
 export class Breach {
   /** o：{ sfx(name), dev(), glyph(s), closed() } */
@@ -10,7 +11,7 @@ export class Breach {
     e.addEventListener('click', (v) => { const b = v.target.closest('button'); if (!b || !this.on || this.end) return; if ('x' in b.dataset) return this.finish(false, '已中斷'); if (this.kind !== 'ring') this.mark(+b.dataset.i); this.hit(+b.dataset.i); }); }
   open({ title = '電子鎖', level = 1, done, kind, ease = 1 }) { // ease：時間倍率（灰仔的人情）
     if (!this.bag.length) this.bag = shuffle(['chain', 'wire', 'ring']); this.kind = kind || this.bag.pop(); this.lv = Math.min(3, Math.max(1, level)); this.done = done; this.on = true; this.end = 0; this.T = this.t = TIME[this.kind][this.lv - 1] * ease * (this.o.dev() === 'pad' && this.kind !== 'ring' ? 1.6 : 1); /* 搖桿一格一格移動，時間給多一點 */ this.cur = -1; const q = (s) => this.el.querySelector(s);
-    q('header b').textContent = title; q('header small').textContent = NAME[this.kind]; this.tips(); this.bd = q('.bd'); this.bd.className = 'bd ' + this.kind; this.el.hidden = false; this.el.classList.remove('ok', 'no'); this[this.kind](); this.last = performance.now(); this.focus(); this.o.sfx('hack'); const go = () => { if (!this.on) return; this.tick(); requestAnimationFrame(go); }; requestAnimationFrame(go);
+    q('header b').textContent = title; q('header small').textContent = NAME[this.kind]; this.tips(); this.bd = q('.bd'); this.bd.className = 'bd ' + this.kind; this.el.hidden = false; this.el.classList.remove('ok', 'no'); delete this.bd.dataset.s; this[this.kind](); this.last = performance.now(); this.focus(); this.o.sfx('hack'); const go = () => { if (!this.on) return; this.tick(); requestAnimationFrame(go); }; requestAnimationFrame(go);
   }
   /** 自己的游標：不靠瀏覽器焦點（嵌在別的頁面裡時焦點常常不在這裡） */
   focus() { const B = this.keys(); if (this.kind === 'wire' && this.cur < 0) return this.mark(this.y0 * this.w); const V = B.map((b, i) => (b.disabled ? -1 : i)).filter((i) => i >= 0), g = this.kind === 'chain' ? V.find((i) => i === this.cur) ?? V[Math.floor(V.length / 2)] : 0; this.mark(g ?? -1); }
@@ -24,12 +25,12 @@ export class Breach {
   /** 確定；back = 反方向轉（只有接線有差） */
   act(back) { if (this.end) return; if (this.kind === 'ring') this.press(); else if (this.cur < 0) this.focus(); else if (this.kind === 'wire') this.turn(this.cur, back); else if (!back) this.hit(this.cur); }
   /** 依目前的裝置顯示操作提示 */
-  tips() { if (this.end || !this.on) return; const pad = this.o.dev() === 'pad', g = this.o.glyph, s = this.el.querySelector('footer span'), x = this.el.querySelector('[data-x]'); this.el.classList.toggle('pd', pad); if (pad) { s.innerHTML = { chain: `${g('LS')}選代碼　${g('A')}確定<br>先選一列，再選一行，照上方目標的順序`, wire: `${g('LS')}移動　${g('A')}順轉　${g('LB')}逆轉<br>把左邊的訊號接到右邊`, ring: `指針進到亮區時按 ${g('A')}` }[this.kind]; x.innerHTML = g('B') + '中斷'; } else { s.textContent = HELP[this.kind]; x.textContent = '中斷'; } }
+  tips() { if (this.end || !this.on) return; const pad = this.o.dev() === 'pad', g = this.o.glyph, s = this.el.querySelector('footer span'), x = this.el.querySelector('[data-x]'); this.el.classList.toggle('pd', pad); if (pad) { s.innerHTML = { chain: `${g('LS')}選代碼　${g('A')}確定<br>先選一列，再選一行，照上方目標的順序`, wire: `${g('LS')}移動　${g('A')}順轉　${g('LB')}逆轉<br>把左邊的訊號接到右邊`, ring: `黃色代碼滑進中間的框時按 ${g('A')}` }[this.kind]; x.innerHTML = g('B') + '中斷'; } else { s.textContent = HELP[this.kind]; x.textContent = '中斷'; } }
   tick() {
     const n = performance.now(), dt = Math.min(0.1, (n - this.last) / 1000); this.last = n; if (this.end) { if (n > this.end) this.close(); return; } this.t -= dt; const k = Math.max(0, this.t / this.T); this.el.querySelector('.tm s').style.transform = `scaleX(${k})`; this.el.querySelector('header em').textContent = Math.max(0, this.t).toFixed(1); this.el.classList.toggle('low', k < 0.3);
     if (this.kind === 'ring') this.spin(dt); if (this.t <= 0) this.finish(false, '逾時');
   }
-  finish(ok, s) { if (this.end) return; this.ok = ok; this.end = performance.now() + (ok ? 550 : 800); this.el.classList.add(ok ? 'ok' : 'no'); this.el.querySelector('footer span').textContent = ok ? '已取得權限' : `入侵失敗：${s}`; this.o.sfx(ok ? 'accept' : 'fail'); }
+  finish(ok, s) { if (this.end) return; this.ok = ok; this.end = performance.now() + (ok ? 550 : 800); this.el.classList.add(ok ? 'ok' : 'no'); this.bd.dataset.s = ok ? '存取許可' : '連線中斷'; this.el.querySelector('footer span').textContent = ok ? '已取得權限' : `入侵失敗：${s}`; this.o.sfx(ok ? 'accept' : 'fail'); }
   close() { if (!this.on) return; this.on = false; this.el.hidden = true; const f = this.done, ok = !!this.ok && !!this.end; this.done = null; this.ok = false; this.o.closed(); f?.(ok); }
   hit(i) { if (this.kind === 'chain') this.take(i); else if (this.kind === 'wire') this.turn(i); else this.press(); }
   /** 測試用：直接解開 */
@@ -56,9 +57,24 @@ export class Breach {
   glow() { const { S, win } = this.live(); [...this.bd.querySelectorAll('button')].forEach((b, i) => { b.classList.toggle('y', S.has(i)); b.classList.toggle('in', i === this.y0 * this.w); b.classList.toggle('out', i === this.y1 * this.w + this.w - 1); }); if (win) this.finish(true); }
   turn(i, back) { for (let k = back ? 3 : 1; k--;) this.tile[i] = this.cw(this.tile[i]); this.rot[i] += back ? -90 : 90; this.bd.querySelectorAll('svg')[i].style.transform = `rotate(${this.rot[i]}deg)`; this.o.sfx('ui'); this.glow(); }
 
-  // ---------- 鎖頻：指針轉圈，在亮區內按下；失手扣 2.5 秒 ----------
-  ring() { this.need = this.lv + 2; this.n = 0; this.a = 0; this.v = 2.3 + this.lv * 0.35; this.bd.innerHTML = '<button class="rg" data-i="0" aria-label="鎖定"><svg viewBox="-60 -60 120 120"><circle class="b" r="46"/><path class="z"/><path class="n" d="M0-34V-56"/><text y="8"></text></svg></button>'; this.zone(); }
-  zone() { const w = this.half = 0.42 - this.n * 0.035 - this.lv * 0.02, c = this.c = (this.a + Math.sign(this.v) * (1.6 + Math.random() * 2.6)) % 6.2832, p = (a) => `${(Math.sin(a) * 46).toFixed(2)} ${(-Math.cos(a) * 46).toFixed(2)}`; this.bd.querySelector('.z').setAttribute('d', `M${p(c - w)}A46 46 0 0 1 ${p(c + w)}`); this.bd.querySelector('text').textContent = `${this.n}/${this.need}`; }
-  spin(dt) { this.a += this.v * dt; this.bd.querySelector('.n').style.transform = `rotate(${this.a}rad)`; }
-  press() { const d = Math.abs(((this.a - this.c) % 6.2832 + 9.4248) % 6.2832 - 3.1416), b = this.bd.querySelector('.rg'); b.classList.remove('miss'); if (d > this.half + 0.06) { this.t -= 2.5; void b.offsetWidth; b.classList.add('miss'); this.o.sfx('fail'); return; } this.n++; this.v = -this.v * 1.1; this.o.sfx('ui'); this.zone(); if (this.n >= this.need) this.finish(true); }
+  // ---------- 攔截：每道防壁是一排滑動的代碼，黃色目標滑進中間的框時按下；失手扣 2.5 秒 ----------
+  // a 是框中央目前對到第幾格（小數），c 是目標在第幾格，v 是每秒滑幾格；代碼頭尾相接
+  ring() {
+    this.need = this.lv + 2; this.n = 0; this.v = 2.6 + this.lv * 0.4; this.bd.innerHTML = `<button class="rg" data-i="0" aria-label="攔截"><span class="tg">攔截目標<b></b><i></i></span><span class="rows">${Array.from({ length: this.need }, (_, i) => `<span class="tr"><i>防壁 ${String(i + 1).padStart(2, '0')}</i><span class="vw"><span class="bl"></span></span><em>待命</em></span>`).join('')}</span></button><div class="lg"></div>`;
+    this.rows = [...this.bd.querySelectorAll('.tr')]; for (const r of this.rows) { this.fill(r, -1, ''); r.querySelector('.bl').style.transform = `translateX(${-ROW * CELL}em)`; } this.a = Math.random() * ROW; this.log(`連線　通道 0x${hex(4)}`); this.log(`偵測到 ${this.need} 道防壁`); this.zone();
+  }
+  /** 一排代碼：目標只出現一次，前後各多接一輪才能無縫捲動 */
+  fill(r, c, code) { const L = Array.from({ length: ROW }, (_, i) => (i === c ? code : pick(CODES.filter((q) => q !== code)))); r.querySelector('.bl').innerHTML = [0, 1, 2].map(() => L.map((q, i) => `<b class="${i === c ? 't' : ''}">${q}</b>`).join('')).join(''); }
+  zone() {
+    const r = this.rows[this.n]; if (!r) return; this.c = Math.floor(((this.a + Math.sign(this.v) * (3 + Math.random() * 3)) % ROW + ROW) % ROW); const code = pick(CODES.filter((q) => q !== this.code)); this.code = code; this.fill(r, this.c, code); r.className = 'tr on'; r.querySelector('em').textContent = '運轉中'; this.bd.querySelector('.tg b').textContent = code; this.bd.querySelector('.tg i').textContent = `${this.n}/${this.need}`; this.spin(0);
+  }
+  /** 目標離框中央幾格 */
+  get off() { const d = ((this.a - this.c) % ROW + ROW) % ROW; return Math.min(d, ROW - d); }
+  spin(dt) { const r = this.rows[this.n]; if (!r) return; this.a = ((this.a + this.v * dt) % ROW + ROW) % ROW; r.querySelector('.bl').style.transform = `translateX(${(-(this.a + ROW) * CELL).toFixed(3)}em)`; r.classList.toggle('in', this.off <= HIT); }
+  press() {
+    const r = this.rows[this.n]; if (!r) return; r.classList.remove('miss'); if (this.off > HIT) { this.t -= 2.5; void r.offsetWidth; r.classList.add('miss'); this.log('攔截落空　時限 −2.5 秒', 'r'); this.o.sfx('fail'); return; }
+    r.className = 'tr ok'; r.querySelector('em').textContent = '已突破'; r.querySelector('.bl').style.transform = `translateX(${-(this.c + ROW) * CELL}em)`; this.n++; this.v = -this.v * 1.12; this.log(`防壁 ${String(this.n).padStart(2, '0')} 已突破　${this.code} → 0x${hex(6)}`, 'y'); this.bd.querySelector('.tg i').textContent = `${this.n}/${this.need}`; this.o.sfx('ui'); if (this.n >= this.need) return this.finish(true); this.zone();
+  }
+  /** 終端機記錄，只留最後三行 */
+  log(s, k = '') { const e = this.bd.querySelector('.lg'); if (!e) return; const p = document.createElement('p'); p.className = k; p.textContent = '> ' + s; e.append(p); while (e.children.length > 3) e.firstChild.remove(); }
 }
