@@ -34,7 +34,7 @@ const MAIN = {
   n10: ['hua', ['hua:中繼器三個，便當一個。左邊這袋是中繼器。', 'hua:……還是右邊。你等我一下。', 'hua:好，確定了，這袋。她現在沒在聽，我把麥克風關了。']],
 };
 /** 交貨對象：任務 → 第幾個點 → 誰 */
-const DROPS = { s1: { 1: 'mai' }, s2: { 0: 'hua' }, d2: { 0: { rig: 'f3' } }, d3: { 0: { rig: 'm2' }, 1: { rig: 'f1' } }, d5: { 1: { rig: 'f3' } }, d6: { 4: { rig: 'f5' } } };
+const DROPS = { s2: { 0: 'hua' }, d2: { 0: { rig: 'f3' } }, d3: { 0: { rig: 'm2' }, 1: { rig: 'f1' } }, d5: { 1: { rig: 'f3' } }, d6: { 4: { rig: 'f5' } } };
 
 export class Meet {
   constructor(game) { this.g = game; this.met = new Set(); this.id = null; this.talk = false; this.actor = null; this.bye = []; this.drop = null; this.home = this.with = null; this.k = 0; this.late = 0; this.heard = {}; }

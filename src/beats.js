@@ -8,6 +8,7 @@
 //       burn 坐在車上按一個鍵：自動停車、玩一次攔截（hack.js），成功才往下；失手兩次就算過，不會卡住
 //       reach 帶 pt：開到 pts[0] 停下；lose 帶 chase：一定會先碰到警察，不會悄悄結束
 //       find 照描述找一個看得到的東西（to、r）：沒有導航線，只顯示訊號強弱；沒有變近就說方向，再找不到才開導航（c.helped）
+//       roam 隨便開，開滿 far 公尺（at 的時間點改算公尺）；stop 把車停下來
 //       room 走進 to 旁邊那間店；hear 站著聽完 enter 的話
 //       wreck 打掉 n 台來拖車的回收車（甩得夠遠、或拖太久也會往下）；gone 開離 site 至少 r 公尺；bell 走到 home 那一家按一下
 //       home：第幾個 pts 的路口轉角當成一戶人家的門口（talk、bell 用）；heat：進這一段時警察來了（m.heat）
@@ -56,7 +57,7 @@ export class Beats {
   car() { const F = this.g.gigs.foot, L = this.g.tr.loose || []; const p = this.g.pl, d = (c) => hyp(c.x - p.x, c.z - p.z), A = [F?.last, F?.own].filter((c) => c && !c.wreck && L.includes(c)); return A.sort((a, b) => d(a) - d(b))[0] || F?.own || L.filter((c) => c.taken && !c.wreck).at(-1) || null; }
   /** 現在該去的地方 */
   aim(b) {
-    const c = this.cur, p = this.g.pl, s = c.m.site, l = this.lift; if (['lure', 'lose', 'fight', 'away', 'burn', 'hear', 'wreck', 'gone'].includes(b.on)) return null; if (b.home != null) return this.door || c.pts[b.home]; if (b.pt) return c.pts[0]; if (b.on === 'find') return c.guide ? { x: b.to[0], z: b.to[1] } : null; if (b.on === 'room') return { x: b.to[0], z: b.to[1] };
+    const c = this.cur, p = this.g.pl, s = c.m.site, l = this.lift; if (['lure', 'lose', 'fight', 'away', 'burn', 'hear', 'wreck', 'gone', 'roam', 'stop'].includes(b.on)) return null; if (b.home != null) return this.door || c.pts[b.home]; if (b.pt) return c.pts[0]; if (b.on === 'find') return c.guide ? { x: b.to[0], z: b.to[1] } : null; if (b.on === 'room') return { x: b.to[0], z: b.to[1] };
     if (b.on === 'steal' && this.up) { const k = this.den?.crate; return k && !k.open ? { x: k.x, z: k.z, y: l.y1 } : null; } if (b.on === 'steal') return { x: l.x, z: l.z, y: l.y0 };
     if (this.spot) { const w = BY[s.w]; if (b.on === 'in' || (b.on === 'hold' && !this.inside)) { const q = at(s.w, 160, 0); return { x: q.x, z: q.z, y: q.y, w: s.w, s: 160 }; } if (b.on === 'out') { const q = at(s.w, w.L, 0); return { x: q.x, z: q.z, y: q.y, w: s.w, s: w.L }; } if (b.on !== 'car') return this.spot; }
     if (b.on === 'top') return this.up ? null : { x: l.x, z: l.z, y: l.y0 };
@@ -101,6 +102,8 @@ export class Beats {
     else if (b.on === 'burn') this.burning(c, b, dt);
     else if (b.on === 'find') this.find(c, b, dt);
     else if (b.on === 'room') { const R = G.inside?.rooms, q = R && roomAt(R, p.x, p.z), d = hyp(b.to[0] - p.x, b.to[1] - p.z); if (p.foot && p.foot.h < 1 && d < 14 && (R ? !!q : d < 6)) this.next(); }
+    else if (b.on === 'roam') { c.soft = true; if (!p.foot) c.k += hyp(p.vx, p.vz) * dt; this.cue(c, b); if (c.k >= b.far && !S.busy) { c.soft = false; this.next(); } }
+    else if (b.on === 'stop') { if (!p.foot && !S.busy && !hot && hyp(p.vx, p.vz) < 1) { if ((this.wait += dt) > 0.8) this.next(); } }
     else if (b.on === 'hear') { if (!S.busy) this.next(); }
     else if (b.pt) { c.k += dt; this.cue(c, b); const q = c.pts[0]; if (!hot && !p.foot && !p.on && hyp(q.x - p.x, q.z - p.z) < 15 && hyp(p.vx, p.vz) < 16) this.next(); }
     else if (b.on === 'reach') { const q = this.spot; if (hyp(q.x - p.x, q.z - p.z) < 15 && Math.abs(p.y - q.y) < 2) this.next(); else if (G.sky && !G.sky.m) this.index(); }
