@@ -72,8 +72,11 @@ ROOT=/路徑/遊戲 OUT=前綴 node tape.js   # 第 7 段監視器回憶；logic
 ROOT=/路徑/遊戲 OUT=前綴 node scenes3.js gang   # 演出：gang 第 9 段、keys 第 12 段、holt 第 15 段
 ROOT=/路徑/遊戲 node five.js   # 叫車停點、證人跟車、停車塔出口、電梯口
 ROOT=/路徑/遊戲 OUT=前綴 node turf.js      # 占地盤
+ROOT=/路徑/遊戲 node walk56.js       # 走路帶路、守衛不擠電梯口、蹲下提示
 ROOT=/路徑/遊戲 node silence.js      # 對話選項的「（沉默）」與不限時
 ROOT=/路徑/遊戲 node fixes53.js     # 第二次試玩的修正
+（邏輯）node --import ./hook.mjs guard.mjs /路徑/遊戲   # 守衛巡邏不擠電梯口
+（邏輯）node --import ./hook.mjs walk.mjs /路徑/遊戲   # 步行帶路、樓梯口、拖吊放車
 （邏輯）node --import ./hook.mjs ramp.mjs /路徑/遊戲   # 導航正面開進匝道、不來回跳
 （邏輯）node --import ./hook.mjs heat.mjs /路徑/遊戲   # 通緝提示不重複跳
 ROOT=/路徑/遊戲 OUT=前綴 node turf4.js      # 占地盤結尾、城市變化、再來一輪
