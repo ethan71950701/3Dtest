@@ -43,7 +43,7 @@ export class Rep {
 
   // ---------- 各系統來問的倍率 ----------
   /** 改裝價格 */
-  get price() { return this.has('fence') ? 0.9 : 1; }
+  get price() { return (this.has('fence') ? 0.9 : 1) * (this.g.turf?.perk('harbor') ? 0.8 : 1); }
   /** 任務酬勞 */
   pay(type) { return 1 + (this.has('name') ? 0.2 : this.has('tip') ? 0.1 : 0) + (type === 'race' && this.friend('dj') ? 0.2 : 0); }
   /** 氮氣恢復 */
@@ -60,12 +60,12 @@ export class Rep {
   get hide() { return this.friend('luo') ? 0.8 : 1; }
   /** 撞擊損傷、修車費 */
   get armor() { return this.friend('po') ? 0.85 : 1; }
-  get repair() { return this.friend('po') ? 0.7 : 1; }
+  get repair() { return this.g.turf?.perk('harbor') ? 0 : this.friend('po') ? 0.7 : 1; }
   /** 恢復：提早幾秒開始、速度 */
   get early() { return this.friend('lu') ? 2 : 0; }
   get mend() { return this.friend('lu') ? 1.3 : 1; }
   /** 駭入小遊戲的時間、解鎖車門要幾倍時間 */
-  get hack() { return this.friend('hui') ? 1.25 : 1; }
+  get hack() { return (this.friend('hui') ? 1.25 : 1) * (this.g.turf?.perk('corp') ? 1.2 : 1); }
   get pick() { return this.friend('hui') ? 0.75 : 1; }
   /** 叫車速度 */
   get valet() { return this.friend('man') ? 1.25 : 1; }

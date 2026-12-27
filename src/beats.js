@@ -10,6 +10,7 @@
 //       find 照描述找一個看得到的東西（to、r）：沒有導航線，只顯示訊號強弱；沒有變近就說方向，再找不到才開導航（c.helped）
 //       roam 隨便開，開滿 far 公尺（at 的時間點改算公尺）；stop 把車停下來
 //       bend 在 pts[pt] 那個路口甩尾過彎（m.need 分）；連續三次沒甩成，之後轉過去就算
+//       do：每幀交給 tick(beats, c, dt, b) 自己處理（boss.js 的對決）
 //       room 走進 to 旁邊那間店；hear 站著聽完 enter 的話
 //       wreck 打掉 n 台來拖車的回收車（甩得夠遠、或拖太久也會往下）；gone 開離 site 至少 r 公尺；bell 走到 home 那一家按一下
 //       home：第幾個 pts 的路口轉角當成一戶人家的門口（talk、bell 用）；heat：進這一段時警察來了（m.heat）
@@ -25,7 +26,7 @@ const hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), LATE
 const val = (x, ...a) => (typeof x === 'function' ? x(...a) : x);
 
 export class Beats {
-  constructor(g) { this.g = g; this.guest = null; this.thief = null; }
+  constructor(g) { this.g = g; this.mess = []; this.guest = null; this.thief = null; }
   get cur() { const c = this.g.cur; return c?.beat ? c : null; }
   get step() { const c = this.cur; return c ? c.m.beats[c.n] : null; }
   /** 教滑翔翼的時機：現在可以從高處跳下去 */
@@ -33,13 +34,13 @@ export class Beats {
   get meet() { return this.g.meet; }
 
   start(c) {
-    const m = c.m, s = m.site; this.den = null; this.gang = null; this.crew = null; this.box = null; this.door = null; Object.assign(c, { beat: true, n: -1, bt: 0, late: false, quick: false, note: '', left: null, miss: 0, helped: false }); this.wipe(); this.lift = null; this.spot = null; { const k = this.mark; if (m.keep && k?.id === m.id && k.n > 0) { c.n = k.n - 1; c.from = k.n; } this.mark = null; } if (!s) return this.next(true);
+    const m = c.m, s = m.site; this.den = null; if (this.g.turf) this.g.turf.ko = false; this.gang = null; this.crew = null; this.box = null; this.door = null; Object.assign(c, { beat: true, n: -1, bt: 0, late: false, quick: false, note: '', left: null, miss: 0, helped: false }); this.wipe(); this.lift = null; this.spot = null; { const k = this.mark; if (m.keep && k?.id === m.id && k.n > 0) { c.n = k.n - 1; c.from = k.n; } this.mark = null; } if (!s) return this.next(true);
     if (s.w) { const q = at(s.w, s.s, s.lat), r = at(s.w, s.s, 0); this.spot = { x: q.x, z: q.z, y: q.y, w: s.w, s: s.s, yaw: Math.atan2(r.x - q.x, r.z - q.z) }; return this.next(true); } this.spot = null;
     // 電梯沒載入時（測試）用資料裡的位置頂著，流程照樣走得完
     this.lift = (this.g.lifts?.list || []).filter((l) => hyp(l.x - s.x, l.z - s.z) < 6).sort((a, b) => Math.abs(a.y1 - s.y1) - Math.abs(b.y1 - s.y1))[0] || { x: s.x, z: s.z, y0: 0.2, y1: s.y1, y: 0.2 };
     this.next(true);
   }
-  wipe() { const M = this.meet; if (this.guest) M?.leave(this.guest); if (this.thief) M?.leave(this.thief); this.guest = this.thief = null; this.said = this.wait = 0; this.ran = false; this.unburn(); this.calm(); this.box = this.door = null; }
+  wipe() { for (const f of this.mess.splice(0)) f(); const M = this.meet; if (this.guest) M?.leave(this.guest); if (this.thief) M?.leave(this.thief); this.guest = this.thief = null; this.said = this.wait = 0; this.ran = false; this.unburn(); this.calm(); this.box = this.door = null; }
   /** 收掉打手與守衛 */
   calm() { const G = this.g; for (const f of G.gigs?.foes || []) if (f.tale || f.den?.tale) { if (f.man) G.gigs.thugs.free(f); f.dead = true; } if (G.gigs) G.gigs.foes = G.gigs.foes.filter((f) => !f.dead); if (G.dens?.cur?.tale) { G.dens.busy = null; G.dens.cur = null; } this.den = this.gang = null; if (this.crew) { const L = this.crew; this.crew = null; for (const q of L) q.chasing = false; G.cops = G.cops.filter((q) => !L.includes(q) || q.wreck); } }
   /** 往下一小段 */
@@ -58,7 +59,7 @@ export class Beats {
   car() { const F = this.g.gigs.foot, L = this.g.tr.loose || []; const p = this.g.pl, d = (c) => hyp(c.x - p.x, c.z - p.z), A = [F?.last, F?.own].filter((c) => c && !c.wreck && L.includes(c)); return A.sort((a, b) => d(a) - d(b))[0] || F?.own || L.filter((c) => c.taken && !c.wreck).at(-1) || null; }
   /** 現在該去的地方 */
   aim(b) {
-    const c = this.cur, p = this.g.pl, s = c.m.site, l = this.lift; if (['lure', 'lose', 'fight', 'away', 'burn', 'hear', 'wreck', 'gone', 'roam', 'stop'].includes(b.on)) return null; if (b.on === 'bend') return c.pts[b.pt]; if (b.home != null) return this.door || c.pts[b.home]; if (b.pt) return c.pts[0]; if (b.on === 'find') return c.guide ? { x: b.to[0], z: b.to[1] } : null; if (b.on === 'room') return { x: b.to[0], z: b.to[1] };
+    const c = this.cur, p = this.g.pl, s = c.m.site, l = this.lift; if (b.tick || ['lure', 'lose', 'fight', 'away', 'burn', 'hear', 'wreck', 'gone', 'roam', 'stop'].includes(b.on)) return null; if (b.on === 'bend') return c.pts[b.pt]; if (b.home != null) return this.door || c.pts[b.home]; if (b.pt) return c.pts[0]; if (b.on === 'find') return c.guide ? { x: b.to[0], z: b.to[1] } : null; if (b.on === 'room') return { x: b.to[0], z: b.to[1] };
     if (b.on === 'steal' && this.up) { const k = this.den?.crate; return k && !k.open ? { x: k.x, z: k.z, y: l.y1 } : null; } if (b.on === 'steal') return { x: l.x, z: l.z, y: l.y0 };
     if (this.spot) { const w = BY[s.w]; if (b.on === 'in' || (b.on === 'hold' && !this.inside)) { const q = at(s.w, 160, 0); return { x: q.x, z: q.z, y: q.y, w: s.w, s: 160 }; } if (b.on === 'out') { const q = at(s.w, w.L, 0); return { x: q.x, z: q.z, y: q.y, w: s.w, s: w.L }; } if (b.on !== 'car') return this.spot; }
     if (b.on === 'top') return this.up ? null : { x: l.x, z: l.z, y: l.y0 };
@@ -67,7 +68,7 @@ export class Beats {
   }
   /** 車子在隧道裡面 */
   get inside() { const s = this.cur?.m.site, p = this.g.pl; return !!s?.w && p.on?.id === s.w && p.y < DEEP; }
-  text(b) { const p = this.g.pl; if (b.home != null) { const q = this.door || this.cur.pts[b.home]; return (this.far = hyp(q.x - p.x, q.z - p.z) > (this.far ? 42 : 62)) ? b.go : (p.foot ? '' : '下車，') + b.goal; } if (b.on === 'hold' && !this.inside) return '開回隧道裡'; if (b.on === 'steal' && !this.up) return p.foot ? '搭貨梯回到頂樓' : '下車，搭貨梯回到頂樓'; if (b.high && !this.up) return p.foot ? '搭電梯回到空橋上' : '下車，搭電梯回到空橋上'; if (p.foot && ['in', 'hold', 'out', 'lure', 'lose', 'gone'].includes(b.on)) return '回到車上'; if (!p.foot && (b.on === 'talk' || b.on === 'fight' || b.on === 'room' || (b.on === 'top' && !b.far))) return '下車，' + val(b.goal, this.g); return val(b.goal, this.g) + (b.on === 'car' && p.foot ? this.g.callTip(this.car()) : ''); }
+  text(b) { const p = this.g.pl; if (b.tick) return this.cur.obj || ''; if (b.home != null) { const q = this.door || this.cur.pts[b.home]; return (this.far = hyp(q.x - p.x, q.z - p.z) > (this.far ? 42 : 62)) ? b.go : (p.foot ? '' : '下車，') + b.goal; } if (b.on === 'hold' && !this.inside) return '開回隧道裡'; if (b.on === 'steal' && !this.up) return p.foot ? '搭貨梯回到頂樓' : '下車，搭貨梯回到頂樓'; if (b.high && !this.up) return p.foot ? '搭電梯回到空橋上' : '下車，搭電梯回到空橋上'; if (p.foot && ['in', 'hold', 'out', 'lure', 'lose', 'gone'].includes(b.on)) return '回到車上'; if (!p.foot && (b.on === 'talk' || b.on === 'fight' || b.on === 'room' || (b.on === 'top' && !b.far))) return '下車，' + val(b.goal, this.g); return val(b.goal, this.g) + (b.on === 'car' && p.foot ? this.g.callTip(this.car()) : ''); }
 
   // ---------- 人 ----------
   /** 讓阿樺站在這一段該在的地方；搭電梯時跟著一起上去 */
@@ -96,8 +97,8 @@ export class Beats {
 
   // ---------- 每幀 ----------
   update(dt) {
-    const c = this.cur; if (!c) { if (this.guest || this.thief || this.den || this.gang || this.hot0 || this.crew || this.box) this.wipe(); return; } const G = this.g, p = G.pl, b = this.step; if (!b) return; if (!this.meet?.talk) c.bt += dt; /* 談話時不算拖延，談完才不會又催一次 */ const S = G.story, hot = G.heatP >= 1; if (b.home != null && !this.door) this.porch(c, b); this.cast(b, c);
-    c.obj = hot && !b.hot ? '先甩開警方' : this.meet?.talk ? `和${this.meet.nick(b.who)}談話` : this.text(b); c.goal = (hot && !b.hot) || this.meet?.talk ? null : this.aim(b); if (this.meet?.talk && p.foot) p.foot.safe = 1; /* 談話時不會被車撞傷 */ if (G.dead > 0) return;
+    const c = this.cur; if (!c) { if (this.mess.length || this.guest || this.thief || this.den || this.gang || this.hot0 || this.crew || this.box) this.wipe(); return; } const G = this.g, p = G.pl, b = this.step; if (!b) return; if (!this.meet?.talk) c.bt += dt; /* 談話時不算拖延，談完才不會又催一次 */ const S = G.story, hot = G.heatP >= 1; if (b.home != null && !this.door) this.porch(c, b); this.cast(b, c);
+    c.obj = hot && !b.hot ? '先甩開警方' : this.meet?.talk ? `和${this.meet.nick(b.who)}談話` : this.text(b); c.goal = (hot && !b.hot) || this.meet?.talk ? null : this.aim(b); if (c.m.boss) { if (G.turf?.ko) return G.fail('你倒下了'); if (c.m.hush && c.loud) return G.fail('被發現了'); } if (this.meet?.talk && p.foot) p.foot.safe = 1; /* 談話時不會被車撞傷 */ if (G.dead > 0) return;
     if (b.hint && c.nag < 1 && c.bt > (b.wait || 40) && !S.busy && !hot) { c.nag = 1; S.say(b.hint); }
     if (b.on === 'foot') { if (p.foot) this.next(); }
     else if (b.on === 'burn') this.burning(c, b, dt);
@@ -105,6 +106,7 @@ export class Beats {
     else if (b.on === 'room') { const R = G.inside?.rooms, q = R && roomAt(R, p.x, p.z), d = hyp(b.to[0] - p.x, b.to[1] - p.z); if (p.foot && p.foot.h < 1 && d < 14 && (R ? !!q : d < 6)) this.next(); }
     else if (b.on === 'roam') { c.soft = true; if (!p.foot) c.k += hyp(p.vx, p.vz) * dt; this.cue(c, b); if (c.k >= b.far && !S.busy) { c.soft = false; this.next(); } }
     else if (b.on === 'stop') { if (!p.foot && !S.busy && !hot && hyp(p.vx, p.vz) < 1) { if ((this.wait += dt) > 0.8) this.next(); } }
+    else if (b.tick) b.tick(this, c, dt, b);
     else if (b.on === 'bend') this.bend(c, b, dt);
     else if (b.on === 'hear') { if (!S.busy) this.next(); }
     else if (b.pt) { c.k += dt; this.cue(c, b); const q = c.pts[0]; if (!hot && !p.foot && !p.on && hyp(q.x - p.x, q.z - p.z) < 15 && hyp(p.vx, p.vz) < 16) this.next(); }
@@ -226,5 +228,5 @@ export class Beats {
     for (let i = 0; i < 60; i++) { c.place(p.x, p.z, 45, 85); c.land?.(); if (hyp(c.x - p.x, c.z - p.z) < 95 && (c.x - p.x) * s + (c.z - p.z) * q < -20 && G.sight(c, 90)) break; }
     c.chasing = c.siren = true; c.leave = 0; c.turn = c.path = null; c.rt = 0; c.v = Math.min(30, hyp(p.vx, p.vz) + 4); c.yaw = Math.atan2(p.x - c.x, p.z - c.z);
   }
-  marks(k) { const c = this.cur, b = this.step, t = c.goal; for (const q of this.crew || []) if (!q.wreck) k.push({ x: q.x, z: q.z, y: q.y ?? groundY(q.x, q.z), r: 2.4, col: [1, 0.16, 0.2], kind: 'goal' }); if (!t || !b || b.on === 'out') return; const p = this.g.pl, bad = b.on === 'thief'; k.push({ x: t.x, z: t.z, y: t.y ?? groundY(t.x, t.z), r: p.foot ? (b.on === 'talk' && !(b.high && !this.up) ? 1.1 : bad ? 0.8 : b.on === 'steal' && this.up ? 1.2 : 2.2) : 7, col: bad ? [1, 0.16, 0.2] : [1, 0.85, 0.05], kind: 'goal' }); }
+  marks(k) { this.cur.z?.con?.marks(k); if (this.cur.z?.con) return; const c = this.cur, b = this.step, t = c.goal; for (const q of this.crew || []) if (!q.wreck) k.push({ x: q.x, z: q.z, y: q.y ?? groundY(q.x, q.z), r: 2.4, col: [1, 0.16, 0.2], kind: 'goal' }); if (!t || !b || b.on === 'out') return; const p = this.g.pl, bad = b.on === 'thief'; k.push({ x: t.x, z: t.z, y: t.y ?? groundY(t.x, t.z), r: p.foot ? (b.on === 'talk' && !(b.high && !this.up) ? 1.1 : bad ? 0.8 : b.on === 'steal' && this.up ? 1.2 : 2.2) : 7, col: bad ? [1, 0.16, 0.2] : [1, 0.85, 0.05], kind: 'goal' }); }
 }

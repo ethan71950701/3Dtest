@@ -53,9 +53,9 @@ export class Ambush {
 /** 來搶地盤的車隊：真的從路上開過去，半路打掉就不會來了 */
 export class Convoy {
   /** n 輛，secs 秒後到 d 那棟 */
-  constructor(game, d, n, secs) {
+  constructor(game, d, n, secs, close = 0) { /* close：離玩家多近的地方出發（追車用），0 是照離目的地的距離挑 */
     this.g = game; this.d = d; this.left = n; this.all = n; this.vans = []; const p = game.pl, P = game.P, N = game.N; let best = null, bs = 1e9;
-    for (let t = 0; t < 40; t++) { const i = Math.round(rnd(-N, N)), j = Math.round(rnd(-N, N)), x = i * P + 4, z = j * P + 34, l = hyp(x - d.x, z - d.z), q = hyp(x - p.x, z - p.z); if (q < 190 || !game.clear(x, z, 3) || !game.clear(x, z - 12 * (n - 1), 3) || game.sight({ x, z }, 1e3)) continue; const s = Math.abs(l - 900) + Math.max(0, 300 - q); if (s < bs) { bs = s; best = [x, z]; } }
+    for (let t = 0; t < 40; t++) { const i = Math.round(rnd(-N, N)), j = Math.round(rnd(-N, N)), x = i * P + 4, z = j * P + 34, l = hyp(x - d.x, z - d.z), q = hyp(x - p.x, z - p.z); if (q < 190 || !game.clear(x, z, 3) || !game.clear(x, z - 12 * (n - 1), 3) || game.sight({ x, z }, 1e3)) continue; const s = close ? Math.abs(q - close) + (l < 900 ? 900 - l : 0) : Math.abs(l - 900) + Math.max(0, 300 - q); if (s < bs) { bs = s; best = [x, z]; } }
     if (!best) return; for (let i = 0; i < n; i++) { const c = van(d.kind, best[0], best[1] - 12 * i, Math.PI, 2.4); const r = game.go(c, { x: d.x, z: d.z }, false); if (!r || r.length < 2) return; c.setPath(r); this.vans.push(c); } this.len = 0; const r = this.vans[0].path; for (let i = 1; i < r.length; i++) this.len += hyp(r[i].x - r[i - 1].x, r[i].z - r[i - 1].z); this.top = clamp(this.len / Math.max(30, secs - 15), 7, 17); game.rivals = [...game.rivals, ...this.vans];
   }
   get live() { return this.vans.filter((c) => !c.wreck); }

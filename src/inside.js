@@ -17,6 +17,8 @@ const NAP = { dawn: '你夢到有人按喇叭。醒來發現是真的。', day: 
 export class Inside {
   /** o：game people pl foot audio E chat ui toast */
   constructor(o) { Object.assign(this, o); this.rooms = o.E.city.rooms || []; this.here = null; this.busy = false; this.t = 0; this.buff = { run: 0, tough: 0, pick: 0 }; for (const r of this.rooms) { r.staff = r.vend && { kind: 'vend', who: null, ...r.vend, menu: SHOP[r.type].menu, cover: true, room: r }; r.chairs = r.seats.map((s) => ({ kind: 'seat', who: null, ...s, room: r })); r.wait = 0; } this.nap = null; const c = this.veil = document.createElement('div'); c.id = 'nap'; c.style.cssText = 'position:absolute;inset:0;background:#050406;place-content:center;text-align:center;opacity:0;z-index:9'; c.innerHTML = '<b style="font-size:44px;line-height:1.2;color:var(--y)"></b><span style="font-size:18px"></span>'; c.style.display = 'none'; document.getElementById('hud').append(c); }
+  /** 霓虹町全是你的：店家與診所八折 */
+  cost(S) { return Math.round(S.price * (this.game.turf?.off ?? 1)); }
   get run() { return this.buff.run > 0 ? 1.18 : 1; }
   get tough() { return this.buff.tough > 0 ? 0.6 : 1; }
   get fast() { return this.buff.pick > 0 ? 0.5 : 1; }
@@ -24,7 +26,7 @@ export class Inside {
   get chair() { const p = this.pl, r = this.here; if (!r || !p.foot || this.busy || this.nap || this.foot.job || this.foot.film || this.foot.h > 1 || this.chat?.find()) return null; const s = r.chairs.find((q) => !(q.who?.on && q.who.at === q) && hyp(q.x - p.x, q.z - p.z) < 1.15); return s ? { t: `休息到${PERIODS[hours.next]}`, k: 'shop', p: { rest: s } } : null; }
   /** 櫃檯優先，其次是椅子 */
   get prompt() { return this.desk || this.chair; }
-  get desk() { const p = this.pl, r = this.here; if (this.nap || !r?.till || !p.foot || this.busy || this.foot.job || this.foot.film || this.foot.h > 1 || hyp(r.till.x - p.x, r.till.z - p.z) > 1.35) return null; const S = SHOP[r.type]; return { t: r.type === 'clinic' ? S.say : hours.open(r.type) ? `${S.say} $${S.price}` : `${hours.opens(r.type)} 開門`, k: 'shop', p: r }; }
+  get desk() { const p = this.pl, r = this.here; if (this.nap || !r?.till || !p.foot || this.busy || this.foot.job || this.foot.film || this.foot.h > 1 || hyp(r.till.x - p.x, r.till.z - p.z) > 1.35) return null; const S = SHOP[r.type]; return { t: r.type === 'clinic' ? S.say : hours.open(r.type) ? `${S.say} $${this.cost(S)}` : `${hours.opens(r.type)} 開門`, k: 'shop', p: r }; }
   /** 坐下來等：畫面全黑時才換時間、重新安排路人與車 */
   rest(s) {
     const G = this.game, no = (t) => { this.toast(t, 3200); this.audio?.sfx?.('dry'); return true; };
@@ -38,10 +40,10 @@ export class Inside {
   }
   tell(name, text) { const c = this.chat, T = Math.max(2.8, 1.4 + text.length * 0.13); c.el.innerHTML = '<b></b><span></span>'; c.el.firstChild.textContent = name; c.el.lastChild.textContent = text; c.el.hidden = false; c.left = T; c.who = { on: true, fear: 0, x: this.pl.x, z: this.pl.z }; this.audio?.sfx?.('talk'); }
   press(r) {
-    if (r.rest) return this.rest(r.rest); const G = this.game, F = this.foot, S = SHOP[r.type], no = (t) => { this.tell(S.name, t); return true; }, sold = (t, say) => { G.pay(-S.price, S.name); this.tell(S.name, say || pick(S.lines)); this.toast(t, 3200); return true; };
+    if (r.rest) return this.rest(r.rest); const G = this.game, F = this.foot, S = SHOP[r.type], no = (t) => { this.tell(S.name, t); return true; }, sold = (t, say) => { G.pay(-this.cost(S), S.name); this.tell(S.name, say || pick(S.lines)); this.toast(t, 3200); return true; };
     if (r.type === 'clinic' && this.ui?.openMenu) { this.ui.openMenu('ware'); return true; }
     if (!hours.open(r.type)) return no(`${S.shut}　${hours.opens(r.type)} 開門。${hours.fixed ? `（時段固定在${hours.fixed}，可到設定更改）` : ''}`);
-    if (G.data.money < S.price) return no('錢不夠。沒關係，看看不用錢。'); if (r.wait > 0) return no('先讓我收拾一下，等等再來。');
+    if (G.data.money < this.cost(S)) return no('錢不夠。沒關係，看看不用錢。'); if (r.wait > 0) return no('先讓我收拾一下，等等再來。');
     const hot = G.heatP >= 1, job = G.cur && (G.cur.m.type === 'chase' || G.cur.hot || G.cur.walk || G.cur.beat), seen = hot && G.lost < 2; if ((r.type === 'boutique' || r.type === 'laundry')) { if (!hot) return no(r.type === 'laundry' ? '你的外套很乾淨啊。沒有人在找你吧？' : '你這件還很新。等有人認得你的時候再來。'); if (seen) return no('外面的警察正看著你走進來。先甩掉他們。'); if (job) return no('你身上有工作吧？做完再換。'); }
     switch (r.type) {
       case 'ramen': F.hp = 1; this.buff.run = 180; return sold('體力全滿，三分鐘內跑得比較快');
@@ -51,11 +53,11 @@ export class Inside {
       case 'boutique': G.standDown(false); return sold('警方失去你的特徵，通緝解除');
       case 'laundry': G.setHeat(G.heatP - 1); return sold('通緝降低一級');
       case 'bar': { const p = this.pl, q = G.shards.list.filter((s) => !s.got).sort((a, b) => hyp(a.x - p.x, a.z - p.z) - hyp(b.x - p.x, b.z - p.z))[0]; if (!q) return no('我知道的都講完了。這杯我請。'); if (!G.setWaypoint(q.x, q.z)) return no('你在趕工作吧。忙完再來，消息不會跑。'); r.wait = 5; return sold('已在地圖標出最近的記憶碎片', '有人在高的地方留了東西，我幫你標在地圖上。別說是我講的。'); }
-      case 'arcade': if (!this.ui?.breach) return no('機台在維修。'); this.busy = true; G.pay(-S.price, S.name); this.ui.breach({ title: '街機挑戰', risk: '拿不到獎金', level: 2, ease: 1, done: (ok) => { this.busy = false; r.wait = 45; if (ok) { G.pay(60, '街機獎金'); this.tell(S.name, '……你真的會玩。獎金拿去。'); } else this.tell(S.name, pick(S.lines)); } }); return true;
+      case 'arcade': if (!this.ui?.breach) return no('機台在維修。'); this.busy = true; G.pay(-this.cost(S), S.name); this.ui.breach({ title: '街機挑戰', risk: '拿不到獎金', level: 2, ease: 1, done: (ok) => { this.busy = false; r.wait = 45; if (ok) { G.pay(60, '街機獎金'); this.tell(S.name, '……你真的會玩。獎金拿去。'); } else this.tell(S.name, pick(S.lines)); } }); return true;
     } return true;
   }
   /** 義體分頁上的「治療」 */
-  heal() { const G = this.game, S = SHOP.clinic; if (this.here?.type !== 'clinic') return this.toast('要到診所才能治療', 2200); if (G.data.money < S.price) return this.toast('餘額不足', 2000); this.foot.hp = 1; this.buff.tough = 300; G.pay(-S.price, S.name); this.toast('體力全滿，五分鐘內受到的傷害減少四成', 3200); }
+  heal() { const G = this.game, S = SHOP.clinic; if (this.here?.type !== 'clinic') return this.toast('要到診所才能治療', 2200); if (G.data.money < this.cost(S)) return this.toast('餘額不足', 2000); this.foot.hp = 1; this.buff.tough = 300; G.pay(-this.cost(S), S.name); this.toast('體力全滿，五分鐘內受到的傷害減少四成', 3200); }
   /** 店員和幾個客人：玩家走到附近時，把看不見的路人叫來補上 */
   crew(r) {
     const P = this.people; if (!P?.ready || !P.places) return; const put = (s) => { if (!s || (s.who?.on && s.who.at === s)) return; const p = this.pl, far = P.list.filter((q) => !q.at?.room && !q.pal && !q.cross && (!q.on || (hyp(q.x - p.x, q.z - p.z) > 26 && !P.sees(q.x, q.z)))), q = far.find((o) => !o.on) || far[0]; if (!q) return; P.drop(q); P.settle(q, s, 1e6); P.snap(q, s.x, s.z); q.wild = true; q.umb = false; q.mode = 'stand'; q.y = 0.165; Object.assign(q, { on: true, fresh: true, v: 0, fear: 0, cross: null, wait: 0, f: 1, plan: undefined, L: q.l }); q.clip = q.clip2 = q.act; q.tk = q.text; q.armC = q.arm; q.armK = q.arm ? 1 : 0; };

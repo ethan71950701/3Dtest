@@ -3,7 +3,7 @@
 import { RIG, PIECE, only } from './rig.js';
 import { districtOf } from './city.js';
 const hyp = Math.hypot, KEY = 'nh-dens', CRATE = only(PIECE.CRATE), REACH = 2.4, AWAY = 45, GOLD = [1, 0.62, 0.05], OFF = [0.05, 0.06, 0.07];
-export const GANGS = { corp: ['白噪', '他們偷的是資料，賣的是安靜。'], neontown: ['鏽牙會', '收保護費收到連販賣機都有份。'], harbor: ['鐵鴉', '碼頭少一個貨櫃，他們就多一間倉庫。'], lotus: ['紙傘幫', '下雨天才出門，出門就沒好事。'], coast: ['退潮', '海水退了，他們就去撿別人的東西。'] };
+export const GANGS = { corp: ['消音社', '他們偷的是資料，賣的是安靜。'], neontown: ['鏽牙會', '收保護費收到連販賣機都有份。'], harbor: ['鐵鴉', '碼頭少一個貨櫃，他們就多一間倉庫。'], lotus: ['紙傘幫', '下雨天才出門，出門就沒好事。'], coast: ['退潮', '海水退了，他們就去撿別人的東西。'] };
 export class Dens {
   /** o：game pl foot audio store toast lifts sky */
   constructor(o) {

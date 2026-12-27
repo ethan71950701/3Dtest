@@ -194,7 +194,7 @@ export class Game {
     this.rivals = []; const s = Math.sin(m.yaw), q = Math.cos(m.yaw), cols = [[0.7, 0.02, 0.05], [0.03, 0.4, 0.5], [0.45, 0.45, 0.5]]; let path = null, a = m, yaw = m.yaw;
     for (const t of m.pts) { const r = this.go({ x: a.x, z: a.z, w: a.w, s: a.s, yaw }, t, false); if (r.length > 1) { const e = r[r.length - 1], f = r[r.length - 2]; yaw = Math.atan2(e.x - f.x, e.z - f.z); } path = path ? path.concat(r.slice(1)) : r; a = t; }
     const k = this.grid.snap(m.x, m.z).p; path[0] = { x: k[0], z: k[1] }; path = path.filter((o, i) => !i || hyp(o.x - path[i - 1].x, o.z - path[i - 1].z) > 1); const e = path[path.length - 1], f = path[path.length - 2], l = hyp(e.x - f.x, e.z - f.z); path.push({ x: e.x + (e.x - f.x) / l * 25, z: e.z + (e.z - f.z) / l * 25 });
-    const base = hyp(m.x - k[0], m.z - k[1]); for (let i = 0; i < 3; i++) { const r = new Driver(rng(70 + i), [7, 10, 11][i], cols[i]), fw = 8 + i * 6, lat = (i % 2 ? 5.5 : 2.6) - base; r.land(); r.x = m.x + s * fw - q * lat; r.z = m.z + q * fw + s * lat; r.yaw = m.yaw; r.v = 0; r.off = i % 2 ? 5.2 : 3; r.cp = 0; r.done = 0; r.skill = m.skill * (1 - i * 0.045); r.turn = null; r.fresh = true; r.setPath(path); if (m.lend) { r.kind = MOTO; r.mass = 0.5; } r.name = ['緋狐', '零式', '白噪'][i]; this.rivals.push(r); }
+    const base = hyp(m.x - k[0], m.z - k[1]); for (let i = 0; i < (m.duel ? 1 : 3); i++) { const r = new Driver(rng(70 + i), [7, 10, 11][i], cols[i]), fw = 8 + i * 6, lat = (i % 2 ? 5.5 : 2.6) - base; r.land(); r.x = m.x + s * fw - q * lat; r.z = m.z + q * fw + s * lat; r.yaw = m.yaw; r.v = 0; r.off = i % 2 ? 5.2 : 3; r.cp = 0; r.done = 0; r.skill = m.skill * (1 - i * 0.045); r.turn = null; r.fresh = true; r.setPath(path); if (m.lend) { r.kind = MOTO; r.mass = 0.5; } r.name = m.duel || ['緋狐', '零式', '白噪'][i]; this.rivals.push(r); }
   }
   /** 放棄或取消：進行中、前往起點途中都用這個。回傳有沒有東西可以放棄 */
   abort() { if (this.cur) { this.quit(); return true; } const T = this.turf?.leave(); if (T) { this.emit('toast', { text: T, ms: 3000 }); this.publish(); return true; } if (this.school.now) { this.school.end('bye'); this.publish(); return true; } if (this.lead) { this.track(false); this.emit('toast', { text: '先不追蹤主線，要繼續時從地圖或主線分頁打開', ms: 3000 }); return true; } if (!this.book) return false; const m = this.missions.find((q) => q.id === this.book); this.clearWaypoint(); this.emit('drop'); this.emit('toast', { text: `已取消：${m?.name ?? '任務'}` }); return true; }
@@ -212,7 +212,7 @@ export class Game {
     this.emit('fail', { id: m.id, type: m.type, name: m.name, reason: why, text: `任務失敗：${why}` }); }
   complete(factor, value, note) {
     const m = this.cur.m, tip = this.cur.tip || 0, late = this.cur.late, way = this.cur.way, pos = this.pos, b = m.best, first = b == null, rec = first || (m.type === 'drift' ? value > b : value < b); if (rec) { m.best = value; this.data.best[m.id] = value; }
-    const plus = this.rep.pay(m.type) + tip, reward = way ? (this.data.story.ends.includes(way.id) ? 0 : way.reward || 0) : Math.round(m.reward * factor * (first ? 1 : 0.6) * plus / 10) * 10, rep = m.final ? 60 : Math.round(m.reward * factor * (first ? 0.1 : 0.07)); if (!way && plus > 1 && reward) note += `　加成 +${Math.round((plus - 1) * 100)}%${tip ? `（含${TIPS[m.type][1]}）` : ''}`; this.end(); this.emit('complete', { id: m.id, type: m.type, name: m.name, reward: reward || null, way, pos, rep, value, late, record: rec, first, note, text: `${m.name} 完成　${note}${rec && !first ? '　新紀錄' : ''}` }); this.pay(reward, m.name); this.addRep(rep); this.rep.sync();
+    const plus = this.rep.pay(m.type) + tip, reward = way ? (this.data.story.ends.includes(way.id) ? 0 : way.reward || 0) : Math.round(m.reward * factor * (first ? 1 : 0.6) * plus / 10) * 10, rep = m.final ? 60 : Math.round(m.reward * factor * (first ? 0.1 : 0.07)); if (!way && plus > 1 && reward) note += `　加成 +${Math.round((plus - 1) * 100)}%${tip ? `（含${TIPS[m.type][1]}）` : ''}`; this.end(); this.emit('complete', { id: m.id, type: m.type, name: m.name, reward: reward || null, way, pos, rep, value, late, record: rec, first, note, text: `${m.name} 完成　${note}${rec && !first ? '　新紀錄' : ''}` }); this.pay(reward, m.name); this.addRep(rep); this.rep.sync(); if (m.boss) this.turf?.beat(m);
   }
   /** 自己設導航點。任務進行中不能設；前往起點途中設，會明講已取消那個任務 */
   free(text) { if (this.cur) { this.emit('toast', { text: '任務進行中，要去別的地方請先放棄任務' }); return false; } if (this.book) { const m = this.missions.find((q) => q.id === this.book); this.book = null; this.emit('drop'); this.emit('toast', { text: `改去導航點，已取消「${m?.name ?? '任務'}」`, ms: 2600 }); } return true; }
@@ -220,7 +220,7 @@ export class Game {
   clearWaypoint() { this.way = null; this.book = null; this.rt = this.mt = 0; this.publish(); }
 
   // ---------- 警方 ----------
-  need(h) { return (4 + h * 1.4) * this.rep.hide; } // 脫離視線多久才會解除通緝
+  need(h) { return (4 + h * 1.4) * this.rep.hide * (this.turf?.here('lotus') ? 0.5 : 1); } // 脫離視線多久才會解除通緝
   setHeat(v) { const cm = this.cur?.m; if (cm?.type === 'chase' && v > this.heatP) v = Math.min(v, cm.heat + 0.9); const a = Math.floor(this.heatP); // 追逐任務的星等有上限
     this.heatP = clamp(v, 0, 5.99); const b = Math.floor(this.heatP); if (b !== a) if (b > a) { if (!a) this.for = this.why || (this.cur ? '任務的一部分' : '警方盯上你'); this.why = ''; } this.emit('heat', { heat: b, up: b > a, text: b > a ? (a ? '' : `因為${this.for}。`) + `通緝等級 ${b}：${['', '警方要求你停車', '警方獲准開火', '警方設置路障', '大批警力出動', '特勤隊出動'][b]}` : b ? `通緝降至 ${b}` : '' }); if (b > a) { if (!a) { this.lost = this.bust = 0; this.rb = 6; this.met = 0; } this.callCops(); } }
   /** 離車子遠時提醒可以叫車；car 沒給就一定提醒 */
@@ -318,6 +318,7 @@ export class Game {
           if (race) { const pos = 1 + this.rivals.filter((o) => o.done).length; this.complete([1, 0.6, 0.35, 0.15][pos - 1], c.t, `第 ${pos} 名　${fmtTime(c.t)}`); }
           else { const f = m.story ? 1 : clamp(1 - c.dmg * 0.12, 0.5, 1), k = c.late ? 0.5 : c.limit ? 1 + (1 - c.t / c.limit) * 0.6 : 1; this.complete(f * k, c.t, (c.late ? '逾時，酬勞減半' : c.limit ? `剩餘 ${(c.limit - c.t).toFixed(1)} 秒` : `耗時 ${fmtTime(c.t)}`) + (f < 0.99 && !m.story ? `　貨損 ${Math.round((1 - f) * 100)}%` : '')); } return; }
         this.emit('checkpoint', { i: c.i, n: c.pts.length, elapsed: c.t, text: race ? `檢查點 ${c.i}/${c.pts.length}　${fmtTime(c.t)}` : S.goals ? S.goals[c.i] : m.hot ? '到手了，追兵已經上路' : `已送達 ${c.i}/${c.pts.length}` }); if (c.hot && c.i === 1) this.setHeat(c.hot + 0.05); }
+      if (race && m.duel && this.rivals[0]?.done) return this.fail(`${m.duel}先到了`);
       if (race && this.rivals.every((o) => o.done) && c.t > Math.max(...this.rivals.map((o) => o.done)) + 45) return this.fail('對手早已收工');
     }
     if (m.type === 'drift' && c.score >= m.target && c.t < c.limit) { const s = Math.round(c.score); if (m.story) return this.complete(clamp(s / m.target, 1, 2), s, `${s.toLocaleString()} 分`); if (!c.over) { c.over = true; this.emit('toast', { text: '達標了！剩下的時間繼續加分，獎金最多兩倍', ms: 3500 }); } }
