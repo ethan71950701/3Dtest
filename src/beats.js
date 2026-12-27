@@ -9,6 +9,7 @@
 //       reach 帶 pt：開到 pts[0] 停下；lose 帶 chase：一定會先碰到警察，不會悄悄結束
 //       find 照描述找一個看得到的東西（to、r）：沒有導航線，只顯示訊號強弱；沒有變近就說方向，再找不到才開導航（c.helped）
 //       roam 隨便開，開滿 far 公尺（at 的時間點改算公尺）；stop 把車停下來
+//       bend 在 pts[pt] 那個路口甩尾過彎（m.need 分）；連續三次沒甩成，之後轉過去就算
 //       room 走進 to 旁邊那間店；hear 站著聽完 enter 的話
 //       wreck 打掉 n 台來拖車的回收車（甩得夠遠、或拖太久也會往下）；gone 開離 site 至少 r 公尺；bell 走到 home 那一家按一下
 //       home：第幾個 pts 的路口轉角當成一戶人家的門口（talk、bell 用）；heat：進這一段時警察來了（m.heat）
@@ -20,7 +21,7 @@ import { at, probe, BY } from './ways.js';
 import { roomAt } from './rooms.js';
 import { RIG, PIECE, only } from './rig.js';
 
-const hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), LATE = 9, QUICK = 45, SHY = 9, FAR = 45, PACE = 20, DEEP = -6, FLED = 45, DROP = 14, RANGE = 560, STRAY = 12, GUIDE = 48, SHAKE = 60, GIVEUP = 120, BOX = only(PIECE.TERM); // 訊號多遠歸零；多久沒有變近就說方向、多久開導航 // PACE：隧道裡夜鶯收著油門的車速（公尺／秒）
+const hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), LATE = 9, QUICK = 45, SHY = 9, FAR = 45, PACE = 20, DEEP = -6, FLED = 45, DROP = 14, RANGE = 560, STRAY = 12, GUIDE = 48, SHAKE = 60, BEND = 48, GIVEUP = 120, BOX = only(PIECE.TERM); // 訊號多遠歸零；多久沒有變近就說方向、多久開導航 // PACE：隧道裡夜鶯收著油門的車速（公尺／秒）
 const val = (x, ...a) => (typeof x === 'function' ? x(...a) : x);
 
 export class Beats {
@@ -57,7 +58,7 @@ export class Beats {
   car() { const F = this.g.gigs.foot, L = this.g.tr.loose || []; const p = this.g.pl, d = (c) => hyp(c.x - p.x, c.z - p.z), A = [F?.last, F?.own].filter((c) => c && !c.wreck && L.includes(c)); return A.sort((a, b) => d(a) - d(b))[0] || F?.own || L.filter((c) => c.taken && !c.wreck).at(-1) || null; }
   /** 現在該去的地方 */
   aim(b) {
-    const c = this.cur, p = this.g.pl, s = c.m.site, l = this.lift; if (['lure', 'lose', 'fight', 'away', 'burn', 'hear', 'wreck', 'gone', 'roam', 'stop'].includes(b.on)) return null; if (b.home != null) return this.door || c.pts[b.home]; if (b.pt) return c.pts[0]; if (b.on === 'find') return c.guide ? { x: b.to[0], z: b.to[1] } : null; if (b.on === 'room') return { x: b.to[0], z: b.to[1] };
+    const c = this.cur, p = this.g.pl, s = c.m.site, l = this.lift; if (['lure', 'lose', 'fight', 'away', 'burn', 'hear', 'wreck', 'gone', 'roam', 'stop'].includes(b.on)) return null; if (b.on === 'bend') return c.pts[b.pt]; if (b.home != null) return this.door || c.pts[b.home]; if (b.pt) return c.pts[0]; if (b.on === 'find') return c.guide ? { x: b.to[0], z: b.to[1] } : null; if (b.on === 'room') return { x: b.to[0], z: b.to[1] };
     if (b.on === 'steal' && this.up) { const k = this.den?.crate; return k && !k.open ? { x: k.x, z: k.z, y: l.y1 } : null; } if (b.on === 'steal') return { x: l.x, z: l.z, y: l.y0 };
     if (this.spot) { const w = BY[s.w]; if (b.on === 'in' || (b.on === 'hold' && !this.inside)) { const q = at(s.w, 160, 0); return { x: q.x, z: q.z, y: q.y, w: s.w, s: 160 }; } if (b.on === 'out') { const q = at(s.w, w.L, 0); return { x: q.x, z: q.z, y: q.y, w: s.w, s: w.L }; } if (b.on !== 'car') return this.spot; }
     if (b.on === 'top') return this.up ? null : { x: l.x, z: l.z, y: l.y0 };
@@ -104,6 +105,7 @@ export class Beats {
     else if (b.on === 'room') { const R = G.inside?.rooms, q = R && roomAt(R, p.x, p.z), d = hyp(b.to[0] - p.x, b.to[1] - p.z); if (p.foot && p.foot.h < 1 && d < 14 && (R ? !!q : d < 6)) this.next(); }
     else if (b.on === 'roam') { c.soft = true; if (!p.foot) c.k += hyp(p.vx, p.vz) * dt; this.cue(c, b); if (c.k >= b.far && !S.busy) { c.soft = false; this.next(); } }
     else if (b.on === 'stop') { if (!p.foot && !S.busy && !hot && hyp(p.vx, p.vz) < 1) { if ((this.wait += dt) > 0.8) this.next(); } }
+    else if (b.on === 'bend') this.bend(c, b, dt);
     else if (b.on === 'hear') { if (!S.busy) this.next(); }
     else if (b.pt) { c.k += dt; this.cue(c, b); const q = c.pts[0]; if (!hot && !p.foot && !p.on && hyp(q.x - p.x, q.z - p.z) < 15 && hyp(p.vx, p.vz) < 16) this.next(); }
     else if (b.on === 'reach') { const q = this.spot; if (hyp(q.x - p.x, q.z - p.z) < 15 && Math.abs(p.y - q.y) < 2) this.next(); else if (G.sky && !G.sky.m) this.index(); }
@@ -128,6 +130,15 @@ export class Beats {
   }
   /** 樓頂的碰撞索引分幾幀慢慢做，不要到現場才卡一下 */
   index() { const S = this.g.sky; S.job ||= S.index(); const t = performance.now(); while (performance.now() - t < 2 && !S.m) S.job.next(); }
+
+  // ---------- 三個指定的彎 ----------
+  bend(c, b, dt) {
+    const G = this.g, p = G.pl, S = G.story, q = c.pts[b.pt], d = hyp(q.x - p.x, q.z - p.z), cur = G.dr.cur, need = c.m.need; c.soft = true;
+    if (d < BEND && p.y < 4) { if (c.yaw0 == null) { c.yaw0 = p.yaw; c.turned = 0; c.k = 0; c.was = cur; } c.turned = Math.max(c.turned, Math.abs(wrap(p.yaw - c.yaw0))); c.k += Math.max(0, cur - c.was); c.was = cur; if (d < 22) c.in = true; }
+    else if (c.yaw0 != null && d > BEND + 12) { const hit = c.in; c.yaw0 = null; c.in = false; c.k = 0; if (hit) { c.miss++; if (!c.easy && !S.busy) S.say(b.miss); if (c.miss === 3) c.easy = true; } }
+    const ok = c.yaw0 != null && c.in && c.turned > 0.7; c.obj = c.easy ? `${b.goal}（轉過去就算）` : `${b.goal}　${Math.min(need, Math.round(c.k))}/${need}`; if (!ok || (c.k < need && !c.easy)) return;
+    if (c.easy && c.k < need) { c.helped = true; S.cut(); S.say(b.help); } c.yaw0 = null; c.in = false; c.easy = false; c.soft = false; c.all = (c.all || 0) + c.miss; c.miss = 0; G.gigs.audio?.sfx('accept'); if (b.pt === c.pts.length - 1 && !c.all) { c.quick = true; c.note = '三個彎都一次就過'; } this.next();
+  }
 
   // ---------- 照她說的樣子找路 ----------
   find(c, b, dt) {

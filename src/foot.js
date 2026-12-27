@@ -68,6 +68,12 @@ export class Foot {
     const h = K[i + 1].t - K[i].t, u = clamp((F.t - K[i].t) / h, 0, 1), a = u * u * (3 - 2 * u), b = u * (1 - u) * (1 - u), e = u * u * (u - 1), tan = (k, w, x) => { if (!k || k === n - 1) return 0; const d0 = K[k].t - K[k - 1].t, d1 = K[k + 1].t - K[k].t; return ((K[k][w][x] - K[k - 1][w][x]) / d0 * d1 + (K[k + 1][w][x] - K[k][w][x]) / d1 * d0) / (d0 + d1); }, at = (w) => [0, 1, 2].map((x) => K[i][w][x] * (1 - a) + K[i + 1][w][x] * a + (b * tan(i, w, x) + e * tan(i + 1, w, x)) * h), p = at('p'), l = at('l');
     const y = c.yaw + (c.oy || 0), s = Math.sin(y), q = Math.cos(y), gy = c.y ?? groundY(c.x, c.z), W = (v) => [c.x + (c.ox || 0) + q * v[0] + s * v[2], gy + v[1], c.z + (c.oz || 0) - s * v[0] + q * v[2]]; C.position.set(...W(p)); if (F.t / F.T < 0.85) clip(C.position); C.up.set(0, 1, 0); C.lookAt(...W(l)); const m = smooth(0, F.T, F.t); C.fov = F.fov + (C.fov - F.fov) * m;
   }
+  /** 借一台車當場換上：原本的車停在後面，之後叫得到 */
+  lend(kind, col) {
+    const p = this.pl, G = this.game; if (p.foot || p.kind === kind || p.kind === HELI) return; const s = Math.sin(p.yaw), q = Math.cos(p.yaw), c = { x: p.x, z: p.z, y: undefined, on: null, yaw: p.yaw, pitch: 0, kind: p.kind, col: p.stolen || this.gar.col, own: !p.stolen, open: true, taken: true, dmg: p.dmg, hpv: G.health };
+    for (const b of [8, 12, 17, 23]) { const g = { x: p.x - s * b, z: p.z - q * b }; c.x = g.x; c.z = g.z; if (!this.solids.inside(g.x, g.z, 1.5) && this.clear(g, c)) break; } this.loose(c); this.last = c; if (c.own) this.own = c; if (p.dmg) { this.crash.hurt.delete(p); this.crash.hurt.add(c); p.dmg = null; }
+    p.kind = kind; p.stolen = col; p.roll = 0; p.base = MUL[kind]; G.health = 1; G.applyUpgrades(); this.audio?.sfx('door'); this.cut();
+  }
   /** 偷來的車報廢，或被撞倒之後：自己的車送到身邊 */
   home() { const p = this.pl; if (p.stolen) { if (p.kind === HELI) Object.assign(p, { y: 0, pitch: 0, roll: 0, vx: 0, vz: 0, vy: 0 }, this.spot(p), { y: 0 }); this.crash.repair(); p.stolen = null; p.kind = this.gar.spec.kind; p.base = this.gar.spec.mul; this.game.applyUpgrades(); if (this.own) this.drop(this.own); this.own = null; this.cut(); } }
   /** 玩家身邊的停車點 */
