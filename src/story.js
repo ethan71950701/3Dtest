@@ -22,7 +22,7 @@ const LEND = { lu: 'lu:夜市的電都借你。今天大家點蠟燭吃麵，生
 // aid(f, m)：接任務時依旗標調整這一段（只改遊戲裡那份副本）；台詞陣列裡的 false／undefined 會略過
 // pass：經過即可、不必停車的點；hot：到第一個點之後引來警方；at 與 pts 的座標寫法和 game.js 的任務相同
 // 第三段：先問哪一個都會聽到這兩件事
-const WHO = ['hua:裡面不是語音程式，是一個人。沈夜，VANTA 的試車手，三年前死在五號測試道。', 'hua:合約第四十一條：殉職者的意識副本歸公司所有。她簽過名。他們每個人都簽過。'], LOSS = ['hua:副本會損耗。每次點火就少一點。先丟名字，再丟路。'];
+const WHO = [{ scene: 'who', lines: ['hua:裡面不是語音程式，是一個人。沈夜，VANTA 的試車手，三年前死在五號測試道。', 'hua:合約第四十一條：殉職者的意識副本歸公司所有。她簽過名。他們每個人都簽過。'] }], LOSS = ['hua:副本會損耗。每次點火就少一點。先丟名字，再丟路。'];
 export const STEPS = [
   { id: 's1', ch: 0, name: '借來的車', type: 'delivery', at: [-0.5, 0, 0, 1], pts: [[-0.5, 0.5], [-0.16, 0.5]], pass: [0], goals: ['沿路往南開', '把車開到麥姨店門口'], reward: 400, desc: '買家不接電話。先把車開去給麥姨看。',
     call: ['mai:車還熱著吧？別熄火，我長話短說。', 'mai:你替我跑腿兩年，從來不問貨是什麼。今天我自己先說。', 'mai:那台 VANTA R，是我叫你從停車塔開出來的。買家今晚本來要驗貨。', 'mai:現在買家不接電話了。這種事通常只有兩種原因，兩種我都不喜歡。', 'mai:把車開來我店裡。慢慢開，就當你是車主。'],
@@ -259,14 +259,14 @@ export class Story {
   get step() { return this.re?.m || this.steps[this.s.i] || null; }
   /** 有主線可以做：來過電話，或正在重玩舊的一段 */
   get live() { return !!this.re || this.s.called; }
-  get busy() { return !!(this.line || this.choice || this.ring > 0 || this.q.length); }
+  get busy() { return !!(this.scn || this.line || this.choice || this.ring > 0 || this.q.length); }
   save() { this.g.persist(); }
   put(who, text, kind) { this.s.log.push(kind ? [who, text, kind] : [who, text]); if (this.s.log.length > 200) this.s.log.splice(0, 40); }
   /** 函式寫法的台詞輪到時才展開，前面剛選的答案才算得進去 */
   say(x, r) { if (typeof x === 'function') this.q.push(() => LINES(x, this.s.f, r)); else this.q.push(...LINES(x)); }
   /** 還沒問完就被打斷的選擇，照沉默處理 */
   hush() { const q = [this.choice, ...this.q]; for (let i = 0; i < q.length; i++) { const x = q[i]; if (typeof x === 'function') q.push(...x()); else if (x?.c && x.d) for (const k in x.d[0]) this.s.f[k] ??= x.d[0][k]; } }
-  clear() { this.q = []; this.calling = false; this.line = this.choice = this.after = null; this.left = 0; this.ring = 0; this.onUi('quiet'); }
+  clear() { this.q = []; if (this.scn) { this.scn = false; this.unstage?.(); } this.calling = false; this.line = this.choice = this.after = null; this.left = 0; this.ring = 0; this.onUi('quiet'); }
   /** 依旗標調整這一段：每次都從原始資料重算，不會疊加，也不動 STEPS */
   tune(m) { const f = this.s.f, b = STEPS[this.steps.indexOf(m)]; if (!b) return; for (const k of TUNED) if (k in b) m[k] = b[k]; b.aid?.(f, m); for (const w of m.ways ? [...m.ways, ...this.alt] : []) { w.hot = b.ways.find((q) => q.id === w.id).hot; w.aid?.(f, w); } }
   unlock(quiet) { const m = this.step, g = this.g; if (!m || g.missions.includes(m)) return; this.tune(m); g.missions.unshift(m); if (!quiet) { this.s.off = false; this.onUi('unlock', m); } }
@@ -300,9 +300,9 @@ export class Story {
   /** 半路改變目的地：第一個點相同，後面換成另一條路 */
   turn(id) { const c = this.g.cur, w = this.alt.find((q) => q.id === id); if (!w || c?.way?.id !== 'free' || c.i !== 1) return; c.way = w; c.pts = w.pts; c.hot = w.hot; this.g.rt = this.g.mt = 0; this.g.publish(); }
   aim(i) { const c = this.g.cur; if (!c?.open?.[i]) return; c.aim = i; this.g.rt = this.g.mt = 0; this.g.publish(); }
-  skip() { if (this.ring > 0) this.ring = 0.01; else if (this.line) this.left = 0; else return false; return true; }
+  skip() { if (this.scn) { this.unstage?.(); return true; } if (this.ring > 0) this.ring = 0.01; else if (this.line) this.left = 0; else return false; return true; }
   update(dt) {
-    const g = this.g, m = this.step, c = g.cur, w = c && (c.m === m ? m.when : !this.s.f['x_' + c.m.id] && SIDE[c.m.id]?.when); if (w) for (const t in w) if (c.t > t && !this.seen?.has(t)) { (this.seen ||= new Set()).add(t); this.say(w[t]); }
+    if (this.scn) return; const g = this.g, m = this.step, c = g.cur, w = c && (c.m === m ? m.when : !this.s.f['x_' + c.m.id] && SIDE[c.m.id]?.when); if (w) for (const t in w) if (c.t > t && !this.seen?.has(t)) { (this.seen ||= new Set()).add(t); this.say(w[t]); }
     if (this.choice) { if (this.choice.nav) { if (!c?.open) { this.choice = null; this.onUi('quiet'); } } else if ((this.left -= dt) <= 0) this.answer(null); return; }
     if (this.ring > 0) { if ((this.ring -= dt) <= 0) { this.say(m.call); this.calling = true; this.after = () => { this.calling = false; this.s.called = true; this.unlock(); this.save(); }; this.next(); } return; }
     if (this.line && (this.left -= dt) > 0) return; if (this.line || this.q.length) { this.next(); return; }
@@ -311,6 +311,7 @@ export class Story {
   }
   next() {
     this.line = null; let x = this.q.shift(); while (typeof x === 'function') { this.q.unshift(...x()); x = this.q.shift(); } if (x === undefined) { this.onUi('quiet'); if (this.s.log.length) this.save(); return; }
+    if (x.scene) { /* 劇情演出（scene.js）：演完再接下一句；沒開演出就照一般對話播 */ if (this.stage?.(x.scene, x.lines, () => { this.scn = false; })) { this.scn = true; this.onUi('quiet'); return; } this.q.unshift(...x.lines); return this.next(); }
     if (x.c || x.nav) { this.choice = x; this.left = this.total = 14; this.onUi('choice', x); return; }
     const [who, text] = split(x); this.line = { who, text }; this.left = Math.max(2.2, 1 + text.length * 0.15); this.put(who, text); this.onUi('line', this.line);
   }
