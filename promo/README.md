@@ -1,0 +1,46 @@
+# 介紹影片
+
+用程式碼即時演算的 3D 影片，加上遊戲實機畫面。1920×1080、30 fps、3 分 29 秒，繁體中文字幕。這個資料夾不影響遊戲，遊戲不會載入它。
+
+| 檔案 | 內容 |
+|---|---|
+| `script.js` | 旁白、字幕、每一幕的開始時間（玩法段落對齊音樂的拍子） |
+| `timeline.js` | 把每一幕接起來：轉場、字幕、閃光 |
+| `core.js` | 畫面輸出、泛光、八種轉場、文字與立體字、實機畫面的載入 |
+| `ocean.js` | 海浪、天空、帆船、遠方的城市。八道 Gerstner 波，船用同一組公式算浮沉與傾斜 |
+| `acts/` | 每一幕的內容：`sea` 開場結尾、`story` 故事、`play` 玩法、`feat` 特色 |
+| `render.cjs` | 逐格算圖（Playwright＋Chromium），接到 ffmpeg |
+| `mix.py` | 混音 |
+
+## 重做一次
+1. `npm i opentype.js @expo-google-fonts/noto-sans-tc @expo-google-fonts/noto-serif-tc @expo-google-fonts/orbitron @expo-google-fonts/chakra-petch`，把用到的五個字型檔（檔名見 `core.js` 的 `loadFonts`）放到同一個資料夾，用 `NPM` 指過去。
+2. 實機畫面放在另一個資料夾，用 `CLIPS` 指過去。`record/` 可以重錄：先開 `node record/srv.cjs`，印出 `ready` 後跑 `CLIPS=資料夾 record/rec.sh`。每段一個子資料夾，裡面是 `0000.jpg` 起的圖片；`info.json` 記錄每段幾張。圖片沒有放進儲存庫。
+3. `node render.cjs still 24,71 輸出資料夾` 看單格；`node render.cjs range 0 6285 輸出.mp4` 算整支。
+4. `python3 mix.py 素材資料夾 - 輸出.wav`；要加旁白就把 `-` 換成旁白資料夾。
+
+## 音樂與音效
+全部是網路上的 CC0 素材，只做剪輯、變速、倒放與音量調整。
+
+| 用途 | 作品 | 作者 | 來源 |
+|---|---|---|---|
+| 開場、結尾 | Cyberpunk Moonlight Sonata | Joth | https://opengameart.org/content/cyberpunk-moonlight-sonata |
+| 故事 | Corrupt Data Stream | Tsorthan Grove | https://opengameart.org/content/corrupt-data-stream |
+| 玩法、特色 | Midnight Drive | congusbongus | https://opengameart.org/content/midnight-drive |
+| 海浪 | Sea and river wave sounds | RandomMind | https://opengameart.org/content/sea-and-river-wave-sounds |
+| 水花 | 40 CC0 water / splash / slime SFX | rubberduck | https://opengameart.org/content/40-cc0-water-splash-slime-sfx |
+| 氣泡 | Bubble Sound Effects | BMacZero | https://opengameart.org/content/bubble-sound-effects |
+| 低頻隆隆聲 | underwater or space engine rumble | gmason | https://opengameart.org/content/underwater-or-space-engine-rumble |
+| 雷聲 | Rain + Long Thunder | WuxiaScrub | https://opengameart.org/content/rain-long-thunder |
+| 揮動 | Swishes Sound Pack | artisticdude | https://opengameart.org/content/swishes-sound-pack |
+| 風聲 | Air whoosh | pyranostudios | https://opengameart.org/content/air-whoosh |
+| 撞擊 | Muffled Distant Explosion | NenadSimic | https://opengameart.org/content/muffled-distant-explosion |
+| 打字 | Keyboard Soundpack #1 | unicaegames | https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes |
+| 警示音 | Beep Tone Sound SFX | qubodup | https://opengameart.org/content/beep-tone-sound-sfx |
+| 環境低音 | Dark Ambiences | Ogrebane | https://opengameart.org/content/dark-ambiences |
+| 金屬、玻璃、介面聲 | 100 CC0 SFX #2 | rubberduck | https://opengameart.org/content/100-cc0-sfx-2 |
+| 雨聲、警笛、槍聲 | 遊戲裡的 `snd/` | 見 [snd/README.md](../snd/README.md) | |
+
+旁白版的人聲是電腦語音（Kokoro 多語模型 v1.1，Apache 2.0），不是真人。字型是 Noto Sans TC、Noto Serif TC、Orbitron、Chakra Petch（SIL OFL）。
+
+## 內容
+台詞與名稱都取自遊戲：夜鶯的話在 `src/story.js`，幫派在 `src/dens.js`，義體在 `src/ware.js`，車款在 `src/garage.js`。沒有透露結局。

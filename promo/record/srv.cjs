@@ -1,0 +1,8 @@
+// 常駐的遊戲頁面。POST /ev 執行頁面內程式；/shot 截圖；/size 改大小；/seq 逐格錄（每格先呼叫 window.TICK(格)）
+const {boot}=require('./lib.cjs'),http=require('http'),fs=require('fs');(async()=>{const t=await boot({w:+(process.env.W||1280),h:+(process.env.H||720),q:process.env.Q||'high'});await t.people();const AF=Object.getPrototypeOf(async function(){}).constructor;
+await t.p.evaluate(fs.readFileSync(__dirname+'/setup.js','utf8'));
+http.createServer((q,r)=>{let b='';q.on('data',d=>b+=d);q.on('end',async()=>{const u=new URL(q.url,'http://x'),g=k=>u.searchParams.get(k);const t0=Date.now();try{let o='ok';
+if(u.pathname==='/shot')await t.grab(g('f'),!!g('ui'));
+else if(u.pathname==='/size'){await t.p.setViewportSize({width:+g('w'),height:+g('h')});}
+else if(u.pathname==='/seq'){const d=g('d'),n=+g('n');fs.mkdirSync(d,{recursive:true});for(const f of fs.readdirSync(d))fs.unlinkSync(d+'/'+f);for(let i=0;i<n;i++){await t.p.evaluate(i=>TICK(i),i);const f=d+'/'+String(i).padStart(4,'0')+'.jpg';if(g('ui')){await t.p.evaluate(()=>{__nh.api.draw(1/30);return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});await t.p.screenshot({path:f,type:'jpeg',quality:93})}else{const s=await t.p.evaluate(()=>{__nh.api.draw(1/30);return document.getElementById('gl').toDataURL('image/jpeg',.93).split(',')[1]});fs.writeFileSync(f,Buffer.from(s,'base64'))}}}
+else o=await t.p.evaluate(`(async()=>{const {api,E,pl,game,people,ui,foot,tr,arms,crash}=__nh;${b}})()`);r.end(JSON.stringify(o??null)+' '+(Date.now()-t0)+'ms\n')}catch(e){r.end('ERR '+e.message.slice(0,900)+'\n')}})}).listen(+process.env.PORT||7001,()=>console.log('ready'))})()
