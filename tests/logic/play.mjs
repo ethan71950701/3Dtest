@@ -12,6 +12,8 @@ function walk(g){const c=g.cur,m=c.m,G1=g.gigs,p=g.pl;const car={};G1.foot={own:
  for(const q of [...G1.pts]){if(c.stage!=='work')break;Object.assign(p,{x:q.x+1,z:q.z,y:q.y});step(g,1);if(m.kind==='find'&&(q.done||q.seen))continue;const pr=G1.prompt;need(pr?.k==='use','不能互動 '+JSON.stringify(pr));G1.press();step(g,240);need(q.done||q.seen,'沒完成點')}
  need(c.stage==='back','沒全部完成 '+c.stage);Object.assign(p,{x:car.x,z:car.z,y:car.y});p.foot=null;step(g,2);need(c.stage==='leave','沒離開 '+c.stage);lose(g);
  if(m.end)tp(g,G1.end(m));else tp(g,{x:p.x>0?p.x-250:p.x+250,z:p.z,y:0});step(g,3)}
+/** 事件推進的一段：照順序做每件事（沒有人物模型時，談話會改用耳機講完） */
+function beat(g,pick,m){const p=g.pl,c=g.cur,F={own:null};g.gigs.foot=F;let n=0;while(g.cur===c&&n++<60){const b=g.beats.step,l=g.beats.lift,at=c.n;if(b.on==='foot'){F.own={x:p.x,z:p.z,y:0,yaw:0};p.foot={h:0,hurt(){}}}else if(b.on==='talk'){const q=b.high?m.site.high:m.site.low;Object.assign(p,{x:q.x+1,z:q.z});p.foot.h=b.high?l.y1:0}else if(b.on==='top'){Object.assign(p,{x:l.x,z:l.z});p.foot.h=l.y1}else if(b.on==='thief'){Object.assign(p,{x:F.own.x+2,z:F.own.z});p.foot.h=0}else if(b.on==='car')p.foot=null;for(let i=0;i<900&&g.cur===c&&c.n===at;i++){step(g);if(b.on==='talk'&&g.story.busy)talk(g,pick)}need(g.cur!==c||c.n>at,'事件沒往下走 '+b.on);if(g.cur===c&&b.on!=='talk')talk(g,pick)}}
 /** 跑一段；way：結局索引；alt：在電塔選一起走 */
 function run(g,pick,way,first){const st=g.story,m=st.step,id=m.id;let n=0;need(!g.missions.includes(m),'還沒來電就出現 '+id);
  while(!st.s.called&&n++<4000){if(g.school.errand&&!st.busy)g.school.end('bye');/* 順路小事由 web/school.js 測，這裡直接跳過 */if(st.ring<=0&&!st.busy&&!st.after)st.wait=Math.min(st.wait,.02);if(st.ring>0){g.ui.at(-1);st.ring=.001}step(g);if(st.busy&&st.ring<=0)talk(g,pick)}
@@ -20,6 +22,7 @@ function run(g,pick,way,first){const st=g.story,m=st.step,id=m.id;let n=0;need(!
  tp(g,{x:m.x+(m.x>0?-60:60),z:m.z});need(g.accept(id),'接不了 '+id);step(g,3);need(g.cur||g.book===id||g.lead?.id===id,'沒有預約或追蹤');tp(g,m);step(g,3);need(g.cur?.m===m,'沒有開始 '+id);const c=g.cur;
  if(m.type==='chase'){need(g.heatP>=m.heat,'星等');talk(g,pick);step(g,2);c.t=60;st.update(.01);talk(g,pick);lose(g)}
  else if(m.type==='drift'){talk(g,pick);c.t=m.limit-20;st.update(.01);talk(g,pick);c.score=m.target+50;c.t=m.limit;step(g)}
+ else if(m.beats){talk(g,pick);beat(g,pick,m)}
  else if(m.type==='walk'){talk(g,pick);walk(g)}
  else{if(m.type==='race'){need(g.rivals.length===3,'對手');step(g,200);g.rivals.forEach((r,i)=>{if(pick!==1)r.done=0;})}
   if(m.ways){need(st.choice?.nav||(talk(g,pick),st.choice?.nav),'沒有選目的地');need(c.open.length===3,'選單數量 '+c.open.length);need(st.answer(way),'選不了目的地');talk(g,pick)}else talk(g,pick);
@@ -38,5 +41,5 @@ console.log('段落',STEPS.length,'章',CHAPTERS.length,STEPS.map(m=>m.id).join(
 // 每一句台詞（含各種旗標組合）的說話者都在 CAST
 const N=(x,f)=>{for(const o of flat(x,f,{pos:1}).concat(flat(x,f,{pos:3}))){if(!o)continue;if(typeof o==='string')chk(o);else if(o.c){for(const c of [...o.c.map(q=>q[2]),o.d[1]])N(c,f)}else need(o.nav,'未知項目')}};
 const flags=[{},sideAll,...Array.from({length:60},(_, i)=>{const f={};for(const k of ['ask','told','holt','more','keep','fox','gu','debt','hua','bro','read','dad','voice','egg','all'])if((i*7+k.length*3+k.charCodeAt(0))%4)f[k]=(i+k.charCodeAt(1))%3;for(const k in sideAll)if((i+k.charCodeAt(2)*k.charCodeAt(3||0))%3)f[k]=1;return f})];
-for(const f of flags){Object.defineProperty(f,'lv',{value:4});for(const m of STEPS){for(const k of['call','start','done','fail'])N(m[k],f);for(const k in m.cp||{})N(m.cp[k],f);for(const k in m.when||{})N(m.when[k],f);if(m.sms)chk(typeof m.sms==='function'?m.sms(f):m.sms);for(const w of m.ways||[]){N(w.done,f);for(const k in w.cp||{})N(w.cp[k],f)}}for(const e in ENDS)for(const t of ENDS[e].text(f))if(typeof t!=='string'||!t)bad.push('結局 '+e)}
+for(const f of flags){Object.defineProperty(f,'lv',{value:4});for(const m of STEPS){for(const k of['call','start','done','fail'])N(m[k],f);for(const k in m.cp||{})N(m.cp[k],f);for(const k in m.when||{})N(m.when[k],f);for(const b of m.beats||[])for(const k of['say','enter','hint','fast','slow','moved'])N(b[k],f);if(m.sms)chk(typeof m.sms==='function'?m.sms(f):m.sms);for(const w of m.ways||[]){N(w.done,f);for(const k in w.cp||{})N(w.cp[k],f)}}for(const e in ENDS)for(const t of ENDS[e].text(f))if(typeof t!=='string'||!t)bad.push('結局 '+e)}
 console.log('旗標組合',flags.length,'錯誤',bad.length,'console.error',errs.length);[...new Set(bad)].slice(0,12).forEach(b=>console.log(' ✗',b));errs.slice(0,3).forEach(e=>console.log(e.slice(0,400)));process.exit(bad.length||errs.length?1:0);
