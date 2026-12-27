@@ -51,7 +51,7 @@ export class Inside {
       case 'boutique': G.standDown(false); return sold('警方失去你的特徵，通緝解除');
       case 'laundry': G.setHeat(G.heatP - 1); return sold('通緝降低一級');
       case 'bar': { const p = this.pl, q = G.shards.list.filter((s) => !s.got).sort((a, b) => hyp(a.x - p.x, a.z - p.z) - hyp(b.x - p.x, b.z - p.z))[0]; if (!q) return no('我知道的都講完了。這杯我請。'); if (!G.setWaypoint(q.x, q.z)) return no('你在趕工作吧。忙完再來，消息不會跑。'); r.wait = 5; return sold('已在地圖標出最近的記憶碎片', '有人在高的地方留了東西，我幫你標在地圖上。別說是我講的。'); }
-      case 'arcade': if (!this.ui?.breach) return no('機台在維修。'); this.busy = true; G.pay(-S.price, S.name); this.ui.breach({ title: '街機挑戰', level: 2, ease: 1, done: (ok) => { this.busy = false; r.wait = 45; if (ok) { G.pay(60, '街機獎金'); this.tell(S.name, '……你真的會玩。獎金拿去。'); } else this.tell(S.name, pick(S.lines)); } }); return true;
+      case 'arcade': if (!this.ui?.breach) return no('機台在維修。'); this.busy = true; G.pay(-S.price, S.name); this.ui.breach({ title: '街機挑戰', risk: '拿不到獎金', level: 2, ease: 1, done: (ok) => { this.busy = false; r.wait = 45; if (ok) { G.pay(60, '街機獎金'); this.tell(S.name, '……你真的會玩。獎金拿去。'); } else this.tell(S.name, pick(S.lines)); } }); return true;
     } return true;
   }
   /** 義體分頁上的「治療」 */

@@ -97,7 +97,7 @@ export class UI {
   // ---------- 提示 ----------
   set(id, s) { if (this.txt.get(id) !== s) { this.txt.set(id, s); $(id).textContent = s; } }
   toast(s, ms = 1600) { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => t.classList.remove('on'), ms); }
-  pop(label, pts, mult) { const c = $('combo'); c.innerHTML = `<b>${esc(label)}</b>${pts != null ? `<i>${typeof pts === 'number' ? num(pts) : esc(pts)}</i>` : ''}${mult > 1 ? `<em>×${+(+mult).toFixed(1)}</em>` : ''}`; c.classList.add('on'); clearTimeout(this.ct); this.ct = setTimeout(() => c.classList.remove('on'), 1400); }
+  pop(label, pts, mult, more = '') { const c = $('combo'); c.innerHTML = `<b>${esc(label)}</b>${pts != null ? `<i>${typeof pts === 'number' ? num(pts) : esc(pts)}</i>` : ''}${mult > 1 ? `<em>×${+(+mult).toFixed(1)}</em>` : more ? `<em>${esc(more)}</em>` : ''}`; const long = c.textContent.length > 16; c.classList.toggle('long', long); c.classList.add('on'); clearTimeout(this.ct); this.ct = setTimeout(() => c.classList.remove('on'), long ? 2800 : 1400); }
   hudHidden(v = !document.body.classList.contains('nohud')) { document.body.classList.toggle('nohud', v); }
   applyParts() { for (const [k] of PARTS) document.body.classList.toggle('no-' + k, !this.parts[k]); }
   hideCard() { $('card').hidden = true; clearTimeout(this.kt); }
@@ -116,7 +116,7 @@ export class UI {
     else if (type === 'fail' && d.quit) this.toast(`已放棄：${n}`, 2200); else if (type === 'fail') this.card(false, '任務失敗', n, [['原因', d.reason ?? d.text]], 5000);
     else if (type === 'busted') this.card(false, '遭到逮捕', '', [['罰款', d.fine != null ? '-' + cash(d.fine) : d.text]], 5000);
     else if (type === 'money') this.money(d.total ?? this.game?.state.money, d.delta);
-    else if (type === 'drift') { if (d.lost) this.pop('連段中斷'); else this.pop(d.name || '甩尾', d.score, d.combo); } else if (type === 'nearmiss') this.pop('驚險擦身', d.reward != null ? '+' + cash(d.reward) : null, d.n ?? d.combo);
+    else if (type === 'drift') { if (d.lost) this.pop('撞到了　甩尾分數', '−' + num(d.lost)); else this.pop(d.name || '甩尾', d.combo > 1 ? `${num(d.base)} ×${d.combo} ＝ ${num(d.score)} 分` : `${num(d.score)} 分`, 0, d.pay ? '+' + cash(d.pay) : ''); } else if (type === 'nearmiss') this.pop(d.n > 1 ? `連續擦身 ${d.n} 次` : '驚險擦身', d.reward != null ? '+' + cash(d.reward) : null);
     else if (d.text) this.toast(d.text, d.ms ?? 1900); // heat、escaped、toast 與日後新增的事件
     if (this.mode === 'menu') this.renderTab();
   }
@@ -161,7 +161,7 @@ export class UI {
     else if (k === 'choice') { const L = d.nav ? this.game.cur.open.map((o) => [o.name, o.hint]) : d.c.map((o) => [o[0]]); c.className = d.nav ? 'ask nav' : 'ask'; if (c.hidden) { show('ye', c.className); } if (d.nav) this.set('cx', '要開去哪裡？'); $('cc').innerHTML = L.map(([t, h], i) => `<button data-n="${i}">${this.kbd('r' + (i + 1))}<span>${esc(t)}${h ? `<small>${esc(h)}</small>` : ''}</span></button>`).join(''); this.aimReply(0); A?.sfx?.('ui'); }
     else if (k === 'quiet') { if (!this.game.story.q.length) { c.hidden = true; A?.talk?.(false); } }
     else if (k === 'sms') { this.toast(`${CAST[d.who].name}：${d.text}`, 5200); A?.sfx?.('sms'); }
-    else if (k === 'unlock') this.toast(`新主線：${d.name}　跟著導航走，到了就開始`, 4500);
+    else if (k === 'unlock') this.toast(d.free ? `新主線：${d.name}` : `新主線：${d.name}　跟著導航走，到了就開始`, d.free ? 2200 : 4500);
     else if (k === 'ending') { this.endPage = true; if (this.mode === 'drive') this.openMenu('story'); }
   }
   /** 通話選項：反白其中一個，確認鍵選它 */
@@ -484,7 +484,7 @@ export class UI {
       const map = this.tab === 'map', step = { w: [0, -60], s: [0, 60], a: [-60, 0], d: [60, 0] }[k];
       if (k === 'escape' || k === 'tab' || k === 'm') { e.preventDefault(); if (!e.repeat && !(k === 'escape' && this.unsave())) this.closeMenu(); } else if (k === 'f' && el?.closest?.('#pmb') && !range) { e.preventDefault(); if (!e.repeat) el.click(); } else if (k === 'q' || k === 'e') this.cycle(k === 'e' ? 1 : -1); else if (k === 'g') { if (!e.repeat) this.h.act('g'); } else if (k.startsWith('arrow')) { if (!range || k === 'arrowup' || k === 'arrowdown') { e.preventDefault(); this.move(k.slice(5)); } }
       else if (this.tab === 'car' && step) { this.gc.spin = 0; this.gc.a -= step[0] * 0.004; this.gc.e = clamp(this.gc.e - step[1] * 0.003, 0.02, 1.2); } else if (map && step) this.panMap(...step); else if (map && '+=-'.includes(k)) this.zoom(k === '-' ? 0.8 : 1.25); else if (map && k === ' ' && this.cross) { e.preventDefault(); this.mark(this.view.x, this.view.z); this.renderTab(); } return true; }
-    if (this.mode === 'hack') { if (k === 'escape' || k === 'tab') { e.preventDefault(); if (!e.repeat) this.brk.finish(false, '已中斷'); } else if (k === ' ' || k === 'enter' || k === 'f') { e.preventDefault(); if (!e.repeat) this.brk.act(); } else { const d = { w: 'up', s: 'down', a: 'left', d: 'right' }[k] || (k.startsWith('arrow') ? k.slice(5) : ''); if (d) { e.preventDefault(); this.brk.go(d); } } return true; }
+    if (this.mode === 'hack') { if (k === 'escape' || k === 'tab') { e.preventDefault(); if (!e.repeat) this.brk.finish(false, '你放棄了'); } else if (k === ' ' || k === 'enter' || k === 'f') { e.preventDefault(); if (!e.repeat) this.brk.act(); } else { const d = { w: 'up', s: 'down', a: 'left', d: 'right' }[k] || (k.startsWith('arrow') ? k.slice(5) : ''); if (d) { e.preventDefault(); this.brk.go(d); } } return true; }
     if (this.mode === 'photo') { const c = this.pc, step = { a: [-40, 0], d: [40, 0], w: [0, 0, 40], s: [0, 0, -40], arrowleft: [-40, 0], arrowright: [40, 0], arrowup: [0, 40], arrowdown: [0, -40], q: [0, -40], e: [0, 40] }[k];
       if (k === 'escape' || k === 'b' || k === 'tab') { e.preventDefault(); if (!e.repeat) this.closePhoto(); } else if (k === 'enter') { if (!el?.closest?.('#phb button') && !e.repeat) this.shoot(); } else if (k === 'h') $('photo').classList.toggle('bare'); else if (k === 'f') { if (!e.repeat) this.nextDof(); } else if ('rptgv'.includes(k)) { if (!e.repeat) this.h.act(k); } else if (step && !(range && k.startsWith('arrow'))) { e.preventDefault(); this.pan(...step); this.aim(); } return true; }
     return false;
@@ -512,7 +512,7 @@ export class UI {
       if (!st?.choice) { if (hit(B.U) && !foot) A('v'); if (hit(B.D)) this.dt = 0; if (GP.b(B.D) && this.dt < 9) { this.dt += dt; if (!foot && this.dt > 0.5) { this.dt = 9; A('x'); } } else if (GP.was[B.D] && !GP.b(B.D) && this.dt < 9) { this.dt = 9; A(foot ? 'x' : 'z'); } } // 下：車子的事。點一下自動駕駛或叫車，按住回到路上
       if (foot && hit(B.LB)) A('q'); if (hit(B.L)) A('n'); if (hit(B.R) && !foot) A('c');
       return; }
-    if (this.mode === 'hack') { const d = GP.dir(t, true, 190), r = this.brk.kind === 'ring'; if (d) this.brk.go(d); if (hit(B.B)) this.brk.finish(false, '已中斷'); else if (hit(B.A) || hit(B.RB) || hit(B.RT)) this.brk.act(); else if (hit(B.LB)) this.brk.act(!r); return; }
+    if (this.mode === 'hack') { const d = GP.dir(t, true, 190), r = this.brk.kind === 'ring'; if (d) this.brk.go(d); if (hit(B.B)) this.brk.finish(false, '你放棄了'); else if (hit(B.A) || hit(B.RB) || hit(B.RT)) this.brk.act(); else if (hit(B.LB)) this.brk.act(!r); return; }
     if (this.mode === 'photo') { const c = this.pc; if (hit(B.B) || hit(B.MENU)) return this.closePhoto(); if (hit(B.A)) this.shoot(); if (hit(B.Y)) $('photo').classList.toggle('bare'); if (hit(B.X)) this.nextDof(); if (hit(B.VIEW)) { const m = this.M; m.expose(m.ev > 0.9 ? -1 : Math.round(m.ev * 2 + 1) / 2); this.photoBar(); } if (hit(B.L3)) $('phu').click(); if (hit(B.R3) && this.M.on) $('phr').click(); if (hit(B.U)) this.h.act('p'); if (hit(B.D)) this.h.act('.');
       const fv = (GP.b(B.R) ? 1 : 0) - (GP.b(B.L) ? 1 : 0), up = (GP.b(B.RB) ? 1 : 0) - (GP.b(B.LB) ? 1 : 0); if (fv) { c.f = clamp(c.f + fv * 0.6 * k, 18, 100); $('phf').value = c.f; this.fovBar(); } if (lm || rm || up || fv || Math.abs(z) > 0.05) { this.pan(lx * 9 * k, up * 7 * k, -ly * 9 * k); c.a -= rx * 0.04 * k; c.e = clamp(c.e + ry * 0.03 * k, -0.3, 1.45); c.d = clamp(c.d * (1 + z * 0.03 * k), 1.5, 90); this.aim(); } return; }
     if (this.tab === 'map' && this.sel && hit(B.B)) return this.unselect(); if (hit(B.B) && this.unsave()) return; if (hit(B.MENU) || hit(B.B) || hit(B.VIEW)) return this.closeMenu(); if (hit(B.LB)) return this.cycle(-1); if (hit(B.RB)) return this.cycle(1);

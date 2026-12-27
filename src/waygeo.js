@@ -5,8 +5,11 @@ import { WAYS, POSTS, CUTS, HW, COIL, RING, hits, segments, at, around } from '.
 function nose({ add, light, MAT, NEON }, q) {
   const e = q.nose, m = e > 0 ? q.b : q.a, put = (l, r) => (q.ax ? [m + e * r, q.c + l] : [q.c + l, m + e * r]), Y = NEON.yellow;
   for (let i = -5; i <= 5; i++) { const [x, z] = put(i * 1.2, 0.55); add(x, 0.55, z, 0.42, 0.55, 0.42, MAT.CLOTH, { cyl: true, col: i % 2 ? [0.32, 0.2, 0.01] : [0.03, 0.03, 0.03] }); }
-  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) for (const v of [-1, 1]) { const [x, z] = put(s * (1.5 + k * 1.5 + (0.28)), 0.62); add(x, 1.65 + v * 0.2, z, q.ax ? 0.05 : 0.3, 0.09, q.ax ? 0.3 : 0.05, MAT.NEON, { col: Y, em: 9, prm: 0 }); }
-  const [x, z] = put(0, 1.1); light([x, 1.65, z], q.ax ? [0, 0, 4] : [4, 0, 0], [0, 0.3, 0], Y.map((v) => v * 7), { two: true, off: 0.2 });
+  // 往兩側的大箭頭（方塊排成 < 與 >）加亮框：遠遠就看得出「前面不能走，靠兩邊繞」
+  const bar = (l, y, w, h, col, em) => { const [x, z] = put(l, 0.62); add(x, y, z, q.ax ? 0.05 : w, h, q.ax ? w : 0.05, MAT.NEON, { col, em, prm: 0 }); };
+  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) for (let j = -2; j <= 2; j++) bar(s * (0.95 + k * 1.6 + (2 - Math.abs(j)) * 0.36), 2.1 + j * 0.3, 0.27, 0.15, Y, 11 - k * 1.5);
+  for (const y of [1.22, 2.98]) bar(0, y, 6, 0.05, NEON.red, 9); for (const s of [-1, 1]) bar(s * 6, 2.1, 0.05, 0.88, NEON.red, 9);
+  const [x, z] = put(0, 1.1); light([x, 2.1, z], q.ax ? [0, 0, 5] : [5, 0, 0], [0, 0.6, 0], Y.map((v) => v * 6), { two: true, off: 0.2 });
 }
 export function buildWays({ add, light, solids, MAT, NEON, R, tiles, halfW, P, N, RAIL_Z, lamp }) {
   const beam = (a, b, hx, hy, mat, o = {}, ext = 0.25) => { const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1e-3, k = (b[1] - a[1]) / l; return add((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, hx, hy, l / 2 + ext, mat, { ...o, yaw: Math.atan2(dx, dz), slope: Math.abs(k) < 1e-4 ? 0 : k }); };
