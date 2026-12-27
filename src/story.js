@@ -21,12 +21,14 @@ const LEND = { lu: 'lu:夜市的電都借你。今天大家點蠟燭吃麵，生
 
 // lend：可以借機車比賽；need：甩過一個彎要幾分；guard：裝完後守 secs 秒或打完 waves
 // late：找到第幾個之後巡邏機才來；brief：回到車上就完成，不用再開離現場
-// keep：失敗後從斷掉的那一步接著做，不用整段重來
+// keep：失敗後從斷掉的那一步接著做，不用整段重來；again：接著做時說的話。nofine：任務要你被追的，被抓不罰錢
 // free：沒有固定起點，電話講完就地開始（at 只剩地圖上的圖示位置）
 // aid(f, m)：接任務時依旗標調整這一段（只改遊戲裡那份副本）；台詞陣列裡的 false／undefined 會略過
 // pass：經過即可、不必停車的點；hot：到第一個點之後引來警方；at 與 pts 的座標寫法和 game.js 的任務相同
 // 第三段：先問哪一個都會聽到這兩件事
 const WHO = [{ scene: 'who', lines: ['hua:裡面不是語音程式，是一個人。沈夜，VANTA 的試車手，三年前死在五號測試道。', 'hua:合約第四十一條：殉職者的意識副本歸公司所有。她簽過名。他們每個人都簽過。'] }], LOSS = ['hua:副本會損耗。每次點火就少一點。先丟名字，再丟路。'];
+/** 快被抓時的提示：還剩幾秒、可以怎麼脫身 */
+const caught = (g) => (g.bust > 0.3 ? `快被抓了，倒車或按住開火　${Math.max(1, Math.ceil((g.rep.hold - g.bust) / (g.cur?.soft ? 0.5 : 1)))} 秒` : '');
 export const STEPS = [
   // 事件推進：開到店門口，下車當面見麥姨（第一次下車、第一次見到人）
   { id: 's1', free: true, ch: 0, name: '借來的車', type: 'delivery', at: [-0.5, 0, 0, 1], pts: [[-0.16, 0.5]], reward: 400, desc: '買家不接電話。先把車開去給麥姨看。',
@@ -189,15 +191,15 @@ export const STEPS = [
       { on: 'gone', r: 110, goal: '往前開，讓他一個人待著' },
     ],
     done: (f) => [f.dad ? 'ye:十二號那首歌，副歌只有兩個音，她兩個都唱錯。我以前嫌她吵。' : 'ye:他還站在上面。後照鏡裡看得到。', 'ye:原來每一格都有人在等。只是有的人穿西裝。'], sms: (f) => (f.dad ? 'holt:今晚十一點，我進門以前先敲了門。' : 'holt:路上小心。這是私人訊息。') },
-  { id: 'n8', free: true, ch: 3, name: '證人', type: 'chase', at: [0.1667, 0.5, 1, 1], heat: 4, reward: 2200, desc: '顧工要去作證。讓整個分局看著你，別看他。',
+  { id: 'n8', free: true, keep: true, nofine: true, again: 'mai:他已經坐下來了，不用再引開他們。甩掉就好。', ch: 3, name: '證人', type: 'chase', at: [0.1667, 0.5, 1, 1], heat: 4, reward: 2200, desc: '顧工要去作證。讓整個分局看著你，別看他。',
     aid: (f, m) => { if (f.x_c3 || did(f, 'luo') > 1) m.heat = 3; },
     call: (f) => [!f.x_n2 && 'mai:買家找到了。姓顧，以前在控制室。錄音裡叫她「繼續」的，就是他。', 'mai:今晚顧工要把話講完。三家媒體，一個律師，一間借來的錄音室。', f.gu === 1 ? 'gu:你問過我要不要離開。我想好了，離開以前先去一個地方。' : 'gu:那天我只講了兩個字。今天想多講幾句。', 'mai:VANTA 報了警，說他偷走公司一支原子筆。', 'mai:他過去要一分鐘。這一分鐘，讓整個分局都來追你。'],
     start: (f) => ['ye:他們來了。……很多。你今晚很受歡迎。', (f.x_c3 || did(f, 'luo') > 1) && 'luo:我是洛叔。最兇的那一組，派車單上的地址是他們自己的停車場。單子我寫的，格式很標準。'],
     // 事件推進：前一分鐘不能逃，要讓警察一直看得到你，等顧工到了才准甩掉。wheels：全程不能下車
     wheels: true, beats: [
-      { on: 'lure', hot: true, secs: 60, goal: (g) => (!g.cur.met ? '警察快到了，讓他們看到你' : g.cur.eyed ? '別急著甩掉，讓警察一直看到你' : '他們跟丟了，回去讓他們看到你'), enter: ['mai:記住，不要逃太快。他們看不到你，就會去看別人。'],
+      { on: 'lure', hot: true, secs: 60, goal: (g) => caught(g) || (!g.cur.met ? '警察快到了，慢慢開，讓他們看到你' : g.cur.eyed ? '讓警察看著你：慢慢開，別停下' : '他們跟丟了，計時暫停。慢慢開，等他們跟上'), enter: ['mai:記住，不要逃太快。他們看不到你，就會去看別人。'],
         at: { 18: ['mai:他上車了。抱著一箱泡麵，說是證物。'], 40: ['mai:到了。他在門口站了一下，把識別證拿掉。'] }, gone: ['mai:他們掉頭了，往他那邊去。快讓他們看到你。'] },
-      { on: 'lose', hot: true, goal: '他到了，現在甩掉警察', enter: ['mai:門關上了。他坐下來了，麥克風也開了。', 'mai:好了，現在可以甩掉他們。'] },
+      { on: 'lose', hot: true, heat: true, chase: true, goal: (g) => caught(g) || '他到了，現在甩掉警察', enter: ['mai:門關上了。他坐下來了，麥克風也開了。', 'mai:好了，現在可以甩掉他們。'] },
     ],
     fail: ['mai:警車繞回來了，他先躲進便利商店。沒關係，他說他可以等。'],
     done: (f) => ['gu:「警告是真的，誤報是我說的。」第一句講完，後面就順了。', 'gu:投資人的座位表我也念了。從前排開始。', { c: [['她有話想跟你說。', { voice: 1 }, ['ye:顧工。那天你的聲音在抖，我有聽到。', 'gu:……', 'ye:我沒有要原諒你。我只是想讓你知道，有人聽到。']], ['回去睡一覺吧。', { voice: 0 }, ['gu:三年沒睡好了。今天大概也睡不好，不過理由不一樣。']]], d: [{ voice: 0 }, ['gu:不用說什麼。錄音機還開著，我去關掉。']] }], sms: 'mai:VANTA 發了聲明，說那支原子筆很有紀念價值。' },
@@ -305,7 +307,7 @@ export class Story {
   on(type, d) {
     const sid = type === 'checkpoint' ? this.g.cur?.m.id : type === 'drop' ? this.sid : d.id; if (['accept', 'start', 'checkpoint', 'fail', 'complete', 'drop'].includes(type) && SIDE[sid]) { this.sid = sid; this.side(type, { ...d, id: sid }, SIDE[sid]); return; }
     const m = this.step; if (!m || d.id !== m.id && !(type === 'checkpoint' && this.g.cur?.m === m)) return;
-    if (type === 'accept') { this.tune(m); return; } if (type === 'fail' && d.quit) { this.clear(); this.unre(); return; } if (type === 'start') { this.cut(); this.seen = new Set(); const c = this.g.cur; if (c?.from) this.say(['ye:剛剛那幾家不用再去。我們從這裡接著走。']); else this.say(m.start); const b = c?.beat && this.g.beats.step; if (b?.enter) this.say(b.enter); }
+    if (type === 'accept') { this.tune(m); return; } if (type === 'fail' && d.quit) { this.clear(); this.unre(); return; } if (type === 'start') { this.cut(); this.seen = new Set(); const c = this.g.cur; if (c?.from) this.say([m.again || 'ye:剛剛那幾家不用再去。我們從這裡接著走。']); else this.say(m.start); const b = c?.beat && this.g.beats.step; if (b?.enter) this.say(b.enter); }
     else if (type === 'checkpoint') { const x = (this.g.cur.way || m).cp?.[d.i]; if (d.i === 'alarm') this.q.unshift(...LINES(x, this.s.f)); else this.say(x); }
     else if (type === 'fail') { this.clear(); this.say(m.fail || ['ye:沒關係。回到起點，我們再走一次。']); }
     else if (type === 'complete') {
