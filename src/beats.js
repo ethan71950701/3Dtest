@@ -52,8 +52,8 @@ export class Beats {
   feet() { const p = this.g.pl; return p.y + (p.foot?.h || 0); }
   /** 人在空橋那一層 */
   get up() { return !!this.g.pl.foot && Math.abs(this.feet() - this.lift.y1) < 4 && hyp(this.g.pl.x - this.lift.x, this.g.pl.z - this.lift.z) < 40; }
-  /** 自己停著的車；開別人的車來就是剛下的那台 */
-  car() { const F = this.g.gigs.foot, L = this.g.tr.loose || []; return F?.own || L.filter((c) => c.taken && !c.wreck).at(-1) || null; }
+  /** 要回去的車：自己的車，或剛下的那台別人的車，看哪台近 */
+  car() { const F = this.g.gigs.foot, L = this.g.tr.loose || []; const p = this.g.pl, d = (c) => hyp(c.x - p.x, c.z - p.z), A = [F?.last, F?.own].filter((c) => c && !c.wreck && L.includes(c)); return A.sort((a, b) => d(a) - d(b))[0] || F?.own || L.filter((c) => c.taken && !c.wreck).at(-1) || null; }
   /** 現在該去的地方 */
   aim(b) {
     const c = this.cur, p = this.g.pl, s = c.m.site, l = this.lift; if (['lure', 'lose', 'fight', 'away', 'burn', 'hear', 'wreck', 'gone'].includes(b.on)) return null; if (b.home != null) return this.door || c.pts[b.home]; if (b.pt) return c.pts[0]; if (b.on === 'find') return c.guide ? { x: b.to[0], z: b.to[1] } : null; if (b.on === 'room') return { x: b.to[0], z: b.to[1] };
@@ -65,7 +65,7 @@ export class Beats {
   }
   /** 車子在隧道裡面 */
   get inside() { const s = this.cur?.m.site, p = this.g.pl; return !!s?.w && p.on?.id === s.w && p.y < DEEP; }
-  text(b) { const p = this.g.pl; if (b.home != null) { const q = this.door || this.cur.pts[b.home]; return hyp(q.x - p.x, q.z - p.z) > 45 ? b.go : (p.foot ? '' : '下車，') + b.goal; } if (b.on === 'hold' && !this.inside) return '開回隧道裡'; if (b.on === 'steal' && !this.up) return p.foot ? '搭貨梯回到頂樓' : '下車，搭貨梯回到頂樓'; if (b.high && !this.up) return p.foot ? '搭電梯回到空橋上' : '下車，搭電梯回到空橋上'; if (p.foot && ['in', 'hold', 'out', 'lure', 'lose', 'gone'].includes(b.on)) return '回到車上'; if (!p.foot && (b.on === 'talk' || b.on === 'fight' || b.on === 'room' || (b.on === 'top' && !b.far))) return '下車，' + val(b.goal, this.g); return val(b.goal, this.g); }
+  text(b) { const p = this.g.pl; if (b.home != null) { const q = this.door || this.cur.pts[b.home]; return hyp(q.x - p.x, q.z - p.z) > 45 ? b.go : (p.foot ? '' : '下車，') + b.goal; } if (b.on === 'hold' && !this.inside) return '開回隧道裡'; if (b.on === 'steal' && !this.up) return p.foot ? '搭貨梯回到頂樓' : '下車，搭貨梯回到頂樓'; if (b.high && !this.up) return p.foot ? '搭電梯回到空橋上' : '下車，搭電梯回到空橋上'; if (p.foot && ['in', 'hold', 'out', 'lure', 'lose', 'gone'].includes(b.on)) return '回到車上'; if (!p.foot && (b.on === 'talk' || b.on === 'fight' || b.on === 'room' || (b.on === 'top' && !b.far))) return '下車，' + val(b.goal, this.g); return val(b.goal, this.g) + (b.on === 'car' && p.foot ? this.g.callTip(this.car()) : ''); }
 
   // ---------- 人 ----------
   /** 讓阿樺站在這一段該在的地方；搭電梯時跟著一起上去 */
@@ -94,7 +94,7 @@ export class Beats {
 
   // ---------- 每幀 ----------
   update(dt) {
-    const c = this.cur; if (!c) { if (this.guest || this.thief || this.den || this.gang || this.hot0 || this.crew || this.box) this.wipe(); return; } const G = this.g, p = G.pl, b = this.step; if (!b) return; c.bt += dt; const S = G.story, hot = G.heatP >= 1; if (b.home != null && !this.door) this.porch(c, b); this.cast(b, c);
+    const c = this.cur; if (!c) { if (this.guest || this.thief || this.den || this.gang || this.hot0 || this.crew || this.box) this.wipe(); return; } const G = this.g, p = G.pl, b = this.step; if (!b) return; if (!this.meet?.talk) c.bt += dt; /* 談話時不算拖延，談完才不會又催一次 */ const S = G.story, hot = G.heatP >= 1; if (b.home != null && !this.door) this.porch(c, b); this.cast(b, c);
     c.obj = hot && !b.hot ? '先甩開警方' : this.meet?.talk ? `和${this.meet.nick(b.who)}談話` : this.text(b); c.goal = (hot && !b.hot) || this.meet?.talk ? null : this.aim(b); if (this.meet?.talk && p.foot) p.foot.safe = 1; /* 談話時不會被車撞傷 */ if (G.dead > 0) return;
     if (b.hint && c.nag < 1 && c.bt > (b.wait || 40) && !S.busy && !hot) { c.nag = 1; S.say(b.hint); }
     if (b.on === 'foot') { if (p.foot) this.next(); }
@@ -169,7 +169,7 @@ export class Beats {
     const G = this.g, p = G.pl, q = this.spot, S = G.sky, w = q.w; S?.ready(); const inside = (x, z) => { const r = probe({ id: w, i: p.on?.id === w ? p.on.i : at(w, q.s, 0).i }, x, z); return !!r && Math.abs(r.lat) < 9.5 && r.s > q.s - 13 && r.s < q.s + 14 && !S?.hit(x, z, 0.3, q.y + 0.5, q.y + 1.7); };
     const d = { tale: true, street: true, y: q.y, l: { x: q.x, z: q.z }, gang: ['討債的'], inside }, L = [], sx = Math.sin(p.yaw), sz = Math.cos(p.yaw); for (let s = -12; s <= 13; s += 2.5) for (let k = -8; k <= 8; k += 2) { const r = at(w, q.s + s, k), dx = r.x - p.x, dz = r.z - p.z, l = hyp(dx, dz); if (l > 6.5 && inside(r.x, r.z)) L.push([(dx * sx + dz * sz) / l * 6 + Math.abs(l - 11), r.x, r.z]); }
     L.sort((a, b) => a[0] - b[0]); this.gang = []; for (const [, x, z] of L) { if (this.gang.length > c.m.hot) break; if (this.gang.some((f) => hyp(f.x - x, f.z - z) < 1.8)) continue; const f = G.street?.hire(x, z, d); if (!f) break; this.gang.push(f); }
-    if (this.gang.length) { G.gigs.audio?.sfx('heat'); if (!G.gigs.arms?.w?.melee) G.gigs.arms?.pick(4); /* 他們空手，你也先換成拳頭；要換槍隨你 */ }
+    if (this.gang.length) { if (this.step.come) { G.story.cut(); G.story.say(this.step.come); } G.gigs.audio?.sfx('heat'); if (!G.gigs.arms?.w?.melee) G.gigs.arms?.pick(4); /* 他們空手，你也先換成拳頭；要換槍隨你 */ }
   }
   fight(c, b, dt) {
     const G = this.g, p = G.pl, S = G.story, q = this.spot, off = hyp(p.x - q.x, p.z - q.z) > FLED || p.y < q.y - 6; if (off) { S.cut(); S.say(b.fled); c.fled = true; this.calm(); return this.next(); }

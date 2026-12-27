@@ -241,3 +241,4 @@ body.sky:not(.touch) #speedo{width:172px}
 #card dt{flex:none;white-space:nowrap}#card dd{text-align:right}
 #brk .rk{margin:-3px 0 8px;font-size:13px;color:var(--rt)}#brk .rk[hidden]{display:none}@media(max-height:430px){#brk .rk{margin:-4px 0 4px;font-size:12px}#brk .vw{height:min(34px,calc((100dvh - 258px)/5))}}
 #combo.long{left:auto;right:max(24px,calc(37% - 380px))}#combo.long i{font-size:21px;font-weight:500}.touch #combo.long{left:50%;right:auto;top:31%;transform:translateX(-50%)}.touch #combo.long i{font-size:18px}
+#hud:has(#use:not([hidden])) #stl{bottom:78px}

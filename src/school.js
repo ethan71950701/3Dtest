@@ -14,7 +14,7 @@ const ERRANDS = [
   { id: 'up', at: 2, name: '阿樺的見面禮', max: 75, say: ['hua:先等等。第一次改裝算我的，選一樣，我現在就裝。'], bye: [] },
   { id: 'den', at: 7, name: '麥姨的箱子', say: ['mai:順路幫我拿個箱子。被人搬到頂樓去了，還派了人看著。', 'mai:蹲低一點，別跟他們講道理。拿到就走。'], done: ['mai:箱子到了。裡面是茶葉。別笑，那茶很貴。'], bye: ['mai:箱子不急，人比較急。以後想拿再去拿。'] },
   { id: 'hack', at: 9, name: '天橋上的訊號', say: ['ye:附近的天橋上有個訊號，斷斷續續的，聽起來跟我有點像。', 'ye:可以幫我看看嗎？走樓梯上去，駭進那個節點就行。'], done: ['ye:不是我。是另一個人，把自己切成很多片，藏在高的地方。', 'ye:剩下的，有空再幫忙撿吧。'], bye: ['ye:沒關係。它在那裡很久了，不急。'],
-    pick: (g) => near(g.shards?.list.filter((q) => q.node && !q.got), g), ok: (g, d) => d.got, text: (g, d, far) => far ? '開到有訊號的天橋' : !g.pl.foot ? '下車，走樓梯上天橋' : '走樓梯上天橋，駭入節點' },
+    pick: (g) => near(g.shards?.list.filter((q) => q.node && !q.got), g), ok: (g, d) => d.got, text: (g, d, far) => far ? '開到有訊號的天橋' : !g.pl.foot ? '下車，走樓梯上天橋' : '從人行道的樓梯上天橋，駭入節點' },
   { id: 'top', at: 10, name: '換個高度', say: ['fox:在地上被追了一整晚，換個高度吧。附近有棟樓，電梯直達屋頂。', 'fox:上去以後往下跳。別緊張，你外套裡縫了滑翔翼，我親手縫的。'], done: ['fox:沒有尖叫？比我第一次好多了。'], bye: ['fox:怕高就說怕高，我又不會笑你。……好，我會。'],
     pick: (g) => near(g.lifts?.list.filter((l) => l.y1 > 50 && plain(g, l)), g), ok: (g) => !!g.pl.foot?.wing, text: (g, d, far) => up(g, d) ? '從屋頂跳下去，在空中張開滑翔翼' : climb(g, far) },
   { id: 'zip', at: 11, name: '維修工的捷徑', say: ['hua:進總部之前，先把退路認熟。屋頂之間有滑索，是維修工拉的。', 'hua:挑一條滑滑看。真的要跑的時候，它比樓梯快。'], done: ['hua:記得換手套，那條線會燙手。'], bye: ['hua:也好，留點力氣。線在那裡，不會跑。'],
@@ -69,12 +69,12 @@ export class School {
   }
   end(how) { const e = this.errand; if (!e) return false; this.s.f['e_' + e.id] = 1; const g = this.g; g.story.wait = Math.max(g.story.wait, 5); if (e[how]?.length) g.story.say(e[how]); g.rt = g.mt = 0; g.persist(); return true; }
   /** 據點清掉了（dens 呼叫） */
-  cleared(d) { if (this.errand?.id === 'den' && d === this.box) this.end('done'); }
+  cleared(d) { if (this.errand?.id === 'den' && d === this.box) this.landed = true; /* 等人落地再講話 */ }
   /** 在據點倒下（dens 呼叫） */
   miss() { if (this.errand?.id === 'den') this.end('bye'); }
 
   // ---------- 每幀 ----------
-  update(dt) {
+  update(dt) { if (this.landed) { const p = this.g.pl; if (!p.foot || (!p.foot.air && !p.foot.wing && !this.g.zips?.ride)) { this.landed = false; this.end('done'); } }
     if (!this.on) return; const g = this.g, f = this.s.f, e = this.errand; if (e?.pick && e.ok(g, this.goal(e))) this.end('done'); if (e?.max && !g.story.busy && (this.et += dt) > e.max) this.end('');
     const T = this.tip; if (T) { this.t += dt; const ok = T.done(g), off = !ok && !T.when(g, this.s.i); if (off && T.id !== 'cops') { this.tip = null; return; } if (ok || off || this.t > T.max) { f['t_' + T.id] = 1; this.tip = null; g.persist(); } return; }
     if (g.dead > 0 || g.meet?.talk) return; const n = TIPS.find((q) => !f['t_' + q.id] && q.when(g, this.s.i)); if (n) { if (n.done(g)) { f['t_' + n.id] = 1; return; } this.tip = n; this.t = 0; }

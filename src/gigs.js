@@ -120,7 +120,7 @@ export class Gigs {
 
   // ---------- 每幀 ----------
   update(dt, time) {
-    this.time = time; const G = this.g, p = G.pl, c = this.cur; if (G.lifts?.ride) this.calm = time + 2.5; /* 剛出電梯先看清楚環境，不會馬上被發現 */ if (this.retry && !G.cur && (this.retry.t -= dt) <= 0) this.retry = null; if (G.cur && !c) this.retry = null; this.ping = Math.max(0, this.ping - dt);
+    this.time = time; const G = this.g, p = G.pl, c = this.cur; if (G.lifts?.ride) this.calm = time + 4; /* 剛出電梯先看清楚環境，不會馬上被發現 */ if (this.retry && !G.cur && (this.retry.t -= dt) <= 0) this.retry = null; if (G.cur && !c) this.retry = null; this.ping = Math.max(0, this.ping - dt);
     for (const f of this.fx) f.k += dt / 1.5; this.fx = this.fx.filter((f) => f.k < 1); for (const d of this.foes) if (!d.wreck) try { this.fly(d, dt); } catch (e) { console.error('敵人', d.piece, d.mode, d.plan || '', d.den ? '據點' : '', e); if (d.man) this.thugs.free(d); d.dead = true; } /* 一個敵人出錯就移走它，不要拖垮整場 */ for (const d of this.foes) if (d.man && d.wreck && time - d.wreck > 20) { this.thugs.free(d); d.dead = true; } this.foes = this.foes.filter((d) => !d.dead && !(d.wreck && !d.man && time - d.wreck > 0.2) && !(d.mode === 'gone' && d.alt > 24)); for (const q of this.pts) q.lock = Math.max(0, q.lock - dt);
     if (c) { this.props(); this.stage(c, dt); } else if (this.pts.length && this.away() > 90) this.pts = [];
     if (!c && !this.retry) for (const d of this.foes) if (!d.den) d.mode = 'gone';
@@ -129,7 +129,7 @@ export class Gigs {
   /** 機具擋人 */
   props() { const p = this.g.pl; if (!p.foot) return; for (const q of this.pts) { if (q.gone || q.piece === 'BEACON' && !q.done) continue; const dx = p.x - q.x, dz = p.z - q.z, d = hyp(dx, dz), r = q.piece === 'BEACON' ? 0.6 : 0.95; if (d < r && d > 1e-3 && Math.abs(q.y - p.y) < 2) { p.x = q.x + dx / d * r; p.z = q.z + dz / d * r; } } }
   stage(c, dt) {
-    const m = c.m, G = this.g, p = G.pl, on = !!p.foot, far = this.away(), own = this.foot?.own, car = own ? { x: own.x, z: own.z, y: own.y ?? 0 } : null, left = this.pts.filter((q) => q.real && !q.done), J = this.job; c.goal = null;
+    const m = c.m, G = this.g, p = G.pl, on = !!p.foot, far = this.away(), own = this.g.beats.car(), car = own ? { x: own.x, z: own.z, y: own.y ?? 0 } : null, left = this.pts.filter((q) => q.real && !q.done), J = this.job; c.goal = null;
     if (J) { if (!on || hyp(J.p.x - p.x, J.p.z - p.z) > REACH + 0.6) { this.job = null; this.toast('離得太遠，中斷了'); } else if ((J.t += dt) >= J.T) { this.job = null; this.finish(J.p); } }
     if (this.brk && (!on || hyp(this.brk.x - p.x, this.brk.z - p.z) > REACH + 2)) this.shut();
     if (c.stage === 'drive') { c.obj = `開到${m.where}`; const q = at(m.go.w, m.go.s, 0); c.goal = { x: q.x, z: q.z, y: q.y, w: m.go.w, s: m.go.s }; if (far < 24) { c.stage = 'out'; this.say('in', '到了，找地方停車'); } return; }
@@ -140,8 +140,8 @@ export class Gigs {
       if (!left.length) return this.out(c); if (!on) { c.goal = this.home; c.obj = '下車行動'; return; } if (this.hot && m.kind !== 'find') { c.obj = '甩開或擊落無人機'; return; }
       const near = left.slice().sort((a, b) => hyp(a.x - p.x, a.z - p.z) - hyp(b.x - p.x, b.z - p.z))[0], all = this.pts.filter((q) => q.real).length, n = all - left.length; this.near = near; if (m.kind !== 'find') c.goal = near; c.obj = this.brk || J ? `${J ? J.name : '入侵中'}，別被看見` : { hack: `入侵終端 ${n}/${all}`, plant: `${m.boom ? '裝設炸藥' : '裝設中繼器'} ${n}/${all}`, find: `掃描尋找${m.item} ${n}/${all}` }[m.kind]; if (J && !STEALTH(m)) c.obj = J.name; return;
     }
-    if (c.stage === 'back') { c.goal = on ? car : null; c.obj = '回到車上'; if (on) return; c.stage = 'leave'; c.limit = null; for (const d of this.foes) d.mode = 'gone'; this.say('car', m.end ? '前往交付地點' : '離開現場'); }
-    const h = G.heatP >= 1, e = m.end && this.end(m); c.goal = h ? null : e || null; if (on) { c.goal = car; c.obj = '回到車上'; return; } c.obj = h ? '先甩開警方' : e ? (hyp(p.vx, p.vz) > 18 && G.dist(e) < Math.max(45, hyp(p.vx, p.vz) * 3) ? '減速停靠' : m.drop || '前往交付地點') : '離開現場 150 公尺'; if (h) return;
+    if (c.stage === 'back') { c.goal = on ? car : null; c.obj = '回到車上' + (on ? G.callTip(car) : ''); if (on) return; c.stage = 'leave'; c.limit = null; for (const d of this.foes) d.mode = 'gone'; this.say('car', m.end ? '前往交付地點' : '離開現場'); }
+    const h = G.heatP >= 1, e = m.end && this.end(m); c.goal = h ? null : e || null; if (on) { c.goal = car; c.obj = '回到車上' + G.callTip(car); return; } c.obj = h ? '先甩開警方' : e ? (hyp(p.vx, p.vz) > 18 && G.dist(e) < Math.max(45, hyp(p.vx, p.vz) * 3) ? '減速停靠' : m.drop || '前往交付地點') : '離開現場 150 公尺'; if (h) return;
     if (e ? G.dist(e) < 16 && hyp(p.vx, p.vz) < 18 : far > 150) { const quiet = STEALTH(m) && !c.alarms; G.complete(quiet ? 1.25 : 1, c.t, quiet ? '全程沒被發現　酬勞 +25%' : `耗時 ${Math.floor(c.t / 60)}:${String(Math.floor(c.t % 60)).padStart(2, '0')}`); }
   }
   end(m) { const [a, b] = this.g.node(m.end); return { x: a * this.g.P, z: b * this.g.P }; }

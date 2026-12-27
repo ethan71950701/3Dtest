@@ -15,7 +15,7 @@ export class Storm {
     const t = this.t, up = (a) => Math.min(1, Math.max(0, (t - a) / 0.05)), e = t < 1.2 ? up(0) * Math.exp(-t * 7) + 0.55 * up(0.24) * Math.exp(-Math.max(0, t - 0.24) * 6) : 0;
     U.uBolt.value.y = this.bolt && o.rain > 0.5 && !o.covered ? e * this.k : 0;
     const due = this.booms.filter((b) => (b[0] -= dt) <= 0); this.booms = this.booms.filter((b) => b[0] > 0); for (const b of due) this.audio.thunder?.(b[1], o.covered); /* 先移出佇列再播，出錯也不會每幀重來 */
-    const want = this.lens && !o.off ? o.rain * (o.covered ? 0 : 1) : 0; this.amt += (want - this.amt) * Math.min(1, dt * (want ? 1.2 : 0.9)); this.wash = Math.max(0, this.wash - dt * 0.9);
+    const want = this.lens && !o.off ? o.rain * (o.covered ? 0 : 1) : 0; this.amt += (want - this.amt) * Math.min(1, dt * (want ? 1.2 : o.covered ? 3 : 0.9)); this.wash = Math.max(0, this.wash - dt * 0.9);
     this.flow = (this.flow + dt * (o.sp * 0.014 - 0.05)) % 1000; if (this.amt > 0.03) this.wipe = (this.wipe + dt / 1.25) % 1000; else if (this.wipe % 1 > 0.03) this.wipe += Math.min(dt / 1.25, 1 - this.wipe % 1);
     U.uLens.value.set(this.amt < 0.02 ? 0 : this.amt, o.cabin ? 1 : 0, this.flow, this.wipe); U.uLens2.value.set(o.ex || 0, Math.min(1, o.sp / 45), this.wash, 0);
     if (o.cabin) { const m = o.m; U.uRg.value.set(m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]); }
