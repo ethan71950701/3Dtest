@@ -75,6 +75,7 @@ ROOT=/路徑/遊戲 OUT=前綴 node turf.js      # 占地盤
 ROOT=/路徑/遊戲 node walk56.js       # 走路帶路、守衛不擠電梯口、蹲下提示
 ROOT=/路徑/遊戲 node silence.js      # 對話選項的「（沉默）」與不限時
 ROOT=/路徑/遊戲 node fixes53.js     # 第二次試玩的修正
+（邏輯）node --import ./hook.mjs witness.mjs /路徑/遊戲 # 第 16 段：提示、接著做、不罰錢
 （邏輯）node --import ./hook.mjs race.mjs /路徑/遊戲    # 連輸後對手放慢、比賽中不通緝
 （邏輯）node --import ./hook.mjs lane.mjs /路徑/遊戲    # 導航線不穿過箭頭牆
 （邏輯）node --import ./hook.mjs guard.mjs /路徑/遊戲   # 守衛巡邏不擠電梯口
