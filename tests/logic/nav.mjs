@@ -1,0 +1,7 @@
+// 斜街與棋盤馬路重疊時，導航不可以叫人沿斜街開到底再回頭（新玩家第一段就碰到）
+import {make,W,step} from './base.mjs';
+const g=make(),p=g.pl;const len=r=>{let l=0;for(let i=1;i<r.length;i++)l+=Math.hypot(r[i].x-r[i-1].x,r[i].z-r[i-1].z);return l};
+const T=(n,x,z,yaw,on,to)=>{Object.assign(p,{x,z,yaw,on:on?{id:on,i:0}:null,y:0});if(on){const w=W.WAYS.find(w=>w.id===on);let b=1e9;w.S.forEach((q,i)=>{const d=Math.hypot(q.x-x,q.z-z);if(d<b){b=d;p.on.i=i}})}const r=g.go(p,to);console.log(n,on,'路線長',len(r)|0,'直角距離',Math.abs(to.x-x)+Math.abs(to.z-z)|0,r.map(q=>[q.x|0,q.z|0].join(',')).slice(0,14).join(' '))};
+T('s1起點',-364,45,0,null,{x:-360,z:360});T('s1起點',-364,45,0,'moth',{x:-360,z:360});T('穿過融街',-196,364,Math.PI/2,null,{x:-120,z:360});T('穿過融街',-196,364,Math.PI/2,'melt',{x:-120,z:360});
+// 全城：沿每條棋盤路開，經過斜街時路線不能突然變長
+{let n=0,bad=[];for(const w of W.WAYS.filter(w=>w.flat))for(const q of w.S){const i=Math.round(q.x/120),j=Math.round(q.z/120);for(const ax of [0,1]){const on=ax?Math.abs(q.z-j*120)<7:Math.abs(q.x-i*120)<7;if(!on)continue;for(const d of [1,-1]){const a={x:ax?q.x:i*120-4*d,z:ax?j*120+4*d:q.z,yaw:ax?d*Math.PI/2:d>0?0:Math.PI,y:0,on:{id:w.id,i:q.i??w.S.indexOf(q)}},k=ax?Math.floor(q.x/120)+(d>0?1:0):Math.floor(q.z/120)+(d>0?1:0),to=ax?{x:k*120,z:j*120}:{x:i*120,z:k*120};const need=Math.abs(to.x-a.x)+Math.abs(to.z-a.z);if(need<15||Math.max(Math.abs(to.x),Math.abs(to.z))>720)continue;n++;const l=len(g.go(a,to));if(l>need+30)bad.push([w.id,q.x|0,q.z|0,ax,d,need|0,l|0].join())}}}if(bad.length)process.exitCode=1;console.log('檢查',n,'繞路',bad.length,bad.slice(0,6).join(' ; '))}

@@ -1,0 +1,5 @@
+// 每段主線結束的地方到下一段起點要開多遠（照導航路線）。這段路只有來電，沒有別的事，太長會悶
+import {make,W} from './base.mjs';
+const g=make(),L=g.story.steps,len=r=>{let l=0;for(let i=1;i<r.length;i++)l+=Math.hypot(r[i].x-r[i-1].x,r[i].z-r[i-1].z);return l};
+const end=m=>{const s=m.site,p=m.pts?.at(-1);if(m.id==='s3')return{x:m.x,z:m.z};if(m.id==='s4')return{x:476,z:540};if(m.id==='s8')return{x:-430,z:-140};if(m.id==='n1')return{x:-240,z:110};if(m.id==='n7'){const a=W.at('sky',480,3);return{x:a.x,z:a.z,w:'sky',s:480}}if(m.id==='n3'){const a=W.at('lotusp',452,0);return{x:a.x,z:a.z,w:'lotusp',s:452}}if(m.id==='n2'||m.id==='n10'){const e=m.end;if(e){const[a,b]=g.node(e);return{x:a*120,z:b*120}}}if(m.id==='n4'){const a=W.at('spire',548,0);return{x:a.x,z:a.z,w:'spire',s:548}}return p?.w?{...p}:p&&m.pts.length?p:{x:m.x,z:m.z}};
+let sum=0;for(let i=1;i<L.length;i++){const a=end(L[i-1]),b=L[i],d=len(g.go(a,b))|0;sum+=d;console.log(`${i}→${i+1}`,L[i-1].name,'→',b.name,d+' m','約'+Math.round(d/20)+'秒',d>900?'★長':'')}console.log('合計',(sum/1000).toFixed(1)+' km','約',Math.round(sum/20/60)+' 分鐘（時速 72 公里估算）');
