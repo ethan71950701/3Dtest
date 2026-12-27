@@ -5,6 +5,8 @@
 //       lure 讓警察看著你 secs 秒（看不到就不算）、lose 甩掉他們
 //       reach 開到 site 那裡、fight 打倒走上來的人（數量是 m.hot + 1；開車離開也算，走另一組台詞 fled）
 //       steal 避開守衛打開箱子（dens.js 的據點借用在 m.site 的電梯頂樓）、away 離開頂樓；car 帶 alert：被發現過就有警察
+//       burn 坐在車上按一個鍵：自動停車、玩一次鎖頻（hack.js），成功才往下；失手兩次就算過，不會卡住
+//       reach 帶 pt：開到 pts[0] 停下；lose 帶 chase：一定會先碰到警察，不會悄悄結束
 //   from：這個人從 [沿線, 橫向] 走過來，不是一開始就站在那裡
 //   goal 目標文字；enter 進入這一段說的話；hint 一陣子沒進展的提醒（卡住也走得下去）
 import { groundY } from './vehicles.js';
@@ -23,13 +25,13 @@ export class Beats {
   get meet() { return this.g.meet; }
 
   start(c) {
-    const m = c.m, s = m.site; this.den = null; this.gang = null; Object.assign(c, { beat: true, n: -1, bt: 0, late: false, quick: false, note: '', left: null }); this.wipe(); this.lift = null; if (!s) return this.next(true);
+    const m = c.m, s = m.site; this.den = null; this.gang = null; Object.assign(c, { beat: true, n: -1, bt: 0, late: false, quick: false, note: '', left: null, miss: 0 }); this.wipe(); this.lift = null; if (!s) return this.next(true);
     if (s.w) { const q = at(s.w, s.s, s.lat), r = at(s.w, s.s, 0); this.spot = { x: q.x, z: q.z, y: q.y, w: s.w, s: s.s, yaw: Math.atan2(r.x - q.x, r.z - q.z) }; return this.next(true); } this.spot = null;
     // 電梯沒載入時（測試）用資料裡的位置頂著，流程照樣走得完
     this.lift = (this.g.lifts?.list || []).filter((l) => hyp(l.x - s.x, l.z - s.z) < 6).sort((a, b) => Math.abs(a.y1 - s.y1) - Math.abs(b.y1 - s.y1))[0] || { x: s.x, z: s.z, y0: 0.2, y1: s.y1, y: 0.2 };
     this.next(true);
   }
-  wipe() { const M = this.meet; if (this.guest) M?.leave(this.guest); if (this.thief) M?.leave(this.thief); this.guest = this.thief = null; this.said = this.wait = 0; this.ran = false; this.calm(); }
+  wipe() { const M = this.meet; if (this.guest) M?.leave(this.guest); if (this.thief) M?.leave(this.thief); this.guest = this.thief = null; this.said = this.wait = 0; this.ran = false; this.unburn(); this.calm(); }
   /** 收掉打手與守衛 */
   calm() { const G = this.g; for (const f of G.gigs?.foes || []) if (f.tale || f.den?.tale) { if (f.man) G.gigs.thugs.free(f); f.dead = true; } if (G.gigs) G.gigs.foes = G.gigs.foes.filter((f) => !f.dead); if (G.dens?.cur?.tale) { G.dens.busy = null; G.dens.cur = null; } this.den = this.gang = null; }
   /** 往下一小段 */
@@ -47,7 +49,7 @@ export class Beats {
   car() { const F = this.g.gigs.foot, L = this.g.tr.loose || []; return F?.own || L.filter((c) => c.taken && !c.wreck).at(-1) || null; }
   /** 現在該去的地方 */
   aim(b) {
-    const c = this.cur, p = this.g.pl, s = c.m.site, l = this.lift; if (['lure', 'lose', 'fight', 'away'].includes(b.on)) return null;
+    const c = this.cur, p = this.g.pl, s = c.m.site, l = this.lift; if (['lure', 'lose', 'fight', 'away', 'burn'].includes(b.on)) return null; if (b.pt) return c.pts[0];
     if (b.on === 'steal' && this.up) { const k = this.den?.crate; return k && !k.open ? { x: k.x, z: k.z, y: l.y1 } : null; } if (b.on === 'steal') return { x: l.x, z: l.z, y: l.y0 };
     if (this.spot) { const w = BY[s.w]; if (b.on === 'in' || (b.on === 'hold' && !this.inside)) { const q = at(s.w, 160, 0); return { x: q.x, z: q.z, y: q.y, w: s.w, s: 160 }; } if (b.on === 'out') { const q = at(s.w, w.L, 0); return { x: q.x, z: q.z, y: q.y, w: s.w, s: w.L }; } if (b.on !== 'car') return this.spot; }
     if (b.on === 'top') return this.up ? null : { x: l.x, z: l.z, y: l.y0 };
@@ -85,10 +87,12 @@ export class Beats {
 
   // ---------- 每幀 ----------
   update(dt) {
-    const c = this.cur; if (!c) { if (this.guest || this.thief || this.den || this.gang) this.wipe(); return; } const G = this.g, p = G.pl, b = this.step; if (!b) return; c.bt += dt; const S = G.story, hot = G.heatP >= 1; this.cast(b, c);
+    const c = this.cur; if (!c) { if (this.guest || this.thief || this.den || this.gang || this.hot0) this.wipe(); return; } const G = this.g, p = G.pl, b = this.step; if (!b) return; c.bt += dt; const S = G.story, hot = G.heatP >= 1; this.cast(b, c);
     c.obj = hot && !b.hot ? '先甩開警方' : this.meet?.talk ? `和${this.meet.nick(b.who)}談話` : this.text(b); c.goal = (hot && !b.hot) || this.meet?.talk ? null : this.aim(b); if (this.meet?.talk && p.foot) p.foot.safe = 1; /* 談話時不會被車撞傷 */ if (G.dead > 0) return;
     if (b.hint && c.nag < 1 && c.bt > (b.wait || 40) && !S.busy && !hot) { c.nag = 1; S.say(b.hint); }
     if (b.on === 'foot') { if (p.foot) this.next(); }
+    else if (b.on === 'burn') this.burning(c, b, dt);
+    else if (b.pt) { c.k += dt; this.cue(c, b); const q = c.pts[0]; if (!hot && !p.foot && !p.on && hyp(q.x - p.x, q.z - p.z) < 15 && hyp(p.vx, p.vz) < 16) this.next(); }
     else if (b.on === 'reach') { const q = this.spot; if (hyp(q.x - p.x, q.z - p.z) < 15 && Math.abs(p.y - q.y) < 2) this.next(); else if (G.sky && !G.sky.m) this.index(); }
     else if (b.on === 'fight') this.fight(c, b, dt);
     else if (b.on === 'steal' || b.on === 'away') this.raid(c, b);
@@ -97,7 +101,7 @@ export class Beats {
     else if (b.on === 'out') { if (!p.foot && !p.on) this.next(); }
     else if (b.on === 'hold') this.hold(c, b, dt);
     else if (b.on === 'lure') this.lure(c, b, dt);
-    else if (b.on === 'lose') { if (!hot) this.next(); }
+    else if (b.on === 'lose') { if (b.chase && hot && !c.met) { if (G.met > 20 && G.lost < 1) c.met = true; else { G.met = Math.min(G.met, 10); if (c.bt > 4 && (this.tail = (this.tail || 0) - dt) <= 0) { this.tail = 2; this.follow(); } } } if (!hot) this.next(); }
     else if (b.on === 'top') { const R = G.lifts?.ride; if (b.raid && !this.den && ((R?.l === this.lift && R.b > R.a && R.t / R.T > 0.5) || (this.up && !R))) this.guard(c.m); if (this.up && !R) this.next(); else if (b.raid && G.sky && !G.sky.m && p.foot) this.index(); }
     else if (b.on === 'talk') { // 人物載不到：改用耳機講完，不會卡住
       if (!this.guest?.p && (!b.high || this.up || this.wait > LATE) && !hot && (this.wait += dt) > LATE && !this.said) { this.said = 1; S.cut(); S.say(b.say); } else if (this.said && !S.busy) { this.said = 0; this.next(); }
@@ -109,6 +113,18 @@ export class Beats {
   }
   /** 樓頂的碰撞索引分幾幀慢慢做，不要到現場才卡一下 */
   index() { const S = this.g.sky; S.job ||= S.index(); const t = performance.now(); while (performance.now() - t < 2 && !S.m) S.job.next(); }
+
+  // ---------- 坐在車上駭入 ----------
+  /** 現在可以按的動作（gigs.js、foot.js 用）；任何車速都能按，按了會自動停車 */
+  get burn() { const b = this.step, G = this.g; return b?.on === 'burn' && !this.hot0 && !G.pl.foot && !G.pl.hold && !(G.dead > 0) && G.heatP < 1 ? { t: b.act, k: 'burn' } : null; }
+  ignite() { this.hot0 = 1; this.g.gigs.audio?.sfx('hack'); return true; }
+  unburn() { const on = this.hot0 === 2; this.hot0 = 0; if (on) { this.g.pl.hold = false; this.g.gigs.ui?.breachClose?.(); } }
+  burning(c, b, dt) {
+    const G = this.g, p = G.pl, ui = G.gigs.ui, S = G.story; if (G.heatP >= 1 || p.foot) { if (this.hot0) this.unburn(); return; } if (this.hot0 !== 1) return;
+    const v = hyp(p.vx, p.vz), k = Math.max(0, v - 17 * dt) / (v || 1); p.vx *= k; p.vz *= k; if (v > 1 || (ui?.breach && ui.mode !== 'drive')) return; this.hot0 = 2; p.hold = true;
+    const done = (ok) => { if (this.cur !== c || this.step !== b || this.hot0 !== 2) return; /* 被收掉的不算失手 */ this.hot0 = 0; p.hold = false; if (!ok && ++c.miss < 2) { S.say(b.miss); return; } S.cut(); S.say(ok ? b.ok : b.help); G.setHeat(Math.max(G.heatP, c.m.hot + 0.05)); this.next(); };
+    if (ui?.breach) ui.breach({ title: b.box, level: 1, kind: 'ring', ease: G.rep.hack, done }); else done(true);
+  }
 
   // ---------- 屋頂上的打手 ----------
   /** 從你背後、看不到的那一側走上來 */

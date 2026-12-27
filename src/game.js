@@ -277,7 +277,7 @@ export class Game {
     this.health = clamp(this.health - Math.max(0, imp - 0.1) * (this.rivals.includes(car) ? 0.03 : this.cops.includes(car) ? 0.045 : 0.075) * this.pl.mul.armor * (this.cur?.soft ? 0.35 : 1), 0, 1); this.heal = 0; if (this.cur) this.cur.dmg += imp;
     if (imp > 0.15 && this.dr.cur > 0) { this.dr.cur *= imp > 0.5 ? 0.25 : 0.5; const d = this.dr, s = Math.round(d.cur); this.stunts.drift(s - s / (imp > 0.5 ? 0.25 : 0.5)); this.dr = { cur: 0, t: 0, idle: 0, combo: 1 }; if (this.cur?.m.type === 'drift') this.cur.score += s; this.emit('drift', { score: s, lost: true, combo: 1, text: '撞擊，連段中斷' }); }
     if (!car) return; const t = this.nm.get(car); if (t) t.hit = true;
-    if (this.cops.includes(car)) { if (!car.chasing && !car.block && this.heatP < 1) this.setHeat(1.2); else this.crime(imp * 0.04); } else if (!this.rivals.includes(car) && imp > 0.12) this.crime(imp * (this.cops.some((c) => this.sight(c, 110)) ? 0.9 : 0.3));
+    if (this.cops.includes(car)) { if (this.heatP < 1 && (car.leave > 0 || hyp(this.pl.vx, this.pl.vz) < 2)) return; /* 正在離開的警車擦到你、或你停著被撞，不算你的 */ if (!car.chasing && !car.block && this.heatP < 1) this.setHeat(1.2); else this.crime(imp * 0.04); } else if (!this.rivals.includes(car) && imp > 0.12) this.crime(imp * (this.cops.some((c) => this.sight(c, 110)) ? 0.9 : 0.3));
   }
 
   // ---------- 每幀 ----------
