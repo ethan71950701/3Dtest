@@ -5,7 +5,7 @@ await ev(id=>{const{api,ui,game:G,pl,foot}=__nh;ui.glOn=false;ui.h.glitch=()=>{}
  window.K=(k,d)=>dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{key:k}));window.USE=()=>{K('f',1);F(1);K('f',0);F(2)};window.TALKED=pick=>{let n=0;while((S.busy||G.meet.talk)&&n++<900){if(S.choice)S.answer(pick);else S.skip();F(2)}};window.OUT=()=>{pl.vx=pl.vz=0;for(let i=0;i<60&&!pl.foot;i++){if(!foot.film)USE();F(8)}for(let i=0;i<300&&foot.film;i++)F(1);F(10)};
  window.WALK=(x,z,done,max=1500)=>{let i=0;K('w',1);for(;i<max&&!done();i++){pl.yaw=Math.atan2(x-pl.x,z-pl.z);F(1)}K('w',0);F(3);foot.e=0;return i};
  window.IN=()=>{const c=G.beats.car();for(const s of [1,-1])for(const d of [1.9,2.3]){if(!pl.foot)break;pl.x=c.x+Math.cos(c.yaw)*s*d;pl.z=c.z-Math.sin(c.yaw)*s*d;pl.y=c.y||0;pl.on=c.on||null;foot.h=0;F(3);for(let i=0;i<12&&pl.foot;i++){if(!foot.film)USE();F(8)}}for(let i=0;i<300&&foot.film;i++)F(1);F(10)};
- const m=S.step;Object.assign(pl,{x:m.x,z:m.z,y:0,yaw:m.yaw,vx:0,vz:0,on:null});F(10)},ID);
+ const m=S.step;Object.assign(pl,{x:m.x,z:m.z,y:0,yaw:m.yaw,vx:0,vz:0,on:null});if(m.free)G.accept(m.id);F(10)},ID);
 const st=()=>ev(()=>{const{game:G,pl}=__nh;return{on:G.beats.step?.on,n:G.cur?.n,obj:G.state.objective,route:G.route.length,mk:G.markers.length,xz:[pl.x|0,pl.z|0]}});
 const last=()=>ev(()=>{const G=__nh.game;F(20);const o={cur:!!G.cur,step:G.story.step.id,card:document.getElementById('card').innerText.replace(/\s+/g,' ').slice(0,110)};TALKED(0);return o});
 if(ID==='s7'){

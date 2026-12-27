@@ -2,7 +2,7 @@
 import {W,S,make,step,tp,errs,G as GM} from './base.mjs';
 const {STEPS}=S;let n=0,bad=0;const ok=(t,v,x='')=>{n++;if(!v){bad++;console.log(' ✗',t,JSON.stringify(x))}};
 const ix=id=>STEPS.findIndex(m=>m.id===id),save=(i,o={})=>({money:9000,rep:0,best:{},up:{},story:{v:2,i,called:true,f:{},end:null,ends:[],log:[],...o}});
-const begin=(g)=>{const m=g.missions[0];g.gigs.foot={own:null};tp(g,m);step(g,3);return m};
+const begin=(g)=>{const m=g.missions[0];g.gigs.foot={own:null};tp(g,m);if(m.free)g.accept(m.id);step(g,3);return m};
 const quiet=(g)=>{let k=0;while((g.story.busy||g.story.after)&&k++<4000){if(g.story.choice)g.story.answer(0);else g.story.skip();step(g)}};
 const foot=(g)=>{const p=g.pl;g.gigs.foot.own={x:p.x,z:p.z,y:0,yaw:0};p.foot={h:0,hurt(){}};step(g,2)};
 {const g=make(save(2)),m=begin(g),p=g.pl;ok('到起點自動開始',g.cur?.beat&&g.cur.m.id==='s3',g.state.objective);ok('目標是做事',/下車/.test(g.state.objective),g.state.objective);ok('不算步行委託',!g.cur.walk&&!g.tied);
@@ -28,5 +28,5 @@ for(const i of [6,STEPS.length])for(const called of [true,false]){const g=make(s
  begin(g);ok('開始 '+t,g.cur?.m.id==='s3');foot(g);g.story.s.f.told=1;g.cur.n=g.cur.m.beats.length-1;g.pl.foot=null;step(g,3);ok('完成不推進主線 '+t,!g.cur&&s.i===i&&!g.story.re&&s.called===(i<STEPS.length&&called),s.i);ok('答案還原 '+t,JSON.stringify(s.f)===F,s.f);ok('原本的主線回來 '+t,g.missions.filter(m=>m.story).map(m=>m.id).join()===(i<STEPS.length&&called?STEPS[i].id:''));quiet(g);ok('收尾台詞照這次的答案 '+t,s.log.some(q=>q[1].includes('討厭的是，我相信你')));
  ok('重玩後放棄 '+t,g.story.replay('s1')&&g.abort()&&!g.story.re&&s.i===i&&s.called===(i<STEPS.length&&called));ok('重玩途中失敗再來 '+t,g.story.replay('s6')&&(begin(g),g.cur?.m.id==='s6')&&(g.fail('測試'),step(g,2),g.story.re&&g.interact()&&g.cur?.m.id==='s6'));g.abort();ok('放棄還原 '+t,!g.story.re&&s.i===i)}
 // 起點搬家不能擠到別的主線
-{const g=make();const p=g.story.steps.map(m=>`${m.id}:${m.x|0},${m.z|0}`).join(' ');ok('其他段落起點不變',p==='s1:-364,45 s2:-75,484 s3:-356,315 s4:-195,484 s5:236,398 s6:356,165 n1:675,-484 n2:-315,124 n3:-124,405 s7:356,-195 n4:-4,-202 s8:-285,-124 n5:-484,285 n6:405,604 n7:-555,604 n8:165,364 n9:-322,724 n10:-396,-956 s9:-476,-45 s10:4,-405',p)}
+{const g=make();const p=g.story.steps.map(m=>`${m.id}:${m.x|0},${m.z|0}`).join(' ');ok('其他段落起點不變',p==='s1:-364,45 s2:-75,484 s3:-356,315 s4:-195,484 s5:165,604 s6:356,165 n1:675,-484 n2:-315,124 n3:-124,405 s7:356,-195 n4:-4,-202 s8:-285,-124 n5:-484,285 n6:405,604 n7:-555,604 n8:165,364 n9:-356,-645 n10:-396,-956 s9:-476,-45 s10:4,-405',p)}
 console.log('檢查',n,'失敗',bad,'console.error',errs.length);errs.slice(0,3).forEach(e=>console.log(e.slice(0,500)));process.exit(bad||errs.length?1:0);

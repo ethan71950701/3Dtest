@@ -61,6 +61,9 @@ ROOT=/路徑/遊戲 OUT=前綴 node beats3.js fight   # 第 9 段打三個人；
 ROOT=/路徑/遊戲 OUT=前綴 node beats4.js win   # 第 2 段；miss＝駭入失手兩次
 ROOT=/路徑/遊戲 OUT=前綴 node beats5.js look   # 第 4 段照描述找路；lost＝一直找不到
 ROOT=/路徑/遊戲 OUT=前綴 node beats6.js repo   # 第 10 段打掉回收車；shake＝不打，homes＝第 13 段，sky＝第 15 段
+ROOT=/路徑/遊戲 node starts.js   # 第 5、17 段起點、沒有起點的主線就地開始
+ROOT=/路徑/遊戲 LOG=時間軸檔 node play.js 0 20   # 假玩家從頭玩，找過不去、繞路、空等；技術比真人差，不能拿來判斷難度
+# logic/nav.mjs 斜街導航、logic/spots.mjs 任務點有沒有落在坡道上、logic/gaps.mjs 段落之間要開多遠
 ROOT=/路徑/遊戲 DEV=desk OUT=前綴 node legs.js d6   # 任務整條路線畫在兩張地圖上（截圖要自己看）
 ROOT=/路徑/遊戲 OUT=前綴 node turn.js   # 手機直拿也顯示橫的、觸控方向、按開始就全螢幕（其他測試的網址都加 ?flat，不包外框）
 ROOT=/路徑/遊戲 DEV=desk OUT=前綴 node hand.js  # 只拍照：駭入時的手與投影鍵盤（有面板／沒面板），要自己看

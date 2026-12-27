@@ -4,7 +4,7 @@ const {boot,ok}=require('./h');const how=process.argv[2]||'tunnel',out=process.e
 await ev(async how=>{const{api,ui,game:G,pl,foot}=__nh;ui.glOn=false;ui.h.glitch=()=>{};window.F=n=>{for(let i=0;i<n;i++)if(!ui.frozen){if(pl.foot)foot.camera(__nh.E.cam);api.step(1/60,1);ui.frame(.06)}};window.W8=ms=>new Promise(r=>setTimeout(r,ms));api.setAuto(false);F(5);const S=G.story;S.clear();G.missions=G.missions.filter(q=>!q.story);S.s.i=S.steps.findIndex(m=>m.id===(how==='bait'?'n8':'n1'));S.s.called=true;S.unlock();
  window.V=await import('/src/ways.js');window.K=(k,d)=>dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{key:k}));window.USE=()=>{K('f',1);F(1);K('f',0);F(2)};window.TALKED=pick=>{let n=0;while((S.busy||G.meet.talk)&&n++<900){if(S.choice)S.answer(pick);else S.skip();F(2)}};
  /* 沿隧道右側車道打方向 */window.LANE=(w,lat=-3)=>{const q=V.probe(pl.on||{id:w,i:0},pl.x,pl.z),a=V.at(w,Math.min(q.s+14,V.BY[w].L),lat);const e=Math.atan2(Math.sin(Math.atan2(a.x-pl.x,a.z-pl.z)-pl.yaw),Math.cos(Math.atan2(a.x-pl.x,a.z-pl.z)-pl.yaw));K('a',e>.04);K('d',e<-.04);return q.s};
- const m=S.step;Object.assign(pl,{x:m.x,z:m.z,y:0,yaw:m.yaw,vx:0,vz:0,on:null});F(5)},how);
+ const m=S.step;Object.assign(pl,{x:m.x,z:m.z,y:0,yaw:m.yaw,vx:0,vz:0,on:null});if(m.free)G.accept(m.id);F(5)},how);
 let q;const st=()=>ev(()=>{const{game:G,pl}=__nh;return{on:G.beats.step?.on,obj:G.state.objective,tl:G.state.timeLeft,v:pl.speed|0,y:+pl.y.toFixed(1)}});
 if(how!=='bait'){
  q=await st();ok('到起點開始，目標是開進隧道',q.on==='in'&&/深層隧道/.test(q.obj),q);
