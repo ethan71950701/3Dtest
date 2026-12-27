@@ -9,14 +9,17 @@
 //       reach 帶 pt：開到 pts[0] 停下；lose 帶 chase：一定會先碰到警察，不會悄悄結束
 //       find 照描述找一個看得到的東西（to、r）：沒有導航線，只顯示訊號強弱；沒有變近就說方向，再找不到才開導航（c.helped）
 //       room 走進 to 旁邊那間店；hear 站著聽完 enter 的話
+//       wreck 打掉 n 台來拖車的回收車（甩得夠遠、或拖太久也會往下）；gone 開離 site 至少 r 公尺；bell 走到 home 那一家按一下
+//       home：第幾個 pts 的路口轉角當成一戶人家的門口（talk、bell 用）；heat：進這一段時警察來了（m.heat）
 //   from：這個人從 [沿線, 橫向] 走過來，不是一開始就站在那裡
 //   goal 目標文字；enter 進入這一段說的話；hint 一陣子沒進展的提醒（卡住也走得下去）
 import { groundY } from './vehicles.js';
 import { P, halfW } from './city.js';
 import { at, probe, BY } from './ways.js';
 import { roomAt } from './rooms.js';
+import { RIG, PIECE, only } from './rig.js';
 
-const hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), LATE = 9, QUICK = 45, SHY = 9, FAR = 45, PACE = 20, DEEP = -6, FLED = 45, DROP = 14, RANGE = 560, STRAY = 12, GUIDE = 48; // 訊號多遠歸零；多久沒有變近就說方向、多久開導航 // PACE：隧道裡夜鶯收著油門的車速（公尺／秒）
+const hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), LATE = 9, QUICK = 45, SHY = 9, FAR = 45, PACE = 20, DEEP = -6, FLED = 45, DROP = 14, RANGE = 560, STRAY = 12, GUIDE = 48, SHAKE = 60, GIVEUP = 120, BOX = only(PIECE.TERM); // 訊號多遠歸零；多久沒有變近就說方向、多久開導航 // PACE：隧道裡夜鶯收著油門的車速（公尺／秒）
 const val = (x, ...a) => (typeof x === 'function' ? x(...a) : x);
 
 export class Beats {
@@ -28,21 +31,22 @@ export class Beats {
   get meet() { return this.g.meet; }
 
   start(c) {
-    const m = c.m, s = m.site; this.den = null; this.gang = null; Object.assign(c, { beat: true, n: -1, bt: 0, late: false, quick: false, note: '', left: null, miss: 0, helped: false }); this.wipe(); this.lift = null; this.spot = null; if (!s) return this.next(true);
+    const m = c.m, s = m.site; this.den = null; this.gang = null; this.crew = null; this.box = null; this.door = null; Object.assign(c, { beat: true, n: -1, bt: 0, late: false, quick: false, note: '', left: null, miss: 0, helped: false }); this.wipe(); this.lift = null; this.spot = null; if (!s) return this.next(true);
     if (s.w) { const q = at(s.w, s.s, s.lat), r = at(s.w, s.s, 0); this.spot = { x: q.x, z: q.z, y: q.y, w: s.w, s: s.s, yaw: Math.atan2(r.x - q.x, r.z - q.z) }; return this.next(true); } this.spot = null;
     // 電梯沒載入時（測試）用資料裡的位置頂著，流程照樣走得完
     this.lift = (this.g.lifts?.list || []).filter((l) => hyp(l.x - s.x, l.z - s.z) < 6).sort((a, b) => Math.abs(a.y1 - s.y1) - Math.abs(b.y1 - s.y1))[0] || { x: s.x, z: s.z, y0: 0.2, y1: s.y1, y: 0.2 };
     this.next(true);
   }
-  wipe() { const M = this.meet; if (this.guest) M?.leave(this.guest); if (this.thief) M?.leave(this.thief); this.guest = this.thief = null; this.said = this.wait = 0; this.ran = false; this.unburn(); this.calm(); }
+  wipe() { const M = this.meet; if (this.guest) M?.leave(this.guest); if (this.thief) M?.leave(this.thief); this.guest = this.thief = null; this.said = this.wait = 0; this.ran = false; this.unburn(); this.calm(); this.box = this.door = null; }
   /** 收掉打手與守衛 */
-  calm() { const G = this.g; for (const f of G.gigs?.foes || []) if (f.tale || f.den?.tale) { if (f.man) G.gigs.thugs.free(f); f.dead = true; } if (G.gigs) G.gigs.foes = G.gigs.foes.filter((f) => !f.dead); if (G.dens?.cur?.tale) { G.dens.busy = null; G.dens.cur = null; } this.den = this.gang = null; }
+  calm() { const G = this.g; for (const f of G.gigs?.foes || []) if (f.tale || f.den?.tale) { if (f.man) G.gigs.thugs.free(f); f.dead = true; } if (G.gigs) G.gigs.foes = G.gigs.foes.filter((f) => !f.dead); if (G.dens?.cur?.tale) { G.dens.busy = null; G.dens.cur = null; } this.den = this.gang = null; if (this.crew) { const L = this.crew; this.crew = null; for (const q of L) q.chasing = false; G.cops = G.cops.filter((q) => !L.includes(q) || q.wreck); } }
   /** 往下一小段 */
   next(first) {
     const c = this.cur, G = this.g; if (!c) return; c.n++; c.bt = 0; c.nag = 0; c.k = 0; c.best = 1e9; c.stray = 0; c.told = 0; c.guide = false; c.left = null; c.seen = new Set(); this.wait = this.press = this.gone = 0; this.ran = false; const b = this.step; if (!b) { this.finish(c); return; }
+    this.door = null; if (b.home != null && b.who && this.guest && this.guest.who !== b.who) { this.meet?.leave(this.guest); this.guest = null; } if (b.heat) G.setHeat(Math.max(G.heatP, c.m.heat + 0.05));
     if (!first) { G.emit('checkpoint', { i: c.n, n: c.m.beats.length, text: this.text(b) }); } if (b.enter) G.story.say(b.enter); G.rt = G.mt = 0; G.plan = null;
   }
-  finish(c) { if (c.m.eyes && !c.helped) { c.quick = true; c.note = '沒有靠導航，自己找到的'; } const q = c.quick, t = `${Math.floor(c.t / 60)}:${String(Math.floor(c.t % 60)).padStart(2, '0')}`; this.wipe(); this.g.complete(q ? 1.25 : 1, c.t, q ? `${c.note || '動作夠快，當場嚇跑他'}　酬勞 +25%` : c.note || `耗時 ${t}`); }
+  finish(c) { if (c.m.gift) { c.quick = true; c.note = '三碗麵都送到了'; } if (c.m.eyes && !c.helped) { c.quick = true; c.note = '沒有靠導航，自己找到的'; } const q = c.quick, t = `${Math.floor(c.t / 60)}:${String(Math.floor(c.t % 60)).padStart(2, '0')}`; this.wipe(); this.g.complete(q ? 1.25 : 1, c.t, q ? `${c.note || '動作夠快，當場嚇跑他'}　酬勞 +25%` : c.note || `耗時 ${t}`); }
 
   // ---------- 位置 ----------
   feet() { const p = this.g.pl; return p.y + (p.foot?.h || 0); }
@@ -52,7 +56,7 @@ export class Beats {
   car() { const F = this.g.gigs.foot, L = this.g.tr.loose || []; return F?.own || L.filter((c) => c.taken && !c.wreck).at(-1) || null; }
   /** 現在該去的地方 */
   aim(b) {
-    const c = this.cur, p = this.g.pl, s = c.m.site, l = this.lift; if (['lure', 'lose', 'fight', 'away', 'burn', 'hear'].includes(b.on)) return null; if (b.pt) return c.pts[0]; if (b.on === 'find') return c.guide ? { x: b.to[0], z: b.to[1] } : null; if (b.on === 'room') return { x: b.to[0], z: b.to[1] };
+    const c = this.cur, p = this.g.pl, s = c.m.site, l = this.lift; if (['lure', 'lose', 'fight', 'away', 'burn', 'hear', 'wreck', 'gone'].includes(b.on)) return null; if (b.home != null) return this.door || c.pts[b.home]; if (b.pt) return c.pts[0]; if (b.on === 'find') return c.guide ? { x: b.to[0], z: b.to[1] } : null; if (b.on === 'room') return { x: b.to[0], z: b.to[1] };
     if (b.on === 'steal' && this.up) { const k = this.den?.crate; return k && !k.open ? { x: k.x, z: k.z, y: l.y1 } : null; } if (b.on === 'steal') return { x: l.x, z: l.z, y: l.y0 };
     if (this.spot) { const w = BY[s.w]; if (b.on === 'in' || (b.on === 'hold' && !this.inside)) { const q = at(s.w, 160, 0); return { x: q.x, z: q.z, y: q.y, w: s.w, s: 160 }; } if (b.on === 'out') { const q = at(s.w, w.L, 0); return { x: q.x, z: q.z, y: q.y, w: s.w, s: w.L }; } if (b.on !== 'car') return this.spot; }
     if (b.on === 'top') return this.up ? null : { x: l.x, z: l.z, y: l.y0 };
@@ -61,13 +65,13 @@ export class Beats {
   }
   /** 車子在隧道裡面 */
   get inside() { const s = this.cur?.m.site, p = this.g.pl; return !!s?.w && p.on?.id === s.w && p.y < DEEP; }
-  text(b) { const p = this.g.pl; if (b.on === 'hold' && !this.inside) return '開回隧道裡'; if (b.on === 'steal' && !this.up) return p.foot ? '搭貨梯回到頂樓' : '下車，搭貨梯回到頂樓'; if (b.high && !this.up) return p.foot ? '搭電梯回到空橋上' : '下車，搭電梯回到空橋上'; if (p.foot && ['in', 'hold', 'out', 'lure', 'lose'].includes(b.on)) return '回到車上'; if (!p.foot && (b.on === 'talk' || b.on === 'fight' || b.on === 'room' || (b.on === 'top' && !b.far))) return '下車，' + val(b.goal, this.g); return val(b.goal, this.g); }
+  text(b) { const p = this.g.pl; if (b.home != null) { const q = this.door || this.cur.pts[b.home]; return hyp(q.x - p.x, q.z - p.z) > 45 ? b.go : (p.foot ? '' : '下車，') + b.goal; } if (b.on === 'hold' && !this.inside) return '開回隧道裡'; if (b.on === 'steal' && !this.up) return p.foot ? '搭貨梯回到頂樓' : '下車，搭貨梯回到頂樓'; if (b.high && !this.up) return p.foot ? '搭電梯回到空橋上' : '下車，搭電梯回到空橋上'; if (p.foot && ['in', 'hold', 'out', 'lure', 'lose', 'gone'].includes(b.on)) return '回到車上'; if (!p.foot && (b.on === 'talk' || b.on === 'fight' || b.on === 'room' || (b.on === 'top' && !b.far))) return '下車，' + val(b.goal, this.g); return val(b.goal, this.g); }
 
   // ---------- 人 ----------
   /** 讓阿樺站在這一段該在的地方；搭電梯時跟著一起上去 */
   cast(b, c) {
     const M = this.meet; if (!M?.people || !b.who) return null; const s = c.m.site, l = this.lift, p = this.g.pl;
-    if (!this.guest) { const q = this.spot || (b.high ? s.high : s.low); if (hyp(q.x - p.x, q.z - p.z) > 135) return null; const at = { x: q.x, z: q.z, yaw: q.yaw || 0, ...(b.high ? { y: l.y1 } : this.spot ? { y: q.y } : null) }; this.guest = M.put('beat', b.who, at); this.guest.who = b.who; this.guest.came = !b.from; }
+    if (!this.guest) { if (b.home != null && !this.door) return null; const q = this.door || this.spot || (b.high ? s.high : s.low); if (hyp(q.x - p.x, q.z - p.z) > 135) return null; const at = { x: q.x, z: q.z, yaw: q.yaw || 0, ...(b.high ? { y: l.y1 } : this.spot && !this.door ? { y: q.y } : null) }; this.guest = M.put('guest' + c.n, b.who, at); this.guest.who = b.who; this.guest.came = !b.from; }
     const a = this.guest, q = M.live(a); if (!q) return null; if (!a.came) { a.came = true; const f = at(this.spot.w, ...b.from); q.x = f.x; q.z = f.z; q.y = f.y; q.fresh = true; } const ride = !!l && this.g.lifts?.ride?.l === l, go = (x, z, y) => { q.hx = a.at.x = x; q.hz = a.at.z = z; q.hy = y; };
     if (b.on === 'top') { if (ride || a.in) { const y = ride ? l.y : this.up ? l.y1 : l.y; if (!a.in || hyp(q.x - l.x, q.z - l.z) > 1.6) { q.x = l.x + 0.75; q.z = l.z + 0.75; q.fresh = true; } a.in = true; go(l.x + 0.75, l.z + 0.75, y); q.y = y; } else go(l.x + 0.75, l.z + 0.75, undefined); }
     else if (b.high) { a.in = false; go(s.high.x, s.high.z, l.y1); } q.rush = 1.95; q.face = !ride && M.near(a) < 14; return a;
@@ -90,7 +94,7 @@ export class Beats {
 
   // ---------- 每幀 ----------
   update(dt) {
-    const c = this.cur; if (!c) { if (this.guest || this.thief || this.den || this.gang || this.hot0) this.wipe(); return; } const G = this.g, p = G.pl, b = this.step; if (!b) return; c.bt += dt; const S = G.story, hot = G.heatP >= 1; this.cast(b, c);
+    const c = this.cur; if (!c) { if (this.guest || this.thief || this.den || this.gang || this.hot0 || this.crew || this.box) this.wipe(); return; } const G = this.g, p = G.pl, b = this.step; if (!b) return; c.bt += dt; const S = G.story, hot = G.heatP >= 1; if (b.home != null && !this.door) this.porch(c, b); this.cast(b, c);
     c.obj = hot && !b.hot ? '先甩開警方' : this.meet?.talk ? `和${this.meet.nick(b.who)}談話` : this.text(b); c.goal = (hot && !b.hot) || this.meet?.talk ? null : this.aim(b); if (this.meet?.talk && p.foot) p.foot.safe = 1; /* 談話時不會被車撞傷 */ if (G.dead > 0) return;
     if (b.hint && c.nag < 1 && c.bt > (b.wait || 40) && !S.busy && !hot) { c.nag = 1; S.say(b.hint); }
     if (b.on === 'foot') { if (p.foot) this.next(); }
@@ -101,6 +105,8 @@ export class Beats {
     else if (b.pt) { c.k += dt; this.cue(c, b); const q = c.pts[0]; if (!hot && !p.foot && !p.on && hyp(q.x - p.x, q.z - p.z) < 15 && hyp(p.vx, p.vz) < 16) this.next(); }
     else if (b.on === 'reach') { const q = this.spot; if (hyp(q.x - p.x, q.z - p.z) < 15 && Math.abs(p.y - q.y) < 2) this.next(); else if (G.sky && !G.sky.m) this.index(); }
     else if (b.on === 'fight') this.fight(c, b, dt);
+    else if (b.on === 'wreck') this.repo(c, b, dt);
+    else if (b.on === 'gone') { const q = this.spot; if (!p.foot && hyp(q.x - p.x, q.z - p.z) > b.r) this.next(); }
     else if (b.on === 'steal' || b.on === 'away') this.raid(c, b);
     else if (b.on === 'car') { if (!p.foot) { if (b.alert && c.loud) G.setHeat(Math.max(G.heatP, c.m.hot + 0.05)); this.next(); } }
     else if (b.on === 'in') { if (!p.foot && this.inside) this.next(); }
@@ -110,7 +116,7 @@ export class Beats {
     else if (b.on === 'lose') { if (b.chase && hot && !c.met) { if (G.met > 20 && G.lost < 1) c.met = true; else { G.met = Math.min(G.met, 10); if (c.bt > 4 && (this.tail = (this.tail || 0) - dt) <= 0) { this.tail = 2; this.follow(); } } } if (!hot) this.next(); }
     else if (b.on === 'top') { const R = G.lifts?.ride; if (b.raid && !this.den && ((R?.l === this.lift && R.b > R.a && R.t / R.T > 0.5) || (this.up && !R))) this.guard(c.m); if (this.up && !R) this.next(); else if (b.raid && G.sky && !G.sky.m && p.foot) this.index(); }
     else if (b.on === 'talk') { // 人物載不到：改用耳機講完，不會卡住
-      if (!this.guest?.p && (!b.high || this.up || this.wait > LATE) && !hot && (this.wait += dt) > LATE && !this.said) { this.said = 1; S.cut(); S.say(b.say); } else if (this.said && !S.busy) { this.said = 0; this.next(); }
+      if (!this.guest?.p && (b.home == null || (p.foot && hyp(c.pts[b.home].x - p.x, c.pts[b.home].z - p.z) < 40)) && (!b.high || this.up || this.wait > LATE) && !hot && (this.wait += dt) > LATE && !this.said) { this.said = 1; S.cut(); S.say(b.say); } else if (this.said && !S.busy) { this.said = 0; this.next(); }
     } else if (b.on === 'thief') {
       this.shady(c, dt); const q = this.car(), a = this.thief, d = a ? hyp(a.at.x - p.x, a.at.z - p.z) : q ? hyp(q.x - p.x, q.z - p.z) : 0, moved = a && q && hyp(q.x - this.home.x, q.z - this.home.z) > 5, low = this.feet() < 6; /* 把車叫走也算；直接上車也算 */
       if (!p.foot || moved || (d < SHY && low)) { c.quick = c.bt < QUICK; this.bolt(); S.cut(); S.say(moved ? b.moved : c.quick ? b.fast : b.slow); this.next(); }
@@ -138,6 +144,23 @@ export class Beats {
     const v = hyp(p.vx, p.vz), k = Math.max(0, v - 17 * dt) / (v || 1); p.vx *= k; p.vz *= k; if (v > 1 || (ui?.breach && ui.mode !== 'drive')) return; this.hot0 = 2; p.hold = true;
     const done = (ok) => { if (this.cur !== c || this.step !== b || this.hot0 !== 2) return; /* 被收掉的不算失手 */ this.hot0 = 0; p.hold = false; if (!ok && ++c.miss < 2) { S.say(b.miss); return; } S.cut(); S.say(ok ? b.ok : b.help); G.setHeat(Math.max(G.heatP, c.m.hot + 0.05)); this.next(); };
     if (ui?.breach) ui.breach({ title: b.box, level: 1, kind: 'ring', ease: G.rep.hack, done }); else done(true);
+  }
+
+  // ---------- 一戶一戶拜訪 ----------
+  /** 路口轉角當成門口；bell 沒有人，只有一個信箱面板 */
+  porch(c, b) {
+    const M = this.meet, q = c.pts[b.home], p = this.g.pl; if (hyp(q.x - p.x, q.z - p.z) > 120) return; const at = M?.people ? M.corner(q, true) : null; this.door = at || { x: q.x + 9, z: q.z + 7, yaw: 0 }; if (b.on === 'bell') this.box = this.door;
+  }
+  get bell() { const b = this.step, p = this.g.pl, q = this.door; return b?.on === 'bell' && q && p.foot && !this.g.gigs.foot?.film && this.g.heatP < 1 && p.foot.h < 1.5 && hyp(q.x - p.x, q.z - p.z) < 2.6 ? { t: b.act, k: 'bell' } : null; }
+  get key() { return this.burn || this.bell; }
+  /** 信箱面板（給實例表） */
+  items(cx, cz) { const q = this.box, d = q && hyp(q.x - cx, q.z - cz); return q && d < 160 ? [{ k: 'bx0', t: RIG, x: q.x, y: groundY(q.x, q.z), z: q.z, yaw: q.yaw, pitch: 0, roll: 0, col: [0.05, 0.6, 0.7], brake: 0, d, dmg: BOX, fresh: false }] : []; }
+
+  // ---------- 回收車 ----------
+  repo(c, b, dt) {
+    const G = this.g, p = G.pl, S = G.story; c.soft = true; if (!this.crew) { this.crew = G.repo(b.n); G.gigs.audio?.sfx('heat'); } const live = this.crew.filter((q) => !q.wreck && G.cops.includes(q)), end = (say, note) => { c.soft = false; c.note = note; S.cut(); S.say(say); this.calm(); this.next(); };
+    for (const q of live) q.chasing = true; c.obj = `${b.goal}　剩 ${live.length}`; if (!live.length) return end(b.ok, '兩台回收車都沒能開回去'); if (live.length < b.n && !c.half) { c.half = true; S.say(b.half); }
+    const far = Math.min(...live.map((q) => hyp(q.x - p.x, q.z - p.z))); if (c.bt < SHAKE) { if (far > 110 && (this.tail = (this.tail || 0) - dt) <= 0) { this.tail = 3; this.follow(); } } else if (far > 200) return end(b.fled, '把回收車甩掉了'); if (c.bt > GIVEUP) end(b.late, '夜鶯鎖住了回收車的煞車');
   }
 
   // ---------- 屋頂上的打手 ----------
@@ -186,8 +209,8 @@ export class Beats {
   follow() {
     const G = this.g, p = G.pl, s = Math.sin(p.yaw), q = Math.cos(p.yaw), c = G.cops.filter((c) => c.chasing && !c.wreck && !c.block).sort((a, b) => hyp(b.x - p.x, b.z - p.z) - hyp(a.x - p.x, a.z - p.z))[0]; if (!c) return; if (p.on) { if (!c.on || hyp(c.x - p.x, c.z - p.z) > 150) G.send(c); return; }
     if (G.cops.some((o) => o.chasing && o.see && hyp(o.x - p.x, o.z - p.z) < 70)) return;
-    for (let i = 0; i < 24; i++) { c.place(p.x, p.z, 45, 85); c.land?.(); if ((c.x - p.x) * s + (c.z - p.z) * q < -20 && G.sight(c, 90)) break; }
+    for (let i = 0; i < 60; i++) { c.place(p.x, p.z, 45, 85); c.land?.(); if (hyp(c.x - p.x, c.z - p.z) < 95 && (c.x - p.x) * s + (c.z - p.z) * q < -20 && G.sight(c, 90)) break; }
     c.chasing = c.siren = true; c.leave = 0; c.turn = c.path = null; c.rt = 0; c.v = Math.min(30, hyp(p.vx, p.vz) + 4); c.yaw = Math.atan2(p.x - c.x, p.z - c.z);
   }
-  marks(k) { const c = this.cur, b = this.step, t = c.goal; if (!t || !b || b.on === 'out') return; const p = this.g.pl, bad = b.on === 'thief'; k.push({ x: t.x, z: t.z, y: t.y ?? groundY(t.x, t.z), r: p.foot ? (b.on === 'talk' && !(b.high && !this.up) ? 1.1 : bad ? 0.8 : b.on === 'steal' && this.up ? 1.2 : 2.2) : 7, col: bad ? [1, 0.16, 0.2] : [1, 0.85, 0.05], kind: 'goal' }); }
+  marks(k) { const c = this.cur, b = this.step, t = c.goal; for (const q of this.crew || []) if (!q.wreck) k.push({ x: q.x, z: q.z, y: q.y ?? groundY(q.x, q.z), r: 2.4, col: [1, 0.16, 0.2], kind: 'goal' }); if (!t || !b || b.on === 'out') return; const p = this.g.pl, bad = b.on === 'thief'; k.push({ x: t.x, z: t.z, y: t.y ?? groundY(t.x, t.z), r: p.foot ? (b.on === 'talk' && !(b.high && !this.up) ? 1.1 : bad ? 0.8 : b.on === 'steal' && this.up ? 1.2 : 2.2) : 7, col: bad ? [1, 0.16, 0.2] : [1, 0.85, 0.05], kind: 'goal' }); }
 }

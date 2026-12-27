@@ -19,7 +19,7 @@ export class Arms {
     const n = $('dn'); for (let i = 0; i < 14; i++) { const e = document.createElement('b'); n.append(e); this.nums.push({ e, t: 9 }); } const d = $('hd2'); for (let i = 0; i < 4; i++) { const e = document.createElement('i'); d.append(e); this.marks.push({ e, t: 9, c: null }); }
     $('gs').innerHTML = FOOT.map((w) => `<span>${icon(w.id)}</span>`).join(''); this.gs = [...$('gs').children];
   }
-  get hot() { return this.game.heatP >= 1 || this.game.gigs.hot; }
+  get hot() { return this.game.heatP >= 1 || this.game.gigs.hot || !!this.game.beats?.crew; }
   get w() { return this.pl.foot ? FOOT[this.fi] : CAR[this.ci]; }
   enemies() { const L = this.game.cops.filter((c) => !c.wreck && (c.chasing || c.block > 0.01)); return this.pl.foot ? L.concat(this.foes()) : L; }
   /** 步行任務的無人機 */

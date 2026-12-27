@@ -7,8 +7,8 @@ import { HOMES, GIFTS } from './homes.js';
 const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const NEAR = 2.9, SHOW = 135, GONE = 85, GIFT = 500; // 可以開口的距離、多近才放人出來、談完後多遠才收走
 /** 人物的長相 */
-const LOOKS = { lu: { rig: 'lu' }, luo: { rig: 'luo' }, mai: { rig: 'mai' }, po: { rig: 'po' }, ke: { rig: 'ke' }, hui: { rig: 'm5' }, man: { rig: 'm3' }, dj: { rig: 'm1', gear: 8 }, fox: { rig: 'f2' }, hua: { rig: 'f4', gear: 1 }, chuan: { rig: 'm4' } };
-const NAMES = { mai: '麥姨', fox: '緋狐', hua: '阿樺', chuan: '阿川' }, name = (w) => NAMES[w] || CLIENTS[w]?.name || '聯絡人';
+const LOOKS = { lu: { rig: 'lu' }, luo: { rig: 'luo' }, mai: { rig: 'mai' }, po: { rig: 'po' }, ke: { rig: 'ke' }, hui: { rig: 'm5' }, man: { rig: 'm3' }, dj: { rig: 'm1', gear: 8 }, fox: { rig: 'f2' }, hua: { rig: 'f4', gear: 1 }, chuan: { rig: 'm4' }, tao: { rig: 'po', seed: 0.09, size: 0.97 }, holt: { rig: 'luo', seed: 0.62, gear: 1, size: 1.02 } }; // 陶媽媽、霍蘭借鐵婆、洛叔的模型，換主色與配件
+const NAMES = { mai: '麥姨', fox: '緋狐', hua: '阿樺', chuan: '阿川', tao: '陶媽媽', holt: '霍蘭' }, name = (w) => NAMES[w] || CLIENTS[w]?.name || '聯絡人';
 
 /** 支線：hi 是電話裡的那一句，原本的來電內容改成當面說 */
 const SIDES = {
@@ -34,7 +34,7 @@ const MAIN = {
   n10: ['hua', ['hua:中繼器三個，便當一個。左邊這袋是中繼器。', 'hua:……還是右邊。你等我一下。', 'hua:好，確定了，這袋。她現在沒在聽，我把麥克風關了。']],
 };
 /** 交貨對象：任務 → 第幾個點 → 誰 */
-const DROPS = { s1: { 1: 'mai' }, s2: { 0: 'hua' }, n5: { 1: 'chuan' }, d2: { 0: { rig: 'f3' } }, d3: { 0: { rig: 'm2' }, 1: { rig: 'f1' } }, d5: { 1: { rig: 'f3' } }, d6: { 4: { rig: 'f5' } } };
+const DROPS = { s1: { 1: 'mai' }, s2: { 0: 'hua' }, d2: { 0: { rig: 'f3' } }, d3: { 0: { rig: 'm2' }, 1: { rig: 'f1' } }, d5: { 1: { rig: 'f3' } }, d6: { 4: { rig: 'f5' } } };
 
 export class Meet {
   constructor(game) { this.g = game; this.met = new Set(); this.id = null; this.talk = false; this.actor = null; this.bye = []; this.drop = null; this.home = this.with = null; this.k = 0; this.late = 0; this.heard = {}; }

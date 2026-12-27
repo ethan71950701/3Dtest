@@ -225,6 +225,8 @@ export class Game {
     let run = (ax ? p.x : p.z) + dir * 150; const n = Math.floor(run / P); run = n * P + clamp(run - n * P, 30, P - 30); if (Math.abs(run) > this.L - 20) return; this.rb = 26 - h * 2; const wide = halfW(k) > 10, sh = this.R.pick([-1, 1]) * (wide ? 2.5 : 1.6); let made = 0;
     for (const o of wide ? [-6.4, 0, 6.4] : [-3, 3]) { const a = k * P + o + sh, x = ax ? run : a, z = ax ? a : run; if (!this.clear(x, z, 2.5)) continue; const c = new Cop(rng((this.R() * 1e6) | 0), POLICE()); c.land(); c.x = x; c.z = z; c.yaw = (ax ? 0 : Math.PI / 2) + this.R.range(-0.25, 0.25); c.v = 0; c.turn = null; c.block = 22; c.siren = true; c.brake = 1; c.mass = 1.3; this.cops.push(c); made++; } if (made) this.emit('toast', { text: '前方設有路障' });
   }
+  /** 主線的回收車（beats.js）：用警車的追車邏輯，但不是警察 */
+  repo(n) { const p = this.pl, L = [], k = TYPES.findIndex((t) => t.name === 'van'); for (let i = 0; i < n; i++) { const c = new Cop(rng((Math.random() * 1e6) | 0), k < 0 ? POLICE() : k); for (let t = 0; t < 40; t++) { c.place(p.x, p.z, 55, 140); const d = hyp(c.x - p.x, c.z - p.z); if (!c.w && d > 50 && d < 145) break; } /* 一次只抽四十個地點，不一定抽得到附近 */ c.land(); Object.assign(c, { repo: true, chasing: true, siren: false, mass: 1.5, hp: 3.2, col: [0.5, 0.33, 0.02], rt: 0, turn: null, path: null }); this.cops.push(c); L.push(c); } return L; }
   /** 擊毀警車：增援要隔幾秒才到，讓你有機會脫身 */
   downed() { this.wave = Math.max(3.5, 8.5 - Math.floor(this.heatP)); this.addRep(4); this.emit('toast', { text: '擊毀警車' }); }
   /** 追車隊形：後方、兩側、後排；偶爾派一台上來撞。回傳 [x, z, 速度]，null = 直接衝向玩家 */
@@ -277,7 +279,7 @@ export class Game {
     this.health = clamp(this.health - Math.max(0, imp - 0.1) * (this.rivals.includes(car) ? 0.03 : this.cops.includes(car) ? 0.045 : 0.075) * this.pl.mul.armor * (this.cur?.soft ? 0.35 : 1), 0, 1); this.heal = 0; if (this.cur) this.cur.dmg += imp;
     if (imp > 0.15 && this.dr.cur > 0) { this.dr.cur *= imp > 0.5 ? 0.25 : 0.5; const d = this.dr, s = Math.round(d.cur); this.stunts.drift(s - s / (imp > 0.5 ? 0.25 : 0.5)); this.dr = { cur: 0, t: 0, idle: 0, combo: 1 }; if (this.cur?.m.type === 'drift') this.cur.score += s; this.emit('drift', { score: s, lost: true, combo: 1, text: '撞擊，連段中斷' }); }
     if (!car) return; const t = this.nm.get(car); if (t) t.hit = true;
-    if (this.cops.includes(car)) { if (this.heatP < 1 && (car.leave > 0 || hyp(this.pl.vx, this.pl.vz) < 2)) return; /* 正在離開的警車擦到你、或你停著被撞，不算你的 */ if (!car.chasing && !car.block && this.heatP < 1) this.setHeat(1.2); else this.crime(imp * 0.04); } else if (!this.rivals.includes(car) && imp > 0.12) this.crime(imp * (this.cops.some((c) => this.sight(c, 110)) ? 0.9 : 0.3));
+    if (car.repo) return; /* 主線的回收車：打它不算惹警察 */ if (this.cops.includes(car)) { if (this.heatP < 1 && (car.leave > 0 || hyp(this.pl.vx, this.pl.vz) < 2)) return; /* 正在離開的警車擦到你、或你停著被撞，不算你的 */ if (!car.chasing && !car.block && this.heatP < 1) this.setHeat(1.2); else this.crime(imp * 0.04); } else if (!this.rivals.includes(car) && imp > 0.12) this.crime(imp * (this.cops.some((c) => this.sight(c, 110)) ? 0.9 : 0.3));
   }
 
   // ---------- 每幀 ----------
