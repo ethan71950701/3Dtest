@@ -23,7 +23,7 @@ const ERRANDS = [
   { id: 'zip', at: 11, name: '維修工的捷徑', say: ['hua:進總部之前，先把退路認熟。屋頂之間有滑索，是維修工拉的。', 'hua:挑一條滑滑看。真的要跑的時候，它比樓梯快。'], done: ['hua:記得換手套，那條線會燙手。'], bye: ['hua:也好，留點力氣。線在那裡，不會跑。'],
     pick: (g) => near(g.lifts?.list.filter((l) => plain(g, l) && ZIPS.some((q) => hooked(q, l))), g), ok: (g) => !!g.zips?.ride, text: (g, d, far) => up(g, d) ? '找到發青光的柱子，抓住滑索' : climb(g, far) },
   { id: 'ware', at: 14, name: '預防醫學', say: ['ke:我是柯醫師。你最近受的傷，我這邊都有紀錄。', 'ke:到診所裝個義體，這次我補貼兩千五。這不是推銷，是預防醫學。'], done: ['ke:零件有保固，人沒有。所以還是小心開車。'], bye: ['ke:不急。補貼幫你留著，傷口也是。'],
-    pick: (g) => (g.ware && !g.ware.own.size ? near(g.ware.E?.city.rooms.filter((r) => r.type === 'clinic').map((r) => r.door), g) : null), ok: (g) => g.ware.own.size > 0, text: (g, d, far) => g.ware.here ? '到櫃台選一個義體安裝' : far ? '開到診所' : g.pl.foot ? '走進診所' : '下車，走進診所' },
+    pick: (g) => (g.ware && !g.ware.own.size ? near(g.ware.E?.city.rooms.filter((r) => r.type === 'clinic').map((r) => r.door), g) : null), ok: (g) => g.ware.own.size > 0, text: (g, d, far) => g.ware.here ? '走到櫃台打開義體清單，選一個安裝' : far ? '開到診所' : g.pl.foot ? '走進診所' : '下車，走進診所' },
   { id: 'heli', at: 16, name: '借來的天空', say: ['mai:分局今天丟臉丟大了，馬路上會很擠。', 'mai:停機坪那台直升機，我跟看門的講好了。飛一圈，先認認路。'], done: ['mai:看門的問你有沒有駕照。我說有，他沒問是哪一種。'], bye: ['mai:那就先開車。直升機我叫他繼續幫你留著。'],
     pick: (g) => (g.sky ? near(PADS.map(([x, z]) => ({ x, z })), g) : null), ok: (g) => g.sky.up && g.sky.alt > 25, text: (g, d, far) => g.sky.on ? '升到半空中' : far ? '開到停機坪' : g.pl.foot ? '走到直升機旁登機' : '下車，走到直升機旁登機' },
 ];

@@ -28,6 +28,10 @@ export function lanePath(line) {
     for (let k = 0; k <= 6; k++) { const t = k / 6, s = 1 - t; put(s * s * p[0] + 2 * s * t * x + t * t * q[0], s * s * p[1] + 2 * s * t * z + t * t * q[1], k === 3 && dot < 0.94 ? kind(a, b, dot, i) : 0, wid, L[i].y); }
   }
   { const d = dir[dir.length - 1], r = R(d), e = L[L.length - 1]; put(e.x + r[0], e.z + r[1], 0); }
+  for (let i = out.length - 1; i > 0; i--) { // 長直線中間經過匝道口的缺口與箭頭牆：每 6 公尺看一次，要繞的地方補上轉折點
+    const a = out[i - 1], b = out[i]; if (a[2] || b[2]) continue; const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.floor(l / 6), add = []; let was = null; for (let k = 1; k < n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n, q = detour(x, z, skip), off = Math.abs(q[0] - x) + Math.abs(q[1] - z) > 0.05; if (off) { if (was) add.push(was); add.push([q[0], q[1]]); was = null; } else { if (add.length && !was && add[add.length - 1].off !== 0) add.push(Object.assign([x, z], { off: 0 })); was = [x, z]; } }
+    if (add.length) { out.splice(i, 0, ...add); turn.splice(i, 0, ...add.map(() => 0)); }
+  }
   const cum = [0], corners = [], turns = []; for (let i = 1; i < out.length; i++) cum.push(cum[i - 1] + Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1])); turn.forEach((t, i) => { if (t) { corners.push(cum[i]); turns.push({ s: cum[i], ...t }); } }); return { pts: out, cum, corners, turns, len: cum[cum.length - 1] };
 }
 /** 螺旋坡道上下幾圈的平面位置重疊：高度差超過一公尺就當作離得遠，不會抓到別層 */
