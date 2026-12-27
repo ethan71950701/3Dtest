@@ -36,7 +36,7 @@ const TIPS = [
   { id: 'jobs', max: 25, when: (g, i) => i === 4 && !g.cur && !g.story.busy, done: (g) => !!(g.book || g.cur), kb: '想賺錢就按 {Tab} 開地圖，點黃色圖示接委託', pad: '想賺錢就按 {VIEW} 開地圖，選黃色圖示接委託', touch: '想賺錢就點小地圖，再點黃色圖示接委託' },
   { id: 'drift', max: 40, when: (g) => g.cur?.m.id === 's6' && !g.cur.count, done: (g) => g.dr.cur > 350, kb: '按著 {W}，打方向再點一下 {空白鍵} 甩尾', pad: '踩著 {RT}、推方向，再點一下 {LT} 甩尾', touch: '按著「油門」、打方向，再點一下「甩尾」' },
   { id: 'sneak', max: 30, when: (g) => !!g.pl.foot && !!g.dens?.cur, done: (g) => g.dens?.cur?.state === 'run', kb: '按 {C} 蹲下，從背後靠近按 {F} 放倒；被發現就躲到掩體後', pad: '按一下 {L3} 蹲下，從背後靠近按 {B} 放倒；被發現就躲到掩體後', touch: '點「蹲下」，從背後靠近再點右側按鈕放倒；被發現就躲到掩體後' },
-  { id: 'wing', max: 40, when: (g, i) => (i >= 10 || g.beats.leap) && !!g.pl.foot && !g.pl.foot.film && !g.dens?.cur && !g.lifts?.ride && !g.zips?.ride && feet(g) > 30, done: (g) => !!g.pl.foot?.wing, kb: '按 {空白鍵} 往外跳，空中再按一次張開滑翔翼，{Shift} 衝刺', pad: '按 {A} 往外跳，空中再按一次張開滑翔翼，{RB} 衝刺', touch: '點「跳」往外跳，空中再點一次張開滑翔翼' },
+  { id: 'wing', max: 40, when: (g, i) => (i >= 10 || g.beats.leap) && !!g.pl.foot && !g.pl.foot.film && (g.beats.leap || !g.dens?.cur) && !g.lifts?.ride && !g.zips?.ride && feet(g) > 30, done: (g) => !!g.pl.foot?.wing, kb: '按 {空白鍵} 往外跳，空中再按一次張開滑翔翼，{Shift} 衝刺', pad: '按 {A} 往外跳，空中再按一次張開滑翔翼，{RB} 衝刺', touch: '點「跳」往外跳，空中再點一次張開滑翔翼' },
   { id: 'fly', max: 40, when: (g) => !!g.sky?.on, done: (g) => g.sky.up && g.sky.alt > 25, kb: '按住 {空白鍵} 升高　{Shift} 下降　{W} {S} 前後　{A} {D} 轉向', pad: '{RT} 升高　{LT} 下降　{LS} 前後與轉向', touch: '按住「上升」離地，按「油門」前進，左下滑桿轉向' },
   { id: 'walk', max: 14, when: (g) => !!g.pl.foot && !g.pl.foot.film, done: () => false, kb: '{W} {A} {S} {D} 走路　{Shift} 快跑　{空白鍵} 跳　{F} 上車或動手', pad: '{LS} 走路　{RB} 快跑　{A} 跳　{B} 上車或動手', touch: '左下搖桿走路，推到底是快跑，右側按鈕動手' },
 ];

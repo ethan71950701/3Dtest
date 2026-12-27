@@ -76,7 +76,7 @@ export class Arms {
       const g = Math.random() * 6.283, m = Math.sqrt(Math.random()) * sp, x = Math.cos(g) * m, y = Math.sin(g) * m, d = [0, 1, 2].map((k) => b[k] + R[k] * x + Up[k] * y), r = this.ray(from, d, w.beam ? 150 : 110, w.beam), e = [0, 1, 2].map((k) => from[k] + d[k] * r.t);
       if (w.beam) this.beam(o, e); else if (w.n < 2 || i % 2 === 0) this.tracer(on ? COPS : MINE, o, e); for (const h of r.hits) { const q = [0, 1, 2].map((k) => from[k] + d[k] * h.t), S = sum.get(h.c) || { k: 0, p: q, crit: false }; S.k += w.dmg * (h.crit ? 1.7 : 1); S.crit ||= h.crit; sum.set(h.c, S); this.impact(q, d, true, w.beam); } if (r.solid) this.impact(e, d, false, w.beam);
     }
-    for (const [c, S] of sum) if (c.street) this.game.crime(0.2); for (const [c, S] of sum) this.damage(c, S.k, S.p[0], S.p[2], S.crit, S.p);
+    for (const [c, S] of sum) if (c.street && !c.tale) this.game.crime(0.2); for (const [c, S] of sum) this.damage(c, S.k, S.p[0], S.p[2], S.crit, S.p);
     // 槍口火光、煙、彈殼、後座力
     this.fx.flash(...o, this.time, w.beam ? 0.26 : w.n > 1 ? 0.3 : on ? 0.14 : 0.42, w.n > 1 ? 1 : 0.55, w.beam ? [0.45, 0.4, 1] : [1, 0.62, 0.28]); this.audio.gun(w.snd, { g: on ? 1 : 0.8 }); if (w.beam) this.audio.sfx('rail'); this.fx.part(SMOKE, this.time, ...o, b[0] * 1.5, 0.5, b[2] * 1.5, rnd(0.4, 0.8), w.n > 1 ? 0.4 : 0.2, 0.35); this.punch = Math.max(this.punch, w.shake);
     if (on) { const S = this.sp, k = 1 - 0.35 * this.ads; S.z.v -= w.back * 34; S.p.v += w.kick * 42 * k; S.r.v += rnd(-1, 1) * w.kick * 22; S.cp.v += w.kick * 15 * k; S.cy.v += rnd(-1, 1) * w.kick * 6 * k; this.foot.e = clamp(this.foot.e + w.kick * 0.22 * k, -1.35, 1.35); if (!w.beam && w.id !== 'shotgun') this.shell(); }
