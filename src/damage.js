@@ -48,7 +48,7 @@ export class Crash {
     if (car && !car.wreck) this.hurtCar(car, imp, cx, cz);
   }
   hurtCar(c, imp, x, z) {
-    this.crush(c, c.kind, x, z, imp); const rival = this.game?.rivals.includes(c); c.hp = Math.max(rival ? 0.4 : 0, (c.hp ?? (HP[c.kind] || 1) * (c.elite ? 1.7 : 1)) - Math.max(0, imp - 0.12) * 0.5); if (c.hp <= 0) this.explode(c);
+    this.crush(c, c.kind, x, z, imp); const rival = !c.raider && this.game?.rivals.includes(c); c.hp = Math.max(rival ? 0.4 : 0, (c.hp ?? (HP[c.kind] || 1) * (c.elite ? 1.7 : 1)) - Math.max(0, imp - 0.12) * 0.5); if (c.hp <= 0) this.explode(c);
   }
   crush(c, t, x, z, imp) {
     const d = this.dmg(c, t), out = d.hit(x, z, 0.55 * Math.pow(imp, 1.25)); for (const id of out) this.drop(c, d, id, 1.6 + imp * 3.2);
@@ -75,7 +75,7 @@ export class Crash {
   }
   boom(q, t, pd) { this.fx.blast(q.x, q.y + 0.6, q.z, this.time, t === 6 || t === 14 ? 1.6 : 1); this.flash = { x: q.x, y: q.y + 2.4, z: q.z, t: 0 }; this.audio?.sfx?.(pd < 60 ? 'explode' : 'boom'); }
   /** 子彈或飛彈碎片：直接扣耐久，順便在中彈的那一側留下小凹痕 */
-  shoot(c, k, x, z) { if (c.wreck) return; const rival = this.game?.rivals.includes(c); this.life(c); c.hp = Math.max(rival ? 0.4 : 0, c.hp - k); this.mark(c, c.kind, x, z, Math.min(0.5, 0.03 + k * 0.2)); if (c.hp <= 0) { if (this.game?.cops.includes(c) && !c.repo) this.game.downed(); this.explode(c); } }
+  shoot(c, k, x, z) { if (c.wreck) return; const rival = !c.raider && this.game?.rivals.includes(c); this.life(c); c.hp = Math.max(rival ? 0.4 : 0, c.hp - k); this.mark(c, c.kind, x, z, Math.min(0.5, 0.03 + k * 0.2)); if (c.hp <= 0) { if (this.game?.cops.includes(c) && !c.repo) this.game.downed(); this.explode(c); } }
   life(c) { c.hp ??= (HP[c.kind] || 1) * (c.elite ? 1.7 : 1); return clamp(c.hp / ((HP[c.kind] || 1) * (c.elite ? 1.7 : 1)), 0, 1); }
   graze(x, z) { const p = this.pl; if (this.on) this.mark(p, p.kind, x, z, 0.018); }
   mark(c, t, x, z, k) { if (!this.on) return; const dx = x - c.x, dz = z - c.z, s = Math.sin(c.yaw), q = Math.cos(c.yaw), d = this.dmg(c, t), out = d.hit(dx * q - dz * s, dx * s + dz * q, k); for (const id of out) this.drop(c, d, id, 2.2); if (d.shatter) this.fx.shards(...this.world(c, 0, 0.95, 0), 20, c.vx || 0, c.vz || 0, this.time); }

@@ -1,15 +1,16 @@
-// 占地盤（企劃在 docs/turf-plan.md，這是第 1 段）：搶下的據點就是你的；隔一陣子幫派會來搶回去，可以趕回頂樓打退他們，也可以不管。
+// 占地盤（企劃在 docs/turf-plan.md，這是第 1、2 段）：搶下的據點就是你的；隔一陣子幫派會來搶回去，可以趕回頂樓打退他們，也可以不管。
 // 據點的守衛、平台、箱子都在 dens.js；這裡管「誰的、什麼時候來搶、守不守得住、收入」。只算正在玩的時間，關掉遊戲不會掉地盤。
 import { DISTRICT_NAME } from './city.js';
+import { Ambush, Convoy } from './ambush.js';
 const KEY = 'nh-turf', hyp = Math.hypot, rnd = (a, b) => a + (b - a) * Math.random();
-const FROM = 7, CALM = 600, COME = 240, PAY = 100 / 600, FULL = 600, TOP = 3, OFFROOF = 12; // 主線第幾段後才會來搶、剛進遊戲幾秒內不來、多久會到、每秒收入、每棟最多累積、守衛最高級、離開頂樓幾秒算放棄
+const FROM = 7, CALM = 600, COME = 240, PAY = 100 / 600, FULL = 600, TOP = 5, OFFROOF = 12, GAR = [0, 1500, 4000, 9000], ODDS = [0, 40, 65, 85]; // 主線第幾段後才會來搶、剛進遊戲幾秒內不來、多久會到、每秒收入、每棟最多累積、守衛最高級、離開頂樓幾秒算放棄、駐守三級的價錢與守住機率（%）
 export const MINE = '#3dff9a';
 export class Turf {
   /** o：game dens store toast audio */
   constructor(o) {
-    Object.assign(this, o); this.sess = 0; this.saveT = 0; this.raid = null; this.data = { up: {}, pot: {}, wait: rnd(600, 720), lost: 0, all: 0, on: 1 };
-    try { const s = JSON.parse(o.store?.get(KEY) || 'null'), D = this.data, n = (v, a, b, d) => (Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d); if (s && typeof s === 'object') { for (const d of this.dens.list) { const k = d.l.key; if (s.up?.[k]) D.up[k] = Math.round(n(s.up[k], 0, TOP, 0)); if (s.pot?.[k]) D.pot[k] = n(s.pot[k], 0, FULL, 0); } D.wait = n(s.wait, 0, 3600, D.wait); D.lost = n(s.lost, 0, 2, 0); D.all = s.all ? 1 : 0; D.on = s.on === 0 ? 0 : 1; } } catch { /* 存檔壞掉就重來 */ }
-    for (const d of this.dens.list) { d.lv0 = d.lvl; this.grade(d); }
+    Object.assign(this, o); this.sess = 0; this.saveT = 0; this.raid = null; this.data = { up: {}, pot: {}, gar: {}, wait: rnd(600, 720), lost: 0, all: 0, on: 1 };
+    try { const s = JSON.parse(o.store?.get(KEY) || 'null'), D = this.data, n = (v, a, b, d) => (Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d); if (s && typeof s === 'object') { for (const d of this.dens.list) { const k = d.l.key; if (s.up?.[k]) D.up[k] = Math.round(n(s.up[k], 0, TOP, 0)); if (s.pot?.[k]) D.pot[k] = n(s.pot[k], 0, FULL, 0); if (s.gar?.[k]) D.gar[k] = Math.round(n(s.gar[k], 0, 3, 0)); } D.wait = n(s.wait, 0, 3600, D.wait); D.lost = n(s.lost, 0, 2, 0); D.all = s.all ? 1 : 0; D.on = s.on === 0 ? 0 : 1; } } catch { /* 存檔壞掉就重來 */ }
+    for (const d of this.dens.list) { d.lv0 = d.lvl; this.grade(d); } this.amb = new Ambush({ game: this.game, turf: this, toast: this.toast, audio: this.audio });
   }
   save() { this.store?.set(KEY, JSON.stringify(this.data)); }
   grade(d) { d.lvl = Math.min(TOP, d.lv0 + (this.data.up[d.l.key] || 0)); }
@@ -18,30 +19,35 @@ export class Turf {
   set on(v) { this.data.on = v ? 1 : 0; if (!v && this.raid) this.stop(); this.save(); }
   name(d) { return `${(DISTRICT_NAME[d.kind] || [''])[0]}的${d.l.name}`; }
   pot(d) { return Math.floor(this.data.pot[d.l.key] || 0); }
+  // ---------- 花錢駐守 ----------
+  gar(d) { return this.data.gar[d.l.key] || 0; }
+  /** 地圖卡片用：現在的狀況與下一級 */
+  guard(d) { const n = this.gar(d), to = n < 3 ? GAR[n + 1] : 0; return { n, odds: ODDS[n], to, next: ODDS[n + 1], text: n ? `駐守 ${n} 級：你不去的時候，有 ${ODDS[n]}% 機率自己守住。` : '沒有人駐守：你不去就會被搶走。' }; }
+  hire(d) { const q = this.guard(d); if (!q.to || !this.dens.cleared(d) || this.hit(d)) return false; if (this.game.data.money < q.to) { this.toast(`錢不夠，還差 $${(q.to - this.game.data.money).toLocaleString('en-US')}`, 2400); return false; } this.game.pay(-q.to, '駐守'); this.data.gar[d.l.key] = q.n + 1; this.audio?.sfx('accept'); this.save(); this.toast(`${this.name(d)}駐守升到 ${q.n + 1} 級`, 2600); return true; }
   /** 正在被搶（給地圖閃） */
   hit(d) { return this.raid?.d === d; }
   /** 主線的電話與自動開始先等一下 */
-  get hot() { const R = this.raid; return !!R && R.st !== 'away'; }
+  get hot() { const R = this.raid; return (!!R && R.st !== 'away') || this.amb.near; }
 
   /** 剛搶到一棟（dens 呼叫） */
   won(d) { this.data.pot[d.l.key] = 0; const n = this.mine.length, N = this.dens.list.length; if (n === N && !this.data.all) { this.data.all = 1; this.game.pay(8000, '全部據點'); } this.save(); return n === N ? '整座城市的頂樓都是你的了' : `這棟是你的了　地盤 ${n}／${N}`; }
 
   // ---------- 任務列 ----------
   get now() {
-    const R = this.raid, p = this.game.pl; if (!R || (R.st !== 'go' && R.st !== 'fight')) return null; const d = R.d, id = 'e:turf', name = `守住${this.name(d)}`;
+    const R = this.raid, p = this.game.pl; if (!R) return this.amb.now; if ((R.st !== 'go' && R.st !== 'fight')) return null; const d = R.d, id = 'e:turf', name = `守住${this.name(d)}`;
     if (R.st === 'fight') return { id, name, at: this.up(d) ? null : { x: d.x, z: d.z }, left: null, text: R.text || '' }; const near = this.close = hyp(d.x - p.x, d.z - p.z) < (this.close ? 62 : 42);
-    return { id, name, at: { x: d.x, z: d.z }, left: R.t, text: !near ? '在他們到之前趕回去' : p.foot ? '走進發光的電梯，上頂樓' : '下車，搭電梯上頂樓' };
+    return { id, name, at: { x: d.x, z: d.z }, left: R.t, text: !near ? R.con?.live.length ? `趕回頂樓，或半路攔下車隊（剩 ${R.con.live.length} 輛）` : '在他們到之前趕回去' : p.foot ? '走進發光的電梯，上頂樓' : '下車，搭電梯上頂樓' };
   }
   /** 人在那棟頂樓上 */
   up(d) { const p = this.game.pl; return !!p.foot && hyp(d.x - p.x, d.z - p.z) < 32 && Math.abs(this.dens.feet() - d.y) < 9; }
   /** 不管它：時間到就被搶走，途中想回去還是可以 */
-  leave() { const R = this.raid; if (R?.st !== 'go') return false; R.st = 'away'; this.game.rt = this.game.mt = 0; return true; }
+  leave() { if (!this.raid && this.amb.leave()) return '不理他們，繞路走就好'; const R = this.raid; if (R?.st !== 'go') return false; R.st = 'away'; this.game.rt = this.game.mt = 0; return '不守了。時間到之前想回去還是可以'; }
 
   // ---------- 每幀 ----------
   update(dt) {
     const G = this.game, S = G.story; this.sess += dt; const own = this.mine; for (const d of own) { const k = d.l.key, v = this.data.pot[k] || 0; if (v < FULL) this.data.pot[k] = Math.min(FULL, v + dt * PAY); }
     if ((this.saveT += dt) > 20) { this.saveT = 0; if (own.length) this.save(); } if (G.pl.foot && !this.raid) this.collect(own);
-    if (this.raid) return this.run(this.raid, dt); if (!this.on || own.length < 2 || (S.s.i < FROM && !S.s.end)) return;
+    this.amb.update(dt); if (this.raid) return this.run(this.raid, dt); if (!this.on || own.length < 2 || (S.s.i < FROM && !S.s.end)) return;
     this.data.wait -= dt; if (this.data.wait > 0 || this.sess < CALM || !this.quiet()) { this.still = 0; return; } if ((this.still = (this.still || 0) + dt) > 4) this.call(own);
   }
   /** 手上沒事才會來電 */
@@ -54,11 +60,11 @@ export class Turf {
   }
   run(R, dt) {
     const G = this.game, D = this.dens, d = R.d, f = G.story.s.f;
-    if (R.st === 'call') { if (f.turf === undefined && (G.story.busy || (R.lag = (R.lag || 0) + dt) < 1)) return; const go = f.turf === 1; delete f.turf; R.st = go ? 'go' : 'away'; if (go) { G.way = null; G.rt = G.mt = 0; } return; }
+    if (R.st === 'call') { if (f.turf === undefined && (G.story.busy || (R.lag = (R.lag || 0) + dt) < 1)) return; const go = f.turf === 1; delete f.turf; R.st = go ? 'go' : 'away'; R.con = new Convoy(G, d, G.story.s.end ? 3 : 2, R.t); if (!R.con.vans.length) R.con = null; if (go) { G.way = null; G.rt = G.mt = 0; } return; }
     if (R.st === 'fight') return this.fight(R, d, dt);
-    if (R.st === 'go' && (G.cur || G.book)) R.st = 'away'; /* 去接別的事了 */ R.t -= dt; const P = G.gigs.thugs?.people; if (P && !this.arming && hyp(d.x - G.pl.x, d.z - G.pl.z) < 200) { const g = P.rigs.find((q) => !q.armJob); if (g) { this.arming = true; P.arm(g).finally(() => (this.arming = false)); } } /* 先把護甲做好，開打才不會卡 */
-    if (this.up(d) && !G.cur && !D.cur && !G.lifts?.ride) { R.st = 'fight'; R.t = Math.min(R.t, 6); R.w = 0; R.off = 0; if (!d.spots) D.survey(d); D.fail = false; d.raid = true; d.alarm = true; d.state = 'on'; d.crate = null; D.cur = d; G.way = null; G.rt = G.mt = 0; return; }
-    if (R.t <= 0) this.lose('沒有人守');
+    if (R.st === 'go' && (G.cur || G.book)) R.st = 'away'; if (R.con && G.cur) { R.con.clear(); R.con = null; } if (R.con) { const n = R.con.step(dt); R.lost = (R.lost || 0) + n; if (n) { if (!R.con.live.length) return this.win(true); this.toast(`攔下一輛，還剩 ${R.con.live.length} 輛`, 2600); } } /* 去接別的事了 */ R.t -= dt; const P = G.gigs.thugs?.people; if (P && !this.arming && hyp(d.x - G.pl.x, d.z - G.pl.z) < 200) { const g = P.rigs.find((q) => !q.armJob); if (g) { this.arming = true; P.arm(g).finally(() => (this.arming = false)); } } /* 先把護甲做好，開打才不會卡 */
+    if (this.up(d) && !G.cur && !D.cur && !G.lifts?.ride) { R.st = 'fight'; R.t = Math.min(R.t, 6); R.w = 0; if (R.con) { R.con.clear(); R.con = null; } R.off = 0; if (!d.spots) D.survey(d); D.fail = false; d.raid = true; d.alarm = true; d.state = 'on'; d.crate = null; D.cur = d; G.way = null; G.rt = G.mt = 0; return; }
+    if (R.t <= 0) { const n = this.gar(d); if (n && Math.random() * 100 < ODDS[n]) { this.clean(); this.next(); this.toast(`${d.gang[0]}來搶${this.name(d)}，駐守的人自己守住了`, 4600); return; } this.lose(n ? `駐守的人沒擋住（${ODDS[n]}% 機率）` : '沒有人守'); }
   }
   /** 主線走完前一波，之後兩波 */
   get waves() { return this.game.story.s.end ? 2 : 1; }
@@ -70,17 +76,17 @@ export class Turf {
   }
   /** 從離你最遠的那一側上來；沒有人可以演就派無人機。人數不超過原本據點的上限 */
   wave(d, k) {
-    const G = this.game, g = G.gigs, p = G.pl, F = d.spots.slice().sort((a, b) => hyp(b[0] - p.x, b[1] - p.z) - hyp(a[0] - p.x, a[1] - p.z)), n = Math.min(4, 2 + (d.lvl > 1) + k), pt = (q) => ({ x: q[0], z: q[1], y: d.y, on: null, face: Math.atan2(p.x - q[0], p.z - q[1]) }), got = []; d.known = { x: p.x, z: p.z }; d.seenT = g.time;
+    const G = this.game, g = G.gigs, p = G.pl, F = d.spots.slice().sort((a, b) => hyp(b[0] - p.x, b[1] - p.z) - hyp(a[0] - p.x, a[1] - p.z)), n = Math.max(1, Math.min(4, 2 + (d.lvl > 1) + k) - (this.raid?.lost || 0)), /* 半路攔掉幾輛，上來的人就少幾個 */ pt = (q) => ({ x: q[0], z: q[1], y: d.y, on: null, face: Math.atan2(p.x - q[0], p.z - q[1]) }), got = []; d.known = { x: p.x, z: p.z }; d.seenT = g.time;
     for (const q of F) { if (got.length >= n) break; if (got.some((o) => hyp(o.x - q[0], o.z - q[1]) < 2.2)) continue; const f = g.thugs.spawn(d, q, d.lvl > 2 && !got.length); if (!f) break; got.push(f); }
     const fly = got.length ? 1 + (k > 0) : 2 + d.lvl; for (let i = 0; i < fly; i++) { const q = F[Math.floor(F.length * 0.12 * i) % F.length]; got.push(g.spawn([pt(q)], { den: d, roof: true, alt: 9 })); }
     for (const f of got) Object.assign(f, { mode: 'hunt', eye: 1, lost: 0, plan: null, gun: rnd(1.4, 3) }); this.audio?.sfx('heat'); this.toast(`${d.gang[0]}上來了`, 2600);
   }
-  clean() { const R = this.raid, D = this.dens, d = R?.d; this.raid = null; if (d) { for (const f of D.live(d)) f.mode = 'gone'; if (D.cur === d) D.cur = null; d.raid = false; d.alarm = false; d.state = 'idle'; } this.took = d; const G = this.game; G.rt = G.mt = 0; }
+  clean() { const R = this.raid; R?.con?.clear(); const D = this.dens, d = R?.d; this.raid = null; if (d) { for (const f of D.live(d)) f.mode = 'gone'; if (D.cur === d) D.cur = null; d.raid = false; d.alarm = false; d.state = 'idle'; } this.took = d; const G = this.game; G.rt = G.mt = 0; }
   stop() { this.clean(); this.next(); }
   next() { this.data.wait = this.game.story.s.end ? rnd(900, 1200) : rnd(1500, 1800); this.save(); }
-  win() { const d = this.raid.d, G = this.game, n = 400 + 200 * d.lvl; this.clean(); this.data.lost = 0; this.next(); G.pay(n, '守住地盤'); G.addRep(15 + 5 * d.lvl); this.audio?.sfx('complete'); this.toast(`守住了${this.name(d)}　+$${n}`, 4200); G.story.say([`mai:${d.gang[0]}退了。這陣子他們應該不敢來。`]); }
+  win(road) { const d = this.raid.d, G = this.game, n = 400 + 200 * d.lvl + (road ? 200 : 0); this.clean(); this.data.lost = 0; this.next(); G.pay(n, '守住地盤'); G.addRep(15 + 5 * d.lvl); this.audio?.sfx('complete'); this.toast(road ? `車隊全部攔下，${this.name(d)}沒事　+$${n}` : `守住了${this.name(d)}　+$${n}`, 4200); G.story.say([`mai:${d.gang[0]}退了。這陣子他們應該不敢來。`]); }
   lose(why) {
-    const d = this.raid.d, D = this.dens, k = d.l.key; this.clean(); D.done.delete(k); D.save(); delete this.data.pot[k]; this.data.up[k] = Math.min(TOP - d.lv0, (this.data.up[k] || 0) + 1); this.grade(d); this.next(); this.audio?.sfx('fail');
+    const d = this.raid.d, D = this.dens, k = d.l.key; this.clean(); D.done.delete(k); D.save(); delete this.data.pot[k]; if (this.data.gar[k]) this.data.gar[k]--; /* 駐守退一級，不歸零 */ const top = this.game.story.s.end ? TOP : 3; if (d.lvl < top) this.data.up[k] = (this.data.up[k] || 0) + 1; /* 四、五級守衛主線走完才會出現 */ this.grade(d); this.next(); this.audio?.sfx('fail');
     if (++this.data.lost >= 2) { this.data.lost = 0; this.data.wait = 2400; } this.save(); this.toast(`${d.gang[0]}搶走了${this.name(d)}：${why}。隨時可以搶回來`, 5600);
   }
 }
