@@ -3,7 +3,7 @@
 const pick = (a) => a[Math.floor(Math.random() * a.length)], shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const ROW = 8, CELL = 3.1, HIT = 0.6, hex = (n) => Array.from({ length: n }, () => '0123456789ABCDEF'[Math.floor(Math.random() * 16)]).join(''); // 攔截：一排幾格、一格多寬（em，要跟 style.css 一致）、離中央幾格內算中
 const CODES = ['K7', '3F', 'X0', '9D', 'V2', 'E5'], TIME = { chain: [24, 28, 32], wire: [26, 32, 38], ring: [18, 20, 22] }, NAME = { chain: '碼鏈', wire: '接線', ring: '攔截' };
-const HELP = { chain: '依序選出上方的代碼。第一碼選最上面一列，之後行、列輪流', wire: '轉動線路，把訊號從左邊接到右邊', ring: '黃色代碼滑進中間的框時按下' };
+const HELP = { chain: '依序選出上方的代碼。第一碼選最上面一列，之後行、列輪流', wire: '轉動線路，把訊號從左邊接到右邊', ring: '上面黃底那個是目標：它滑進中間的框時按下' };
 
 export class Breach {
   /** o：{ sfx(name), dev(), glyph(s), closed() } */

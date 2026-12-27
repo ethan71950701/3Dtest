@@ -59,7 +59,7 @@ export class Beats {
   car() { const F = this.g.gigs.foot, L = this.g.tr.loose || []; const p = this.g.pl, d = (c) => hyp(c.x - p.x, c.z - p.z), A = [F?.last, F?.own].filter((c) => c && !c.wreck && L.includes(c)); return A.sort((a, b) => d(a) - d(b))[0] || F?.own || L.filter((c) => c.taken && !c.wreck).at(-1) || null; }
   /** 現在該去的地方 */
   aim(b) {
-    const c = this.cur, p = this.g.pl, s = c.m.site, l = this.lift; if (b.tick || ['lure', 'lose', 'fight', 'away', 'burn', 'hear', 'wreck', 'gone', 'roam', 'stop'].includes(b.on)) return null; if (b.on === 'bend') return c.pts[b.pt]; if (b.home != null) return this.door || c.pts[b.home]; if (b.pt) return c.pts[0]; if (b.on === 'find') return c.guide ? { x: b.to[0], z: b.to[1] } : null; if (b.on === 'room') return { x: b.to[0], z: b.to[1] };
+    const c = this.cur, p = this.g.pl, s = c.m.site, l = this.lift; if (b.tick || ['lure', 'lose', 'fight', 'away', 'burn', 'hear', 'wreck', 'gone', 'roam', 'stop'].includes(b.on)) return null; if (b.on === 'bend') return c.pts[b.pt]; if (b.home != null) return this.door || c.pts[b.home]; if (b.pt) return c.pts[0]; if (b.on === 'find') return c.guide ? { x: b.to[0], z: b.to[1] } : null; if (b.on === 'room') { const R = this.g.inside?.rooms, r = R && roomAt(R, b.to[0], b.to[1], 0.5), o = r?.door; if (!o || roomAt(R, p.x, p.z, 0.3) === r || hyp(o.x - p.x, o.z - p.z) < 1.6) return { x: b.to[0], z: b.to[1] }; const l = hyp(o.x - b.to[0], o.z - b.to[1]) || 1; return { x: o.x + (o.x - b.to[0]) / l * 0.8, z: o.z + (o.z - b.to[1]) / l * 0.8 }; /* 先帶到門口，不要叫人穿牆走直線 */ }
     if (b.on === 'steal' && this.up) { const k = this.den?.crate; return k && !k.open ? { x: k.x, z: k.z, y: l.y1 } : null; } if (b.on === 'steal') return { x: l.x, z: l.z, y: l.y0 };
     if (this.spot) { const w = BY[s.w]; if (b.on === 'in' || (b.on === 'hold' && !this.inside)) { const q = at(s.w, 160, 0); return { x: q.x, z: q.z, y: q.y, w: s.w, s: 160 }; } if (b.on === 'out') { const q = at(s.w, w.L, 0); return { x: q.x, z: q.z, y: q.y, w: s.w, s: w.L }; } if (b.on !== 'car') return this.spot; }
     if (b.on === 'top') return this.up ? null : { x: l.x, z: l.z, y: l.y0 };
@@ -158,7 +158,7 @@ export class Beats {
   burning(c, b, dt) {
     const G = this.g, p = G.pl, ui = G.gigs.ui, S = G.story; if (G.heatP >= 1 || p.foot) { if (this.hot0) this.unburn(); return; } if (this.hot0 !== 1) return;
     const v = hyp(p.vx, p.vz), k = Math.max(0, v - 17 * dt) / (v || 1); p.vx *= k; p.vz *= k; if (v > 1 || (ui?.breach && ui.mode !== 'drive')) return; this.hot0 = 2; p.hold = true;
-    const done = (ok) => { if (this.cur !== c || this.step !== b || this.hot0 !== 2) return; /* 被收掉的不算失手 */ this.hot0 = 0; p.hold = false; if (!ok && ++c.miss < 2) { S.say(b.miss); return; } S.cut(); S.say(ok ? b.ok : b.help); G.setHeat(Math.max(G.heatP, c.m.hot + 0.05)); this.next(); };
+    const done = (ok) => { if (this.cur !== c || this.step !== b || this.hot0 !== 2) return; /* 被收掉的不算失手 */ this.hot0 = 0; p.hold = false; if (!ok && ++c.miss < 2) { S.say(b.miss); return; } S.cut(); S.say(ok ? b.ok : b.help); G.why = '追蹤器被你燒掉了'; G.setHeat(Math.max(G.heatP, c.m.hot + 0.05)); this.next(); };
     if (ui?.breach) ui.breach({ title: b.box, risk: '沒關係，可以再試', level: 1, kind: 'ring', ease: G.rep.hack, done }); else done(true);
   }
 
