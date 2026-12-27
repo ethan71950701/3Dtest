@@ -2,7 +2,7 @@
 // 敵人沿用 gigs.js 的無人機；這裡管哪些頂樓是據點、平台上站得住的範圍、箱子與流程。
 import { RIG, PIECE, only } from './rig.js';
 import { districtOf } from './city.js';
-const hyp = Math.hypot, KEY = 'nh-dens', CRATE = only(PIECE.CRATE), REACH = 2.4, AWAY = 45, GOLD = [1, 0.62, 0.05], OFF = [0.05, 0.06, 0.07];
+const hyp = Math.hypot, KEY = 'nh-dens', CRATE = only(PIECE.CRATE), MARK = only(PIECE.BEACON), REACH = 2.4, AWAY = 45, GOLD = [1, 0.62, 0.05], OFF = [0.05, 0.06, 0.07];
 export const GANGS = { corp: ['消音社', '他們偷的是資料，賣的是安靜。'], neontown: ['鏽牙會', '收保護費收到連販賣機都有份。'], harbor: ['鐵鴉', '碼頭少一個貨櫃，他們就多一間倉庫。'], lotus: ['紙傘幫', '下雨天才出門，出門就沒好事。'], coast: ['退潮', '海水退了，他們就去撿別人的東西。'] };
 export class Dens {
   /** o：game pl foot audio store toast lifts sky */
@@ -39,6 +39,6 @@ export class Dens {
     if (d) { const r = hyp(d.x - p.x, d.z - p.z), off = r > AWAY || y < d.y - 14; if (d.state === 'run') { if (off && p.foot && !(G.dead > 0)) return this.finish(d); if (r > 260) this.finish(d); } else if (r > 95 || y < d.y - 40 || G.cur) this.sleep(d); if (this.fail) { this.fail = false; if (this.cur) { G.school?.miss(); this.sleep(d); } } return; }
     const P = G.gigs.thugs?.people; if (P && !this.arming && this.list.some((q) => !this.cleared(q) && hyp(q.x - p.x, q.z - p.z) < 160)) { const g = P.rigs.find((g) => !g.armJob); if (g) { this.arming = true; P.arm(g).finally(() => (this.arming = false)); } } /* 快到據點時先把護甲做好，一次一種身形 */
     this.fail = false; if (G.cur || this.lifts.ride || y < 14) { const R = this.lifts.ride; if (!R || G.cur || R.b < R.a || R.t / R.T < 0.45) return; } for (const q of this.list) if (!this.cleared(q) && hyp(q.x - p.x, q.z - p.z) < 30 && (this.lifts.ride?.l === q.l || Math.abs(y - q.y) < 16)) return this.wake(q); }
-  items(cx, cz) { const L = []; for (const d of this.cur?.tale ? [...this.list, this.cur] : this.list) { const c = d.crate, r = hyp(d.x - cx, d.z - cz); if (!c || r > 200) continue; L.push({ k: 'dn' + d.id, t: RIG, x: c.x, y: d.y, z: c.z, yaw: c.yaw, pitch: 0, roll: 0, col: c.open ? OFF : GOLD, brake: 0, d: r, dmg: CRATE, fresh: false }); } return L; }
+  items(cx, cz) { const L = []; if (this.game.turf) for (const d of this.list) { const r = hyp(d.x - cx, d.z - cz); if (r < 200 && this.cleared(d)) L.push({ k: 'tf' + d.id, t: RIG, x: d.x - 2.6, y: d.y, z: d.z + 2.6, yaw: 0, pitch: 0, roll: 0, col: this.game.turf.col(), brake: 0, d: r, dmg: MARK, fresh: false }); } /* 自己的頂樓：車色的信標 */ for (const d of this.cur?.tale ? [...this.list, this.cur] : this.list) { const c = d.crate, r = hyp(d.x - cx, d.z - cz); if (!c || r > 200) continue; L.push({ k: 'dn' + d.id, t: RIG, x: c.x, y: d.y, z: c.z, yaw: c.yaw, pitch: 0, roll: 0, col: c.open ? OFF : GOLD, brake: 0, d: r, dmg: CRATE, fresh: false }); } return L; }
   marks(k) { const d = this.cur; if (d?.crate && !d.crate.open && !this.live(d).some((f) => f.mode === 'hunt')) k.push({ x: d.crate.x, z: d.crate.z, y: d.y, r: 1.2, col: [0.5, 0.34, 0.03], kind: 'check' }); }
 }

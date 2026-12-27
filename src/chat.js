@@ -29,6 +29,8 @@ const HOUR = {
 const DARK = new Set(['你也睡不著？', '祝你今天順利。剩兩個小時也算今天。', '明天要早起。我每天都這樣講。', '你知道現在幾點嗎？……算了，知道也不會早睡。']);
 const RAIN = ['下成這樣你還有心情聊天？', '我褲管全濕了。', '氣象說不會下雨。氣象每天都這樣說。'];
 const FAME = ['等等……你是不是那個開車的？', '我聽過你。廣播一直在講。', '你本人比較矮。', '我表弟很崇拜你。我叫他不要學。'];
+/** 這一區有你的頂樓：LAND 有幾棟；OWNER 整區都是你的 */
+const LAND = ['聽說上面那棟換老闆了。', '最近收保護費的人變少了，怪怪的。', '頂樓的燈換顏色了，比較好看。', '那群人搬走了？終於。'], OWNER = ['老、老闆好。', '這一帶現在是你的？那路燈可以修一下嗎？', '以前這裡晚上不敢走，現在……還是不敢，不過好一點。', '我媽叫我跟你說謝謝。', '你就是他們說的那個人？比較矮。', '販賣機最近都有找零，是你叫它們的嗎？'];
 const WANTED = ['我什麼都沒看到！', '警察在找的不會是你吧？', '拜託不要站在我旁邊。', '往那邊跑，他們剛走。'];
 /** 同一個人被一直煩：第二次、第三次、之後 */
 const AGAIN = { n: [['又是你。', '你沒別的事做嗎？'], ['我要叫人了喔。', '滾。'], ['……']], m: [['嗯，還有事嗎？', '剛剛不是說完了？'], ['我真的要走了。', '你滿孤單的，對不對。'], ['……再見。']], y: [['哈哈，你還在啊。', '還要聊嗎？可以啊。'], ['我朋友在等我，下次聊！', '你好像很需要朋友。我懂。'], ['掰掰！真的掰掰。']] };
@@ -47,6 +49,7 @@ export class Chat {
     const m = this.mood(q), n = (q.said = (q.said || 0) + 1), day = hours.period, g = this.game, R = Math.random, get = (L) => { const F = L.filter((x) => !this.last.includes(x) && (day === 'night' || !DARK.has(x))), A = F.length ? F : L, x = A[Math.floor(R() * A.length)]; this.last.push(x); if (this.last.length > 24) this.last.shift(); return x; };
     if (n > 1) return get(AGAIN[m][Math.min(n - 2, 2)]); if (g.heatP >= 1) return get(WANTED);
     const act = q.at?.kind === 'guard' ? 'guard' : q.at?.kind === 'vend' ? 'cook' : q.text || q.act === 'text' ? 'text' : q.arm === 'drink' ? 'drink' : q.seat ? 'sit' : { dance2: 'dance', stagger: 'drunk', excite: 'laugh' }[q.act] || q.act; if (DOING[act] && (q.mode !== 'walk' || act === 'text') && R() < 0.85) return get(DOING[act]);
+    { const T = g.turf, k = districtOf(q.x, q.z), own = T?.perk(k), some = !own && T?.zone(k).some((d) => T.dens.cleared(d)); if (own && R() < 0.24) return get(OWNER); if (some && R() < 0.12) return get(LAND); }
     if (g.state.level >= 4 && R() < 0.16) return get(FAME); if (this.E.U.uRain.value > 0.3 && !q.umb && R() < 0.14) return get(RAIN); if (HOUR[day] && R() < 0.3) return get(HOUR[day]); if (R() < 0.24) return get(PLACE[districtOf(q.x, q.z)] || MOOD.m); return get(MOOD[m]);
   }
   press(q) {

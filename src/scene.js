@@ -75,6 +75,16 @@ Object.assign(SCENES, {
     { d: 5, drive: 17, p: [[-560, 5, -1052], [-640, 26, -1096]], at: [[-300, 14, -985], [-200, 14, -970]], fov: [42, 46] },
   ],
 });
+/** 頂樓 [x, 高, z]：從旁邊繞著看，再往城市中間望出去 */
+const ROOF = [[178, 125, 62], [-542, 141, 542], [542, 78, -542], [658, 111, 898], [-898, 114, -658]];
+Object.assign(SCENES, {
+  // 占地盤全部拿下：五區的頂樓各一個鏡頭，幫主各說一句，最後拉高看整座城市
+  crown: () => [
+    ...ROOF.map(([x, y, z], i) => { const a = Math.atan2(x, z) + (i % 2 ? 0.5 : -0.5), p = (r, h, o) => [x + Math.sin(a + o) * r, y + h, z + Math.cos(a + o) * r]; return { line: i, k: 0.95, p: [p(58, 26, 0), p(40, 15, 0.22)], at: [[x, y + 1, z], [x, y + 2, z]], fov: [44, 38] }; }),
+    { line: 5, k: 1.3, p: [[-240, 26, 330], [-240, 92, 400]], at: [[-240, 24, 120], [-150, 62, 60]], fov: [50, 54] },
+    { d: 3.2, p: [[-240, 92, 400], [-240, 158, 470]], at: [[-150, 62, 60], [0, 84, 0]], fov: [54, 58] }, // 從大道升起來，越來越高
+  ],
+});
 /** 深層隧道裡沿線 s、偏 l、高 h 的點 */
 const LOW = (s, l, h) => { const q = way('low', s, l); return [q.x, q.y + h, q.z]; };
 Object.assign(SCENES, {
@@ -120,7 +130,7 @@ Object.assign(SCENES, {
     ];
   },
 });
-const META = { tape: { clear: LOW(640, 0, 0) }, free: { hour: [4.7, 5.5] }, all: { hour: [4.7, 5.6] }, back: { hour: [4.7, 5.2] }, stay: { hour: [6.05, 6.55], rain: 0, at: { x: -500, z: -967, yaw: Math.PI / 2 } } };
+const META = { crown: { rain: 0 }, tape: { clear: LOW(640, 0, 0) }, free: { hour: [4.7, 5.5] }, all: { hour: [4.7, 5.6] }, back: { hour: [4.7, 5.2] }, stay: { hour: [6.05, 6.55], rain: 0, at: { x: -500, z: -967, yaw: Math.PI / 2 } } };
 
 export class Scene {
   /** o：{ E, on() 有沒有開、ctx() 回傳 w、log(who, text)、sfx(name)、cut() 換鏡頭時呼叫 } */
