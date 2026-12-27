@@ -68,6 +68,7 @@ ROOT=/路徑/遊戲 OUT=前綴 node scene.js   # 劇情演出：第 3 段。SKIP
 ROOT=/路徑/遊戲 OUT=前綴 node police.js   # 通緝、逮捕、爆炸拖吊的原因與過程
 ROOT=/路徑/遊戲 OUT=前綴 node ending.js free   # 結局演出：free、back、stay、all；SKIP=1 測跳過
 ROOT=/路徑/遊戲 OUT=前綴 HOUR=6 RAIN=0 node cam.js '[[x,y,z,tx,ty,tz,fov]]'   # 找演出的機位
+ROOT=/路徑/遊戲 OUT=前綴 node tape.js   # 第 7 段監視器回憶；logic/keep.mjs 試音失敗後接著走
 ROOT=/路徑/遊戲 DEV=desk OUT=前綴 node legs.js d6   # 任務整條路線畫在兩張地圖上（截圖要自己看）
 ROOT=/路徑/遊戲 OUT=前綴 node turn.js   # 手機直拿也顯示橫的、觸控方向、按開始就全螢幕（其他測試的網址都加 ?flat，不包外框）
 ROOT=/路徑/遊戲 DEV=desk OUT=前綴 node hand.js  # 只拍照：駭入時的手與投影鍵盤（有面板／沒面板），要自己看
