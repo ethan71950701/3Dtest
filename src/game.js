@@ -147,7 +147,21 @@ export class Game {
       const yaw = x.off ? a.yaw : undefined, base = x.len + y.len, g = leg(x, y, yaw); take(base + pathLen(g), [x.pts, g, y.pts]); if (!via || hyp(x.x - y.x, x.z - y.z) < 260) continue;
       for (const w of WAYS) { if (w.dead || w.id === A?.id || w.id === B?.id) continue; for (const e of [0, 1]) { const s = w.S[e ? w.n : 0], t = w.S[e ? 0 : w.n]; if (base + w.L + hyp(x.x - s.x, x.z - s.z) + hyp(y.x - t.x, y.z - t.z) + 40 > best) continue; const g1 = leg(x, s, yaw), g2 = leg(t, y); take(base + w.L + pathLen(g1) + pathLen(g2) + 40, [x.pts, g1, slice(w.id, e ? w.L : 0, e ? 0 : w.L), g2, y.pts]); } }
     }
-    const out = []; for (const l of sel) for (const q of l) { const e = out[out.length - 1]; if (e && hyp(e.x - q.x, e.z - q.z) < 0.5) { if (q.w) e.w = q.w; continue; } out.push({ ...q }); } return out;
+    const out = []; for (const l of sel) for (const q of l) { const e = out[out.length - 1]; if (e && hyp(e.x - q.x, e.z - q.z) < 0.5) { if (q.w) e.w = q.w; continue; } out.push({ ...q }); } return via ? this.square(out, a) : out;
+  }
+  /** 匝道口在你背後那一側時，本來要開過頭再迴轉、還得擠過路中間的缺口：改從旁邊的街繞過去，正面開進匝道（多不到 330 公尺才繞） */
+  square(r, a) {
+    const P = this.P, N = this.N, turn = (o, q, e) => { const ux = q.x - o.x, uz = q.z - o.z, vx = e.x - q.x, vz = e.z - q.z; return (ux * vx + uz * vz) / ((hyp(ux, uz) || 1) * (hyp(vx, vz) || 1)); };
+    for (let k = 1; k < r.length - 1; k++) {
+      { const o = r[k - 1], c = r[k], z = r[k + 1]; if (!o.w && c.w && z.w && turn(o, c, z) < -0.8) { const ax = Math.abs(c.x - o.x) > Math.abs(c.z - o.z), d = Math.sign(ax ? c.x - o.x : c.z - o.z), f = d > 0 ? Math.ceil : Math.floor, n = ax ? { x: f(c.x / P) * P, z: c.z } : { x: c.x, z: f(c.z / P) * P }; if (hyp(n.x - c.x, n.z - c.z) < 45 && Math.abs(ax ? n.x : n.z) <= N * P) r.splice(k, 0, n); } } /* 在洞口原地調頭的：先補上前面那個路口 */
+      const q = r[k], e = r[k + 1]; if (r[k - 1].w || q.w || !e.w || turn(r[k - 1], q, e) > -0.8) continue; const i = Math.round(q.x / P), j = Math.round(q.z / P); if (hyp(q.x - i * P, q.z - j * P) > 6) continue; let from = k - 1; while (from > 0 && !r[from - 1].w) from--; const o = r[from], old = pathLen(r.slice(from, k + 1)), ax = Math.abs(e.x - q.x) > Math.abs(e.z - q.z); let best = null, bl = old + 330;
+      const sx = ax ? Math.sign(q.x - r[k - 1].x) : 0, sz = ax ? 0 : Math.sign(q.z - r[k - 1].z), yaw = from === 0 ? a.yaw : undefined; for (const d of [-1, 1]) {
+        const n = [i + (ax ? 0 : d), j + (ax ? d : 0)], c1 = [n[0] - sx, n[1] - sz]; if (Math.abs(n[0]) > N || Math.abs(n[1]) > N) continue; const G = this.grid; // 兩種繞法：直接去旁邊的路口，或提前一條街就先轉出去
+        for (const g of [G.path(o.x, o.z, n[0] * P, n[1] * P, yaw), Math.abs(c1[0]) > N || Math.abs(c1[1]) > N ? null : [...G.path(o.x, o.z, c1[0] * P, c1[1] * P, yaw), { x: n[0] * P, z: n[1] * P }]]) {
+          if (!g) continue; const m = g.length, u = g.filter((c, t) => !t || hyp(c.x - g[t - 1].x, c.z - g[t - 1].z) > 0.5); if (u.some((c, t) => t && !(t === 1 && hyp(c.x - u[0].x, c.z - u[0].z) < 15) /* 起點對齊到路口的那一小段不算 */ && (turn(u[t - 1], c, u[t + 1] || q) < -0.8 || hyp(c.x - q.x, c.z - q.z) < 8))) continue; const l = pathLen(u) + P; if (m && l < bl) { bl = l; best = u; }
+        } }
+      if (best) { r.splice(from, k - from, ...best.map((c, t) => (t ? { ...c } : { ...o }))); k = from + best.length; }
+    } return r;
   }
   dist(q) { const p = this.pl; return hyp(q.x - p.x, q.z - p.z) + (Math.abs((q.y || 0) - p.y) > 3 ? 60 : 0); } // 不同層就算遠
   sight(c, max) { const p = this.pl, dx = p.x - c.x, dz = p.z - c.z, d = hyp(dx, dz); if (this.sky?.up && p.y > 4) return d < Math.min(max, 75) && p.y < 130; /* 飛在頭上：抬頭就看得到，要拉高或飛遠才甩得掉 */ if (d > max || Math.abs((c.y || 0) - p.y) > 3.2) return false; if (c.on && p.on) return c.on.id === p.on.id && d < 85; const n = Math.ceil(d / 5); for (let i = 1; i < n; i++) if (this.solids.inside(c.x + dx * i / n, c.z + dz * i / n, 0)) return false; return true; }
