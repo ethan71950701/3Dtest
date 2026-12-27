@@ -1,5 +1,5 @@
 // 事件推進的任務（src/beats.js）與「重玩單一章節」：順序、保底、被打斷、不影響主線進度
-import {S,make,step,tp,errs,G as GM} from './base.mjs';
+import {W,S,make,step,tp,errs,G as GM} from './base.mjs';
 const {STEPS}=S;let n=0,bad=0;const ok=(t,v,x='')=>{n++;if(!v){bad++;console.log(' ✗',t,JSON.stringify(x))}};
 const ix=id=>STEPS.findIndex(m=>m.id===id),save=(i,o={})=>({money:9000,rep:0,best:{},up:{},story:{v:2,i,called:true,f:{},end:null,ends:[],log:[],...o}});
 const begin=(g)=>{const m=g.missions[0];g.gigs.foot={own:null};tp(g,m);step(g,3);return m};
@@ -14,6 +14,14 @@ const foot=(g)=>{const p=g.pl;g.gigs.foot.own={x:p.x,z:p.z,y:0,yaw:0};p.foot={h:
  ok('夜鶯回應你的選擇',(quiet(g),g.story.s.log.some(q=>q[1].includes('討厭的是，我相信你'))));}
 {const g=make(save(2));begin(g);foot(g);ok('放棄',g.abort()&&!g.cur&&g.story.s.i===2&&!g.beats.guest)}
 {const g=make(save(2));const m=begin(g);foot(g);g.cur.n=3;g.beats.next();ok('趕人那段',g.beats.step.on==='thief');g.pl.foot.h=60;quiet(g);g.gigs.foot.own.x+=30;g.pl.foot.h=60;step(g,2);ok('沒有人物時不會誤判',g.beats.step.on==='thief');g.pl.foot=null;step(g,2);ok('直接上車也算',!g.cur&&g.story.s.i===3)}
+// 第 7 段：隧道四十秒
+{const go=()=>{const g=make(save(ix('n1')));begin(g);return g},put=(g,s,v=20)=>{const a=W.at('low',s,-3);Object.assign(g.pl,{x:a.x,z:a.z,y:a.y,vx:a.tx*v,vz:a.tz*v,on:{id:'low',i:a.i}})};
+ for(const cut of [false,true]){const g=go(),t=cut?'踩煞車':'沒踩';ok('隧道：先開進去',g.beats.step?.on==='in',g.state.objective);put(g,150);step(g,2);ok('進去開始倒數 '+t,g.beats.step.on==='hold'&&g.state.timeLeft>39);let s=150;for(let i=0;i<60*44&&g.beats.step.on==='hold';i++){put(g,Math.min(s+=20/60,940));if(cut&&i>600)g.pl.brake=1;step(g)}
+  ok('往下走 '+t,g.beats.step.on==='foot'&&g.story.s.f.held===(cut?0:1),g.story.s.f.held);ok('沒有時限失敗 '+t,!!g.cur)}
+ const g=go();put(g,150);step(g,2);put(g,300,60);step(g,150);ok('夜鶯收油門',Math.hypot(g.pl.vx,g.pl.vz)<=20.1,Math.hypot(g.pl.vx,g.pl.vz));put(g,500,0);const k=g.cur.k;step(g,120);ok('停著不倒數',g.cur.k===k);tp(g,{x:-240,z:140});step(g,3);ok('開出去會叫你回隧道',/開回隧道/.test(g.state.objective),g.state.objective)}
+// 第 16 段：當誘餌
+{const g=make(save(ix('n8')));begin(g);const see=v=>{g.met=99;g.lost=v?0:3;g.bust=0;g.health=1};ok('誘餌：開場兩星、不能下車',g.heatP>=2&&g.heatP<3&&g.tied&&g.beats.step.on==='lure',g.heatP);for(let i=0;i<600;i++){see(true);step(g)}const k=g.cur.k;ok('被看到才算',k>8,k);g.sight=()=>false;for(const c of g.cops)c.see=false;for(let i=0;i<240;i++){see(false);step(g)}ok('沒看到不算',g.cur.k-k<.5&&/跟丟/.test(g.state.objective),g.state.objective);
+ delete g.sight;let i=0;for(;i<9000&&g.beats.step?.on==='lure';i++){see(true);step(g)}ok('撐滿換成甩掉，四星',g.beats.step?.on==='lose'&&g.heatP>=4&&!g.cur.soft,g.heatP);ok('跟丟過沒有加成',!g.cur.quick);g.lost=999;g.met=99;for(let j=0;j<600&&g.cur;j++){g.lost=999;for(const c of g.cops)c.see=false;step(g)}ok('甩掉就完成',!g.cur&&g.story.step.id==='n9',g.state.objective)}
 // 重玩
 for(const i of [6,STEPS.length])for(const called of [true,false]){const g=make(save(i,{called:i<STEPS.length&&called,f:{told:0,x_s3:1,more:1},end:i<STEPS.length?null:'free',ends:['free']})),s=g.story.s,F=JSON.stringify(s.f),t=`${i} ${called}`;step(g,3);ok('不能重玩還沒玩到的 '+t,i===STEPS.length||!g.story.replay('n3'));ok('不能重玩結局 '+t,!g.story.replay('s10'));
  ok('重玩 '+t,g.story.replay('s3')&&g.lead?.id==='s3');ok('同時只有一個主線 '+t,g.missions.filter(m=>m.story).length===1);const h=make((g.persist(),g.box.v));ok('重玩中關掉遊戲，進度還在 '+t,h.story.s.i===i&&h.story.s.called===s.called&&!h.story.re);

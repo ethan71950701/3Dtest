@@ -56,6 +56,7 @@ ROOT=/路徑/遊戲 node cpu.js drive 0           # 每幀程式時間（drive�
 ROOT=/路徑/遊戲 node gsame.js 輸出檔           # 八個地點的 G-buffer 雜湊；新舊兩版各跑一次再 cmp。車流用 logic/same.mjs 舊 新
 MV=20 ROOT=/路徑/遊戲 OUT=前綴 node lowq.js eco 780x360 0.45   # 低畫質行進中截圖；最後是自動降解析度的倍率，要自己看
 ROOT=/路徑/遊戲 OUT=前綴 node beats.js jump   # 第 3 段從頭玩到尾；lift＝搭電梯下來，PHONE=1＝手機橫屏。邏輯在 logic/beats.mjs
+ROOT=/路徑/遊戲 OUT=前綴 node beats2.js tunnel   # 第 7 段；brake＝中途踩煞車，bait＝第 16 段當誘餌
 ROOT=/路徑/遊戲 DEV=desk OUT=前綴 node legs.js d6   # 任務整條路線畫在兩張地圖上（截圖要自己看）
 ROOT=/路徑/遊戲 OUT=前綴 node turn.js   # 手機直拿也顯示橫的、觸控方向、按開始就全螢幕（其他測試的網址都加 ?flat，不包外框）
 ROOT=/路徑/遊戲 DEV=desk OUT=前綴 node hand.js  # 只拍照：駭入時的手與投影鍵盤（有面板／沒面板），要自己看
