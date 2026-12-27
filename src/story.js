@@ -313,8 +313,8 @@ export class Story {
       const s = this.s; s.f['x_' + m.id] = 1; s.i++; s.called = false; this.wait = 3.5; this.g.school.passed(); if (w) { s.end = w.id; for (const k of w.alt ? ['free', w.id] : [w.id]) if (!s.ends.includes(k)) s.ends.push(k); this.after = () => this.onUi('ending', w.id); } else if (m.sms) this.after = () => { const [a, b] = split(typeof m.sms === 'function' ? m.sms(s.f) : m.sms); this.put(a, b, 'sms'); this.save(); this.onUi('sms', { who: a, text: b }); }; this.save();
     }
   }
-  answer(i) { // i 為 null 代表沉默
-    const c = this.choice; if (!c) return false; if (c.nav) { const cur = this.g.cur; if (i == null || !cur?.open?.[i]) return false; this.aim(i); this.choice = null; this.onUi('quiet'); return true; }
+  answer(i) { // i 為 null 或排在最後的那個選項，代表沉默
+    const c = this.choice; if (!c) return false; if (!c.nav && i === c.c.length && c.d) i = null; if (c.nav) { const cur = this.g.cur; if (i == null || !cur?.open?.[i]) return false; this.aim(i); this.choice = null; this.onUi('quiet'); return true; }
     const o = i == null ? c.d && ['……', ...c.d] : c.c[i]; if (i != null && !o) return false; this.choice = null; if (o) { const L = LINES(o[2], this.s.f); Object.assign(this.s.f, o[1]); this.put('you', o[0]); this.q.unshift(...L); if (o[3]) this.turn(o[3]); this.save(); } this.left = 0; this.onUi('quiet'); return true;
   }
   /** 半路改變目的地：第一個點相同，後面換成另一條路 */
@@ -323,7 +323,7 @@ export class Story {
   skip() { if (this.scn) { this.unstage?.(); return true; } if (this.ring > 0) this.ring = 0.01; else if (this.line) this.left = 0; else return false; return true; }
   update(dt) {
     if (this.scn) return; const g = this.g, m = this.step, c = g.cur, w = c && (c.m === m ? m.when : !this.s.f['x_' + c.m.id] && SIDE[c.m.id]?.when); if (w) for (const t in w) if (c.t > t && !this.seen?.has(t)) { (this.seen ||= new Set()).add(t); this.say(w[t]); }
-    if (this.choice) { if (this.choice.nav) { if (!c?.open) { this.choice = null; this.onUi('quiet'); } } else if ((this.left -= dt) <= 0) this.answer(null); return; }
+    if (this.choice) { if (this.choice.nav) { if (!c?.open) { this.choice = null; this.onUi('quiet'); } } return; } /* 不限時：不想講話就選「沉默」 */
     if (this.ring > 0) { if ((this.ring -= dt) <= 0) { this.say(m.call); this.calling = true; this.after = () => { this.calling = false; this.s.called = true; this.unlock(); this.save(); }; this.next(); } return; }
     if (this.line && (this.left -= dt) > 0) return; if (this.line || this.q.length) { this.next(); return; }
     if (this.after) { const f = this.after; this.after = null; f(); return; }
@@ -332,7 +332,7 @@ export class Story {
   next() {
     this.line = null; let x = this.q.shift(); while (typeof x === 'function') { this.q.unshift(...x()); x = this.q.shift(); } if (x === undefined) { this.onUi('quiet'); if (this.s.log.length) this.save(); return; }
     if (x.scene) { /* 劇情演出（scene.js）：演完再接下一句；沒開演出就照一般對話播 */ if (this.stage?.(x.scene, x.lines, () => { this.scn = false; })) { this.scn = true; this.onUi('quiet'); return; } this.q.unshift(...x.lines); return this.next(); }
-    if (x.c || x.nav) { this.choice = x; this.left = this.total = 14; this.onUi('choice', x); return; }
+    if (x.c || x.nav) { this.choice = x; this.onUi('choice', x); return; }
     const [who, text] = split(x); this.line = { who, text }; this.left = Math.max(2.2, 1 + text.length * 0.15); this.put(who, text); this.onUi('line', this.line);
   }
   /** 重玩過去的一段：不影響主線進度，選過的答案也會還原 */

@@ -310,7 +310,7 @@ export class Game {
     this.publish(dt);
   }
   mission(dt) {
-    const c = this.cur, m = c.m, p = this.pl; if (c.ask > 0) { const k = this.story.s.f.bike; c.ask = k === undefined ? c.ask - dt : 0; if (k === 1 && p.kind !== MOTO) this.gigs.foot?.lend?.(MOTO, [0.95, 0.62, 0.02]); return; } if (c.count > 0) { const a = Math.ceil(c.count); c.count = Math.max(0, c.count - dt); const b = Math.ceil(c.count); if (!b) p.hold = false; if (b !== a) this.emit('toast', { text: b ? String(b) : '出發！' }); return; } c.t += dt; if (c.beat) return;
+    const c = this.cur, m = c.m, p = this.pl; if (c.ask > 0) { const k = this.story.s.f.bike; c.ask = k === undefined ? c.ask : 0; if (k === 1 && p.kind !== MOTO) this.gigs.foot?.lend?.(MOTO, [0.95, 0.62, 0.02]); return; } if (c.count > 0) { const a = Math.ceil(c.count); c.count = Math.max(0, c.count - dt); const b = Math.ceil(c.count); if (!b) p.hold = false; if (b !== a) this.emit('toast', { text: b ? String(b) : '出發！' }); return; } c.t += dt; if (c.beat) return;
     if (m.type === 'race' || m.type === 'delivery') {
       if (c.open) { const w = c.open.find((o) => this.dist(o.pts[0]) < 12 && (o.pass?.includes(0) || hyp(p.vx, p.vz) < 14)); if (!w) return; c.way = w; c.pts = w.pts; c.hot = w.hot; c.open = null; } // 最後一章：開到哪裡就是哪個結局
       const S = c.way || m, race = m.type === 'race', q = c.pts[c.i], hot = c.hot && this.heatP >= 1, last = c.i === c.pts.length - 1, pass = race || !last, by = !last && S.pass?.includes(c.i) && this.dist(c.pts[c.i + 1]) < 20; /* 中間的點開過去就算，多快都行；劇情路過點沒碰到、但已經到下一個，也算過。只有終點要停靠 */ if (by || this.dist(q) < (pass ? 20 : ARRIVE) && (pass || (hyp(p.vx, p.vz) < DOCK && !hot))) {
@@ -321,9 +321,9 @@ export class Game {
       if (race && m.duel && this.rivals[0]?.done) return this.fail(`${m.duel}先到了`);
       if (race && this.rivals.every((o) => o.done)) { const l = Math.max(...this.rivals.map((o) => o.done)) + 45 - c.t; if (c.left == null) this.emit('toast', { text: '對手都到終點了。45 秒內跑完還是算完賽', ms: 3600 }); c.left = Math.max(0, l); if (l <= 0) return this.fail('對手到終點後，你沒在 45 秒內跑完'); }
     }
-    if (m.type === 'drift' && c.score >= m.target && c.t < c.limit) { const s = Math.round(c.score); if (m.story) return this.complete(clamp(s / m.target, 1, 2), s, `${s.toLocaleString()} 分`); if (!c.over) { c.over = true; this.emit('toast', { text: '達標了！剩下的時間繼續加分，獎金最多兩倍', ms: 3500 }); } }
+    if (m.type === 'drift' && c.t < c.limit && c.score + this.dr.cur >= m.target) { this.bank(); if (c.score >= m.target) { const left = c.limit - c.t, s = Math.round(c.score); return this.complete(m.story ? 1 : 1 + 0.6 * left / c.limit, s, `${s.toLocaleString()} 分　剩 ${Math.floor(left)} 秒`); } } /* 分數夠了就結束，不用等時間到；剩越多時間獎金越高 */
     if (!c.limit || c.t < c.limit || c.late) return;
-    if (m.type === 'drift') { this.bank(); const s = Math.round(c.score); if (s >= m.target) this.complete(clamp(s / m.target, 1, 2), s, `${s.toLocaleString()} 分`); else this.fail(`只有 ${s.toLocaleString()} 分`); }
+    if (m.type === 'drift') { this.bank(); const s = Math.round(c.score); if (s >= m.target) this.complete(1, s, `${s.toLocaleString()} 分`); else this.fail(`只有 ${s.toLocaleString()} 分`); }
     else if (m.soft) { c.late = true; this.emit('toast', { text: '逾時，酬勞減半' }); } else this.fail('時間到');
   }
   race(dt) {
