@@ -34,7 +34,7 @@ export class Shards {
     if (q.got) return; q.got = true; this.order.push(q.id); this.store?.set(KEY, JSON.stringify(this.order)); const n = this.found, G = this.g; G.pay(q.node ? 200 : 150, '記憶碎片'); G.gigs.audio?.sfx('shard'); this.say(`記憶碎片 ${n}／${this.max}：${LORE[n - 1]}`, 9000); if (n === this.max) { G.pay(6000, '阿霧的名單'); }
   }
   /** 遠遠看得到的光柱：附近還沒拿的（跑車輛任務時不顯示） */
-  get marks() { const G = this.g, p = G.pl; if (G.cur && !G.cur.walk) return []; return this.list.filter((q) => !q.got && hyp(q.x - p.x, q.z - p.z) < 130).slice(0, 4).map((q) => ({ x: q.tx ?? q.x, z: q.tz ?? q.z, y: q.node ? 9.6 : q.y, r: 0.55, kind: 'start', col: [0.04, 0.75, 0.9] })); }
+  get marks() { const G = this.g, p = G.pl; if (G.tied) return []; return this.list.filter((q) => !q.got && hyp(q.x - p.x, q.z - p.z) < 130).slice(0, 4).map((q) => ({ x: q.tx ?? q.x, z: q.tz ?? q.z, y: q.node ? 9.6 : q.y, r: 0.55, kind: 'start', col: [0.04, 0.75, 0.9] })); }
   /** 給實例表：天橋上的節點、屋頂上飄著的碎片 */
   items(cx, cz) {
     const L = []; for (const q of this.list) { const d = hyp(q.x - cx, q.z - cz); if (d > 170 || (q.got && !q.node)) continue; const b = 0.75 + 0.35 * Math.sin(this.t * 2.6 + q.id), col = q.got ? [0.02, 0.09, 0.05] : [0.05 * b, 0.95 * b, 1.1 * b];

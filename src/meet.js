@@ -51,7 +51,7 @@ export class Meet {
   /** 認識而且現在不在別處的人：[{ id, name, col, x, z }]，地圖與人脈頁用 */
   get homes() { const f = this.g.story.s.f, busy = this.away; return Object.entries(HOMES).filter(([k, h]) => !busy.includes(k) && (!h.know || h.know(f))).map(([id, h]) => { const [i, j] = this.g.node(h.at); return { id, name: name(id), x: i * P, z: j * P }; }); }
   /** 正在別的地方等你的人，不會同時出現在自己的地盤 */
-  get away() { return [this.id && this.spec(this.id)?.[0], this.drop?.who, ...this.bye.map((b) => b.who)]; }
+  get away() { return [this.id && this.spec(this.id)?.[0], this.g.beats.guest?.who, this.g.cur?.beat && this.g.cur.m.beats[0].who, this.drop?.who, ...this.bye.map((b) => b.who)]; }
   chat(id) {
     const g = this.g, f = g.story.s.f; if (GIFTS[id] && g.rep.friend(id) && !f['g_' + id]) { f['g_' + id] = 1; g.pay(GIFT, `${name(id)}給的`); return GIFTS[id]; }
     const L = HOMES[id].talk.map((t, i) => [i, t]).filter(([, t]) => !t[0] || t[0](f, g)), H = (this.heard[id] ||= []), t = L.find(([i]) => !H.includes(i)) || L.sort((a, b) => H.indexOf(a[0]) - H.indexOf(b[0]))[0]; this.heard[id] = [...H.filter((i) => i !== t[0]), t[0]]; return t[1][1];
@@ -76,12 +76,12 @@ export class Meet {
   act(a, n) { if (a?.p && a.p.act !== n && this.people.C?.clips[a.p.g + n]) a.p.act = n; }
 
   // ---------- 互動 ----------
-  get prompt() { if (this.talk || !this.g.pl.foot || this.g.heatP >= 1) return null; const a = this.actor, h = this.home; if (a?.p && this.want(this.id) && this.near(a) < NEAR) return { t: '交談', k: 'meet', a }; return h?.p && !this.g.cur && this.near(h) < NEAR ? { t: '交談', k: 'meet', a: h } : null; }
+  get prompt() { if (this.talk || !this.g.pl.foot || this.g.heatP >= 1) return null; const e = this.g.beats.prompt; if (e) return { t: '交談', k: 'meet', a: e }; const a = this.actor, h = this.home; if (a?.p && this.want(this.id) && this.near(a) < NEAR) return { t: '交談', k: 'meet', a }; return h?.p && !this.g.cur && this.near(h) < NEAR ? { t: '交談', k: 'meet', a: h } : null; }
   press() {
-    if (this.talk) { this.g.story.skip(); return true; } const q = this.prompt; if (!q) return false; const S = this.g.story, id = this.id; this.with = q.a; S.cut(); S.say(q.a === this.home ? this.chat(q.a.who) : SIDES[id] ? SIDE[id].call : MAIN[id][1]); S.next(); this.talk = true; return true;
+    if (this.talk) { this.g.story.skip(); return true; } const q = this.prompt; if (!q) return false; const S = this.g.story, id = this.id; this.with = q.a; S.cut(); S.say(q.a === this.g.beats.guest ? this.g.beats.lines : q.a === this.home ? this.chat(q.a.who) : SIDES[id] ? SIDE[id].call : MAIN[id][1]); S.next(); this.talk = true; return true;
   }
   stop(done) {
-    const w = this.with; this.talk = false; this.with = null; this.foot.talk = false; const id = this.id, a = this.actor; if (!done) { this.g.story.cut(); return; } if (w === this.home) { this.act(w, 'wait'); return; } this.met.add(id); this.act(a, 'wave'); setTimeout(() => this.act(a, 'wait'), 2600); this.leave(a); this.actor = null;
+    const w = this.with; this.talk = false; this.with = null; this.foot.talk = false; const id = this.id, a = this.actor; if (!done) { this.g.story.cut(); return; } if (w === this.g.beats.guest) { this.act(w, 'wait'); this.g.beats.spoke(true); return; } if (w === this.home) { this.act(w, 'wait'); return; } this.met.add(id); this.act(a, 'wave'); setTimeout(() => this.act(a, 'wait'), 2600); this.leave(a); this.actor = null;
     const m = this.g.missions.find((q) => q.id === id); if (m?.type === 'walk' && !m.go) this.g.begin(id); // 走路就能到的任務，談完直接開始
   }
   /** 閒站著的人不要擠在談話的地方 */
@@ -110,7 +110,7 @@ export class Meet {
       if (!this.home && !(this.ht > 0)) { this.ht = 0.5; const h = this.homes.find((q) => hyp(q.x - p.x, q.z - p.z) < SHOW), at = h && !(Math.abs(p.y || 0) > 3) && this.corner(h, true); if (at) this.home = this.put('home', h.id, at); } else this.ht -= dt;
     }
     if (this.home) { this.live(this.home); if (this.near(this.home) < 40 && !(this.hr > 0)) { this.hr = 0.8; this.room(this.home.at); } else this.hr -= dt; if (!this.talk) this.act(this.home, 'wait'); }
-    for (const a of [this.actor, this.home, this.drop, ...this.bye]) if (a?.p && a.who) { const on = S.line?.who === a.who; if (on) { a.on = true; this.act(a, 'talk'); } else if (a.on) { a.on = false; this.act(a, this.talk ? 'listen' : 'wait'); } else if (this.talk && a === this.with) this.act(a, 'listen'); }
+    for (const a of [this.actor, this.home, this.drop, this.g.beats.guest, ...this.bye]) if (a?.p && a.who) { const on = S.line?.who === a.who; if (on) { a.on = true; this.act(a, 'talk'); } else if (a.on) { a.on = false; this.act(a, this.talk ? 'listen' : 'wait'); } else if (this.talk && a === this.with) this.act(a, 'listen'); }
     this.bye = this.bye.filter((a) => { if (this.near(a) < GONE) return true; this.people.fire(a.key); return false; });
   }
   /** 談話時：站到對方面前，視線慢慢轉過去 */

@@ -42,7 +42,7 @@ export class Inside {
     if (r.type === 'clinic' && this.ui?.openMenu) { this.ui.openMenu('ware'); return true; }
     if (!hours.open(r.type)) return no(`${S.shut}　${hours.opens(r.type)} 開門。${hours.fixed ? `（時段固定在${hours.fixed}，可到設定更改）` : ''}`);
     if (G.data.money < S.price) return no('錢不夠。沒關係，看看不用錢。'); if (r.wait > 0) return no('先讓我收拾一下，等等再來。');
-    const hot = G.heatP >= 1, job = G.cur && (G.cur.m.type === 'chase' || G.cur.hot || G.cur.walk), seen = hot && G.lost < 2; if ((r.type === 'boutique' || r.type === 'laundry')) { if (!hot) return no(r.type === 'laundry' ? '你的外套很乾淨啊。沒有人在找你吧？' : '你這件還很新。等有人認得你的時候再來。'); if (seen) return no('外面的警察正看著你走進來。先甩掉他們。'); if (job) return no('你身上有工作吧？做完再換。'); }
+    const hot = G.heatP >= 1, job = G.cur && (G.cur.m.type === 'chase' || G.cur.hot || G.cur.walk || G.cur.beat), seen = hot && G.lost < 2; if ((r.type === 'boutique' || r.type === 'laundry')) { if (!hot) return no(r.type === 'laundry' ? '你的外套很乾淨啊。沒有人在找你吧？' : '你這件還很新。等有人認得你的時候再來。'); if (seen) return no('外面的警察正看著你走進來。先甩掉他們。'); if (job) return no('你身上有工作吧？做完再換。'); }
     switch (r.type) {
       case 'ramen': F.hp = 1; this.buff.run = 180; return sold('體力全滿，三分鐘內跑得比較快');
       case 'konbini': this.buff.run = Math.max(this.buff.run, 90); return sold('一分半鐘內跑得比較快');

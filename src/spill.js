@@ -80,7 +80,7 @@ export class Spill {
   /** 玩家這一幀的物理跑完之後：v0 是撞擊前的速度 */
   check(v0) {
     const p = this.pl, G = this.game, k = p.thud || 0, tap = this.tr.tap; p.thud = 0; this.tr.tap = null; if (tap && !p.foot && this.on) { const [c, f] = tap; if (c.kind === MOTO && !c.wreck && !c.down && f > SPILL.tap && this.tr.cars.includes(c)) this.agent(c, Math.min(9, f * 0.45), 1.6 + f * 0.09, [v0[0] * 0.35, v0[1] * 0.35]); }
-    const dead = G.dead > 0, was = this.dead; this.dead = dead; if (!this.on || p.foot || p.kind !== MOTO || this.mine || (p.hold && !dead)) return; if (dead && !was) return this.throw(v0, 6, 'dead'); if (!dead && k > SPILL.fall) this.throw(v0, k, G.cur && !G.cur.walk ? 'race' : 'free');
+    const dead = G.dead > 0, was = this.dead; this.dead = dead; if (!this.on || p.foot || p.kind !== MOTO || this.mine || (p.hold && !dead)) return; if (dead && !was) return this.throw(v0, 6, 'dead'); if (!dead && k > SPILL.fall) this.throw(v0, k, G.tied ? 'race' : 'free');
   }
   throw(v0, k, mode) {
     const p = this.pl, sp = hyp(...v0), m = Math.min(1, SPILL.max / Math.max(sp, 1)) * 0.9, side = p.roll > 0.05 ? 1 : p.roll < -0.05 ? -1 : Math.random() < 0.5 ? 1 : -1, v = [v0[0] * m, 1.7 + Math.min(3.2, k * 0.11), v0[1] * m];
@@ -138,7 +138,7 @@ export class Spill {
   back(d) { const p = this.pl; this.shift(0.7); this.end(d); p.roll *= 0.5; p.vx = p.vz = 0; }
   /** 站起來：變成步行，車子留在倒下的地方 */
   rise(d) {
-    const p = this.pl, G = this.game, F = this.foot, side = p.down; if ((G.cur && !G.cur.walk) || G.dead > 0 || p.hold) return this.back(d); p.vx = p.vz = 0; const [x, z] = d.root; F.exit(); if (!p.foot) return this.back(d); const c = F.own || this.tr.loose[this.tr.loose.length - 1]; c.down = side; F.film = null; p.down = 0; if (F.free(x, z) || d.on) { p.x = x; p.z = z; p.on = d.on ? { ...d.on } : null; p.y = d.floor(x, z, d.p[HL][1]); }
+    const p = this.pl, G = this.game, F = this.foot, side = p.down; if (G.tied || G.dead > 0 || p.hold) return this.back(d); p.vx = p.vz = 0; const [x, z] = d.root; F.exit(); if (!p.foot) return this.back(d); const c = F.own || this.tr.loose[this.tr.loose.length - 1]; c.down = side; F.film = null; p.down = 0; if (F.free(x, z) || d.on) { p.x = x; p.z = z; p.on = d.on ? { ...d.on } : null; p.y = d.floor(x, z, d.p[HL][1]); }
     F.e = -0.12; { const to = Math.atan2(c.x - p.x, c.z - p.z), q = this.view?.q; p.yaw = to; if (q) { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(q), y = Math.atan2(f.x, f.z), e = wrap(to - y); p.yaw = Math.abs(e) < 0.9 ? to : y; } } /* 沿用跟拍時看的方向，車就在前面才對準它，不會突然大轉身 */ F.safe = 1.2; if (this.crash.on) F.hp = Math.max(0.35, 1 - Math.max(0, d.k - 8) * 0.022); this.mine = null; d.state = 'ghost'; d.t = 0.3; this.shift(0.6); if (!this.told) { this.told = true; this.toast('走到機車旁邊就能扶起來繼續騎', 3200); }
   }
   // ---------- 鏡頭 ----------

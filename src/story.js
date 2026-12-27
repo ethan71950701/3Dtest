@@ -20,6 +20,8 @@ const LEND = { lu: 'lu:夜市的電都借你。今天大家點蠟燭吃麵，生
 
 // aid(f, m)：接任務時依旗標調整這一段（只改遊戲裡那份副本）；台詞陣列裡的 false／undefined 會略過
 // pass：經過即可、不必停車的點；hot：到第一個點之後引來警方；at 與 pts 的座標寫法和 game.js 的任務相同
+// 第三段：先問哪一個都會聽到這兩件事
+const WHO = ['hua:裡面不是語音程式，是一個人。沈夜，VANTA 的試車手，三年前死在五號測試道。', 'hua:合約第四十一條：殉職者的意識副本歸公司所有。她簽過名。他們每個人都簽過。'], LOSS = ['hua:副本會損耗。每次點火就少一點。先丟名字，再丟路。'];
 export const STEPS = [
   { id: 's1', ch: 0, name: '借來的車', type: 'delivery', at: [-0.5, 0, 0, 1], pts: [[-0.5, 0.5], [-0.16, 0.5]], pass: [0], goals: ['沿路往南開', '把車開到麥姨店門口'], reward: 400, desc: '買家不接電話。先把車開去給麥姨看。',
     call: ['mai:車還熱著吧？別熄火，我長話短說。', 'mai:那台 VANTA R，是我叫你從停車塔開出來的。買家今晚本來要驗貨。', 'mai:現在買家不接電話了。這種事通常只有兩種原因，兩種我都不喜歡。', 'mai:把車開來我店裡。慢慢開，就當你是車主。'],
@@ -30,11 +32,23 @@ export const STEPS = [
     call: ['mai:車底有追蹤器，我的人聽見它在滴答。', 'mai:紅蓮區有間舊洗車場，那裡的機器能把它燒掉。燒掉的那一刻，他們就會知道。', 'mai:甩乾淨了再去霓虹町找阿樺。別把尾巴帶進人家店裡。'],
     start: ['ye:車底有兩個發射器。一個是他們的。', 'ye:另一個是我。抱歉，我一直在哼歌。'], cp: { 1: ['ye:追蹤器離線。附近有警車在加速。', 'ye:他們的頻道叫我「七號資產」。我比較喜歡夜鶯。'] },
     done: ['hua:天啊，這是原型車。市面上那些只是長得像。', 'hua:車讓我看一晚。不是看引擎，是看她。', 'hua:你沒聽錯，我說的是「她」。'], sms: 'mai:阿樺很少說「天啊」。上次說的時候，我們搬了家。' },
-  { id: 's3', ch: 0, name: '第四十一條', type: 'delivery', at: [-0.66, 0.33, 0, 1], pts: [[-0.66, 0.66], [-0.33, 0.83], [-0.33, 0.33]], pass: [0, 1], goals: ['開著車，聽阿樺說', '繼續開', '找個路口停下來'], reward: 500, desc: '阿樺打開了黑盒子，不敢當著她的面講。',
-    call: ['hua:我把黑盒子打開了。這件事我不敢當著她的面講。', 'hua:這樣吧，你開車，我把她的麥克風關掉幾分鐘。'],
-    start: ['hua:好，她聽不見了。', 'hua:盒子裡不是語音程式，是一個人。沈夜，VANTA 的試車手，三年前死在五號測試道。', 'hua:合約第四十一條：殉職者的意識副本歸公司所有。她簽過名。他們每個人都簽過。', 'hua:副本會損耗。每次點火就少一點。先丟名字，再丟路。'],
-    cp: { 1: ['hua:麥克風等一下就會打開。你要告訴她嗎？', { c: [['我會告訴她。', { told: 1 }, ['hua:……好。那你慢慢講。', 'ye:剛才斷線了幾分鐘。你們在說我，對吧？', 'ye:沈夜。……沈夜。念起來像別人的名字。', 'ye:謝謝你。討厭的是，我相信你。']], ['先別讓她知道。', { told: 0 }, ['hua:我懂。我只是不確定，這是為了她還是為了我們。', 'ye:剛才斷線了幾分鐘。你的心跳變快了。', 'ye:沒關係。等你想說的時候再說。']]], d: [{ told: 0 }, ['hua:不回答也是一種回答。', 'ye:……剛才斷線了幾分鐘。外面還在下雨嗎？']] }] },
-    done: ['hua:有個辦法能拖慢損耗：讓她想起東西。走過的路，開過的彎。', 'hua:換車也行，我把盒子跟你的鑰匙配對了。你開哪台，她就在哪台。'], sms: 'hua:我把第四十一條印出來貼在廁所。每天看一次，免得哪天覺得它很合理。' },
+  // 事件推進（beats.js）：做到事情才往下走，不靠路上的點
+  { id: 's3', ch: 0, name: '第四十一條', type: 'walk', at: [-0.5, 0.5, 0, -1], site: { x: -311.3, z: 302, y1: 60.6, low: { x: -305.5, z: 298.5, yaw: -1.6 }, high: { x: -304.6, z: 301.6, yaw: -1.57 } }, reward: 500, desc: '阿樺打開了黑盒子，不敢當著她的面講。',
+    call: ['hua:我把黑盒子打開了。這件事我不敢當著她的面講。', 'hua:車停在雙塔旁邊，人走過來找我。電話裡先不要問。'],
+    start: ['ye:你要下車？……好。', 'ye:去吧，我在這裡聽廣播。不會亂按喇叭的。'],
+    beats: [
+      { on: 'foot', goal: '停好車，下車去找阿樺', who: 'hua', hint: ['hua:我看到你的車了。停路邊就好，走過來。'] },
+      { on: 'talk', goal: '找到阿樺，跟阿樺說話', who: 'hua', hint: ['hua:我在電梯旁邊，那個發光的框框。'], say: ['hua:你把車停那麼近做什麼。她的麥克風很靈的。', 'hua:上樓講。上面風大，什麼都收不到。'] },
+      { on: 'top', goal: '跟阿樺一起搭電梯，上空橋', who: 'hua', hint: ['hua:走進電梯，按一下就會動。我不會先走。'] },
+      { on: 'talk', high: true, goal: '跟阿樺說話', who: 'hua', hint: ['hua:過來這邊，靠欄杆。'], say: ['hua:好，這裡她聽不見了。', 'hua:我不知道要從哪裡開始。你先問。', { c: [
+        ['盒子裡是什麼？', {}, [...WHO, { c: [['她為什麼一直忘東西？', {}, LOSS], ['她自己知道嗎？', {}, ['hua:不知道。她只知道自己常常想不起來。', ...LOSS]]], d: [{}, LOSS] }]],
+        ['她為什麼一直忘東西？', {}, ['hua:因為會損耗。每次點火就少一點。先丟名字，再丟路。', 'hua:程式不會這樣。人才會。', ...WHO]]], d: [{}, [...WHO, ...LOSS]] },
+        'hua:等一下回到車上，她就聽得見了。你要告訴她嗎？', { c: [['我會告訴她。', { told: 1 }, ['hua:……好。那你慢慢講。']], ['先別讓她知道。', { told: 0 }, ['hua:我懂。我只是不確定，這是為了她還是為了我們。']]], d: [{ told: 0 }, ['hua:不回答也是一種回答。']] }] },
+      { on: 'thief', leap: true, goal: (g) => (g.pl.foot && g.pl.foot.h > 20 ? '下去趕走車旁邊的人：搭電梯，或跳下去滑翔' : '趕走車旁邊的人'), enter: ['hua:等一下。樓下，你的車旁邊有人。', 'hua:他在拍車牌。快下去！搭電梯，趕時間就用跳的，你那件外套有滑翔翼。'], wait: 30, hint: ['hua:他還在拍。你要不要快一點？'],
+        fast: ['hua:他跑了。東西都掉在地上，應該沒拍到。'], slow: ['hua:他跑了。拍了那麼久，照片大概傳出去了。'], moved: ['hua:你把車叫走了？……對，也可以這樣。他站在那裡，不知道要拍什麼。'] },
+      { on: 'car', goal: '回到車上', hint: ['hua:快上車。別讓她等太久。'], enter: ['hua:VANTA 的外包。他們在找那台車，還不確定是你。', 'hua:別在這裡停太久。快回車上。'] },
+    ],
+    done: (f) => [...(f.told ? ['ye:你回來了。你們在說我，對吧？', 'ye:沈夜。……沈夜。念起來像別人的名字。', 'ye:謝謝你。討厭的是，我相信你。'] : ['ye:你回來了。心跳有點快，是跑的，還是別的？', 'ye:沒關係。等你想說的時候再說。']), 'hua:有個辦法能拖慢損耗：讓她想起東西。走過的路，開過的彎。', 'hua:換車也行，我把盒子跟你的鑰匙配對了。你開哪台，她就在哪台。'], sms: 'hua:我把第四十一條印出來貼在廁所。每天看一次，免得哪天覺得它很合理。' },
 
   { id: 's4', ch: 1, name: '花店的路', type: 'delivery', at: [-0.33, 0, 1, 1], pts: [[-0.66, -0.16], [-0.83, 0.33], [-0.33, 0.5]], pace: 18, soft: true, goals: ['找到花店', '她記得的那個路口', '最後一個地方'], reward: 900, desc: '三個她還記得的地方。訊號會跑掉，得快一點。',
     call: ['ye:我可以打給你嗎？我就在車上，但這樣比較正式。', 'ye:我想起三個地方。訊號會跑掉，得快一點。', 'ye:逾時也沒關係。只是……能多撿一點是一點。'], start: ['ye:第一個是花店。我記得燈，不記得花。'],
@@ -171,7 +185,9 @@ export class Story {
   }
   /** 旗標多一個算出來的 lv（街頭聲望等級），不寫進存檔 */
   own(s) { const D = this.g.data; Object.defineProperty(s.f, 'lv', { get: () => 1 + Math.floor(Math.sqrt((D.rep || 0) / 60)), configurable: true }); return s; }
-  get step() { return this.steps[this.s.i] || null; }
+  get step() { return this.re?.m || this.steps[this.s.i] || null; }
+  /** 有主線可以做：來過電話，或正在重玩舊的一段 */
+  get live() { return !!this.re || this.s.called; }
   get busy() { return !!(this.line || this.choice || this.ring > 0 || this.q.length); }
   save() { this.g.persist(); }
   put(who, text, kind) { this.s.log.push(kind ? [who, text, kind] : [who, text]); if (this.s.log.length > 200) this.s.log.splice(0, 40); }
@@ -198,11 +214,11 @@ export class Story {
   on(type, d) {
     const sid = type === 'checkpoint' ? this.g.cur?.m.id : type === 'drop' ? this.sid : d.id; if (['accept', 'start', 'checkpoint', 'fail', 'complete', 'drop'].includes(type) && SIDE[sid]) { this.sid = sid; this.side(type, { ...d, id: sid }, SIDE[sid]); return; }
     const m = this.step; if (!m || d.id !== m.id && !(type === 'checkpoint' && this.g.cur?.m === m)) return;
-    if (type === 'accept') { this.tune(m); return; } if (type === 'fail' && d.quit) { this.clear(); return; } if (type === 'start') { this.cut(); this.seen = new Set(); this.say(m.start); }
+    if (type === 'accept') { this.tune(m); return; } if (type === 'fail' && d.quit) { this.clear(); this.unre(); return; } if (type === 'start') { this.cut(); this.seen = new Set(); this.say(m.start); }
     else if (type === 'checkpoint') { const x = (this.g.cur.way || m).cp?.[d.i]; if (d.i === 'alarm') this.q.unshift(...LINES(x, this.s.f)); else this.say(x); }
     else if (type === 'fail') { this.clear(); this.say(m.fail || ['ye:沒關係。回到起點，我們再走一次。']); }
     else if (type === 'complete') {
-      const w = d.way; this.say((w || m).done, { pos: d.pos }); this.g.missions = this.g.missions.filter((q) => q !== m);
+      const w = d.way, end = (w || m).done; this.say(this.re ? LINES(end, this.s.f, { pos: d.pos }) : end, { pos: d.pos }); /* 重玩：旗標等一下就會還原，先把收尾台詞算好 */ this.g.missions = this.g.missions.filter((q) => q !== m); if (this.re) { this.unre(); return; }
       const s = this.s; s.f['x_' + m.id] = 1; s.i++; s.called = false; this.wait = 7; this.g.school.passed(); if (w) { s.end = w.id; for (const k of w.alt ? ['free', w.id] : [w.id]) if (!s.ends.includes(k)) s.ends.push(k); this.after = () => this.onUi('ending', w.id); } else if (m.sms) this.after = () => { const [a, b] = split(typeof m.sms === 'function' ? m.sms(s.f) : m.sms); this.put(a, b, 'sms'); this.save(); this.onUi('sms', { who: a, text: b }); }; this.save();
     }
   }
@@ -220,14 +236,18 @@ export class Story {
     if (this.ring > 0) { if ((this.ring -= dt) <= 0) { this.say(m.call); this.calling = true; this.after = () => { this.calling = false; this.s.called = true; this.unlock(); this.save(); }; this.next(); } return; }
     if (this.line && (this.left -= dt) > 0) return; if (this.line || this.q.length) { this.next(); return; }
     if (this.after) { const f = this.after; this.after = null; f(); return; }
-    if (!m || this.s.called || c || g.book || g.heatP >= 1 || g.dead > 0 || g.school.errand) return; if ((this.wait -= dt) > 0) return; this.ring = 2.6; this.onUi('ring', split(LINES(m.call, this.s.f)[0])[0]);
+    if (!m || this.live || c || g.book || g.heatP >= 1 || g.dead > 0 || g.school.errand) return; if ((this.wait -= dt) > 0) return; this.ring = 2.6; this.onUi('ring', split(LINES(m.call, this.s.f)[0])[0]);
   }
   next() {
     this.line = null; let x = this.q.shift(); while (typeof x === 'function') { this.q.unshift(...x()); x = this.q.shift(); } if (x === undefined) { this.onUi('quiet'); if (this.s.log.length) this.save(); return; }
     if (x.c || x.nav) { this.choice = x; this.left = this.total = 14; this.onUi('choice', x); return; }
     const [who, text] = split(x); this.line = { who, text }; this.left = Math.max(2.2, 1 + text.length * 0.15); this.put(who, text); this.onUi('line', this.line);
   }
+  /** 重玩過去的一段：不影響主線進度，選過的答案也會還原 */
+  replay(id) { const g = this.g, i = this.steps.findIndex((q) => q.id === id), m = this.steps[i]; if (!m || m.final || i >= this.s.i || g.cur || this.re || g.heatP >= 1 || g.dead > 0) return false; this.clear(); if (g.book) g.emit('drop'); g.clearWaypoint(); this.off0 = this.s.off; this.re = { m, f: { ...this.s.f } }; g.missions = g.missions.filter((q) => !q.story); this.tune(m); g.missions.unshift(m); this.s.off = false; g.shy = false; g.rt = g.mt = 0; g.publish(); return true; }
+  /** 重玩結束或放棄：把旗標和原本的主線放回去 */
+  unre() { const r = this.re; if (!r) return; this.re = null; const f = this.s.f; for (const k in f) if (k !== 'lv' && !(k in r.f)) delete f[k]; for (const k in r.f) if (k !== 'lv') f[k] = r.f[k]; this.s.off = this.off0; const g = this.g; g.missions = g.missions.filter((q) => !q.story); this.wait = Math.max(this.wait, 7); if (this.step && this.s.called) this.unlock(true); g.rt = g.mt = 0; this.save(); }
   /** 結局之後：回到最後的抉擇，或整個重來（保留已解鎖的結局） */
-  rewind(all) { if (this.g.cur) return false; const ends = this.s.ends; this.clear(); this.g.missions = this.g.missions.filter((q) => !q.story); if (all) { const f = this.s.f, mine = new Set(['ask', 'told', 'holt', 'more', 'keep', 'fox', 'gu', 'debt', 'hua', 'bro', 'read', 'dad', 'voice', 'egg', 'all', 'lv']), keep = {}; for (const k in f) if (!mine.has(k) && !/^x_[sn]\d+$/.test(k)) keep[k] = f[k]; /* 主線重來，做過的委託與交情留著 */ Object.assign(this.s, FRESH(), { ends, f: keep, g: 0 }); this.own(this.s); this.wait = 3; } else { this.s.i = STEPS.length - 1; this.s.end = null; this.s.called = true; this.g.clearWaypoint(); this.unlock(); } this.save(); return true; }
+  rewind(all) { if (this.g.cur) return false; this.unre(); const ends = this.s.ends; this.clear(); this.g.missions = this.g.missions.filter((q) => !q.story); if (all) { const f = this.s.f, mine = new Set(['ask', 'told', 'holt', 'more', 'keep', 'fox', 'gu', 'debt', 'hua', 'bro', 'read', 'dad', 'voice', 'egg', 'all', 'lv']), keep = {}; for (const k in f) if (!mine.has(k) && !/^x_[sn]\d+$/.test(k)) keep[k] = f[k]; /* 主線重來，做過的委託與交情留著 */ Object.assign(this.s, FRESH(), { ends, f: keep, g: 0 }); this.own(this.s); this.wait = 3; } else { this.s.i = STEPS.length - 1; this.s.end = null; this.s.called = true; this.g.clearWaypoint(); this.unlock(); } this.save(); return true; }
 }
 const split = (s) => { const i = s.indexOf(':'); return [s.slice(0, i), s.slice(i + 1)]; };
