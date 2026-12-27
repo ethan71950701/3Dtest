@@ -23,7 +23,7 @@ export class Foot {
 
   // ---------- 上下車 ----------
   /** hand：只動手不說話（手把 B），旁邊有人可以交談時也照樣上車 */
-  use(hand) { if (this.talk) return hand ? undefined : void this.game.gigs.press(); if (this.busy || (!(hand && ['meet', 'say'].includes(this.game.gigs.prompt?.k)) && this.game.gigs.press())) return; if (!this.on) return this.leave(); const c = this.near; if (c && (c.own || c.open)) return this.enter(c); if (c && this.fallen(c)) return this.grabBike(c); const t = c || this.target; if (t) this.hack(t); else this.toast(this.h > 3 || this.game.dens?.cur || this.game.cur?.walk ? '這裡沒有可以動手的東西，再靠近一點試試' : `附近沒有能開的車${this.game.callTip()}`, 3000); }
+  use(hand) { if (this.talk) return hand ? undefined : void this.game.gigs.press(); if (this.busy || (!(hand && ['meet', 'say'].includes(this.game.gigs.prompt?.k)) && this.game.gigs.press())) return; if (!this.on) return this.leave(); const c = this.near; if (c && (c.own || c.open)) return this.enter(c); if (c && this.fallen(c)) return this.grabBike(c); const t = c || this.target; if (t) this.hack(t); else this.toast(this.h > 3 || this.game.dens?.cur || this.game.cur?.walk ? '這裡沒有可以動手的東西，再靠近一點試試' : this.own && !this.own.wreck && hyp(this.own.x - this.pl.x, this.own.z - this.pl.z) < 60 ? `你的車在 ${Math.round(hyp(this.own.x - this.pl.x, this.own.z - this.pl.z))} 公尺外，再靠近一點` : `附近沒有能開的車${this.game.callTip()}`, 3000); }
   /** 下車：還在動就先自動煞停；再按一次取消 */
   leave() { const p = this.pl, G = this.game; if (this.sky?.up) return this.toast('先降落再下機'); if (this.brake) { this.brake = 0; return; } if (G.tied) return this.toast('任務中不能下車'); if (G.dead > 0 || p.hold) return; if (hyp(p.vx, p.vz) > 3) { this.brake = 1e-3; return; } this.exit(); }
   /** 自動煞停：每幀在物理之前呼叫；回傳 true 代表接管油門 */
