@@ -72,6 +72,7 @@ ROOT=/路徑/遊戲 OUT=前綴 node tape.js   # 第 7 段監視器回憶；logic
 ROOT=/路徑/遊戲 OUT=前綴 node scenes3.js gang   # 演出：gang 第 9 段、keys 第 12 段、holt 第 15 段
 ROOT=/路徑/遊戲 node five.js   # 叫車停點、證人跟車、停車塔出口、電梯口
 ROOT=/路徑/遊戲 OUT=前綴 node turf.js      # 占地盤
+ROOT=/路徑/遊戲 OUT=前綴 node turf2.js amb  # 路上被攔；con 車隊、gar 駐守與四五級守衛
 ROOT=/路徑/遊戲 OUT=前綴 node fixes47.js   # 路人撞衫、公車與鏡頭、天橋樓梯
 ROOT=/路徑/遊戲 OUT=前綴 node small5.js n6   # 第 14 段騎機車；n6car 開車、n9 第 17 段、n10 第 18 段
 ROOT=/路徑/遊戲 OUT=前綴 node small4.js s1   # 第 1 段；n2 第 8 段、n4 第 11 段、s9 第 19 段
