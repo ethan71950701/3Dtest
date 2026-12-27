@@ -72,6 +72,7 @@ ROOT=/路徑/遊戲 OUT=前綴 node tape.js   # 第 7 段監視器回憶；logic
 ROOT=/路徑/遊戲 OUT=前綴 node scenes3.js gang   # 演出：gang 第 9 段、keys 第 12 段、holt 第 15 段
 ROOT=/路徑/遊戲 node five.js   # 叫車停點、證人跟車、停車塔出口、電梯口
 ROOT=/路徑/遊戲 OUT=前綴 node turf.js      # 占地盤
+ROOT=/路徑/遊戲 node fixes53.js     # 第二次試玩的修正
 （邏輯）node --import ./hook.mjs heat.mjs /路徑/遊戲   # 通緝提示不重複跳
 ROOT=/路徑/遊戲 OUT=前綴 node turf4.js      # 占地盤結尾、城市變化、再來一輪
 ROOT=/路徑/遊戲 OUT=前綴 node turf3.js corp # 幫主對決；neontown、harbor、lotus、coast、perk 區域好處
