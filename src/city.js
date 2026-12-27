@@ -622,6 +622,9 @@ export function buildCity(atlas, seed = 2088) {
     const y = h.kind === 'dancer' ? h.y + 20 : h.y + 6; for (const [u, k] of [[[6, 0, 0], 0], [[0, 0, 6], 1]]) light([h.x + k * 0.3, y, h.z], u, [0, h.kind === 'dancer' ? 18 : 6, 0], c.map((v) => v * 2.6), { two: true, off: 0.4 }); }
   const scenes = dressStreets({ prims, solids, cables, steam, add, light, MAT, NEON, TILE, rng, P, N, halfW, RAIL_Z, districtOf }); // 最後才加：不影響前面的亂數順序
   clearStairs(decks, prims, solids); // 最後才做，不動到亂數
+  grp = -1; for (const d of decks) if (sites.some((q) => q.kind === 'bridge' && Math.hypot(q.x - d.x, q.z - d.z) < 2)) for (const e of [-1, 1]) { // 天橋樓梯口：扶手下的燈條與地上的光，晚上才找得到
+    const at = (l, r) => (d.ax ? [d.x + l, d.z + e * (d.w + 3.45) + r] : [d.x + e * (d.w + 3.45) + r, d.z + l]), g = { seed: 0.5, col: NEON.yellow, rt: false }; for (const o of [-0.62, 0.62]) { const [x, z] = at(5.52, o); add(x, 3.44, z, 0.02, 0.025, 3.9, MAT.NEON, { ...g, em: 5, slope: -0.79, yaw: d.ax ? Math.PI / 2 : 0 }).own = true; } const [x, z] = at(9.9, 0); light([x, 2.4, z], d.ax ? [0, 0, 0.6] : [0.6, 0, 0], d.ax ? [0.6, 0, 0] : [0, 0, 0.6], NEON.yellow.map((v) => v * 5));
+  }
   fitSolids(prims, solids);
   grp = -1; const kerb = (v) => { const k = Math.round(v / P); return Math.abs(v - k * P) - halfW(Math.max(-N, Math.min(N, k))); }, rooms = carveRooms({ prims, solids, add, light, MAT, NEON, TILE, rng, districtOf, edge: (x, z) => Math.min(kerb(x), kerb(z)), hits, rim: RIM }); drawPads({ add, light, MAT, NEON }); drawZips({ add, light, cables, MAT, NEON }); drawCovers({ add, MAT, NEON }); cityWall({ prims, solids, add, light, MAT, NEON, TILE });
   for (let i = 0, n = solids.length; i < n; i++) { const q = solids[i]; if (!q.fit) continue; const [f, o] = q.fit; delete q.fit; Object.assign(q, f); solids.push(o); o.grp = q.grp; } // 路燈加配電箱：蓋完才拆成兩個小框，先拆會改變後面街景的隨機擺放
