@@ -1,0 +1,5 @@
+// 地面導航線不穿過匝道口的缺口與箭頭牆
+import {make,C,W} from './base.mjs';
+const R=process.argv[2],{lanePath}=await import(R+'/src/navline.js');const g=make(),B=W.cutBoxes();let n=0,bad=0;const ex=[];
+for(let i=-7;i<=7;i++)for(let j=-7;j<=7;j++)for(const [a,b] of [[7,j],[i,7],[-7,j],[i,-7]]){if(Math.hypot(a-i,b-j)<2)continue;const r=g.go({x:i*120,z:j*120+50,yaw:0},{x:a*120,z:b*120},false);const P=lanePath(r);if(!P)continue;n++;const used=new Set(r.map(p=>p.w).filter(Boolean));let hit=null;for(let k=1;k<P.pts.length&&!hit;k++){const p=P.pts[k-1],q=P.pts[k];if(p[2]||q[2])continue;const l=Math.hypot(q[0]-p[0],q[1]-p[1]);for(let s=0;s<l;s+=1){const x=p[0]+(q[0]-p[0])*s/l,z=p[1]+(q[1]-p[1])*s/l;hit=B.find(o=>Math.abs(x-o.x)<o.hx&&Math.abs(z-o.z)<o.hz);if(hit){if(used.size){const e=[...used].some(w=>[W.BY[w].S[0],W.BY[w].S.at(-1)].some(c=>Math.hypot(c.x-x,c.z-z)<60));if(e){hit=null;continue}}ex.length<4&&ex.push([i,j,a,b,x|0,z|0]);break}}}if(hit)bad++}
+console.log(bad?'FAIL':'OK','導航線不穿過箭頭牆',JSON.stringify([n,bad,ex]));console.log('失敗',bad?1:0);
