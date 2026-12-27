@@ -2,6 +2,9 @@
 // 只管新存檔（story.s.g = 2；1 是前半剛上線時、第 7 段後就全開的存檔）；舊存檔一律全開、不教。藏的是圖示和提示，功能本身隨時都能用。
 import { ZIPS } from './zips.js';
 import { PADS } from './heli.js';
+import { P, halfW } from './city.js';
+/** 天橋的目標：走路時先指到最近的樓梯口，不要指在橋下的馬路中央 */
+const stair = (g, d) => { if (!d.node) return null; const p = g.pl, w = halfW(Math.round((d.ax ? d.z : d.x) / P)) + 3.45; return [-1, 1].map((e) => (d.ax ? { x: d.x + 12.4, z: d.z + e * w } : { x: d.x + e * w, z: d.z + 12.4 })).filter((q) => !g.solids.inside(q.x, q.z, 0.42)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; };
 /** 完成幾段主線後打開。沒列到的一開始就有 */
 export const OPEN = { news: 1, delivery: 4, chase: 4, job: 4, dispatch: 4, race: 5, stunt: 5, drift: 6, den: 7, shop: 7, street: 7, walk: 8, who: 8, shard: 9, top: 10, zip: 11, heli: 16 };
 /** 預設關著的圖層，介紹到的時候幫忙打開一次 */
@@ -64,7 +67,7 @@ export class School {
   /** 任務列要顯示的：名稱、目標、要去哪 */
   get now() {
     const g = this.g, e = !g.cur && !g.book && !g.way && g.heatP < 1 && !(g.dead > 0) && !g.story.busy && this.errand; if (!e) return null; if (e.id === 'up') return { id: 'e:up', name: e.name, text: '打開選單的「改裝」，免費升級一項', at: null };
-    if (e.pick) { const d = this.goal(e), p = g.pl, far = this.off = hyp(d.x - p.x, d.z - p.z) > (this.off ? 42 : 62); /* 進出留一段，文字才不會跳來跳去 */ return { id: 'e:' + e.id, name: e.name, at: up(g, d) || g.sky?.on || g.ware?.here ? null : { x: d.x, z: d.z }, text: e.text(g, d, far) }; }
+    if (e.pick) { const d = this.goal(e), p = g.pl, far = this.off = hyp(d.x - p.x, d.z - p.z) > (this.off ? 42 : 62); /* 進出留一段，文字才不會跳來跳去 */ return { id: 'e:' + e.id, name: e.name, at: up(g, d) || g.sky?.on || g.ware?.here ? null : (!far && p.foot && stair(g, d)) || { x: d.x, z: d.z }, text: e.text(g, d, far) }; }
     const d = this.den, p = g.pl, near = this.close = Math.hypot(d.x - p.x, d.z - p.z) < (this.close ? 62 : 42), on = g.dens.cur === d; return { id: 'e:den', name: e.name, at: on ? null : { x: d.x, z: d.z }, text: on ? (d.state === 'run' ? '帶著箱子離開頂樓' : '找到箱子，打開它') : !near ? '開到那棟大樓' : p.foot ? '走進發光的電梯，上頂樓' : '下車，走進發光的電梯' };
   }
   end(how) { const e = this.errand; if (!e) return false; this.s.f['e_' + e.id] = 1; const g = this.g; g.story.wait = Math.max(g.story.wait, 5); if (e[how]?.length) g.story.say(e[how]); g.rt = g.mt = 0; g.persist(); return true; }

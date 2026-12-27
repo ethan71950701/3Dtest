@@ -19,7 +19,7 @@ export class Ambush {
   /** 正在被攔：主線先不要自動開始 */
   get near() { const A = this.cur; return !!A && A.st === 'block' && !A.won && this.dist(A) < FIGHT + 25; }
   dist(A) { const p = this.game.pl; return hyp(A.x - p.x, A.z - p.z); }
-  get now() { const A = this.cur; if (!A || A.st !== 'block' || A.won || A.mute || this.dist(A) > 90) return null; const p = this.game.pl, n = A.men.filter((f) => !f.wreck && !f.dead).length; return { id: 'e:amb', kind: 'amb', name: `${A.gang}攔路`, at: null, left: null, text: p.foot ? `打倒他們　剩 ${n}` : '停車，下車打一架；不想打就繞路' }; }
+  get now() { const A = this.cur; if (!A || A.st !== 'block' || A.won || A.mute || this.dist(A) > 90) return null; const p = this.game.pl, n = A.men.filter((f) => !f.wreck && !f.dead).length; return { id: 'e:amb', kind: 'amb', name: `${A.gang}攔路`, at: null, left: null, text: p.foot ? this.dist(A) > 38 ? `走過去打倒他們　${Math.round(this.dist(A))} 公尺` : `打倒他們　剩 ${n}` : this.dist(A) > 38 ? '開近一點；不想打就繞路' : '停車，下車打一架；不想打就繞路' }; }
   leave() { if (!this.now) return false; this.cur.mute = true; return true; }
   get free() { const G = this.game, p = G.pl; return this.turf.on && G.school.open('street') && this.turf.quiet() && !this.turf.raid && !p.foot && !p.on && Math.abs(p.y || 0) < 1 && !!this.people?.ready && this.people.list.length > 12; }
   update(dt) {

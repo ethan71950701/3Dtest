@@ -61,7 +61,7 @@ export class Thugs {
     this.shove(f, dt);
     if (f.daze > 0) { f.lost = 0; d.seenT = T; } else if (f.mode === 'patrol') {
       const see = this.sees(f); f.eye = clamp(f.eye + (see ? dt / (0.8 + 1.7 * dist / SEE) * (pl.speed > 4.5 ? 1.5 : G.foot?.low ? 0.5 : 1) : -dt * 0.35), 0, 1); if (!see && pl.foot && pl.speed > 4.5 && dist < 6 && Math.abs(G.feet() - d.y) < 1) f.eye = Math.min(0.55, f.eye + dt * 0.7); // 在旁邊跑步會被聽到
-      if (f.eye >= 1) { this.say('spot', f); G.alarm(f); } else if (f.eye > 0.3) { face = toYou; f.act = 'look'; if (!f.huh) { f.huh = true; this.say('huh', f); } } else { if (f.eye < 0.05) f.huh = false; if (f.way?.length) go(1.35); else if (f.t < 0) { if (f.idle) { f.idle = false; const s = pick(d.spots); f.way = this.path(d, f.x, f.z, s[0], s[1]).slice(0, 14); f.t = 1; } else { f.idle = true; f.act = pick(['wait', 'listen', 'look', 'text', 'talk']); f.t = rnd(3, 9); } } }
+      if (f.eye >= 1) { this.say('spot', f); G.alarm(f); } else if (f.eye > 0.3) { face = toYou; f.act = 'look'; if (!f.huh) { f.huh = true; this.say('huh', f); } } else { if (f.eye < 0.05) f.huh = false; if (f.way?.length) go(1.35); else if (f.t < 0) { if (f.idle) { f.idle = false; let s = pick(d.spots); for (let i = 0; i < 8 && d.l && hyp(s[0] - d.l.x, s[1] - d.l.z) < 9; i++) s = pick(d.spots); /* 巡邏不走到電梯口 */ f.way = this.path(d, f.x, f.z, s[0], s[1]).slice(0, 14); f.t = 1; } else { f.idle = true; f.act = pick(['wait', 'listen', 'look', 'text', 'talk']); f.t = rnd(3, 9); } } }
       f.lost = 0;
     } else {
       // 看得到才知道你在哪；看不到就只記得最後的位置（同伴之間會互相通報）。跟丟之後要重新看清楚才會再開槍

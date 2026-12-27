@@ -56,7 +56,7 @@ void main(){ float z=LZ(gl_FragCoord.z); if(abs(z-LZ(texelFetch(gDepth,ivec2(gl_
 
 // 標記：iM = x, z, 半徑, 種類(0 起點 1 檢查點 2 終點 3 導航)；iMC = rgb, 地面高
 const MARK_VERT = /* glsl */ `precision highp float; in vec3 position; in float part; in vec4 iM,iMC; uniform mat4 uVPj; uniform vec3 uCam; out vec3 vP; out vec3 vW; flat out vec4 vM; flat out vec3 vC; flat out float vPt; flat out float vH;
-void main(){ float k=iM.w; bool way=k>2.5; float R=way?min(iM.z,.55):iM.z, H=way?46.:(k>1.5?22.:(k>.5?9.:7.)); vP=position; vPt=part; vM=iM; vC=iMC.rgb; vH=H; vec3 p=part<.5?vec3(position.x*R,position.y*H,position.z*R):vec3(position.x*iM.z*1.5,.05,position.z*iM.z*1.5); p+=vec3(iM.x,iMC.w,iM.y); vW=p; gl_Position=uVPj*vec4(p,1.); }`;
+void main(){ float k=iM.w; bool way=k>2.5; float R=way?min(iM.z,.55):iM.z, H=way?46.:(k>1.5?22.:(k>.5?9.:(k>.1?.01:7.))); vP=position; vPt=part; vM=iM; vC=iMC.rgb; vH=H; vec3 p=part<.5?vec3(position.x*R,position.y*H,position.z*R):vec3(position.x*iM.z*1.5,.05,position.z*iM.z*1.5); p+=vec3(iM.x,iMC.w,iM.y); vW=p; gl_Position=uVPj*vec4(p,1.); }`;
 const MARK_FRAG = /* glsl */ `precision highp float; precision highp sampler2D; in vec3 vP,vW; flat in vec4 vM; flat in vec3 vC; flat in float vPt,vH; out vec4 o; uniform sampler2D gDepth; uniform vec3 uCam; uniform float uNear,uFar,uTime; ${LIN}
 float ln(float x,float c,float w,float f){ return smoothstep(w+f,w,abs(x-c)); }
 void main(){ float zf=LZ(gl_FragCoord.z),dz=LZ(texelFetch(gDepth,ivec2(gl_FragCoord.xy),0).r)-zf; float k=vM.w,R=vM.z; vec3 V=uCam-vW; float d=length(V),fog=exp(-d*.0045),nr=smoothstep(1.2,3.4,length(uCam.xz-vM.xy)/max(R,1.)); // nr：鏡頭進到圈內就淡掉，不蓋住畫面
@@ -146,7 +146,7 @@ export class FX {
     // 任務標記
     this.scan.update(game?.gigs?.cones);
     this.nav.update(dt, pl, this.clean ? null : game?.nav);
-    const M = this.clean ? null : [...(game?.markers || []), ...(game?.shards?.marks || [])], k = Math.min(NM, M?.length || 0), b = this.mk; b.m.visible = k > 0; if (k) { const K = { start: 0, check: 1, goal: 2, way: 3 }; for (let i = 0; i < k; i++) { const o = M[i]; b.at.iM.array.set([o.x, o.z, o.r || 4, K[o.kind] ?? 1], i * 4); b.at.iMC.array.set([...(o.col || [0.1, 0.9, 1]), o.y ?? groundY(o.x, o.z)], i * 4); } b.g.instanceCount = k; b.at.iM.needsUpdate = b.at.iMC.needsUpdate = true; }
+    const M = this.clean ? null : [...(game?.markers || []), ...(game?.shards?.marks || []), ...(game?.walk?.dots || [])], k = Math.min(NM, M?.length || 0), b = this.mk; b.m.visible = k > 0; if (k) { const K = { start: 0, dot: 0.25 /* 只有地上的圈 */, check: 1, goal: 2, way: 3 }; for (let i = 0; i < k; i++) { const o = M[i]; b.at.iM.array.set([o.x, o.z, o.r || 4, K[o.kind] ?? 1], i * 4); b.at.iMC.array.set([...(o.col || [0.1, 0.9, 1]), o.y ?? groundY(o.x, o.z)], i * 4); } b.g.instanceCount = k; b.at.iM.needsUpdate = b.at.iMC.needsUpdate = true; }
     this.flush(this.pt, time); this.flush(this.sk, time);
   }
 }
