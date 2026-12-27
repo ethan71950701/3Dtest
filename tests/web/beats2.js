@@ -24,6 +24,6 @@ if(how!=='bait'){
  q=await drive(1200);ok('被看到時會倒數',q.cur&&q.seen>5,q);
  q=await ev(()=>{const{game:G}=__nh,k0=G.cur.k,h=G.heatP;const f=G.sight;G.sight=()=>false;for(let i=0;i<900;i++){for(const c of G.cops){c.see=false;if(c.chasing)c.rt=.2}__nh.pl.vx=__nh.pl.vz=0;F(1)}const o={k0,k:G.cur?.k,obj:G.state.objective,heat:G.heatP|0,lost:G.lost,slip:G.cur?.slip};G.sight=f;delete G.sight;return o});ok('躲起來：不倒數、不會就此脫身、提示你回去',q.k-q.k0<4&&q.heat>=1&&/跟丟/.test(q.obj)&&q.slip,q);
  q=await drive(6000);ok('撐滿就換成甩掉',q.cur&&q.on==='lose'&&q.heat>=3,q);await shot('4');
- q=await ev(()=>{const{game:G,pl}=__nh;TALKED(0);const o={obj:G.state.objective};G.sight=()=>false;for(let i=0;i<4000&&G.cur;i++){for(const c of G.cops){c.see=false;if(c.chasing)c.rt=.2}F(1)}delete G.sight;F(10);o.step=G.story.step.id;o.card=document.getElementById('card').innerText.replace(/\s+/g,' ').slice(0,120);return o});ok('甩掉就完成',q.step==='n9'&&/甩掉/.test(q.obj),q);
+ q=await ev(()=>{const{game:G,pl}=__nh;TALKED(0);const o={obj:G.state.objective};G.sight=()=>false;for(let i=0;i<4000&&G.cur;i++){for(const c of G.cops){c.see=false;if(c.chasing)c.rt=.2}G.bust=0;F(1)}delete G.sight;F(10);o.step=G.story.step.id;o.card=document.getElementById('card').innerText.replace(/\s+/g,' ').slice(0,120);return o});ok('甩掉就完成',q.step==='n9'&&/甩掉/.test(q.obj),q);
 }
 await t.end()})().catch(e=>{console.log('掛',e.message.slice(0,900));process.exit(1)});
