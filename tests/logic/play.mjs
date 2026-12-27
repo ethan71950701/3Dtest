@@ -2,7 +2,7 @@ import {S,SD,W,make,step,tp,need,errs,solids,G} from './base.mjs';
 const {STEPS,ENDS,CAST,CHAPTERS}=S;const bad=[];const who=new Set;let lines=0;
 const chk=(t)=>{const i=t.indexOf(':');if(i<1||!CAST[t.slice(0,i)])bad.push('說話者 '+t);if(/undefined|NaN|false|null/.test(t))bad.push('內容 '+t);who.add(t.slice(0,i));lines++};
 // 說完所有台詞；pick：0 選項一、1 選項二、null 沉默
-function talk(g,pick,lim=400,hook){const st=g.story;let t=0;while(t<lim&&(st.busy||st.after)&&g.dead<=0){if(st.choice&&!st.choice.nav){if(pick==null)st.left=0.001;else{const c=st.choice;need(c.c.length===2&&c.d,'選項格式');for(const o of c.c)need(o[0].length<=14,'選項太長 '+o[0]);need(st.answer(pick),'選不了')}}else if(st.choice?.nav)return;else if(st.line){chk(st.line.who+':'+st.line.text);st.left=0}st.update(1/60);t++;hook?.()}need(t<lim,'對話沒有結束')}
+function talk(g,pick,lim=400,hook){const st=g.story;let t=0;while(t<lim&&(st.busy||st.after)&&g.dead<=0){if(st.choice&&!st.choice.nav){if(pick==null)need(st.answer(st.choice.c.length),'選不了沉默');else{const c=st.choice;need(c.c.length===2&&c.d,'選項格式');for(const o of c.c)need(o[0].length<=14,'選項太長 '+o[0]);need(st.answer(pick),'選不了')}}else if(st.choice?.nav)return;else if(st.line){chk(st.line.who+':'+st.line.text);st.left=0}st.update(1/60);t++;hook?.()}need(t<lim,'對話沒有結束')}
 const lose=(g)=>{ // 甩開警方
  let n=0;while(g.heatP>=1&&n++<900){g.met=99;for(const c of g.cops)if(Math.hypot(c.x-g.pl.x,c.z-g.pl.z)<300){c.x=g.pl.x>0?-900:900;c.z=0;c.on=null;c.y=0;c.see=false}g.lost=50;step(g)}need(g.heatP<1,'甩不開')};
 function walk(g){const c=g.cur,m=c.m,G1=g.gigs,p=g.pl;const car={};G1.foot={own:car,near:null,shot(){},safe:0};const home=G1.home;
