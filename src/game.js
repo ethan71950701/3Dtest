@@ -208,7 +208,7 @@ export class Game {
   /** 有任務在身、而且是不能下車的那種 */
   get tied() { const c = this.cur; return !!c && !c.walk && !(c.beat && !c.m.wheels); }
   end() { this.rest = Math.max(this.rest || 0, 8); /* 剛做完或放棄別的事，沒有起點的主線先等一下再開始 */ this.cur = null; this.rivals = []; this.pl.hold = false; this.rt = this.mt = 0; }
-  fail(why) { const c = this.cur; if (!c) return; const m = c.m; if (m.story) this.shy = true; if (m.free) this.rest = 8; if (c.walk) this.gigs.failed(c); else this.redo = { id: m.id, t: 20 }; this.end(); if (this.heatP > 0 && (m.type === 'chase' || c.hot)) this.standDown(true); // 任務引來的警察跟著任務一起結束
+  fail(why) { const c = this.cur; if (!c) return; const m = c.m; if (m.keep && c.beat) this.beats.mark = { id: m.id, n: c.n }; if (m.story) this.shy = true; if (m.free) this.rest = 8; if (c.walk) this.gigs.failed(c); else this.redo = { id: m.id, t: 20 }; this.end(); if (this.heatP > 0 && (m.type === 'chase' || c.hot)) this.standDown(true); // 任務引來的警察跟著任務一起結束
     this.emit('fail', { id: m.id, type: m.type, name: m.name, reason: why, text: `任務失敗：${why}` }); }
   complete(factor, value, note) {
     const m = this.cur.m, tip = this.cur.tip || 0, late = this.cur.late, way = this.cur.way, pos = this.pos, b = m.best, first = b == null, rec = first || (m.type === 'drift' ? value > b : value < b); if (rec) { m.best = value; this.data.best[m.id] = value; }

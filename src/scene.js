@@ -2,6 +2,7 @@
 // 台詞寫在 story.js：{ scene: '名稱', lines: [...] }；這裡只管鏡頭。關掉演出或跳過時，台詞照樣留在對話紀錄，不會漏掉劇情。
 import * as THREE from 'three';
 import { CAST } from './story.js';
+import { at as way } from './ways.js';
 
 const sm = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }, M = new THREE.Matrix4(), A = new THREE.Vector3(), B = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const split = (s) => { const i = s.indexOf(':'); return [s.slice(0, i), s.slice(i + 1)]; }, FADE = 0.4;
@@ -74,7 +75,21 @@ Object.assign(SCENES, {
     { d: 5, drive: 17, p: [[-560, 5, -1052], [-640, 26, -1096]], at: [[-300, 14, -985], [-200, 14, -970]], fov: [42, 46] },
   ],
 });
-const META = { free: { hour: [4.7, 5.5] }, all: { hour: [4.7, 5.6] }, back: { hour: [4.7, 5.2] }, stay: { hour: [6.05, 6.55], rain: 0, at: { x: -500, z: -967, yaw: Math.PI / 2 } } };
+/** 深層隧道裡沿線 s、偏 l、高 h 的點 */
+const LOW = (s, l, h) => { const q = way('low', s, l); return [q.x, q.y + h, q.z]; };
+Object.assign(SCENES, {
+  // 第 7 段：三年前的監視器。沒有拍到撞擊，只有雜訊；cam 機號、noise 雜訊多寡、ghost 那天的車（沿線起點、速度）、clk 時間碼從幾秒開始
+  tape: () => [
+    { d: 0.5, tape: { cam: '--', noise: 1, clk: 0 }, p: [LOW(560, 4.2, 4.6), LOW(560, 4.2, 4.6)], at: [LOW(600, 0, 0.6), LOW(600, 0, 0.6)], fov: [62, 62] },
+    { d: 2.2, tape: { cam: '03', noise: 0.16, clk: 34 }, p: [LOW(560, 4.2, 4.6), LOW(560, 4.2, 4.6)], at: [LOW(600, 0, 0.6), LOW(600, 0, 0.6)], fov: [62, 62] },
+    { line: 0, k: 0.75, tape: { cam: '04', noise: 0.18, clk: 36 }, ghost: [560, 21], p: [LOW(632, -4.4, 4.3), LOW(632, -4.4, 4.3)], at: [LOW(596, 0.5, 0.4), LOW(596, 0.5, 0.4)], fov: [48, 48] },
+    { line: 1, k: 0.8, tape: { cam: '05', noise: 0.24, clk: 39 }, ghost: [642, 12, true], p: [LOW(640, 3.6, 2.6), LOW(640, 3.6, 2.6)], at: [LOW(668, -0.6, 0.6), LOW(668, -0.6, 0.6)], fov: [44, 44] },
+    { d: 1.5, tape: { cam: '05', noise: 1, clk: 40, stop: true }, p: [LOW(640, 3.6, 2.6), LOW(640, 3.6, 2.6)], at: [LOW(668, 0, 0.6), LOW(668, 0, 0.6)], fov: [44, 44] },
+    { d: 1.6, tape: { cam: '05', noise: 0.5, clk: 40, stop: true, lost: true }, p: [LOW(640, 3.6, 2.6), LOW(640, 3.6, 2.6)], at: [LOW(668, 0, 0.6), LOW(668, 0, 0.6)], fov: [44, 44] },
+    { d: 3.2, p: [LOW(640, 3.6, 2.6), LOW(652, 2, 1.6)], at: [LOW(668, 0, 0.6), LOW(690, 0, 1.2)], fov: [44, 48] }, // 現在：同一個地方，有顏色，沒有人
+  ],
+});
+const META = { tape: { clear: LOW(640, 0, 0) }, free: { hour: [4.7, 5.5] }, all: { hour: [4.7, 5.6] }, back: { hour: [4.7, 5.2] }, stay: { hour: [6.05, 6.55], rain: 0, at: { x: -500, z: -967, yaw: Math.PI / 2 } } };
 
 export class Scene {
   /** o：{ E, on() 有沒有開、ctx() 回傳 w、log(who, text)、sfx(name)、cut() 換鏡頭時呼叫 } */
@@ -84,16 +99,16 @@ export class Scene {
   get on() { return !!this.run; }
   /** 開演；沒開演出或沒有這個名稱時回傳 false，由對話照常播 */
   play(name, lines, done) {
-    if (!SCENES[name] || !this.o.on() || this.run) return false; const w = this.o.ctx(); if (!w.car && META[name]) return false; const L = lines.map(split), len = L.map(([, t]) => Math.max(2.6, 1.2 + t.length * 0.15)), shots = SCENES[name](w).map((s) => ({ ...s, T: s.d ?? len[s.line] * (s.k ?? 1) }));
-    this.run = { shots, L, i: -1, t: 0, all: 0, total: shots.reduce((a, s) => a + s.T, 0), w, done, said: -1, face: w.who && [w.who.face, w.who.hyaw], hint: 0 }; const mt = META[name] || {}, pl = this.o.pl; this.run.hour = mt.hour; this.run.hold = [pl.hold, pl.x, pl.z, pl.yaw]; pl.hold = true; if (mt.at) { Object.assign(pl, mt.at, { y: 0, on: null, pitch: 0, roll: 0 }); } this.run.rain = mt.rain != null ? this.o.rain(mt.rain) : null; pl.vx = pl.vz = pl.speed = 0; this.off = 0; document.body.classList.add('fly', 'scene'); this.o.clear?.(w.car); this.say(null); this.step(0); return true;
+    if (!SCENES[name] || !this.o.on() || this.run) return false; const w = this.o.ctx(); if (!w.car && META[name]?.hour) return false; const L = lines.map(split), len = L.map(([, t]) => Math.max(2.6, 1.2 + t.length * 0.15)), shots = SCENES[name](w).map((s) => ({ ...s, T: s.d ?? len[s.line] * (s.k ?? 1) }));
+    this.run = { shots, L, i: -1, t: 0, all: 0, total: shots.reduce((a, s) => a + s.T, 0), w, done, said: -1, face: w.who && [w.who.face, w.who.hyaw], hint: 0 }; const mt = META[name] || {}, pl = this.o.pl; this.run.hour = mt.hour; this.run.hold = [pl.hold, pl.x, pl.z, pl.yaw, pl.y, pl.on]; pl.hold = true; if (mt.at) { Object.assign(pl, mt.at, { y: 0, on: null, pitch: 0, roll: 0 }); } this.run.rain = mt.rain != null ? this.o.rain(mt.rain) : null; pl.vx = pl.vz = pl.speed = 0; this.off = 0; { const fx = this.o.E.fx; if (fx) { this.run.tidy = !!fx.clean; fx.tidy = true; } } /* 導航箭頭與光柱先收起來 */ document.body.classList.add('fly', 'scene'); this.o.clear?.(mt.clear ? { x: mt.clear[0], z: mt.clear[2] } : w.car); this.say(null); this.step(0); return true;
   }
-  say(l) { const [b, s] = [this.el.querySelector('b'), this.el.querySelector('span')]; this.el.classList.toggle('say', !!l); if (!l) return; const c = CAST[l[0]] || CAST.ye; b.textContent = c.name; b.style.color = c.col; s.textContent = l[1]; }
+  say(l) { const [b, s] = [this.el.querySelector('p b'), this.el.querySelector('p span')]; this.el.classList.toggle('say', !!l); if (!l) return; const c = CAST[l[0]] || CAST.ye; b.textContent = c.name; b.style.color = c.col; s.textContent = l[1]; }
   /** 換到下一個鏡頭 */
   next() { const R = this.run; R.i++; R.t = 0; const s = R.shots[R.i]; if (!s) return this.end(); s.act?.(); this.o.cut(); if (s.red != null) this.off = ((s.red > 50 ? 12 : 20 - s.red) - (this.o.time() % 20) + 40) % 20; /* 號誌每 20 秒一輪，0～8 秒是綠燈：把時間挪到剛好在這個鏡頭裡變綠 */ if (s.stay) { const c = R.w.car; s.o = { x: c.x, z: c.z, y: c.y, yaw: c.yaw }; } this.names(s); if (s.line != null && s.line !== R.said) { R.said = s.line; const l = R.L[s.line]; this.say(l); this.o.log(...l); this.o.sfx('talk'); if (R.w.who) this.o.act?.(R.w.who, 'talk'); } else if (s.line == null) this.say(null); }
   step(dt) {
     const R = this.run; if (!R) return; if (R.i < 0) this.next(); R.t += dt; R.all += dt; if ((R.hint -= dt) <= 0) this.el.classList.remove('ask'); while (this.run && R.t >= R.shots[R.i].T) { const over = R.t - R.shots[R.i].T; this.next(); if (this.run) R.t = over; } if (!this.run) return;
-    { const s = R.shots[R.i], c = R.w.car; if (s.drive && c) { c.x += Math.sin(c.yaw) * s.drive * dt; c.z += Math.cos(c.yaw) * s.drive * dt; c.speed = s.drive; } if (R.hour) this.o.hour(R.hour[0] + (R.hour[1] - R.hour[0]) * R.all / R.total); this.names(s); }
-    this.el.firstChild.style.opacity = Math.max(1 - R.all / FADE, 1 - (R.total - R.all) / FADE, 0).toFixed(3);
+    { const s = R.shots[R.i], c = R.w.car; if (s.drive && c) { c.x += Math.sin(c.yaw) * s.drive * dt; c.z += Math.cos(c.yaw) * s.drive * dt; c.speed = s.drive; } this.vhs(s, R, dt); if (R.hour) this.o.hour(R.hour[0] + (R.hour[1] - R.hour[0]) * R.all / R.total); this.names(s); }
+    this.el.querySelector('i').style.opacity = Math.max(1 - R.all / FADE, 1 - (R.total - R.all) / FADE, 0).toFixed(3);
   }
   /** 鏡頭蓋掉原本的位置 */
   apply(C) {
@@ -102,6 +117,13 @@ export class Scene {
   aim(C, s, R) {
     const k = sm(R.t / s.T) * 0.5 + R.t / s.T * 0.5, mix = (a, o) => o.set(a[0][0] + (a[1][0] - a[0][0]) * k, a[0][1] + (a[1][1] - a[0][1]) * k, a[0][2] + (a[1][2] - a[0][2]) * k); mix(s.p, A); mix(s.at, B); C.position.copy(A); C.quaternion.setFromRotationMatrix(M.lookAt(A, B, UP)); if (s.roll) C.rotateZ(s.roll); C.fov = s.fov[0] + (s.fov[1] - s.fov[0]) * k;
   }
+  /** 老舊監視器：畫布轉黑白（CSS，不動著色器），上面疊雜訊、掃描線、機號與時間碼；那天的車每秒只跳六格 */
+  vhs(s, R) {
+    const t = s.tape; document.body.classList.toggle('tape', !!t); this.prop = null; if (!t) return; let e = this.tp; if (!e) { e = this.tp = document.createElement('div'); e.className = 'tp'; e.innerHTML = '<canvas width="192" height="108"></canvas><b></b><u></u><small></small>'; this.el.prepend(e); }
+    const g = e.firstChild.getContext('2d'), I = (this.im ||= g.createImageData(192, 108)), n = Math.min(1, t.noise + (R.t < 0.14 ? 0.6 : 0)); if ((this.nk = !this.nk)) { const bar = Math.floor(R.all * 40) % 130; for (let y = 0; y < 108; y++) { const k = Math.min(1, n + (Math.abs(y - bar) < 5 ? 0.35 : 0)); for (let x = 0; x < 192; x++) { const i = (y * 192 + x) * 4, v = Math.random() * 255; I.data[i] = I.data[i + 1] = I.data[i + 2] = v; I.data[i + 3] = k * 255 * (0.35 + 0.65 * Math.random()); } } g.putImageData(I, 0, 0); }
+    const c = t.clk + (t.stop ? 0 : R.t), f = Math.floor(c * 25) % 25; e.children[1].textContent = t.lost ? '訊號中斷' : `五號測試道　CAM ${t.cam}`; e.children[2].textContent = `2085.11.03　23:04:${String(Math.floor(c)).padStart(2, '0')}:${String(f).padStart(2, '0')}`; e.children[3].textContent = t.stop ? '■ 停止' : '● 錄影';
+    if (s.ghost) { const [s0, v, warn] = s.ghost, k = Math.floor(R.t * 6) / 6, q = way('low', s0 + v * k, -1.4); this.prop = { x: q.x, z: q.z, y: q.y, yaw: Math.atan2(q.tx, q.tz), kind: 0, col: [0.75, 0.75, 0.78], v: 0, brake: warn && Math.floor(R.t * 4) % 2 ? 1 : 0 }; }
+  }
   /** 四十七格名單：亮著的一格一格熄掉 */
   names(s) {
     let e = this.gd; if (!s.list) { if (e) e.hidden = true; return; } if (!e) { e = this.gd = document.createElement('div'); e.className = 'gd'; e.innerHTML = Array.from({ length: 47 }, (_, i) => `<b>${String(i + 1).padStart(2, '0')}</b>`).join(''); this.el.append(e); } e.hidden = false; const R = this.run, n = Math.floor(s.list[0] + (s.list[1] - s.list[0]) * Math.min(1, R.t / (s.T * 0.8))), order = this.ord ||= Array.from({ length: 47 }, (_, i) => i).filter((i) => i !== 6).sort((a, b) => (a * 17) % 47 - (b * 17) % 47).concat(6); order.forEach((i, k) => e.children[i].classList.toggle('off', k < n)); // 七號最後
@@ -109,5 +131,5 @@ export class Scene {
   /** 按了任何鍵：第一次問、第二次才跳過，免得手滑錯過劇情 */
   nudge() { const R = this.run; if (!R || R.all < 0.6) return; if (R.hint > 0) return this.end(); R.hint = 2.5; this.el.classList.add('ask'); }
   /** 演完或跳過：沒講到的台詞補進對話紀錄 */
-  end() { const R = this.run; if (!R) return; this.run = null; for (let i = R.said + 1; i < R.L.length; i++) this.o.log(...R.L[i]); if (R.w.who && R.face) [R.w.who.face, R.w.who.hyaw] = R.face; { const pl = this.o.pl; pl.hold = R.hold[0]; pl.speed = 0; if (!pl.foot) { pl.x = R.hold[1]; pl.z = R.hold[2]; pl.yaw = R.hold[3]; pl.y = 0; pl.on = null; } } this.off = 0; if (this.gd) this.gd.hidden = true; if (R.hour) this.o.hour(R.hour[1], true); if (R.rain != null) this.o.rain(R.rain); document.body.classList.remove('fly', 'scene'); this.el.classList.remove('say', 'ask'); this.o.cut(); R.done(); }
+  end() { const R = this.run; if (!R) return; this.run = null; for (let i = R.said + 1; i < R.L.length; i++) this.o.log(...R.L[i]); if (R.w.who && R.face) [R.w.who.face, R.w.who.hyaw] = R.face; { const pl = this.o.pl; pl.hold = R.hold[0]; pl.speed = 0; if (!pl.foot) { pl.x = R.hold[1]; pl.z = R.hold[2]; pl.yaw = R.hold[3]; pl.y = R.hold[4]; pl.on = R.hold[5]; } } this.off = 0; if (this.gd) this.gd.hidden = true; this.prop = null; document.body.classList.remove('tape'); if (this.o.E.fx) this.o.E.fx.tidy = R.tidy; if (R.hour) this.o.hour(R.hour[1], true); if (R.rain != null) this.o.rain(R.rain); document.body.classList.remove('fly', 'scene'); this.el.classList.remove('say', 'ask'); this.o.cut(); R.done(); }
 }
