@@ -2,6 +2,7 @@
 import { P, N, EDGE, RIM, HALF, WATER_Z, halfW, rng, RAIL_Z, RAIL_Y } from './city.js';
 import { WAYS, BY, POSTS, FOOT, LANE, FORKS, CROSS, COIL, probe, around, enter, surface, at, cutAt } from './ways.js';
 import { hours } from './hours.js';
+import { drive, rig, CAR } from './dynamics.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** 機車（模型在 moto.js）：TYPES 裡的索引、靠側柱停著的傾斜、倒在地上的傾斜 */
@@ -62,6 +63,19 @@ export class Player {
     const c = this.jn, g = (c.line - (c.ax ? this.x : this.z)) * c.sg, rem = wrap(c.ye - vh) * c.D, need = 13 + Math.max(0, v * v - 300) / 44 + v * 0.22, near = clamp((need + 10 - g) / 12, 0, 1); c.k += ((rem > -0.2 ? near : 0) - c.k) * Math.min(1, dt * 7);
     c.held = a > 0.45 || this.dir ? c.held + dt : 0; c.t = rem < 0.12 ? c.t + dt : 0; return { k: c.k, D: c.D, rem, ye: c.ye, held: c.held, soft: c.k * (1 - clamp((c.t - 0.45) / 0.35, 0, 1)) }; // 擺正後還一直按著方向，就放手讓玩家繼續轉
   }
+  /** 擬真操控：四輪輪胎與懸吊（dynamics.js）。甩尾計分沿用 slip／dr */
+  realDrive(dt, inp, mu) {
+    let R = this.rig; const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), f = this.vx * sy + this.vz * cy, l = this.vx * cy - this.vz * sy;
+    if (!R || (R.x !== null && Math.hypot(this.x - R.x, this.z - R.zz) > 4)) { R = this.rig = rig(); R.w.fill(f / CAR.R); this.yr = 0; } // 剛切換或被傳送：輪速跟上車速
+    let S = clamp(inp.steer, -1, 1); { const T = Player.T, c = this.st * S < 0 ? 0 : this.st, away = Math.abs(S) > Math.abs(c), rate = away ? T.att - T.attV * clamp(Math.abs(f) / 50, 0, 1) : T.ret; this.st = c + clamp(S - c, -rate * dt, rate * dt); }
+    const wantBoost = inp.boost && this.boost > 0.02 && inp.throttle > 0; this.boosting += ((wantBoost ? 1 : 0) - this.boosting) * Math.min(1, dt * 5); this.boost = clamp(this.boost + (wantBoost ? -0.28 / mu.nitro : (0.11 + 0.14 * this.dr) * mu.nitro * (mu.gas ?? 1)) * dt, 0, 1);
+    let throttle = inp.throttle; if (inp.limit && this.assist !== false && !inp.boost && f > inp.limit) throttle = Math.min(throttle, 1 - clamp((f - inp.limit) / 4, 0, 1) * 1.55);
+    const way = this.on, ground = way ? null : (i) => { const x = i < 2 ? CAR.a : -CAR.b, y = i & 1 ? CAR.half : -CAR.half; return groundY(this.x + sy * x + cy * y, this.z + cy * x - sy * y); };
+    const o = drive(R, dt, { f, l, r: this.yr, st: this.st, throttle, hand: !!inp.hand, assist: this.assist !== false, boost: this.boosting, wet: inp.wet || 0, mu, heavy: this.kind === 6 || this.kind === 14, ground });
+    this.yr = o.r; this.yaw = wrap(this.yaw + o.yawed); const s2 = Math.sin(this.yaw), c2 = Math.cos(this.yaw); this.vx = s2 * o.f + c2 * o.l; this.vz = c2 * o.f - s2 * o.l; this.steer = o.delta; this.slip = Math.abs(o.l);
+    const beta = Math.abs(o.f) > 4 ? Math.atan2(-o.l, o.f) : 0, sliding = Math.abs(beta) > 0.2 && Math.hypot(o.f, o.l) > 8; this.dr += ((sliding ? 1 : 0) - this.dr) * Math.min(1, dt * 5); if (this.dr < 0.01) this.dr = 0; this.dir = sliding && inp.hand ? Math.sign(beta) : 0; this.donut = 0;
+    this.throttle = Math.max(0, inp.throttle); this.brake = o.brake > 0 || inp.hand || (o.reverse && f > -0.5) ? 1 : 0;
+  }
   /**
    * 街機式操控：直接決定「車頭每秒轉多少」與「側滑收斂多快」，不模擬輪胎。
    * 重點：轉向隨速度收斂、打方向與回正速率分開、過彎不掉速、甩尾角度由輔助控制（不會打轉）、擦牆會滑過去。
@@ -69,12 +83,13 @@ export class Player {
   step(dt, inp) {
     const bike = this.kind === MOTO; if (bike) { /* 機車不甩尾：同樣的操作（手煞＋方向）變成壓低過彎，彎轉得更緊；方向放開就結束。沒打方向時手煞就是煞車 */ const s = Math.abs(clamp(inp.steer, -1, 1)), v = this.speed, on = (inp.hand || this.low) && s > 0.25 && v > 9; this.low = on; this.knee += ((on ? 1 : 0) - this.knee) * Math.min(1, dt * 5); this.dir = this.donut = 0; const stop = inp.hand && !on && v > 1 && (inp.throttle <= 0 || s <= 0.25); inp = { ...inp, hand: false, throttle: stop ? -0.6 : inp.throttle }; } else this.knee = 0;
     const mu = this.mul || UNIT; if (this.hold) { inp = { ...inp, throttle: 0, boost: false }; const k = Math.exp(-dt * 5); this.vx *= k; this.vz *= k; } // mul：升級倍率；hold：起跑倒數時鎖定
-    const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw); let f = this.vx * sy + this.vz * cy, l = this.vx * cy - this.vz * sy; const sp = Math.abs(f), v0 = Math.hypot(f, l), wet = inp.wet || 0; let S = clamp(inp.steer, -1, 1); /* 反打保護：剛用反打收掉甩尾時，方向還打在另一邊；慢慢才交還，車子不會又往那邊歪 */ if (this.sv > 0) { if (S * this.sd > -0.1 || inp.hand) this.sv = 0; else { this.sv -= dt; const k = 1 - clamp(this.sv / Player.T.save, 0, 1); S *= k * k; } } const jn = this.junction(dt, inp, S), jk = jn.k * (S * jn.D > 0 || this.dir ? 1 : 0);
+    const real = this.sim && !bike; let acc = 0, f = 0; if (real) { this.realDrive(dt, inp, mu); f = this.vx * Math.sin(this.yaw) + this.vz * Math.cos(this.yaw); } else { this.rig = null; this.heave = 0;
+    const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw); f = this.vx * sy + this.vz * cy; let l = this.vx * cy - this.vz * sy; const sp = Math.abs(f), v0 = Math.hypot(f, l), wet = inp.wet || 0; let S = clamp(inp.steer, -1, 1); /* 反打保護：剛用反打收掉甩尾時，方向還打在另一邊；慢慢才交還，車子不會又往那邊歪 */ if (this.sv > 0) { if (S * this.sd > -0.1 || inp.hand) this.sv = 0; else { this.sv -= dt; const k = 1 - clamp(this.sv / Player.T.save, 0, 1); S *= k * k; } } const jn = this.junction(dt, inp, S), jk = jn.k * (S * jn.D > 0 || this.dir ? 1 : 0);
     if (inp.limit && this.assist !== false && !inp.boost && f > inp.limit) inp = { ...inp, throttle: Math.min(inp.throttle, 1 - clamp((f - inp.limit) / 4, 0, 1) * 1.55) }; // 導航前方要轉彎：太快就先收油，再輕輕煞
     // 方向盤：打出去較緩（高速更緩），回正與反打很快
     { const T = Player.T, c = this.st * S < 0 ? 0 : this.st, away = Math.abs(S) > Math.abs(c), rate = away ? T.att - T.attV * clamp(sp / 50, 0, 1) : T.ret; this.st = c + clamp(S - c, -rate * dt, rate * dt); } // 換邊時立即歸中，不用等方向盤慢慢轉回來
     const wantBoost = inp.boost && this.boost > 0.02 && inp.throttle > 0; this.boosting += ((wantBoost ? 1 : 0) - this.boosting) * Math.min(1, dt * 5); this.boost = clamp(this.boost + (wantBoost ? -0.28 / mu.nitro : (0.11 + 0.14 * Math.max(this.dr, this.knee)) * mu.nitro * (mu.gas ?? 1)) * dt, 0, 1); // 甩尾會多回氮氣
-    const top = (62 + 24 * this.boosting) * mu.top; let acc = 0; this.brake = 0; this.throttle = Math.max(0, inp.throttle);
+    const top = (62 + 24 * this.boosting) * mu.top; this.brake = 0; this.throttle = Math.max(0, inp.throttle);
     if (inp.throttle > 0) { acc = f < -0.5 ? 30 : (17 + 13 * this.boosting) * mu.engine * inp.throttle * Math.max(inp.throttle < 0.97 ? -0.5 : 0, 1 - Math.pow(Math.max(0, f) / (top * (inp.throttle < 0.97 ? 0.12 + 0.85 * inp.throttle : 1)), 1.35)); /* 油門踩一半就停在一半的速度，不會慢慢爬到極速 */ if (f < -0.5) this.brake = 1; }
     if (bike && f < 0 && !inp.throttle) acc += Math.min(3, -f * 6); // 雙腳煞住
     if (inp.throttle < 0) { if (f > 0.6) { acc = 40 * inp.throttle; this.brake = 1; } else acc = bike ? 6 * inp.throttle * Math.max(0, 1 + f / 1.4) /* 機車沒有倒檔：雙腳撐地往後推，約 5 km/h */ : 11 * inp.throttle * Math.max(0, 1 + f / 13); }
@@ -103,7 +118,8 @@ export class Player {
     // 抓地：平常側滑很快收斂，收掉的側向速度大多轉回前進（過彎不掉速）；甩尾時由輪胎側向力與引擎推力決定路線
     let wx = sy * f + cy * l, wz = cy * f - sy * l;
     { const s2 = Math.sin(this.yaw), c2 = Math.cos(this.yaw); let F = wx * s2 + wz * c2, L = wx * c2 - wz * s2; const v = Math.hypot(F, L), g = D || this.donut ? 0 : (11 - 2.5 * clamp(sp / 60, 0, 1)) * (1 - 0.14 * wet) * (0.6 + 0.4 * mu.grip) * (1 - 0.72 * this.dr); L *= Math.exp(-g * dt); if (F > 2) F += (Math.sqrt(Math.max(0, v * v - L * L)) - F) * 0.9; wx = s2 * F + c2 * L; wz = c2 * F - s2 * L; this.slip = Math.abs(L); }
-    this.vx = wx; this.vz = wz; this.steer = this.st * 0.5 / (1 + sp * 0.03) - (D ? beta * 0.55 : this.donut ? this.st * 0.35 : 0); const s2 = Math.sin(this.yaw), c2 = Math.cos(this.yaw); // 只給畫面用的前輪角度，甩尾時自動反打
+    this.vx = wx; this.vz = wz; this.steer = this.st * 0.5 / (1 + sp * 0.03) - (D ? beta * 0.55 : this.donut ? this.st * 0.35 : 0); }
+    const s2 = Math.sin(this.yaw), c2 = Math.cos(this.yaw); // 只給畫面用的前輪角度，甩尾時自動反打
     const x0 = this.x, z0 = this.z; let touch = false; this.x += this.vx * dt; this.z += this.vz * dt; this.hit = Math.max(0, this.hit - dt * 2.4);
     const bump = (h, o) => { touch = true; this.x += h.nx * h.d; this.z += h.nz * h.d; const vn = this.vx * h.nx + this.vz * h.nz; if (vn >= 0) return; this.thud = Math.max(this.thud || 0, -vn); /* 給摔車判斷 */
       this.vx -= h.nx * vn * 1.15; this.vz -= h.nz * vn * 1.15; const v = Math.hypot(this.vx, this.vz), k = 1 - Math.min(0.3, -vn * 0.012); this.vx *= k; this.vz *= k; // 只依撞擊力道扣速，貼著牆滑不會被黏住
@@ -117,8 +133,9 @@ export class Player {
     // 保險：碰著東西又幾乎沒有真的前進（卡在夾縫），速度就歸零
     { const v = Math.hypot(this.vx, this.vz); this.jam = touch && v > 1 && Math.hypot(this.x - x0, this.z - z0) < v * dt * 0.5 ? (this.jam || 0) + dt : Math.max(0, (this.jam || 0) - dt * 0.5); if (this.jam > 0.15) { this.vx *= 0.6; this.vz *= 0.6; } }
     this.speed = this.vx * s2 + this.vz * c2; const g = way ? way.h : groundY(this.x, this.z), rise = way ? way.k * (this.vx * way.tx + this.vz * way.tz) : 0; this.y += rise * dt; /* 坡度直接跟上，彈簧只管起伏 */ this.vy += ((g - this.y) * 260 - this.vy * 22) * dt; this.y += this.vy * dt;
-    const pt = clamp(-acc * 0.0021, -0.045, 0.045) - (way ? Math.atan(way.k * (s2 * way.tx + c2 * way.tz)) : 0), rt = bike ? lean(f, this.yr, this.knee) : clamp(this.yr * f * 0.0026, -0.075, 0.075); { const w = bike && inp.throttle > 0.9 && f > 3 && !D && Math.abs(this.yr) < 0.5 ? 0.3 * this.boosting * clamp((46 - f) / 22, 0, 1) + (f < 13 ? 0.07 : 0) : 0; this.wheelie += (w - this.wheelie) * Math.min(1, dt * (w > this.wheelie ? 3.2 : 5)); } /* 機車：往彎內壓車；直線噴氮氣會翹孤輪 */ this.pv += ((pt - this.pitch) * 90 - this.pv * 11) * dt; this.pitch += this.pv * dt; this.rv += ((rt - this.roll) * 80 - this.rv * (bike ? 15 : 10)) * dt; this.roll += this.rv * dt;
-    this.spin += this.speed / (bike ? 0.325 : 0.37) * dt; const kmh = Math.abs(this.speed) * 3.6; const gears = [0, 45, 85, 130, 180, 240, 340]; this.gear = 1; while (this.gear < 6 && kmh > gears[this.gear]) this.gear++; const a = gears[this.gear - 1], b = gears[this.gear]; this.rpm = clamp(0.28 + 0.68 * (kmh - a * 0.55) / (b - a * 0.55), 0.12, 1);
+    const pt = clamp(-acc * 0.0021, -0.045, 0.045) - (way ? Math.atan(way.k * (s2 * way.tx + c2 * way.tz)) : 0), rt = bike ? lean(f, this.yr, this.knee) : clamp(this.yr * f * 0.0026, -0.075, 0.075); { const w = bike && inp.throttle > 0.9 && f > 3 && !this.dir && Math.abs(this.yr) < 0.5 ? 0.3 * this.boosting * clamp((46 - f) / 22, 0, 1) + (f < 13 ? 0.07 : 0) : 0; this.wheelie += (w - this.wheelie) * Math.min(1, dt * (w > this.wheelie ? 3.2 : 5)); } /* 機車：往彎內壓車；直線噴氮氣會翹孤輪 */ if (real) { const R = this.rig; this.pitch = R.th - (way ? Math.atan(way.k * (s2 * way.tx + c2 * way.tz)) : 0); this.roll = R.ph; this.pv = this.rv = 0; this.heave = -R.z; R.x = this.x; R.zz = this.z; this.spin += (R.w[0] + R.w[1]) / 2 * dt; }
+    else { this.pv += ((pt - this.pitch) * 90 - this.pv * 11) * dt; this.pitch += this.pv * dt; this.rv += ((rt - this.roll) * 80 - this.rv * (bike ? 15 : 10)) * dt; this.roll += this.rv * dt; this.spin += this.speed / (bike ? 0.325 : 0.37) * dt; }
+    const kmh = Math.abs(this.speed) * 3.6; const gears = [0, 45, 85, 130, 180, 240, 340]; this.gear = 1; while (this.gear < 6 && kmh > gears[this.gear]) this.gear++; const a = gears[this.gear - 1], b = gears[this.gear]; this.rpm = clamp(0.28 + 0.68 * (kmh - a * 0.55) / (b - a * 0.55), 0.12, 1);
   }
 }
 
