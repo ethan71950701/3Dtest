@@ -4,7 +4,7 @@
 export const SAYS = ['嗨', '跟我來', '等我一下', '再來一場', '厲害', '我先走了'];
 export const MAX = 4;
 const ICE = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
-const LOST = 20000, GAP = [7, 33, 66] /* 三種傳送間隔（毫秒）：每幀、每秒 30 次、每秒 15 次 */, TAU = [0.03, 0.15] /* 緩衝（秒）的上下限 */;
+const LOST = 20000, GAP = [7, 33, 66] /* 三種傳送間隔（毫秒）：每幀、每秒 30 次、每秒 15 次 */, TAU = [0.03, 0.15] /* 位置推錯時花多久修正回來（秒）：一般網路的上下限 */, LAN = 0.005 /* 區域網路 */;
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0);
 export const cleanName = (v) => String(v ?? '').replace(/[\u0000-\u001f<>&"'`]/g, '').trim().slice(0, 12) || '玩家';
 /** 位置：[x, y, z, 車頭方向, 車款, 旗標（1 步行、2 現在不能撞）, r, g, b, vx, vz, 到房主的延遲毫秒] */
@@ -12,9 +12,9 @@ export const unpack = (s) => (Array.isArray(s) && s.length === 12 && s.every(Num
 /** 連線品質 0 好、1 普通、2 差 */
 export const level = (rtt, jit) => (rtt < 80 && jit < 20 ? 0 : rtt < 200 && jit < 45 ? 1 : 2);
 /** 收到一筆位置：量抖動、算轉向速度 */
-export function take(p, s, ts, at) {
+export function take(p, s, ts, at, rtt = 999) {
   const transit = at - ts; (p.tr ||= []).push(transit); if (p.tr.length > 40) p.tr.shift(); const sorted = [...p.tr].sort((a, b) => a - b), jit = sorted[Math.floor((sorted.length - 1) * 0.9)] - sorted[0];
-  p.jit = jit; const want = Math.min(TAU[1], Math.max(TAU[0], TAU[0] + (jit - 10) * 0.0025)); p.tau = p.tau == null || want > p.tau ? want : p.tau + (want - p.tau) * 0.02; /* 變差馬上加大，變好慢慢縮 */
+  p.jit = jit; const want = rtt < 35 && jit < 22 /* 延遲很低又穩（同一個區域網路；量到的數字含一個畫面的誤差） */ ? LAN : Math.min(TAU[1], Math.max(TAU[0], TAU[0] + (jit - 10) * 0.0025)); p.tau = p.tau == null || want > p.tau ? want : p.tau + (want - p.tau) * 0.02; /* 變差馬上加大，變好慢慢縮 */
   const dt = p.last ? (ts - p.last.ts) / 1000 : 0; s.w = dt > 0.004 && dt < 0.5 ? Math.max(-4, Math.min(4, Math.atan2(Math.sin(s.yaw - p.last.yaw), Math.cos(s.yaw - p.last.yaw)) / dt)) : p.last?.w || 0; s.ts = ts; s.at = at; p.last = s;
 }
 /** 往前推算對方「現在」在哪，再平順地追過去。rtt：我到房主的延遲（毫秒） */
@@ -94,7 +94,7 @@ export class Net {
     if (m.t === 'bye') { if (!this.room?.host) this.gone(id); return; }
     let p = this.players.get(id); const fresh = !p; if (fresh) { if (this.players.size >= MAX - 1) return; p = { id, name: '玩家' }; this.players.set(id, p); }
     if (this.room?.host) this.relay(m, L, m.t === 's');
-    if (m.t === 's') { const s = unpack(m.s); if (!s || !Number.isFinite(m.ts)) return; take(p, s, m.ts, Date.now()); if (fresh) this.event('change'); }
+    if (m.t === 's') { const s = unpack(m.s); if (!s || !Number.isFinite(m.ts)) return; take(p, s, m.ts, Date.now(), this.rtt + s.rtt); if (fresh) this.event('change'); }
     else if (m.t === 'hi') { const was = p.hello; p.hello = true; p.name = cleanName(m.name); if (!was) { this.event('toast', `${p.name} 進來了`); if (this.room?.host) for (const q of this.players.values()) if (q !== p && q.hello) this.raw(L, { t: 'hi', name: q.name, f: q.id }); if (this.lobby?.by === this.me) this.send({ t: 'race', id: this.lobby.race }, L); if (this.room?.host) this.send({ t: 'opt', hit: this.hit }, L); } this.event('change'); }
     else if (m.t === 'say' && SAYS[m.i]) { p.say = SAYS[m.i]; p.sayAt = Date.now(); this.event('toast', `${p.name}：${p.say}`); }
     else if (m.t === 'race' && /^[a-z]\d{1,2}$/.test(m.id)) { if (this.lobby && this.lobby.by !== id) return; this.lobby = { race: m.id, by: id, in: new Set([id]) }; this.event('invite', { name: p.name, race: m.id }); this.event('change'); }
@@ -124,6 +124,8 @@ export class Net {
   frame() { if (!this.on) return; this.tick(); const now = Date.now(); for (const p of this.players.values()) advance(p, now, this.rtt); }
   /** 房主看的是最慢的那位，其他人看自己到房主 */
   ping() { if (!this.room?.host) return Math.round(this.rtt); return Math.round(Math.max(0, ...[...this.links.values()].map((l) => l.rtt || 0))); }
+  /** 目前修正時間（毫秒），取最慢的那位 */
+  tau() { return Math.round(1000 * Math.max(LAN, ...[...this.players.values()].map((p) => p.tau || 0))); }
   /** 這個畫面要拿來碰撞的朋友車 */
   solids() { return this.hit ? [...this.players.values()].map((p) => p.shown).filter((q) => q && q.solid && q.kind !== 16 /* 直升機不算 */) : []; }
   /** 要畫的車與名牌 */

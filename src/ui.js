@@ -372,7 +372,7 @@ export class UI {
     const lobby = L ? `<p><b>${esc(nameOf(L.race))}</b>　${L.by === N.me ? '你' : esc(N.nameOf(L.by))}開的　已加入：${[...L.in].map((id) => esc(N.nameOf(id))).join('、')}</p><div class="acts">${L.by === N.me ? b('go', '開始比賽') + b('off', '取消') : L.in.has(N.me) ? '<em>已加入，等對方按開始</em>' : b('in', '加入這場')}</div>` : races.length ? `<p>開一場比賽：</p><div class="acts">${races.map((m) => b('race:' + m.id, esc(m.name))).join('')}</div>` : '<p class="svn">現在沒有比賽。</p>';
     return `<div class="scroll"><section class="svi net"><h3>房間碼　<span class="ncode">${esc(N.room.code)}</span></h3><p>${who.length}／4 人：${who.join('、')}</p>${N.players.size ? '' : '<p class="svn">把房間碼傳給朋友，請他在「連線」頁輸入。</p>'}<div class="acts">${SAYS.map((t, i) => b('say:' + i, t)).join('')}</div><p class="svn" id="nstat">${esc(this.netLine())}</p>${N.room.host ? `<div class="acts">${b('hit', `車子碰撞：${N.hit ? '開' : '關'}`)}</div>` : `<p class="svn">車子碰撞：${N.hit ? '開' : '關'}（房主決定）</p>`}${N.players.size ? lobby : ''}<div class="acts">${b('leave', '離開房間')}</div>${warn}</section></div>`;
   }
-  netLine() { const N = this.net; return N.players.size ? `延遲約 ${N.ping()} 毫秒　｜　傳送：${['跟畫面同步', '每秒 30 次', '每秒 15 次'][N.lv]}` : ''; }
+  netLine() { const N = this.net; return N.players.size ? `延遲約 ${N.ping()} 毫秒　｜　傳送：${['跟畫面同步', '每秒 30 次', '每秒 15 次'][N.lv]}　｜　修正：${N.tau()} 毫秒` : ''; }
   netStats() { const e = $('nstat'); if (e) e.textContent = this.netLine(); }
   netAct(a) {
     const N = this.net, [k, v] = a.split(':'); if (k === 'host' || k === 'join') { this.netName = $('nname').value; const code = (this.netCode = $('ncode').value); return void (k === 'host' ? N.host(this.netName) : N.join(code, this.netName)); }
