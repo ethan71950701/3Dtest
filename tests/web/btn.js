@@ -1,0 +1,13 @@
+// 手機：步行、車上各有哪些按鈕看得到、點得到。OUT 截圖
+const {boot,ok}=require('./h');(async()=>{const O=process.env.OUT,t=await boot({w:844,h:390,touch:true,q:'low'}),{ev,p}=t;
+const look=()=>ev(()=>{__nh.api.step(1/60,1);__nh.ui.frame(1/60);const vis=[],blocked=[];for(const b of document.querySelectorAll('#touch>button,#touch>div,#cru,#use,#mb,#pause,[data-a]')){const r=b.getBoundingClientRect(),s=getComputedStyle(b);if(!r.width||s.visibility==='hidden'||s.display==='none')continue;const top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2),n=b.id||b.dataset.a;vis.push(n);if(top!==b&&!b.contains(top))blocked.push([n,top?.id||top?.className||top?.tagName])}return{dev:__nh.ui.dev,cls:document.body.className,vis:vis.join(),blocked}});
+await ev(()=>{const{api,ui,game:G}=__nh;ui.glOn=false;ui.h.glitch=()=>{};ui.setDev('touch');G.story.clear();G.missions=G.missions.filter(m=>!m.story);G.story.s.called=false;G.story.wait=1e9;for(let i=0;i<60;i++){api.step(1/60,1);ui.frame(1/60)}});
+console.log('車上',JSON.stringify(await look()));await ev(()=>{for(let i=0;i<6;i++)__nh.api.draw(.03)});await p.screenshot({path:O+'car.png',timeout:150000});
+await ev(()=>{const{api,ui,pl,foot}=__nh;pl.vx=pl.vz=0;api.set&&0;pl.speed=0;foot.exit?.();if(!pl.foot){document.getElementById('tf').click()}for(let i=0;i<150;i++){api.step(1/60,1);ui.frame(1/60)}});
+console.log('foot?',await ev(()=>[!!__nh.pl.foot,__nh.ui.dev]));console.log('步行',JSON.stringify(await look()));await ev(()=>{for(let i=0;i<6;i++)__nh.api.draw(.03)});await p.screenshot({path:O+'foot.png',timeout:150000});
+const tap=id=>ev(id=>{const b=document.getElementById(id),o={bubbles:true,pointerId:5,pointerType:'touch'};b.dispatchEvent(new PointerEvent('pointerdown',o));b.dispatchEvent(new PointerEvent('pointerup',o));for(let i=0;i<30;i++){__nh.api.step(1/60,1);__nh.ui.frame(1/60);__nh.api.draw(1/60)}},id);
+const vis=q=>q.vis.split(',');let q=await look();ok('步行有「武器」鍵、還沒拿出來沒有射擊鍵',vis(q).includes('tw')&&!vis(q).includes('ta'),q.vis);
+await tap('tw');q=await look();ok('按一下拿出武器，射擊鍵出現、沒被擋住',vis(q).includes('ta')&&!q.blocked.length,q);await ev(()=>{for(let i=0;i<4;i++)__nh.api.draw(.03)});await p.screenshot({path:O+'armed.png',timeout:150000});
+const w0=await ev(()=>__nh.arms.w.name);await tap('tw');ok('再按一下換武器',(await ev(()=>__nh.arms.w.name))!==w0,[w0,await ev(()=>__nh.arms.w.name)]);
+await ev(()=>{__nh.foot.recall?.();});await ev(()=>{document.getElementById('tf').click();for(let i=0;i<200;i++){__nh.api.step(1/60,1);__nh.ui.frame(1/60)}});q=await look();console.log('上車後',JSON.stringify(q));
+await t.end()})().catch(e=>{console.log('掛',e.message.slice(0,500));process.exit(1)});

@@ -90,6 +90,8 @@ ROOT=/路徑/遊戲 node cloud.js                         # 雲端存檔畫面
 ROOT=/路徑/遊戲 node sim.js                           # 擬真操控的瀏覽器測試
 （邏輯）node --import ./hook.mjs cars.mjs /路徑/遊戲    # 擬真模式每款車對照真車數據
 ROOT=/路徑/遊戲 node calib.js                         # 開場量顯卡只做一次
+ROOT=/路徑/遊戲 node multitouch.js                    # 手機第二指點按鈕
+ROOT=/路徑/遊戲 OUT=前綴 node btn.js                  # 手機車上／步行有哪些按鈕
 ROOT=/路徑/遊戲 node net.js                           # P2P 連線（三個分頁）
 （邏輯）node --import ./hook.mjs netsim.mjs /路徑/遊戲  # 連線預測與碰撞
 （邏輯）node --import ./hook.mjs ghost.mjs /路徑/遊戲   # 幽靈車與世界紀錄
