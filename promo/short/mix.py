@@ -36,7 +36,7 @@ F, E0 = int(at['hwy'][0]), int(at['end'][0]) + 2; music(0, F, 128 - F); music(F,
 def muffle(t0, t1, fc, a=.05, z=.3):  # 時間停住：音樂像隔著水
     i, j = int(t0 * SR), min(N, int(t1 * SR)); y = lp(mus[max(0, i - SR):j + SR], fc)[min(i, SR):][:j - i] * 1.25; n = j - i; k = np.minimum(1, np.minimum(np.arange(n) / (a * SR), np.arange(n)[::-1] / (z * SR)))[:, None]; mus[i:j] = mus[i:j] * (1 - k) + y * k
 # ---------- 前 30 秒 ----------
-bed(AIR, .6, Z('drop'), .55, 1.0, .02, 0, .6); bed(K + 'loop_rain.ogg', 0, Z('flip'), .28); t = T('flip'); put(fx, norm(load(K + 'splash_04.ogg', .5)), t, .9); put(fx, boom(.8), t, .8); whoosh(t + .7, 7, .5, .22)
+n0 = T('drop'); bed(H + 'loop_highway.ogg', 0, n0, .5, .02, .01, 2, 1.9); bed(RUM, 0, n0, .5, .02, .01, 20, 2.3); bed(H + 'loop_machine_04.ogg', 0, n0, .14, .05, .01, 0, 1.9); put(fx, boom(1.3), 0, .7); [whoosh(.35 + q * .5, 6 + q % 4, .4, .3, (-1) ** q * .8) for q in range(8)]; riser(n0, 2.0, .5); muffle(n0, n0 + 3.2, 420, .01, 1.2); bed(AIR, n0 + .6, Z('drop'), .55, 1.0, .02, 0, .6); bed(K + 'loop_rain.ogg', n0, Z('flip'), .28); t = T('flip'); put(fx, norm(load(K + 'splash_04.ogg', .5)), t, .9); put(fx, boom(.8), t, .8); whoosh(t + .7, 7, .5, .22)
 c = T('crash'); hit = c + BAR * 1.75; fz = hit + .8; rw = hit + 4.45  # 煞不住 → 撞上（慢動作）→ 全部停住
 bed(RUM, c, hit, 1.0, .1, .01, 30, 1.5); bed(H + 'loop_highway.ogg', c, hit, .5, .05, .01, 3, 1.3); y = norm(load(H + 'loop_machine_04.ogg', 1.9)); bed(H + 'loop_machine_04.ogg', c + .1, hit, .16, .3, .01, 0, 1.9); beep = norm(load(S + 'beep-tone-sound-sfx/beep.wav', .55), .8)
 t = c + .1
@@ -48,10 +48,10 @@ muffle(hit + .25, rw, 300, .08, .2); mus[int((hit + .25) * SR):int(rw * SR)] *= 
 t, z = rw, Z('crash'); r = np.zeros((int((z - t) * SR), 2), np.float32); L = len(r); k = t + 1.72
 for q in range(26): y = h(f'{"metal" if q % 3 else "glass"}_0{1 + q % 6}', .45 + rd.random() * .3)[::-1]; i = int((.02 + .42 * (q / 26)) * L); r[i:i + len(y)] += y[:L - i] * (.14 + .012 * q)
 put(fx, r, t, 1); y = h('metal_hit_01', .5)[::-1]; put(fx, y, k - len(y) / SR, .9); y = boom(.7)[::-1]; put(fx, y[-int(2.4 * SR):], k - 2.4, .9, 1.9, .01); muffle(t, k, 520, .02, 1.0); whoosh(z - .25, 7, .45, .22); whoosh(z, 9, .5, .3)
-t = T('rt1'); whoosh(t + 1.5, 9, .35, .16); t = T('flip');  [put(fx, norm(load(f'{K}bubble_0{1 + i % 3}.ogg', .6)), t + .5 + i * 1.1, .25) for i in range(4)]; put(fx, norm(load(K + 'splash_08.ogg', .6)), T('lapse'), .6); whoosh(T('lapse') + 1.2, 7, .3, .14)
+t = T('race') + 6.9; glitch(t - .7, .5, .3); whoosh(t + .5, 9, .6, .14); put(fx, boom(1.2), t + 1.3, .4); t = T('hush'); muffle(t, Z('hush'), 240, .02, .02); mus[int(t * SR):int(Z('hush') * SR)] *= .35; riser(Z('hush'), .7, .6); put(fx, boom(1.0), Z('hush'), .9); t = T('flip');  [put(fx, norm(load(f'{K}bubble_0{1 + i % 3}.ogg', .6)), t + .5 + i * 1.1, .25) for i in range(4)]; put(fx, norm(load(K + 'splash_08.ogg', .6)), T('lapse'), .6); whoosh(T('lapse') + 1.2, 7, .3, .14)
 # ---------- 後 2 分 30 秒 ----------
 riser(T('hwy'), 2.4, .5); whoosh(T('hwy') + 1.12, 9, 1.0, .2, -.2); put(fx, boom(.9), T('hwy'), .8)
-bed(H + 'loop_highway.ogg', T('hwy'), Z('nitro'), .42, .1, .3, 2, 1.7); bed(RUM, T('hwy'), Z('nitro'), .38, .1, .3, 20, 2.0); bed(G + 'siren.mp3', T('police'), Z('rear'), .22, .1, .3); whoosh(T('nitro') + .2, 9, .8, .16); put(fx, boom(1.3), T('nitro') + .2, .6); riser(T('nitro') + .2, 2.2, .5); [whoosh(T('hwy') + q * .55, 6 + q % 4, .22, .4, (-1) ** q * .7) for q in range(int((Z('nitro') - T('hwy')) / .55))]  # 旁邊的車呼嘯而過
+[(bed(H + 'loop_highway.ogg', p, q, .42, .1, .03, 2, 1.7), bed(RUM, p, q, .38, .1, .03, 20, 2.0)) for p, q in ((T('hwy'), T('hush')), (T('cab'), Z('cab')))]; bed(G + 'siren.mp3', T('police'), Z('rear'), .22, .1, .3); [whoosh(T('hwy') + q * .55, 6 + q % 4, .22, .4, (-1) ** q * .7) for q in range(int((T('hush') - T('hwy')) / .55))]  # 旁邊的車呼嘯而過
 bed(AIR, T('glide'), Z('glide'), .30, .3, .3, 0, .8); bed(H + 'loop_machine_02.ogg', T('heli'), Z('heli'), .26, .1, .2, 0, .9)
 t, z = T('still'), Z('still'); muffle(t + .05, z - .2, 380, .05, .5); bed(S + 'dark-ambiences/x/dark_ambiences/ambience-1.wav', t, z, .25); whoosh(t + 1.6, 8, .22, .18, -.5); whoosh(t + 3.1, 8, .22, .18, .5); riser(z, 1.6, .4); put(fx, boom(.9), z, .7)
 t, z = T('race'), Z('race'); bed(H + 'loop_highway.ogg', t, z, .42, .6, .2, 3, 1.8); bed(RUM, t, z, .42, .6, .2, 25, 2.2); bed(H + 'loop_machine_04.ogg', t + .4, z, .10, .6, .2, 0, 1.7); [whoosh(t + q, 9 if i % 2 else 7, .5, .22, (-1) ** i * .7) for i, q in enumerate((.6, 2.3, 3.4, 5.4, 6.6, 8.6, 10.4))]  # 引擎與超車
@@ -59,7 +59,7 @@ whoosh(T('rack') + 1.2, 8, .4, .3); put(fx, boom(1.2), T('rack') + 1.3, .35)
 t = T('end'); z = t + 2 * BAR; bed(AIR, t, z + .3, .6, .2, .3, 0, .8); bed(RUM, t, z + .2, .4, .2, .2, 20, 2.2); [whoosh(t + .3 + q * .3, 6 + q % 4, .32, .45, (-1) ** q * .8) for q in range(9)]; riser(z, 2.4, .6); put(fx, boom(.5), z + .15, .9); whoosh(z + .25, 9, .5, .14); muffle(z + .1, z + 2.6, 360, .15, 1.2)  # 衝到底 → 像撞進水裡
 t = T('end'); bed(G + 'rain.mp3', Z('loop') - 5 * BAR - 1, END, .28, .5, 1.5); glitch(T('loop') + .7, .2, .18); riser(END, 2.5, .3)
 tr = {'streak': (9, .28, .42), 'glitch': (8, .16, .5), 'up': (7, .4, .3)}
-for c in CUT[5:]:
+for c in CUT[6:]:
     if len(c) > 2 and c[2] in tr and c[0] not in ('race', 'end'): i, g, s = tr[c[2]]; whoosh(T(c[0]), i, g, s, rd.random() * .8 - .4)
     if len(c) > 2 and c[2] == 'glitch': glitch(T(c[0]), .18, .12)
 # ---------- 總輸出 ----------
