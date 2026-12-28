@@ -322,6 +322,10 @@ export class Story {
   /** 半路改變目的地：第一個點相同，後面換成另一條路 */
   turn(id) { const c = this.g.cur, w = this.alt.find((q) => q.id === id); if (!w || c?.way?.id !== 'free' || c.i !== 1) return; c.way = w; c.pts = w.pts; c.hot = w.hot; this.g.rt = this.g.mt = 0; this.g.publish(); }
   aim(i) { const c = this.g.cur; if (!c?.open?.[i]) return; c.aim = i; this.g.rt = this.g.mt = 0; this.g.publish(); }
+  /** 對話速度倍率（設定「對話速度」），Infinity＝手動換句 */
+  get pace() { return this._pace ?? 1; }
+  set pace(v) { this._pace = v; if (this.line) this.left = v === Infinity ? Infinity : Math.min(this.left, Math.max(2.2, 1 + this.line.text.length * 0.15) * v); }
+  get manual() { return this.pace === Infinity; }
   skip() { if (this.scn) { this.unstage?.(); return true; } if (this.ring > 0) this.ring = 0.01; else if (this.line) this.left = 0; else return false; return true; }
   update(dt) {
     if (this.scn) return; const g = this.g, m = this.step, c = g.cur, w = c && (c.m === m ? m.when : !this.s.f['x_' + c.m.id] && SIDE[c.m.id]?.when); if (w) for (const t in w) if (c.t > t && !this.seen?.has(t)) { (this.seen ||= new Set()).add(t); this.say(w[t]); }
@@ -335,7 +339,7 @@ export class Story {
     this.line = null; let x = this.q.shift(); while (typeof x === 'function') { this.q.unshift(...x()); x = this.q.shift(); } if (x === undefined) { this.onUi('quiet'); if (this.s.log.length) this.save(); return; }
     if (x.scene) { /* 劇情演出（scene.js）：演完再接下一句；沒開演出就照一般對話播 */ if (this.stage?.(x.scene, x.lines, () => { this.scn = false; })) { this.scn = true; this.onUi('quiet'); return; } this.q.unshift(...x.lines); return this.next(); }
     if (x.c || x.nav) { this.choice = x; this.onUi('choice', x); return; }
-    const [who, text] = split(x); this.line = { who, text }; this.left = Math.max(2.2, 1 + text.length * 0.15); this.put(who, text); this.onUi('line', this.line);
+    const [who, text] = split(x); this.line = { who, text }; this.left = Math.max(2.2, 1 + text.length * 0.15) * this.pace; /* 對話速度設定；手動是無限久 */ this.put(who, text); this.onUi('line', this.line);
   }
   /** 重玩過去的一段：不影響主線進度，選過的答案也會還原 */
   replay(id) { const g = this.g, i = this.steps.findIndex((q) => q.id === id), m = this.steps[i]; if (!m || m.final || i >= this.s.i || g.cur || this.re || g.heatP >= 1 || g.dead > 0) return false; this.clear(); if (g.book) g.emit('drop'); g.clearWaypoint(); this.off0 = this.s.off; this.re = { m, f: { ...this.s.f } }; g.missions = g.missions.filter((q) => !q.story); this.tune(m); g.missions.unshift(m); this.s.off = false; g.shy = false; g.rt = g.mt = 0; g.publish(); return true; }

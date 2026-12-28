@@ -47,6 +47,8 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 const gar = new Garage(store); // 車庫：目前的車款與塗裝
 const VIEWS = ['最終畫面', '漫射光', '反射', '反照率', '法線'], CAMS = ['追車', '遠距追車', '車內', '車頭'], CAMI = [0, 4, 1, 5] /* 內部編號；2 環繞、3 電影只供開場與測試 */, WX = [['暴雨', 1, 1, 0.0078], ['雨後', 1, 0, 0.0058], ['乾燥', 0, 0, 0.004]];
 
+const PACE = [0.75, 1, 1.4, Infinity];
+let talk = 1;
 let ghost = null, net = null, netView = { items: [], tags: [] }, netBump = null;
 const tagV = new THREE.Vector3();
 let E, pl, tr, solids, auto = null, autoK = 0, time = 40, playing = false, camMode = 0, wx = 0, orbit = { x: 0.6, y: 0.22, d: 6.2 }, last = 0, cinT = 0, cin = null, cut = true, paused = false, game = null /* 任務、警方與升級 */, foot = null /* 步行與駭入 */, spill = null /* 摔車 */, arms = null /* 武器 */, still = 0 /* 選單開著時還要重畫幾幀 */; const cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), v: 0 };
@@ -80,7 +82,7 @@ async function boot() {
   function netGo({ race, i, n }) {
     const m = game.missions.find((q) => q.id === race && q.type === 'race'); if (!m) return; if (pl.foot) return ui.toast('你在步行，沒趕上這場。下次先上車', 3500); if (game.cur) return ui.toast('你正在做任務，沒趕上這場', 3500);
     ui.closeMenu(); const off = (i - (n - 1) / 2) * 3.2; Object.assign(pl, { x: m.x + Math.cos(m.yaw) * off, z: m.z - Math.sin(m.yaw) * off, y: 0, on: null, yaw: m.yaw, vx: 0, vz: 0 }); game.begin(race);
-  } game.safe = !dmgOn; game.stunts.auto = () => !!auto; useCar(); gar.ends = () => [...game.data.story.ends, ...(game.turf?.prizes || [])]; ui.attach({ E, pl, tr, game }); crash = new Crash({ E, pl, tr, solids, game, audio }); crash.on = dmgOn; pl.onDent = (...a) => { if (playing && !auto) crash.bump(...a); };
+  } game.safe = !dmgOn; game.stunts.auto = () => !!auto; useCar(); gar.ends = () => [...game.data.story.ends, ...(game.turf?.prizes || [])]; ui.attach({ E, pl, tr, game }); talk = clamp(saved('nh-talk', isTouch ? 2 : 1) | 0, 0, 3); /* 手機預設慢一點 */ if (game.story) game.story.pace = PACE[talk]; crash = new Crash({ E, pl, tr, solids, game, audio }); crash.on = dmgOn; pl.onDent = (...a) => { if (playing && !auto) crash.bump(...a); };
   foot = ui.foot = new Foot({ E, pl, tr, solids, game, crash, audio, gar, toast, touch: ui.touch, kbd: (k) => ui.kbd(k), auto: () => auto, view: () => camMode, cut: (soft) => { if (!soft) cut = true; cam.init = false; look.reset(); prev.delete('pl'); } }); spill = new Spill({ pl, tr, game, foot, solids, audio, crash, fx: E.fx, toast, accent: () => pl.stolen || gar.acc }); spill.on = !!saved('nh-spill', 1);
   foot.breach = (o) => ui.breach(o); foot.play = !!saved('nh-hg', 1);
   arms = new Arms({ E, pl, tr, solids, game, crash, audio, foot, toast, touch: ui.touch }); game.gigs.link({ ui, foot, arms, crash, audio, E }); game.dispatch.link({ foot, crash }); { const f = foot.all; foot.all = () => [...f.call(foot), ...game.rivals.filter((c) => c.raider)]; } /* 幫派的車打得到 */
@@ -228,6 +230,7 @@ const OPTS = [
   { k: 'lk', name: '視角回正', list: () => ['手動', '自動'], get: () => +!free, set: (i) => { free = !i; store.set('nh-free', free ? 1 : 0); if (!free) recenter(); } },
   { k: 'tg', name: '手把扳機', list: () => ['自動' + (pad.g ? (pad.mode ? '' : pad.linear() ? '（線性）' : '（微動）') : ''), '線性', '微動'], get: () => pad.mode, set: (i) => { pad.mode = i; store.set('nh-trig', i); } },
   { k: 'l', name: '路面導航', list: () => ['關', '彎前', '全程'], get: () => nav, set: (i) => { nav = i; store.set('nh-nav', i); if (E?.fx) E.fx.navMode = i; } },
+  { k: 'talk', name: '對話速度', list: () => ['快', '正常', '慢', '手動'], get: () => talk, set: (i) => { talk = i; store.set('nh-talk', i); if (game?.story) game.story.pace = PACE[i]; } },
   { k: 'ghost', name: '幽靈車', list: () => ['關', '自己最快', '世界紀錄', '兩台都顯示'], get: () => ghost?.mode ?? 3, set: (i) => { if (ghost) ghost.mode = i; } },
   { k: 'sim', name: '操控', list: () => ['街機', '擬真（輪胎與懸吊）'], get: () => sim_, set: (i) => { sim_ = i; store.set('nh-sim', i); if (pl) pl.sim = !!i; } },
   { k: 'j', name: '過彎輔助', list: () => ['關', '路口過彎', '過彎＋提前煞車'], get: () => assist, set: (i) => { assist = i; store.set('nh-help', i); if (pl) pl.assist = !!assist; } },

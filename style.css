@@ -263,3 +263,11 @@ body.paused #intro .box{visibility:hidden} /* 從主畫面開設定時，後面�
 @media (max-height:520px) and (orientation:landscape){.svi.net{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:8px 12px}.svi.net h3,.svi.net>p{grid-column:1/-1}}
 /* 手機瀏覽器點按鈕時會蓋一層藍色半透明：關掉，改成按下時亮一下 */
 *{-webkit-tap-highlight-color:transparent}button:active,#call:active{filter:brightness(1.45)}
+/* 手機：一般台詞用字幕（畫面上方、沒有大頭像）；要選回覆時才用原本的大框 */
+.touch:not(.meet) #call:not(.ask){left:50%;transform:translateX(-50%);top:78px;bottom:auto;width:max-content;max-width:min(580px,calc(100vw - 220px));padding:5px 14px;background:rgba(9,8,11,.66)}
+.touch:not(.meet) #call:not(.ask) canvas,.touch:not(.meet) #call:not(.ask) #cr,.touch:not(.meet) #call:not(.ask) #cb{display:none}
+.touch:not(.meet) #call:not(.ask) .h{display:inline;margin-right:9px}.touch:not(.meet) #call:not(.ask) #cn{font-size:15px}.touch:not(.meet) #call:not(.ask) #cx{display:inline}
+.touch:not(.meet) #call:not(.ask) #cc:not(:empty){margin-top:2px}#cc .next{font-style:normal;font-size:13px;color:var(--y);text-align:right}
+.slogbtn{margin:0 0 12px;display:none}.touch .slogbtn{display:inline-block}
+
+@media(max-width:700px){.touch:not(.meet) #call:not(.ask){left:12px;transform:none;top:128px;max-width:calc(100vw - 300px)}}
