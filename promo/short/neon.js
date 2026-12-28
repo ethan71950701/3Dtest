@@ -8,3 +8,10 @@ globalThis.PROMO = ({ add, light, MAT }) => {
     for (let i = 0; i <= rows; i++) { const runs = []; if (i < rows) for (let j = 0; j < cols; j++) if (on(i, j)) { const a = j; while (j < cols && on(i, j)) j++; runs.push([a, j]); } const next = []; for (const [a, b1] of runs) { const k = open.findIndex((o) => o.a === a && o.b === b1); if (k >= 0) { open[k].i1 = i + 1; next.push(open.splice(k, 1)[0]); } else next.push({ a, b: b1, i0: i, i1: i + 1 }); } open.forEach(flush); open = next; }
     return W; };
   const F = '"Fneon","Noto Sans TC",sans-serif'; sign('霓港', F, 7.2, 13.2, [1, 0.72, 0.02], 9); sign('2088', F, 4.6, 7.4, [0.02, 0.75, 0.95], 8); };
+
+// 撞車段落的場景（只有 WRECK=1 時才加）：深層隧道以前是五號測試道，盡頭是一面混凝土牆。黃黑警示、紅色警示燈、兩盞工作燈
+if (globalThis.WRECK) { const P0 = globalThis.PROMO; globalThis.PROMO = (c) => { P0(c); const { add, light, MAT, NEON } = c, X = -78, Y = -16, Z = -300; globalThis.WALL = [X, Y, Z];
+  add(X - 0.75, Y + 2.7, Z, 0.75, 2.7, 6.4, MAT.CONCRETE, { col: [0.16, 0.16, 0.165] }); for (let i = -2; i <= 2; i++) add(X + 0.005, Y + 2.7, Z + i * 2.6, 0.012, 2.7, 0.03, MAT.DARK, { col: [0.02, 0.02, 0.02] }); add(X + 0.005, Y + 1.75, Z, 0.012, 0.03, 6.2, MAT.DARK, { col: [0.02, 0.02, 0.02] });
+  for (let i = -9; i <= 9; i++) add(X + 0.012, Y + 2.55, Z + i * 0.66, 0.012, 0.30, 0.17, MAT.CLOTH, { col: i & 1 ? [0.02, 0.02, 0.02] : [0.75, 0.48, 0.02], slope: 0 });
+  for (const e of [-1, 1]) { add(X + 0.06, Y + 2.98, Z, 0.05, 0.035, 6.0, MAT.NEON, { col: [1, 0.05, 0.03], em: 9 }); add(X + 0.06, Y + 3.9, Z + e * 3.4, 0.05, 0.22, 0.9, MAT.NEON, { col: [1, 0.05, 0.03], em: 12 }); light([X + 0.2, Y + 3.9, Z + e * 3.4], [0, 0, 0.9], [0, 0.22, 0], [90, 5, 3], { two: true, off: 0.1 }); }
+  for (const e of [-1, 1]) { add(X + 4.2, Y + 4.95, Z + e * 3.3, 0.5, 0.05, 0.9, MAT.LAMP, { col: [1, 0.93, 0.82], em: 14 }); light([X + 4.2, Y + 4.85, Z + e * 3.3], [0.5, 0, 0], [0, 0, 0.9], [230, 210, 180]); } }; }
