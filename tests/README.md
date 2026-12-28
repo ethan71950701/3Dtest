@@ -89,6 +89,8 @@ ROOT=/路徑/遊戲 node cloud.js                         # 雲端存檔畫面
 （邏輯）node --import ./hook.mjs arcade.mjs /新版 /舊版  # 街機操控和舊版逐步相同
 ROOT=/路徑/遊戲 node sim.js                           # 擬真操控的瀏覽器測試
 （邏輯）node --import ./hook.mjs cars.mjs /路徑/遊戲    # 擬真模式每款車對照真車數據
+（邏輯）node --import ./hook.mjs ghost.mjs /路徑/遊戲   # 幽靈車與世界紀錄
+ROOT=/路徑/遊戲 node ghost.js                         # 幽靈車畫面
 （邏輯）node --import ./hook.mjs race.mjs /路徑/遊戲    # 連輸後對手放慢、比賽中不通緝
 （邏輯）node --import ./hook.mjs lane.mjs /路徑/遊戲    # 導航線不穿過箭頭牆
 （邏輯）node --import ./hook.mjs guard.mjs /路徑/遊戲   # 守衛巡邏不擠電梯口
