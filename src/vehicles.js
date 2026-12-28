@@ -2,7 +2,7 @@
 import { P, N, EDGE, RIM, HALF, WATER_Z, halfW, rng, RAIL_Z, RAIL_Y } from './city.js';
 import { WAYS, BY, POSTS, FOOT, LANE, FORKS, CROSS, COIL, probe, around, enter, surface, at, cutAt } from './ways.js';
 import { hours } from './hours.js';
-import { drive, rig, CAR } from './dynamics.js';
+import { drive, rig, specOf } from './dynamics.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** 機車（模型在 moto.js）：TYPES 裡的索引、靠側柱停著的傾斜、倒在地上的傾斜 */
@@ -66,12 +66,15 @@ export class Player {
   /** 擬真操控：四輪輪胎與懸吊（dynamics.js）。甩尾計分沿用 slip／dr */
   realDrive(dt, inp, mu) {
     let R = this.rig; const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), f = this.vx * sy + this.vz * cy, l = this.vx * cy - this.vz * sy;
-    if (!R || (R.x !== null && Math.hypot(this.x - R.x, this.z - R.zz) > 4)) { R = this.rig = rig(); R.w.fill(f / CAR.R); this.yr = 0; } // 剛切換或被傳送：輪速跟上車速
+    const C = specOf(this.kind); if (!R || R.kind !== this.kind || (R.x !== null && Math.hypot(this.x - R.x, this.z - R.zz) > 4)) { R = this.rig = rig(); R.kind = this.kind; R.w.fill(f / C.R); this.yr = 0; while (R.gear < C.gears.length && Math.abs(f) / C.R * C.gears[R.gear - 1] * C.final * 9.55 > C.red * 0.8) R.gear++; } // 剛切換、換車或被傳送：輪速與檔位跟上車速
     let S = clamp(inp.steer, -1, 1); { const T = Player.T, c = this.st * S < 0 ? 0 : this.st, away = Math.abs(S) > Math.abs(c), rate = away ? T.att - T.attV * clamp(Math.abs(f) / 50, 0, 1) : T.ret; this.st = c + clamp(S - c, -rate * dt, rate * dt); }
     const wantBoost = inp.boost && this.boost > 0.02 && inp.throttle > 0; this.boosting += ((wantBoost ? 1 : 0) - this.boosting) * Math.min(1, dt * 5); this.boost = clamp(this.boost + (wantBoost ? -0.28 / mu.nitro : (0.11 + 0.14 * this.dr) * mu.nitro * (mu.gas ?? 1)) * dt, 0, 1);
     let throttle = inp.throttle; if (inp.limit && this.assist !== false && !inp.boost && f > inp.limit) throttle = Math.min(throttle, 1 - clamp((f - inp.limit) / 4, 0, 1) * 1.55);
-    const way = this.on, ground = way ? null : (i) => { const x = i < 2 ? CAR.a : -CAR.b, y = i & 1 ? CAR.half : -CAR.half; return groundY(this.x + sy * x + cy * y, this.z + cy * x - sy * y); };
-    const o = drive(R, dt, { f, l, r: this.yr, st: this.st, throttle, hand: !!inp.hand, assist: this.assist !== false, boost: this.boosting, wet: inp.wet || 0, mu, heavy: this.kind === 6 || this.kind === 14, ground });
+    // 路面高低（人行道邊緣會透過輪胎與避震傳上來）與坡道重力
+    let road = null; if (!this.on) { const h = [0, 1, 2, 3].map((i) => { const x = i < 2 ? C.a : -C.b, y = i & 1 ? C.half : -C.half; return groundY(this.x + sy * x + cy * y, this.z + cy * x - sy * y); }), mid = (h[0] + h[1] + h[2] + h[3]) / 4; road = h.map((q) => clamp(q - mid, -0.1, 0.1)); }
+    const g = this.on && this.grade, down = g ? -9.81 * Math.sin(Math.atan(g.k)) : 0, gx = g ? down * (g.tx * sy + g.tz * cy) : 0, gy = g ? down * (g.tx * cy - g.tz * sy) : 0;
+    const o = drive(R, dt, { f, l, r: this.yr, st: this.st, throttle, hand: !!inp.hand, assist: this.assist !== false, boost: this.boosting, wet: inp.wet || 0, mu, spec: C, gx, gy, road });
+    this.gear = R.gear; this.rpm = clamp(R.rpm / C.red, 0.12, 1);
     this.yr = o.r; this.yaw = wrap(this.yaw + o.yawed); const s2 = Math.sin(this.yaw), c2 = Math.cos(this.yaw); this.vx = s2 * o.f + c2 * o.l; this.vz = c2 * o.f - s2 * o.l; this.steer = o.delta; this.slip = Math.abs(o.l);
     const beta = Math.abs(o.f) > 4 ? Math.atan2(-o.l, o.f) : 0, sliding = Math.abs(beta) > 0.2 && Math.hypot(o.f, o.l) > 8; this.dr += ((sliding ? 1 : 0) - this.dr) * Math.min(1, dt * 5); if (this.dr < 0.01) this.dr = 0; this.dir = sliding && inp.hand ? Math.sign(beta) : 0; this.donut = 0;
     this.throttle = Math.max(0, inp.throttle); this.brake = o.brake > 0 || inp.hand || (o.reverse && f > -0.5) ? 1 : 0;
@@ -132,10 +135,10 @@ export class Player {
       const px = this.x + s2 * o, pz = this.z + c2 * o, L = RIM - R, N0 = WATER_Z + 2.2; if (Math.abs(px) > L) bump({ nx: -Math.sign(px), nz: 0, d: Math.abs(px) - L }, o); if (pz > L) bump({ nx: 0, nz: -1, d: pz - L }, o); else if (pz < N0) bump({ nx: 0, nz: 1, d: N0 - pz }, o); }
     // 保險：碰著東西又幾乎沒有真的前進（卡在夾縫），速度就歸零
     { const v = Math.hypot(this.vx, this.vz); this.jam = touch && v > 1 && Math.hypot(this.x - x0, this.z - z0) < v * dt * 0.5 ? (this.jam || 0) + dt : Math.max(0, (this.jam || 0) - dt * 0.5); if (this.jam > 0.15) { this.vx *= 0.6; this.vz *= 0.6; } }
-    this.speed = this.vx * s2 + this.vz * c2; const g = way ? way.h : groundY(this.x, this.z), rise = way ? way.k * (this.vx * way.tx + this.vz * way.tz) : 0; this.y += rise * dt; /* 坡度直接跟上，彈簧只管起伏 */ this.vy += ((g - this.y) * 260 - this.vy * 22) * dt; this.y += this.vy * dt;
+    this.speed = this.vx * s2 + this.vz * c2; const g = way ? way.h : groundY(this.x, this.z), rise = way ? way.k * (this.vx * way.tx + this.vz * way.tz) : 0; this.grade = way ? { k: way.k, tx: way.tx, tz: way.tz } : null; this.y += rise * dt; /* 坡度直接跟上，彈簧只管起伏 */ this.vy += ((g - this.y) * 260 - this.vy * 22) * dt; this.y += this.vy * dt;
     const pt = clamp(-acc * 0.0021, -0.045, 0.045) - (way ? Math.atan(way.k * (s2 * way.tx + c2 * way.tz)) : 0), rt = bike ? lean(f, this.yr, this.knee) : clamp(this.yr * f * 0.0026, -0.075, 0.075); { const w = bike && inp.throttle > 0.9 && f > 3 && !this.dir && Math.abs(this.yr) < 0.5 ? 0.3 * this.boosting * clamp((46 - f) / 22, 0, 1) + (f < 13 ? 0.07 : 0) : 0; this.wheelie += (w - this.wheelie) * Math.min(1, dt * (w > this.wheelie ? 3.2 : 5)); } /* 機車：往彎內壓車；直線噴氮氣會翹孤輪 */ if (real) { const R = this.rig; this.pitch = R.th - (way ? Math.atan(way.k * (s2 * way.tx + c2 * way.tz)) : 0); this.roll = R.ph; this.pv = this.rv = 0; this.heave = -R.z; R.x = this.x; R.zz = this.z; this.spin += (R.w[0] + R.w[1]) / 2 * dt; }
     else { this.pv += ((pt - this.pitch) * 90 - this.pv * 11) * dt; this.pitch += this.pv * dt; this.rv += ((rt - this.roll) * 80 - this.rv * (bike ? 15 : 10)) * dt; this.roll += this.rv * dt; this.spin += this.speed / (bike ? 0.325 : 0.37) * dt; }
-    const kmh = Math.abs(this.speed) * 3.6; const gears = [0, 45, 85, 130, 180, 240, 340]; this.gear = 1; while (this.gear < 6 && kmh > gears[this.gear]) this.gear++; const a = gears[this.gear - 1], b = gears[this.gear]; this.rpm = clamp(0.28 + 0.68 * (kmh - a * 0.55) / (b - a * 0.55), 0.12, 1);
+    if (!real) { const kmh = Math.abs(this.speed) * 3.6; const gears = [0, 45, 85, 130, 180, 240, 340]; this.gear = 1; while (this.gear < 6 && kmh > gears[this.gear]) this.gear++; const a = gears[this.gear - 1], b = gears[this.gear]; this.rpm = clamp(0.28 + 0.68 * (kmh - a * 0.55) / (b - a * 0.55), 0.12, 1); }
   }
 }
 
