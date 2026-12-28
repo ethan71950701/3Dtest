@@ -10,8 +10,9 @@ export function more(T, BAR, all) {
   const V0 = 62, wk0 = async () => { if (T.wk) return; const { wreck } = await import('./wreck.js'); const w = globalThis.WALL; api.set({ car: 0 }); step(2); const oct = 'vec2 octE(vec3 n){ n/=abs(n.x)+abs(n.y)+abs(n.z); return n.z>=0.?n.xy:(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.); }';
     // 撞牆前的路線：在隧道裡打滑、左右擺，最後斜著撞上去（d＝離牆還有多遠）
     const lat = (d) => (0.055 * d * Math.exp(-d / 16) + 1.35 * Math.sin(d / 14) * (1 - Math.exp(-d * d / 900)) * Math.exp(-d / 130)), path = (a) => { const d = V0 * a, q = lat(d); return [d, -q + 0, -(lat(d + 0.5) - lat(Math.max(0, d - 0.5))) / (d < 0.5 ? 0.5 + d : 1) * -1 - 0.055]; };
-    T.wk = await wreck(T, { wall: w[0], y: w[1], z: w[2] - 0.6, yaw: -PI / 2 + 0.055, V: 54, VR: V0, SF, near: wkNear, path, heat: (s) => clamp(1.25 + s * 0.42), parts: '/parts', col: [0.72, 0.076, 0.003], oct }); console.log(JSON.stringify(T.wk.stats)); };
+    T.wk = await wreck(T, { wall: w[0], y: w[1], z: w[2] - 0.6, yaw: -PI / 2 + 0.055, V: 54, VR: V0, SF, near: wkNear, path, heat: (s) => clamp(1.25 + s * 0.42), parts: '/parts', col: RED, oct }); console.log(JSON.stringify(T.wk.stats)); };
   /** 影片時間 → 真實時間（秒，0 是碰到牆的瞬間） */
+  /** 主角車的車漆（線性）。原本的橘紅在暖光下會變橘、夜裡看起來紅，像換了一台車 */ const RED = [0.80, 0.020, 0.012];
   const SF = 0.235, H1 = BAR * 1.75, sim = (t) => { const u = t - H1; if (u < 0) return u; /* 正常速度撞上去、零件一下噴出來，0.1 秒後才突然慢到停住 */ if (u < 0.10) return u; if (u < 0.95) { const k = 1 - Math.exp(-(u - 0.10) / 0.135), e = 1 - Math.exp(-0.85 / 0.135); return 0.10 + (SF - 0.10) * k / e; } return SF; /* 停在空中，直到硬切。沒有倒放：倒退之後要再往前，怎麼接方向都是反的 */ };
   /** 撞上之後鏡頭的路線：[撞上後幾秒, 位置（車身座標）, 看哪裡]，停住與倒帶是同一顆不斷的鏡頭 */
   const WKC = [[0, 4.3, 0.75, 1.6, 0.2, 0.9, 1.4], [1.2, 4.3, 0.95, 1.7, 0.1, 0.95, 1.6], [2.6, 3.9, 1.35, 1.7, 0, 1.0, 1.5], [3.5, 3.0, 2.35, 0.7, 0, 1.0, 1.6], [4.4, 0.7, 3.2, -0.5, 0, 0.95, 1.8], [5.3, -2.3, 2.3, 0.3, 0, 0.9, 1.7], [5.85, -2.9, 1.9, 0.0, 0, 0.9, 1.6], [6.5, -2.5, 1.7, -2.6, 0, 0.9, 1.3], [7.15, -0.9, 1.2, -5.0, 0, 0.8, 1.0], [7.6, 0, 0.95, -5.2, 0, 0.8, 1.0], [9.0, 0, 0.95, -5.2, 0, 0.8, 1.0]], wkNear = (p) => { let d = 99; for (let u = 1.8; u < 8; u += 0.1) { const q = spline(WKC, u); d = Math.min(d, Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])); } return d; };
@@ -26,7 +27,7 @@ export function more(T, BAR, all) {
   /** 守衛的護甲是背景慢慢做的，沒做好就先穿便服：先全部做好再拍，才不會拍到一半換裝 */
   const ready = async () => { const P = people; await P.job; for (const g of P.rigs) await P.arm(g); };
   /** 開拍前回到一樣的狀態：預設的車與車色、沒有警察、沒有別的車。這樣不管前面先算哪一段，結果都一樣 */
-  const fresh = () => { api.set({ car: 0 }); Object.assign(T.gar(), { c: 1, a: 1, p: 0, f: 0 }); /* 主角車從頭到尾同一台、同一個橘色 */ game.setHeat(0); game.cops.length = 0; game.health = 1; game.rivals = []; tr.cars.length = 0; };
+  const fresh = () => { api.set({ car: 0 }); Object.assign(T.gar(), { c: 1, a: 1, p: 0, f: 0 }); Object.defineProperty(T.gar(), 'col', { value: RED, configurable: true, writable: true }); /* 主角車從頭到尾同一台、同一個正紅 */ game.setHeat(0); game.cops.length = 0; game.health = 1; game.rivals = []; tr.cars.length = 0; };
   /** 直直往前等速開。自動駕駛遇到路口會煞車，追逐的鏡頭會變成龜速，還會點頭晃動 */
 const KMH = 1 / 3.6, SPR = 1;
   /** 照指定時速（公里）開：o.id 是高架／隧道的路線，沒給就是直的大街；o.w 左右閃車的幅度（公尺），o.f 快慢 */
