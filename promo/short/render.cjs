@@ -6,7 +6,7 @@
 // 環境變數：GPU=0 改用 CPU、HEADED=1 開看得到的視窗、W／H／Q 尺寸與畫質（eco low medium high ultra）、SHOTS 只算哪幾段（逗號隔開）、PORT、OUT 資料夾
 const fs = require('fs'), path = require('path'), http = require('http'), { spawn, execSync } = require('child_process'), E = process.env, HERE = __dirname, OUT = path.resolve(E.OUT || path.join(HERE, 'out')), NPM = path.join(OUT, 'npm'), PARTS = path.join(OUT, 'parts'), TEST = process.argv.includes('--test'), W = +(E.W || (process.argv.includes('--4k') ? 2160 : 1080)), H = +(E.H || Math.round(W * 16 / 9)), Q = E.Q || 'ultra', PORT = +(E.PORT || 7001);
 const FULL = process.argv.includes('--full'), CREDIT = process.argv.includes('--credit') ? process.argv[process.argv.indexOf('--credit') + 1] : E.CREDIT || '', FIRST = 'drop,flip,still,rt1,rt0,dawn,lapse', CUT = JSON.parse(fs.readFileSync(path.join(HERE, 'cut.json'), 'utf8')), ALL = CUT.flatMap((c) => (c[4]?.wipe ? [c[0], c[4].wipe] : [c[0]]));
-const SHOTS = (E.SHOTS || (FULL ? ALL.join() : FIRST)).split(','), FR = path.join(OUT, `frames_${W}_${Q}`), run = (c, o = {}) => execSync(c, { stdio: 'inherit', ...o }), say = (...a) => console.log(new Date().toTimeString().slice(0, 8), ...a);
+const SHOTS = (E.SHOTS || (FULL ? ALL.join() : FIRST)).split(','), FR = path.join(OUT, `frames_${W}_${Q}${+E.SPP ? `_spp${+E.SPP}` : ''}`), run = (c, o = {}) => execSync(c, { stdio: 'inherit', ...o }), say = (...a) => console.log(new Date().toTimeString().slice(0, 8), ...a);
 const FONTS = [['noto-sans-tc', '900Black', 'NotoSansTC'], ['noto-sans-tc', '500Medium', 'NotoSansTC'], ['noto-serif-tc', '700Bold', 'NotoSerifTC'], ['orbitron', '900Black', 'Orbitron'], ['chakra-petch', '600SemiBold', 'ChakraPetch']];
 function setup() {
   fs.mkdirSync(NPM, { recursive: true }); const mods = path.join(NPM, 'node_modules');
