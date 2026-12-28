@@ -1,5 +1,5 @@
 // 玩家車輛物理、車流 AI、浮空車、單軌列車
-import { P, N, EDGE, RIM, HALF, WATER_Z, halfW, rng, RAIL_Z, RAIL_Y } from './city.js';
+import { P, N, EDGE, RIM, HALF, WATER_Z, halfW, rng, RAIL_Z, RAIL_Y, RAIL_V } from './city.js';
 import { WAYS, BY, POSTS, FOOT, LANE, FORKS, CROSS, COIL, probe, around, enter, surface, at, cutAt } from './ways.js';
 import { hours } from './hours.js';
 import { drive, rig, specOf } from './dynamics.js';
@@ -234,7 +234,7 @@ export class Traffic {
     if ((this.tt -= dt) < 0) { this.tide(pl, this.ebb === undefined); this.ebb = 1; this.tt = 0.3; }
     this.separate(all, dt);
     for (const a of this.avs) { a.s += a.v * dt; if (a.s > HALF + 40) { a.s = -HALF - 40; a.fresh = true; } const r = a.s * a.dir, bob = Math.sin(time * 0.8 + a.ph) * 0.5; a.x = a.axis ? r : a.k * P + a.off; a.z = a.axis ? a.k * P + a.off : r; a.y = a.h + bob; a.yaw = a.axis ? (a.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (a.dir > 0 ? 0 : Math.PI); a.roll = Math.sin(time * 0.6 + a.ph) * 0.05; }
-    this.trainS += 21 * dt; if (this.trainS > HALF + 120) { this.trainS = -HALF - 120; this.trainFresh = true; }
+    this.trainS += RAIL_V * dt; if (this.trainS > HALF + 120) { this.trainS = -HALF - 120; this.trainFresh = true; }
   }
   collide(pl) { // 玩家與其他車：兩圓近似
     let imp = 0, who = null, at = null; const ps = Math.sin(pl.yaw), pc = Math.cos(pl.yaw); for (const list of [this.cars, this.parked, this.extra || [], this.loose || []]) for (const c of list) { const ms = c.mass || 1, cx = c.x + c.ox, cz = c.z + c.oz; if (Math.abs(cx - pl.x) + Math.abs(cz - pl.z) > 9 + (ext(c) + ext(pl)) * 1.5 || Math.abs((c.y || 0) - pl.y) > 2) continue; const s = Math.sin(c.yaw + c.oy), q = Math.cos(c.yaw + c.oy); for (const a of SPOTS[pl.kind] || [-1.3, 0, 1.3]) for (const b of SPOTS[c.kind] || [-1.3, 0, 1.3]) { const dx = pl.x + ps * a - cx - s * b, dz = pl.z + pc * a - cz - q * b, d = Math.hypot(dx, dz), r = RAD(pl) + RAD(c) - 0.01; if (d < r && d > 1e-3) { const nx = dx / d, nz = dz / d, o = r - d; pl.x += nx * o * 0.6; pl.z += nz * o * 0.6; if (c.parked) { c.mv = true; c.x -= nx * o * 0.4; c.z -= nz * o * 0.4; } else { c.ox -= nx * o * 0.4; c.oz -= nz * o * 0.4; } const cvx = c.parked ? 0 : s * c.v + c.vox, cvz = c.parked ? 0 : q * c.v + c.voz, vn = (pl.vx - cvx) * nx + (pl.vz - cvz) * nz; if (vn < 0) { pl.vx -= nx * vn * 0.7; pl.vz -= nz * vn * 0.7; if (!c.parked) { c.vox += nx * vn * 0.6 / ms; c.voz += nz * vn * 0.6 / ms; c.voy = (c.voy || 0) + vn * 0.06 * (b || 0.4) * (nx * q - nz * s); c.v *= 0.6; } if (-vn / 18 > imp) { imp = -vn / 18; who = c; at = [-(nx * pc - nz * ps), a - (nx * ps + nz * pc), nx * q - nz * s, b + nx * s + nz * q]; } } } } }

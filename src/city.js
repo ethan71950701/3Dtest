@@ -12,7 +12,7 @@ export const EDGE = P * N;      // 環路位置
 export const HALF = P * (N + 1); // 地圖半寬（公尺）：陸地範圍 ±HALF
 export const EXT = Math.ceil((HALF + 20) / 16) * 16; // 光源格與輻照體積的半寬
 export const WATER_Z = -(EDGE + 70), WATER_Y = -1.8, SEA_Z = -1500; // 北側碼頭岸線：z 小於 WATER_Z 為水面（高度 WATER_Y）；光追格子涵蓋到 SEA_Z
-export const RAIL_Z = 240, RAIL_Y = 13;
+export const RAIL_Z = 240, RAIL_Y = 13, RAIL_V = 21; // 高架列車的位置、高度、秒速
 export const halfW = (k) => (Math.abs(k) % 2 === 0 ? 12 : 8);
 export const RIM = EDGE + 26; // 可行駛範圍的最後防線，比外圈建築立面再外面一點
 import { WAYS, HW, hits, hitsBox, at, layout, cutBoxes, coilBoxes } from './ways.js';
