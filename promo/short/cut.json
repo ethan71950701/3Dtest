@@ -1,6 +1,6 @@
 [
 ["drop", 5],
-["flip", 2, "fade", 0.12],
+["flip", 2, "fade", 0.2],
 ["still", 4.5, "fade", 0.5],
 ["rt1", 2.5, "fade", 0.2, {"wipe": "rt0"}],
 ["dawn", 4, "fade", 0.8],
