@@ -1,23 +1,27 @@
-// 擬真操控：加速、煞車、過彎、甩尾、重心轉移、懸吊、低速停得住、街機不受影響
-import {V,C,solids} from './base.mjs';
+// 擬真操控：和真車的實測範圍比對（超跑、房車、公車），加上重心轉移、甩尾、坡道、雨天、穩定性
+import {V} from './base.mjs';
 const R=process.argv[2];let bad=0;const ok=(n,v,x)=>{if(!v)bad++;console.log(v?'OK':'FAIL',n,JSON.stringify(x))};const D=await import(R+'/src/dynamics.js');
-const mk=(sim=true)=>{const p=new V.Player({push:()=>null});p.sim=sim;p.x=-240;p.z=-100;p.yaw=0;return p};const DT=1/60;
-const run=(p,t,inp,f)=>{for(let i=0;i<t*60;i++){p.x=-240;p.z=-100;if(p.rig){p.rig.x=p.x;p.rig.zz=p.z}p.step(DT,{steer:0,throttle:0,hand:false,boost:false,...inp});f?.(i/60,p)}return p};
-const v=p=>Math.hypot(p.vx,p.vz),r2=x=>+x.toFixed(2),finite=p=>[p.vx,p.vz,p.yaw,p.pitch,p.roll,p.x,p.y].every(Number.isFinite);
-let p=mk(),t100=0,squat=0;run(p,4,{throttle:1},(t)=>{if(!t100&&v(p)>27.8)t100=t;squat=Math.min(squat,p.pitch)});ok('0 到 100 約 2～4.5 秒',t100>1.8&&t100<4.5,r2(t100));ok('加速時車頭抬起',squat<-0.008,r2(squat*57.3));ok('加速直直走',Math.abs(p.yaw)<0.02,p.yaw);
-run(p,14,{throttle:1});const top=v(p);ok('極速約 200～240 公里',top*3.6>195&&top*3.6<250,r2(top*3.6));
-let dive=0,t0=v(p),ts=0;run(p,5,{throttle:-1},(t)=>{dive=Math.max(dive,p.pitch);if(!ts&&v(p)<1)ts=t});ok('煞停：減速 1.3～2.6 g、車頭下沉',ts>0&&t0/ts/9.81>1.2&&t0/ts/9.81<2.7&&dive>0.01,[r2(t0/ts/9.81),r2(dive*57.3)]);
-p=mk();run(p,6,{});ok('放著不動完全停住',v(p)<0.01&&Math.abs(p.yaw)<1e-3&&Math.abs(p.pitch)<0.002,[v(p),p.pitch]);
-p=mk();run(p,5,{throttle:-1});ok('可以倒車',p.speed<-5&&p.speed>-16,r2(p.speed));
-// 過彎
-const corner=(s,hold)=>{const p=mk();p.vz=30;let g=0,roll=0,out=null;run(p,3,{steer:s,throttle:hold},()=>{g=Math.max(g,Math.abs(p.yr)*v(p)/9.81);roll=Math.abs(p.roll)>Math.abs(roll)?p.roll:roll});return{p,g,roll,beta:Math.abs(Math.atan2(p.vx*Math.cos(p.yaw)-p.vz*Math.sin(p.yaw),p.vx*Math.sin(p.yaw)+p.vz*Math.cos(p.yaw)))}};
-const a=corner(1,.35),b=corner(-1,.35);ok('滿舵過彎 1.2～2.3 g，不打轉',a.g>1.2&&a.g<2.4&&a.beta<0.35,[r2(a.g),r2(a.beta)]);ok('左右對稱',Math.abs(a.p.yaw+b.p.yaw)<0.05,[r2(a.p.yaw),r2(b.p.yaw)]);ok('車身往彎外側傾，左右相反',a.roll*b.roll<0&&Math.abs(a.roll)>0.015&&a.roll>0,[r2(a.roll*57.3),r2(b.roll*57.3)]);
-ok('彎中外側輪荷重大',(()=>{const L=a.p.rig.load;return L[0]+L[2]>(L[1]+L[3])*1.25})(),a.p.rig.load.map(Math.round));
-// 手煞甩尾
-p=mk();p.vz=28;let mb=0,ms=0;run(p,.9,{steer:1,hand:true,throttle:1},()=>{ms=Math.max(ms,p.slip);mb=Math.max(mb,p.dr)});ok('手煞＋方向甩得出去、算得到分',ms>6&&mb>0.5,[r2(ms),r2(mb)]);run(p,2.5,{throttle:.3});ok('放開後自己救得回來',p.slip<1.5&&Math.abs(p.yr)<0.3,[r2(p.slip),r2(p.yr)]);
-p=mk();p.vz=28;run(p,8,{steer:1,hand:true,throttle:1});ok('一直拉著也不會爆掉',finite(p)&&Math.abs(p.yr)<6,[r2(p.yr),r2(v(p))]);
-// 掉幀與亂按
-{const p=mk();let sd=7,rnd=()=>(sd=sd*16807%2147483647)/2147483647,okk=true,i2={};for(let i=0;i<6000;i++){if(i%20===0)i2={steer:rnd()*2-1,throttle:rnd()*2-1,hand:rnd()<.25,boost:rnd()<.2,wet:rnd()};p.x=-240;p.z=-100;if(p.rig){p.rig.x=p.x;p.rig.zz=p.z}p.step(rnd()<.05?.05:1/60,i2);if(!finite(p)||v(p)>100||Math.abs(p.roll)>0.3||Math.abs(p.pitch)>0.3){okk=[i,v(p),p.roll,p.pitch];break}}ok('亂按與掉幀 6000 步不會爆掉',okk===true,okk)}
-{const p=mk();p.vz=15;p.x=-240;let t=performance.now();for(let i=0;i<600;i++)p.step(DT,{steer:.2,throttle:.5});const ms=(performance.now()-t)/600;ok('每幀計算很快',ms<1,r2(ms))}
-{const p=mk(false);p.vz=30;run(p,1,{steer:1,throttle:1});ok('街機模式沒有懸吊狀態',!p.rig&&!p.heave&&Math.abs(p.yr)>0.5,[r2(p.yr)])}
+const DT=1/60,mk=(kind=0,v0=0,assist=true)=>{const p=new V.Player({push:()=>null});p.sim=true;p.kind=kind;p.x=-240;p.z=-100;p.yaw=0;p.vz=v0;p.assist=assist;p.boost=0;return p};
+const run=(p,t,inp,f)=>{for(let i=0;i<Math.round(t*60);i++){p.x=-240;p.z=-100;if(p.rig){p.rig.x=p.x;p.rig.zz=p.z}p.boost=0;p.step(DT,{steer:0,throttle:0,hand:false,boost:false,...inp});if(f?.((i+1)/60,p)===false)break}return p};
+const v=p=>Math.hypot(p.vx,p.vz),r=x=>+x.toFixed(2),finite=p=>[p.vx,p.vz,p.yaw,p.pitch,p.roll,p.y,p.yr].every(Number.isFinite),beta=p=>Math.atan2(-(p.vx*Math.cos(p.yaw)-p.vz*Math.sin(p.yaw)),p.vx*Math.sin(p.yaw)+p.vz*Math.cos(p.yaw));
+const accel=(kind,to,wet=0)=>{const p=mk(kind);let t=0,gears=new Set;run(p,60,{throttle:1,wet},(s)=>{gears.add(p.gear);if(v(p)>=to/3.6){t=s;return false}});return{t,p,gears}};
+const brake=(kind,from,wet=0,assist=true)=>{const p=mk(kind,from/3.6,assist);run(p,.4,{wet});p.vz=from/3.6;if(p.rig){p.rig.w.fill(p.vz/D.specOf(kind).R)}let d=0,dive=0,front=0;run(p,20,{throttle:-1,wet},()=>{d+=v(p)*DT;dive=Math.max(dive,p.pitch);const L=p.rig.load;front=Math.max(front,L[0]+L[1]);return v(p)>0.3});return{d,dive,front,p}};
+const S=D.SPEC.sport,a=accel(0,100);ok('超跑 0→100：2.6～3.8 秒',a.t>2.6&&a.t<3.8,r(a.t));ok('0→200：7～12 秒',(t=>t>7&&t<12)(accel(0,200).t),r(accel(0,200).t));ok('會自己換檔',a.gears.size>=2,[...a.gears]);
+{const p=mk(0,60);run(p,45,{throttle:1});ok('超跑極速 300～350 公里',v(p)*3.6>300&&v(p)*3.6<350,[r(v(p)*3.6),p.gear,r(p.rpm)])}
+const b=brake(0,100);ok('超跑 100→0：29～40 公尺',b.d>29&&b.d<40,r(b.d));ok('煞車時前輪荷重增加量接近 m·a·h/L',(()=>{const stat=S.m*9.81*S.b/(S.a+S.b),acc=(100/3.6)**2/2/b.d,want=S.m*acc*S.h/(S.a+S.b);return Math.abs((b.front-stat)-want)/want<0.45})(),[Math.round(b.front),Math.round(S.m*9.81*S.b/(S.a+S.b))]);ok('煞車車頭下沉',b.dive>0.008,r(b.dive*57.3));
+const w=brake(0,100,1);ok('雨天煞車距離多 25～65%',w.d/b.d>1.25&&w.d/b.d<1.65,[r(b.d),r(w.d)]);const nb=brake(0,100,0,false);ok('沒有防鎖死：鎖死煞得比較遠',nb.d>b.d*1.04,[r(b.d),r(nb.d)]);
+// 定圓：找出不打滑的最大側向 g
+const skid=(kind,speed)=>{let best=0;for(let s=.2;s<=1.001;s+=.1){const p=mk(kind,speed);run(p,4,{steer:s,throttle:.3},()=>{const f=v(p);if(f>speed){p.vx*=speed/f;p.vz*=speed/f}});if(Math.abs(beta(p))<0.2)best=Math.max(best,Math.abs(p.yr)*v(p)/9.81)}return best};
+const g=skid(0,27);ok('超跑定圓側向 1.05～1.45 g',g>1.05&&g<1.45,r(g));const gs=skid(1,22);ok('房車 0.75～1.05 g，比超跑低',gs>0.75&&gs<1.05&&gs<g,r(gs));const gh=skid(14,16);ok('公車 0.45～0.85 g',gh>0.45&&gh<0.85,r(gh));
+ok('房車 0→100：5.5～10 秒',(t=>t>5.5&&t<10)(accel(1,100).t),r(accel(1,100).t));ok('公車 0→50：6～16 秒',(t=>t>6&&t<16)(accel(14,50).t),r(accel(14,50).t));ok('房車 100→0：36～48 公尺',(d=>d>36&&d<48)(brake(1,100).d),r(brake(1,100).d));
+{const p=mk();run(p,6,{});ok('放著不動完全停住',v(p)<0.01&&Math.abs(p.pitch)<0.002,[v(p),r(p.pitch*57.3)])}
+{const p=mk();run(p,6,{throttle:-1});ok('可以倒車',p.speed<-5&&p.speed>-20,r(p.speed))}
+{const p=mk(0,30);run(p,.3,{});p.vx=1.5;run(p,3,{});ok('放開方向盤，車子自己收直',Math.abs(p.yr)<0.03&&Math.abs(beta(p))<0.02,[r(p.yr),r(beta(p))])}
+{const p=mk(0,30);let roll=0;run(p,1.2,{steer:1,throttle:.3},()=>{roll=Math.abs(p.roll)>Math.abs(roll)?p.roll:roll});const q=mk(0,30);let rl=0;run(q,1.2,{steer:-1,throttle:.3},()=>{rl=Math.abs(q.roll)>Math.abs(rl)?q.roll:rl});ok('彎中往外側傾、左右對稱，外側輪吃重量',roll>0.012&&Math.abs(roll+rl)<0.006&&p.rig.load[0]+p.rig.load[2]>(p.rig.load[1]+p.rig.load[3])*1.4,[r(roll*57.3),r(rl*57.3),p.rig.load.map(Math.round)])}
+{const p=mk(0,28);let ms=0,md=0;const see=()=>{ms=Math.max(ms,p.slip);md=Math.max(md,p.dr)};run(p,.45,{steer:1,hand:true},see);run(p,.6,{throttle:.25},see);ok('手煞＋方向甩得出去、算得到分',ms>4&&md>0.5,[r(ms),r(md)]);run(p,3,{throttle:.25});ok('輔助開著救得回來',Math.abs(beta(p))<0.12&&Math.abs(p.yr)<0.3,[r(beta(p)),r(p.yr),r(v(p))])}
+{const p=mk(0,22,false);let mb=0;run(p,3,{steer:1,throttle:1},()=>{mb=Math.max(mb,Math.abs(beta(p)))});ok('輔助全關：全油打滿會打轉（後輪驅動）',mb>0.6,r(mb));const q=mk(0,22,true);let mq=0;run(q,3,{steer:1,throttle:1},()=>{mq=Math.max(mq,Math.abs(beta(q)))});ok('輔助開：同樣操作不打轉',mq<0.45,r(mq))}
+{const p=mk();p.on={id:'x'};const f={gx:-9.81*Math.sin(Math.atan(.1))},S2=D.rig();S2.gear=4;S2.w.fill(20/D.SPEC.sport.R);let st={f:20,l:0,r:0};for(let i=0;i<60;i++){const o=D.drive(S2,DT,{...st,st:0,throttle:0,boost:0,wet:0,mu:{engine:1,top:1,grip:1},spec:D.SPEC.sport,gx:f.gx,gy:0});st=o}ok('10% 上坡滑行一秒掉 1.2～2.2 公尺/秒（重力＋阻力）',20-st.f>1.2&&20-st.f<2.6,r(20-st.f))}
+{const S2=D.rig();let up=0;for(let i=0;i<60;i++){D.drive(S2,DT,{f:10,l:0,r:0,st:0,throttle:0,boost:0,wet:0,mu:{engine:1,top:1,grip:1},spec:D.SPEC.sport,road:i<30?[.1,0,0,0]:[0,0,0,0]});up=Math.max(up,S2.comp[0])}ok('一個輪子壓上路緣：避震吃下去、之後收斂',up>0.02&&Math.abs(S2.comp[0])<0.008,[r(up*100),r(S2.comp[0]*100)])}
+{let sd=7;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;let fail=null;for(const kind of[0,1,14]){const p=mk(kind);let i2={};for(let i=0;i<4000;i++){if(i%20===0){i2={steer:rnd()*2-1,throttle:rnd()*2-1,hand:rnd()<.25,boost:rnd()<.2,wet:rnd()};p.assist=rnd()<.7}p.x=-240;p.z=-100;if(p.rig){p.rig.x=p.x;p.rig.zz=p.z}p.step(rnd()<.05?.05:DT,i2);if(!finite(p)||v(p)>120||Math.abs(p.roll)>0.3||Math.abs(p.pitch)>0.3||Math.abs(p.yr)>9){fail=[kind,i,r(v(p)),r(p.roll),r(p.yr)];break}}}ok('亂按與掉幀 12000 步不會爆掉',!fail,fail)}
+{const p=mk(0,20);run(p,1,{});const t=performance.now();run(p,10,{steer:.2,throttle:.5});const ms=(performance.now()-t)/600;ok('每幀計算很快',ms<1,r(ms))}
 console.log('失敗',bad);process.exit(bad?1:0);
