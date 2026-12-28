@@ -36,7 +36,7 @@
 | 撞擊 | Muffled Distant Explosion | NenadSimic | https://opengameart.org/content/muffled-distant-explosion |
 | 打字 | Keyboard Soundpack #1 | unicaegames | https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes |
 | 警示音 | Beep Tone Sound SFX | qubodup | https://opengameart.org/content/beep-tone-sound-sfx |
-| 直式短片（另一個選擇） | Hot Roadway | MintoDog | https://opengameart.org/content/hot-roadway |
+| 直式短片 | Hot Roadway | MintoDog | https://opengameart.org/content/hot-roadway |
 | 引擎（直式短片） | Racing car engine sound loops | domasx2 | https://opengameart.org/content/racing-car-engine-sound-loops |
 | 環境低音 | Dark Ambiences | Ogrebane | https://opengameart.org/content/dark-ambiences |
 | 金屬、玻璃、介面聲 | 100 CC0 SFX #2 | rubberduck | https://opengameart.org/content/100-cc0-sfx-2 |
@@ -52,7 +52,7 @@
 - `srv.cjs` 攝影棚（開遊戲、逐格存圖）、`stage.js` 工具、`shots.js`／`shots2.js` 分鏡、`cut.json` 剪接表、`finish.*` 剪接與後製、`mix.py` 混音、`neon.js` 場景裡加的霓虹片名與撞車用的牆、`lens.js` 景深、`tyres.js` 輪胎。
 - `wreck.js` 撞車：先用低模的節點與樑算一次碰撞，再帶動高模車殼；輕的零件與碎屑是粒子。要 `WRECK=1`，並用 `PARTS` 指到寫實零件的資料夾。
 - 寫實零件（都標示 CC0，檔案沒有放進專案）：[Mint 汽車零件](https://mint.gg/free-3d-models/collection/car-parts)、[Grab3D](https://grab3d.com/models/vehicles/)。每個 glb 拆成 `名稱.bin`（頂點數、索引數、位置、法線、貼圖座標、索引）與 `_b`／`_m`／`_n` 三張 jpg。
-- 音樂：Midnight Drive（congusbongus，CC0）。
+- 音樂：Hot Roadway（MintoDog，CC0）。`MUSIC=md python3 mix.py …` 可以換回 Midnight Drive。
 
 ### 直式短片：用自己的電腦算
 需要 Node 20 以上與獨立顯示卡，不用另外裝 ffmpeg 或瀏覽器。在 `promo/short/`：
