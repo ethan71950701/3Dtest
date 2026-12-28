@@ -6,43 +6,29 @@
 ## 目標
 整支 3 分鐘直式短片，2160×3840、30 fps、「極致」畫質、開光追，加一份手機看的小檔。
 
-## 這一版改了什麼（和 `2ae5bec` 比）
+## 這一版改了什麼（和 `8bed6d1` 比）
 | 段落 | 改動 |
 |---|---|
-| `drop`、`flip` | 倒影改成同一台攝影機一直拍水面，不再換成翻轉的街景；倒影裡不畫代替舞者的圓球 |
-| `in_ramen`、`in_konbini` | 店門口 11 公尺內不放路人；標題固定在上方；便利店停在貨架前，不貼上去 |
-| `fist` | 沒出拳、只剩手掌的那隻手不畫 |
-| `roof`、`hwy`、`nitro` | 標題固定在上方，不會被柱子、招牌、尾翼擋住 |
-| `glide` | 標題固定在上方；飛慢一點，結尾不貼大樓 |
-| `zip` | 鏡頭移到鋼索旁邊（原本的黑色尖角就是頭頂的鋼索） |
-| `koi` | 鏡頭抬高，粉白色圓盤（投影底座）移出畫面 |
-| `pagoda` | 鏡頭提高、繞過牌坊，標題移到下方 |
-| `rear` | 整段調亮，照亮後面的警車 |
-| `paint` | 第一種 KAIJU 4X 塗裝換成香檳金 |
+| `drop` | 舞者本尊一直都在，只有倒影裡的圓球在高處就淡掉；模糊在 5.7 秒前先收到 0 |
+| `flip` | 時鐘接著 `drop` 走，雨和廣告不會換掉 |
+| `in_ramen`、`in_konbini` | 只清門外的路人，店員和客人留著；標題移到下方，不壓招牌 |
+| `paint` | 車名固定在畫面上方 |
+| `fist` | 出拳的手臂在更靠邊時才不畫 |
+| `glide` | 後段往右看，避開左邊的黑牆 |
 
-每段的長度、順序、配樂都沒動。`finish.js` 有改（倒影不再左右翻轉），所以要整支重剪。
+長度、順序、配樂、`finish.js` 都沒動。
 
 ## 步驟
 1. 在 `claude/fervent-euler-tm326t` 分支 `git pull`。
-2. 在 `promo/short/out/frames_2160_ultra`：
-   - 圖是 `2ae5bec` 算的：只刪這 14 個資料夾：`drop flip hwy nitro koi pagoda rear paint in_konbini in_ramen fist roof glide zip`。
-   - 更早的或不確定：整個 `frames_2160_ultra` 刪掉。
-   - `out` 裡其他東西（舊影片、`npm`、`parts`）保留。
-3. **先看圖，再剪**。清掉 `W`、`Q` 環境變數，設 `SHOTS=drop,flip,koi,pagoda,rear,hwy,nitro,in_konbini,in_ramen,fist,roof,glide,zip,paint`，執行 `node render.cjs --4k`。
-   每段在開頭、中間、結尾各看一張實際畫面，特別看下面「還沒看過」的項目。有問題先列給擁有者，不要接著剪整支。
+2. 在 `promo/short/out/frames_2160_ultra`：圖是 `8bed6d1` 算的，只刪這 7 個資料夾：`drop flip in_ramen in_konbini paint fist glide`。更早的或不確定就整個 `frames_2160_ultra` 刪掉。`out` 裡其他東西保留。
+3. **先看圖，再剪**。清掉 `W`、`Q`，設 `SHOTS=drop,flip,in_ramen,in_konbini,paint,fist,glide`，執行 `node render.cjs --4k`，每段開頭、中間、結尾各看一張實際畫面。結果留言到 [討論串](https://github.com/ethan71950701/3Dtest/issues/4)，等擁有者說可以才做第 4 步。
 4. 沒問題就清掉 `SHOTS`，在背景執行 `node render.cjs --full --4k --credit "第一行|第二行|第三行"`。片尾字由擁有者在對話裡給，沒給就先問，不要寫進專案檔案。
    - 插電、效能模式、不要睡眠。顯示卡要是獨立顯示卡，不是就設 `HEADED=1`。context lost 或顯示記憶體不足先告訴擁有者，不要自己降畫質。
 5. 檢查 `out/全片_4K.mp4`（約 3 分鐘、有聲音、沒有黑畫面），每段中間一張拼成 `out/總覽.jpg`，再轉一份 1080×1920、100 MB 以內的 `out/全片_手機版.mp4`。
 
 ## 推上來之前檢查過什麼
-- 走位：`check.cjs` 通過（沒有突然跳、`drop` 接 `flip` 對得上）。
-- 遮擋與構圖：用很小的法線圖看過改過的段落；標題另外用低畫質彩色圖看過。
-- **還沒看過，請仔細看**：
-  - `drop` 最後 1 秒與 `flip`：4K 極致的倒影清不清楚、有沒有還是突然變清楚、圓球是不是不見了。
-  - `zip`：標題有沒有正常出現（鏡頭改過之後只看過法線，法線看不到字）。
-  - `paint` 約 7 秒：KAIJU 4X 的新顏色看不看得清楚。
-  - `pagoda`：退後之後，下方的標題好不好讀。
-  - `in_ramen`、`in_konbini`：開光追後的亮度。
+- 走位的數字檢查通過；上面 7 段都用低畫質彩色圖抽看過（關光追）。
+- 沒辦法在雲端確認：店裡有沒有店員和客人、`drop` 5.7 秒前後清晰度有沒有連續、`drop` 接 `flip` 的廣告有沒有一樣。
 
 ## 回報
 檔案路徑、有問題的段落與秒數、用的 commit。
