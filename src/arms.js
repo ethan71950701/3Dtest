@@ -6,7 +6,7 @@ import { FOOT, CAR, LOOT, icon } from './guns.js';
 import { Fists } from './fists.js';
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a, b) => a + Math.random() * (b - a), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const SMOKE = 0, SPARK = 2, FIRE = 3, DARK = 4, MINE = 6, COPS = 7, CASE = 9, BEAM = 10; // 粒子種類（fx.js）
-const RANGE = 75, RELOAD = 5, GUNS = [0, 0, 1, 2, 3, 3], TALL = { 2: 2.3, 6: 3, 13: 1.6, 14: 3.1 }; // 鎖定距離、飛彈裝填、各星級同時開火的警車數、較高的車
+const RANGE = 75, RELOAD = 8, SALVO = 3 /* 飛彈一次最多打幾台 */, GUNS = [0, 0, 1, 2, 3, 3], TALL = { 2: 2.3, 6: 3, 13: 1.6, 14: 3.1 }; // 鎖定距離、飛彈裝填、各星級同時開火的警車數、較高的車
 export const TURRET = 12;
 /** 彈簧：受力後彈回原位 */
 class Spring { constructor(k, d) { this.k = k; this.d = d; this.x = this.v = 0; } step(dt) { const n = Math.ceil(dt / 0.008), h = dt / n; for (let i = 0; i < n; i++) { this.v += (-this.k * this.x - this.d * this.v) * h; this.x += this.v * h; } } }
@@ -93,16 +93,25 @@ export class Arms {
   struck(c) { const m = this.marks.find((q) => q.c === c && q.t < 1.2) || this.marks.reduce((a, b) => (b.t > a.t ? b : a)); m.c = c; m.t = 0; if (this.time - (this.ht ?? -9) > 1.3) { this.ht = this.time; this.hurt = 0.85; } else this.hurt = Math.max(this.hurt, 0.16); /* 連續中彈只有第一發強烈故障，避免一直閃 */ this.punch = Math.max(this.punch, 0.45); this.audio.sfx('hurt'); }
   /** 聲音左右位置 */
   side(c, o) { const e = this.E.cam.matrixWorld.elements, p = this.E.cam.position, dx = c.x - p.x, dz = c.z - p.z; return { ...o, pan: clamp((dx * e[0] + dz * e[2]) / Math.max(hyp(dx, dz), 5), -1, 1) * 0.8 }; }
+  /** 齊射目標：鎖定的那台，再加上射程內看得到的敵人（不限方向），由近到遠最多三台 */
+  salvo() {
+    const t = this.target, p = this.pl; if (!t) return []; const far = (c) => hyp(c.x - p.x, c.z - p.z);
+    const more = this.enemies().filter((c) => c !== t && far(c) <= RANGE && Math.abs(this.y(c) - p.y) <= (c.roof ? 10 : 3.2) && (c.roof ? this.game.gigs.los(c, p) : this.game.sight(c, RANGE))).sort((a, b) => far(a) - far(b));
+    return [t, ...more].slice(0, SALVO);
+  }
   launch() {
-    if (this.pl.foot || this.rk > 0 || this.pl.hold) return; const t = this.target; if (!t) return this.toast('沒有鎖定目標'); const o = this.gun(), a = this.yaw; this.fx.flash(...o, this.time, 1.1, 1.2, [1, 0.6, 0.25]); this.punch = 0.6; this.rk = RELOAD; this.away = false; this.shown = Math.max(this.shown, 3); this.audio.sfx('missile'); this.shots.push({ p: o, v: [Math.sin(a) * 12 + this.pl.vx, 9, Math.cos(a) * 12 + this.pl.vz], t: 0, c: t });
+    if (this.pl.foot || this.rk > 0 || this.pl.hold) return; const L = this.salvo(); if (!L.length) return this.toast('沒有鎖定目標'); const a = this.yaw; this.punch = 0.9; this.rk = RELOAD; this.away = false; this.shown = Math.max(this.shown, 3); this.audio.sfx('missile');
+    L.forEach((t, i) => { const o = this.gun(), side = L.length > 1 ? (i - (L.length - 1) / 2) * 9 : 0; this.fx.flash(...o, this.time, 1.1, 1.2, [1, 0.6, 0.25]); this.shots.push({ p: o, v: [Math.sin(a) * 12 + Math.cos(a) * side + this.pl.vx, 9 + i, Math.cos(a) * 12 - Math.sin(a) * side + this.pl.vz], t: 0, c: t }); });
   }
   missiles(dt) {
     for (const m of this.shots) { const P = m.p, V = m.v, c = m.c; m.t += dt; const tx = c.x, tz = c.z, ty = this.y(c) + 0.6, dx = tx - P[0], dz = tz - P[2], d = hyp(dx, ty - P[1], dz) || 1, sp = 30 + Math.min(1, m.t * 1.6) * 45, k = 1 - Math.exp(-dt * (2 + m.t * 9)), up = d > 18 ? Math.min(3, d * 0.06) : 0;
       V[0] += (dx / d * sp - V[0]) * k; V[1] += ((ty + up - P[1]) / d * sp - V[1]) * k; V[2] += (dz / d * sp - V[2]) * k; const n = Math.ceil(sp * dt / 1.2); for (let i = 0; i < n; i++) { for (let j = 0; j < 3; j++) P[j] += V[j] * dt / n; this.fx.part(FIRE, this.time, P[0], P[1], P[2], 0, 0, 0, 0.12, 0.3, 1); if (i % 2 === 0) this.fx.part(DARK, this.time, P[0], P[1], P[2], rnd(-0.3, 0.3), 0.3, rnd(-0.3, 0.3), rnd(0.5, 0.9), 0.3, 0.4); if (hyp(c.x - P[0], ty - P[1], c.z - P[2]) < 2) break; }
       const near = hyp(c.x - P[0], ty - P[1], c.z - P[2]) < 2.4, wall = m.t > 0.35 && P[1] < 8 && this.solids.inside(P[0], P[2], 0); if (!near && !wall && m.t < 4 && P[1] > this.pl.y - 9) continue; m.done = true;
-      this.fx.blast(P[0], P[1], P[2], this.time, 0.7); this.audio.sfx('explode'); for (const q of this.foot.all()) { const l = hyp(q.x - P[0], q.z - P[2]); if (l < 5.5 && !q.wreck && Math.abs(this.y(q) - P[1]) < 3) this.damage(q, 2.4 * (1 - l / 7), P[0], P[2]); } }
+      this.fx.blast(P[0], P[1], P[2], this.time, 1.3); this.audio.sfx('explode'); if (near && !c.wreck && !c.foe) { this.damage(c, 4, P[0], P[2]); /* 直接命中：一發就毀 */ if (c.wreck) this.toss(c, P); } for (const q of this.foot.all()) { const l = hyp(q.x - P[0], q.z - P[2]); if (l < 5.5 && !q.wreck && Math.abs(this.y(q) - P[1]) < 3) this.damage(q, 2.4 * (1 - l / 7), P[0], P[2]); if (q.wreck) this.toss(q, P); } }
     if (this.shots.some((m) => m.done)) this.shots = this.shots.filter((m) => !m.done);
   }
+  /** 被飛彈炸毀的車飛起來，往爆炸的反方向翻出去 */
+  toss(c, P) { const dx = c.x - P[0], dz = c.z - P[2], d = hyp(dx, dz) || 1; c.hv = 9; c.hy ||= 0; c.vox = (c.vox || 0) + dx / d * 6 + rnd(-2, 2); c.voz = (c.voz || 0) + dz / d * 6 + rnd(-2, 2); }
   /** 二星起警察會開槍：短點放、有間隔，離得遠或你開得快就不容易打中 */
   police(dt) {
     const G = this.game, p = this.pl, h = Math.floor(G.heatP); if (h < 2 || G.dead > 0 || p.hold) return; let n = 0; const sp = hyp(p.vx, p.vz);
