@@ -31,6 +31,6 @@ export function shots(T) {
     rt1: { d: BAR * 2, init() { night(); E.rt = true; put(-243, -185, 0); step(90); }, frame(t) { K('r1', '光追 開', { size: 0.8, col: Y, em: 1.8, side: 0x5a5000 }); K('r0', '光追 關', { size: 0.8, col: 0xffffff, em: 1.4 }); const u = t / (BAR * 2), a = lerp(0.95, 0.30, ez(u, 0, 1, Z.sin)), r = lerp(8.4, 7.0, u); cam([-243 + Math.sin(a) * r, lerp(1.0, 1.45, u), -185 + Math.cos(a) * r], [-243.2, 1.75, -186.5], 66); (E.rt ? cap.r1 : cap.r0).set([-243.1 - Math.sin(a) * 2.6, 2.75, -186 - Math.cos(a) * 2.6], a + Math.PI, 1); } },
     rt0: { d: BAR * 2, init() { this.a.init(); E.rt = false; }, frame(t) { this.a.frame(t); } },
     // 7　縮時：同一個屋頂，從天亮到深夜，車流與燈光一起跑
-    lapse: { d: BAR * 3, h: (t) => 17.2 + ez(t, 0, BAR * 3, (x) => x) * 3.6, init() { hour(17.2, 2); put(-240, 150); step(60); }, sim(t) { step(6); tick(this.h(t)); }, frame(t) { const u = t / (BAR * 3); cam([lerp(-246, -232, u), lerp(100, 84, ez(u, 0, 1, Z.sin)), lerp(410, 372, u)], [-150, lerp(74, 60, u), 60], 60, lerp(0.02, -0.02, u)); blur(0.2); } },
+    lapse: { d: BAR * 4, h: (t) => 17.2 + ez(t, 0, BAR * 4, (x) => x) * 3.6, init() { hour(17.2, 2); put(-240, 150); step(60); }, sim(t) { step(6); tick(this.h(t)); }, frame(t) { const u = t / (BAR * 4); cam([lerp(-246, -232, u), lerp(100, 84, ez(u, 0, 1, Z.sin)), lerp(410, 372, u)], [-150, lerp(74, 60, u), 60], 60, lerp(0.02, -0.02, u)); blur(0.2); } },
   };
   T.wall = [-256.0, -192]; T.kit = { night, drive, once, hang, beam, beamcam, K, cap }; Object.assign(all, more(T, BAR, all)); all.rt0.a = all.rt1; return all; }
