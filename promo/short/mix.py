@@ -32,7 +32,7 @@ def glitch(t, d, g=.16):
 # ---------- 音樂：Midnight Drive（congusbongus，CC0）。三段都在小節線上接 ----------
 MD = load(A + '/m/midnight-drive.0.ogg'); m = lambda n: int((.206 + n * BAR) * SR)
 def music(b0, b1, src, g=1.0, x=.03): y = MD[max(0, m(src) - int(x * SR)):m(src + b1 - b0) + int(x * SR)]; put(mus, y, b0 * BAR - x, g, x, x)
-F, E0 = at['rear'][0], at['end'][0]; music(0, F, 109); music(F, E0, 0); music(E0, b, 118)
+F, E0 = at['rear'][0], at['end'][0]; music(0, F, 106); music(F, E0, 0); music(E0, b, 118)
 def muffle(t0, t1, fc, a=.05, z=.3):  # 時間停住：音樂像隔著水
     i, j = int(t0 * SR), min(N, int(t1 * SR)); y = lp(mus[max(0, i - SR):j + SR], fc)[min(i, SR):][:j - i] * 1.25; n = j - i; k = np.minimum(1, np.minimum(np.arange(n) / (a * SR), np.arange(n)[::-1] / (z * SR)))[:, None]; mus[i:j] = mus[i:j] * (1 - k) + y * k
 # ---------- 前 30 秒 ----------
@@ -48,7 +48,7 @@ muffle(hit + .12, rw, 300, .08, .2); mus[int((hit + .12) * SR):int(rw * SR)] *= 
 t, z = rw, Z('crash'); r = np.zeros((int((z - t) * SR), 2), np.float32); L = len(r); k = t + 1.72
 for q in range(26): y = h(f'{"metal" if q % 3 else "glass"}_0{1 + q % 6}', .45 + rd.random() * .3)[::-1]; i = int((.02 + .42 * (q / 26)) * L); r[i:i + len(y)] += y[:L - i] * (.14 + .012 * q)
 put(fx, r, t, 1); y = h('metal_hit_01', .5)[::-1]; put(fx, y, k - len(y) / SR, .9); y = boom(.7)[::-1]; put(fx, y[-int(2.4 * SR):], k - 2.4, .9, 1.9, .01); muffle(t, k, 520, .02, 1.0); whoosh(z - .25, 7, .45, .22); whoosh(z, 9, .5, .3)
-t = T('rt1'); whoosh(t + 1.5, 9, .35, .16); t = T('flip'); whoosh(t + 2.5, 9, .5, .16); [put(fx, norm(load(f'{K}bubble_0{1 + i % 3}.ogg', .6)), t + .5 + i * 1.1, .25) for i in range(4)]; put(fx, norm(load(K + 'splash_08.ogg', .6)), T('lapse'), .6); whoosh(T('lapse') + 1.2, 7, .3, .14)
+t = T('rt1'); whoosh(t + 1.5, 9, .35, .16); t = T('flip');  [put(fx, norm(load(f'{K}bubble_0{1 + i % 3}.ogg', .6)), t + .5 + i * 1.1, .25) for i in range(4)]; put(fx, norm(load(K + 'splash_08.ogg', .6)), T('lapse'), .6); whoosh(T('lapse') + 1.2, 7, .3, .14)
 # ---------- 後 2 分 30 秒 ----------
 put(fx, boom(.8), T('dawn'), .5); riser(T('rear'), 1.5, .3); put(fx, boom(.7), T('rear'), .6); bed(WAVE, T('dawn'), Z('dawn'), .42, .6, .8, 20); bed(G + 'rain.mp3', T('rear'), Z('body'), .30, 1, 1); bed(G + 'siren.mp3', T('rear') + .4, Z('rear'), .12, 1.5, .8); bed(H + 'loop_highway.ogg', T('rear'), Z('body'), .25); riser(T('hwy'), 2.4, .5); put(fx, boom(.9), T('hwy'), .8)
 bed(H + 'loop_highway.ogg', T('hwy'), Z('nitro'), .30, .1, .3, 2, 1.2); bed(RUM, T('hwy'), Z('nitro'), .30, .1, .3, 20, 1.5); bed(G + 'siren.mp3', T('police'), Z('police'), .22, .1, .3); whoosh(T('nitro') + .3, 9, .7, .16); put(fx, boom(1.3), T('nitro') + .3, .4)
