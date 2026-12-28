@@ -19,10 +19,10 @@ const M = new THREE.ShaderMaterial({ depthTest: false, uniforms: { a: { value: T
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float n1(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 /* 水面：照透視排的細波紋加上雨滴的漣漪。回傳折射的偏移與亮度；地平線（.24）以下是岸上，不動 */
 vec3 water(vec2 u){float hz=u.y-.24;if(hz<=0.)return vec3(0.);float d=.30/(hz+.035);vec2 P=vec2((u.x-.5)*.56*d,d)*5.;vec2 s=vec2(0.);
-s+=vec2(.8,.6)*sin(dot(P,vec2(.8,.6))*3.1+t*1.7);s+=vec2(-.5,.86)*sin(dot(P,vec2(-.5,.86))*4.7-t*2.1)*.7;s+=vec2(.2,.98)*sin(dot(P,vec2(.2,.98))*8.3+t*2.9)*.4;s*=.35+.65*n1(P*.7+t*.15);
-for(int j=0;j<2;j++){vec2 g=P*(.75+.35*float(j))+float(j)*7.3,c=floor(g);for(int i=0;i<9;i++){vec2 o=c+vec2(i%3-1,i/3-1);float a0=h1(o+3.1),q=fract(t*(.42+.2*a0)+a0*9.);vec2 e=g-o-vec2(h1(o),h1(o+5.7));float l=length(e);s+=e/(l+1e-3)*sin((l-q*1.15)*30.)*exp(-abs(l-q*1.15)*13.)*(1.-q)*1.5;}}
+s+=vec2(.8,.6)*sin(dot(P,vec2(.8,.6))*3.1+t*1.7);s+=vec2(-.5,.86)*sin(dot(P,vec2(-.5,.86))*4.7-t*2.1)*.7;s+=vec2(.2,.98)*sin(dot(P,vec2(.2,.98))*8.3+t*2.9)*.4;s*=.10*(.35+.65*n1(P*.7+t*.15)); // 幾乎是鏡子
+for(int j=0;j<1;j++){vec2 g=P*(.75+.35*float(j))+float(j)*7.3,c=floor(g);for(int i=0;i<9;i++){vec2 o=c+vec2(i%3-1,i/3-1);float a0=h1(o+3.1),q=fract(t*(.42+.2*a0)+a0*9.);vec2 e=g-o-vec2(h1(o),h1(o+5.7));float l=length(e);if(h1(o+9.4)<.55)s+=e/(l+1e-3)*sin((l-q*1.15)*30.)*exp(-abs(l-q*1.15)*11.)*(1.-q)*(1.-q)*.85;}}
 float am=smoothstep(0.,.12,hz);return vec3(s*vec2(.0085,.0135)*am*(.45+hz),am*(.5+.5*clamp(s.x*.45+s.y*.5,-1.,1.)));}
-vec4 wat(sampler2D x,vec2 u){vec3 w=water(u);vec2 z=clamp(u+w.xy,0.,1.);z.x=1.-z.x;vec4 c=texture2D(x,z);float am=smoothstep(0.,.12,u.y-.24);c.rgb*=mix(vec3(1.),vec3(.80,.88,.95),am);c.rgb+=vec3(.10,.13,.19)*pow(w.z,4.)*.9*am;return c;}
+vec4 wat(sampler2D x,vec2 u){vec3 w=water(u);vec2 z=clamp(u+w.xy,0.,1.);z.x=1.-z.x;vec4 c=texture2D(x,z);float am=smoothstep(0.,.12,u.y-.24);c.rgb*=mix(vec3(1.),vec3(.88,.93,.97),am);c.rgb+=vec3(.10,.13,.19)*pow(w.z,5.)*.35*am;return c;}
 vec4 At(vec2 u){return mr<-.5?wat(a,u):texture2D(a,u);}
 vec3 B(vec2 u){vec3 c=mr>.5?wat(b,u).rgb:texture2D(b,u).rgb;if(wp>-.5){float x=u.x+(u.y-.5)*.16;float e=x-wp;if(e>0.)c=texture2D(w,u).rgb;c=mix(c,vec3(1.,.96,.45),smoothstep(.006,.0,abs(e)));c+=vec3(1.,.85,.1)*exp(-abs(e)*42.)*.35;}return c;}
 vec3 mixer(vec2 u){float q=clamp(k,0.,1.);if(q>=1.||m==0)return B(u);vec3 o;
@@ -46,7 +46,7 @@ window.TOTAL = TOTAL; window.frame = async (f) => {
   const ss = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
   // 開場：俯視城市，標題疊在上面再淡出；落到一半出第二句
   if (s.n === 'flip') U.mr.value = 1; else if (tr && p.n === 'flip') U.mr.value = -1; // 倒影：左右相反
-  if (s.n === 'drop') { if (u < 2.05) { U.lg.value = LOGO; U.la.value = 1 - ss(1.3, 1.9, u); U.dk.value = 0.42 * (1 - ss(1.2, 2.0, u)); U.g.value = u < 0.13 ? 0.3 : 0; } else { U.lg.value = S1; U.lc.value.set(1, 1, 1); U.la.value = ss(2.15, 2.6, u) * (1 - ss(4.1, 4.5, u)); } }
+  if (s.n === 'drop') { { U.lg.value = S1; U.lc.value.set(1, 1, 1); U.la.value = ss(2.15, 2.6, u) * (1 - ss(4.1, 4.5, u)); } }
   if (s.n === 'crash') { const H = BAR * 1.75, e = u - H - 2.7, B = BAR * 0.85, c = [B, H - 0.42, H].map((q) => u - q).find((q) => q >= 0 && q < 0.12); U.g.value = c !== undefined ? 0.25 * (1 - c / 0.12) : 0;
     if (u < B) { U.lg.value = W1; U.la.value = u < 0.06 || (u * 3.2) % 1 > 0.76 ? 0 : 1; U.g.value = Math.max(U.g.value, 0.10); U.lc.value.set(1, 0.10, 0.06); } else if (u > B + 0.05 && u < H - 0.42) { const q = u - B - 0.05; U.lg.value = W2; U.la.value = q < 0.1 ? (h(f) > 0.4 ? 1 : 0) : 1; U.lc.value.set(1, 1, 1); } }
   if (s.wipe) { const q = u - 1.30; if (q > 0 && q < 0.34) U.g.value = 0.2 * (1 - q / 0.4); /* 光追像斷電一樣閃兩下才關掉，再用一道光掃回來 */ if (u < 1.5) U.wp.value = q > 0 && h(f) > 0.45 ? -0.15 : -1; }

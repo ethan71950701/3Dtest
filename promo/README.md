@@ -60,3 +60,4 @@
 - `node render.cjs`：算前 30 秒（1080×1920、最高畫質），成品是 `out/前30秒.mp4`。中斷了再跑一次會接著算。
 - 顯示卡名稱出現 `SwiftShader` 或 `llvmpipe` 代表沒用到顯示卡，改用 `HEADED=1`。記憶體不夠或太慢就用 `Q=high`。
 - 零件模型與字型第一次執行時會自動下載；音樂是 `mix_30s.m4a`（Midnight Drive 與 CC0 音效混好的）。`out/` 不進版本控制。
+- 目前要本地算什麼，見 [`RENDER_TASK.md`](RENDER_TASK.md)。

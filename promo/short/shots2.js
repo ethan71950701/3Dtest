@@ -31,7 +31,7 @@ export function more(T, BAR, all) {
         wkLight(ez(t - H1, U2 + U3 - 0.2, U2 + U3 + 0.75)); } },
     // ───── 倒影（安靜）─────
     // 看起來是正常的街，其實是水窪裡的倒影；鏡頭一轉，世界才翻回來
-    flip: { d: BAR * 2, init() { night(); put(-243, -420); step(60); T.guts.puddle(-240, 0.035, -125, 1, 2.6, 4.2); }, sim() { step(2); T.guts.puddle(-240, 0.035, -125, 1, 2.6, 4.2); }, frame(t) { /* 拍真的街景，剪接時左右相反，就是清楚的倒影 */ const u = t / (BAR * 2), a = 15 * PI / 180; cam([-240.5, 0.42, -134 + 2.5 * u * u], [-240.45, 0.42 + Math.sin(a) * 10, -134 + 2.5 * u * u + Math.cos(a) * 10], 54, 0); blur(0); } },
+    flip: { d: BAR * 2, init() { night(); put(-243, -420); step(60); T.guts.puddle(-240, 0.035, -125, 1, 2.6, 4.2); }, sim() { step(2); T.guts.puddle(-240, 0.035, -125, 1, 2.6, 4.2); }, frame(t) { /* 拍真的街景，剪接時左右相反，就是清楚的倒影 */ const u = t / (BAR * 2), a = 15 * PI / 180; cam([-240.5, 0.42, -134 + 2.2 * u * u], [-240.45, 0.42 + Math.sin(a) * 10, -134 + 2.2 * u * u + Math.cos(a) * 10], 54, 0); blur(0); } },
     // 後照鏡：真的是光追出來的鏡子，裡面看得到追兵
     rear: { d: BAR * 4.5, init() { night(); tr.cars.length = 0; drive(-560, 24, 60); cops(); T.i = 0; T.inside(true); }, sim() { T.i++; place(T.i, [-9, -13, -19]); step(2); place(T.i, [-9, -13, -19]); }, frame(t) { T.inside(true); const k = ez(t, 0.9, 2.4), o = ez(t, 5.3, 6.3), q = k * (1 - o); T.eye((c) => { const e = T.SEAT(pl.kind), sn = Math.sin(pl.yaw), cs = Math.cos(pl.yaw), L = [-e[0], 0.15, 0.46], d0 = new T.THREE.Vector3(); c.getWorldDirection(d0); const d1 = new T.THREE.Vector3(cs * L[0] + sn * L[2], L[1], -sn * L[0] + cs * L[2]).normalize(); d0.lerp(d1, q).normalize().add(c.position); c.lookAt(d0); c.fov = lerp(80, 19, q); }); blur(0.2); } },
     // 貼著車身滑過去，霓虹在烤漆上流動
