@@ -1,0 +1,16 @@
+// 觸控手感：浮動方向盤／搖桿、踏板滑動、按著射擊拖動轉視角
+const {boot,ok}=require('./h');(async()=>{const t=await boot({w:844,h:390,touch:true,q:'low'}),{ev,p}=t;const s=await p.context().newCDPSession(p),T=(type,pts)=>s.send('Input.dispatchTouchEvent',{type,touchPoints:pts}),w=(n=250)=>new Promise(r=>setTimeout(r,n));
+await ev(()=>{const{api,ui,game:G}=__nh;ui.glOn=false;ui.h.glitch=()=>{};ui.setDev('touch');G.story.clear();G.missions=G.missions.filter(m=>!m.story);G.story.s.called=false;G.story.wait=1e9;for(let i=0;i<30;i++){api.step(1/60,1);ui.frame(1/60)}document.getElementById('toast').hidden=true});
+const rect=id=>ev(id=>{const r=document.getElementById(id).getBoundingClientRect();return{x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}},id),on=()=>ev(()=>['tg','tr','th','tb'].filter(i=>document.getElementById(i).classList.contains('on')).join());
+const home=await rect('pad');await T('touchStart',[{x:200,y:230,id:1}]);await w();const at=await rect('pad');await T('touchMove',[{x:250,y:230,id:1}]);await w();const knob=await ev(()=>document.querySelector('#pad i').style.transform);await T('touchEnd',[]);await w();const back=await rect('pad');
+ok('方向盤出現在拇指下、推得動、放開回原位',Math.abs(at.x-200)<8&&Math.abs(at.y-230)<8&&/translateX\([3-6]/.test(knob)&&back.x===home.x&&back.y===home.y,{home,at,knob,back});
+const g=await rect('tg'),n=await rect('tb'),r=await rect('tr'),h=await rect('th');await T('touchStart',[{...g,id:2}]);await w();const a=await on();await T('touchMove',[{...n,id:2}]);await w();const b=await on();await T('touchMove',[{...g,id:2}]);await w();await T('touchMove',[{...h,id:2}]);await w();const c=await on();await T('touchMove',[{...r,id:2}]);await w();const d=await on();await T('touchEnd',[]);await w();const e=await on();
+ok('油門滑到氮氣／甩尾油門照踩，滑到煞車放開油門，放開全鬆',a==='tg'&&b==='tg,tb'&&c==='tg,th'&&d==='tr'&&e==='',[a,b,c,d,e]);
+await ev(()=>{const{api,pl,ui}=__nh;pl.speed=0;pl.vx=pl.vz=0;document.getElementById('tf').click();for(let i=0;i<90;i++){api.step(1/60,1);ui.frame(1/60)}document.getElementById('toast').hidden=true});
+ok('下車',await ev(()=>!!__nh.pl.foot));
+await T('touchStart',[{x:200,y:230,id:3}]);await w();const j=await rect('joy');const p0=await ev(()=>({x:__nh.pl.x,z:__nh.pl.z}));await T('touchMove',[{x:200,y:180,id:3}]);await w();await ev(()=>{for(let i=0;i<40;i++){__nh.api.step(1/60,1)}});const p1=await ev(()=>({x:__nh.pl.x,z:__nh.pl.z}));await T('touchEnd',[]);
+ok('步行搖桿出現在拇指下、推了會走',Math.abs(j.x-200)<8&&Math.hypot(p1.x-p0.x,p1.z-p0.z)>0.8,{j,d:Math.hypot(p1.x-p0.x,p1.z-p0.z)});
+await w();await ev(()=>{const b=document.getElementById('tw');for(const n of ['pointerdown','pointerup'])b.dispatchEvent(new PointerEvent(n,{pointerType:'touch',pointerId:9,bubbles:true}));for(let i=0;i<90;i++){__nh.api.step(1/60,1);__nh.ui.frame(1/60)}});
+const f=await rect('ta'),yaw=()=>ev(()=>__nh.pl.foot.heading??__nh.pl.yaw),y0=await yaw();await T('touchStart',[{...f,id:4}]);await w(100);for(let i=1;i<=5;i++){await T('touchMove',[{x:f.x-i*20,y:f.y,id:4}]);await w(60)}await ev(()=>{for(let i=0;i<20;i++)__nh.api.step(1/60,1)});const y1=await yaw();await T('touchEnd',[]);
+ok('按著射擊拖動可以轉視角',Math.abs(y1-y0)>0.2,{y0,y1});
+await t.end()})().catch(e=>{console.log('掛',e.message.slice(0,500));process.exit(1)});

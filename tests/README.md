@@ -91,6 +91,7 @@ ROOT=/路徑/遊戲 node sim.js                           # 擬真操控的瀏�
 （邏輯）node --import ./hook.mjs cars.mjs /路徑/遊戲    # 擬真模式每款車對照真車數據
 ROOT=/路徑/遊戲 node calib.js                         # 開場量顯卡只做一次
 ROOT=/路徑/遊戲 OUT=前綴 node subs.js                 # 手機對話字幕、對話速度、紀錄按鈕
+ROOT=/路徑/遊戲 node touchplay.js                     # 浮動方向盤、踏板滑動、射擊拖動轉視角
 ROOT=/路徑/遊戲 node multitouch.js                    # 手機第二指點按鈕
 ROOT=/路徑/遊戲 OUT=前綴 node btn.js                  # 手機車上／步行有哪些按鈕
 ROOT=/路徑/遊戲 node net.js                           # P2P 連線（三個分頁）
