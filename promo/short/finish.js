@@ -53,5 +53,6 @@ window.TOTAL = TOTAL; window.frame = async (f) => {
   if (s.n === 'crash') { const H = BAR * 1.75, e = u - H - 0.8, B = BAR * 0.85, c = [B, H - 0.42, H].map((q) => u - q).find((q) => q >= 0 && q < 0.12); U.g.value = c !== undefined ? 0.25 * (1 - c / 0.12) : 0;
 }
   if (s.wipe) { const at = s.at ?? 1.5, q = u - at + 0.2; if (q > 0 && q < 0.34) U.g.value = 0.2 * (1 - q / 0.4); /* 光追像斷電一樣閃兩下才關掉，再用一道光掃回來 */ if (u < at) U.wp.value = u > at - 0.7 ? (u > at - 0.45 || h(f) > 0.45 ? -0.15 : -1) : -1; }
+  if (s.n === 'loop') U.fade.value = ss(len - 0.7, len - 0.08, u); /* 收黑：重播接回開頭才不會跳 */
   if (s.n === 'loop' && S2) { U.lg.value = S2; const e = u - 0.4; U.la.value = e < 0 ? 0 : e < 0.14 ? (h(f) > 0.4 ? 1 : 0) : u > 4.7 ? (u < 4.9 && h(f) > 0.5 ? 0.9 : 0) : 1; U.g.value = e > 0 && e < 0.2 ? 0.5 : u > 4.6 && u < 4.95 ? 0.6 : 0.03; U.lc.value.set(1, 1, 1); }
   R.render(sc, cam); return document.getElementById('c').toDataURL('image/jpeg', 0.96).split(',')[1]; }; window.ready = 1;
