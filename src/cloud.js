@@ -1,6 +1,6 @@
 // 雲端存檔：自訂名稱＋密碼，換裝置登入就能接著玩。規則很簡單：最後玩的那份蓋過舊的，被蓋掉的後台留一份。
-// URL 空白時整個功能不出現。後台程式與設定步驟在 cloud/。
-export const URL_ = '';
+// URL 空白時整個功能不出現：只有正式網站會連後台，本機測試不會混進人次。後台程式與設定步驟在 cloud/。
+export const URL_ = globalThis.location?.hostname === 'ethan71950701.github.io' ? 'https://neon-harbor.deadstar7195.workers.dev' : '';
 const KEY = 'nh-cloud', EVERY = 60e3, MUTE = ['nh-hour', 'nh-mapf', 'nh-newsed']; // 時鐘、地圖篩選這些不算有進度
 const J = (t) => { try { return JSON.parse(t); } catch { return null; } };
 export const WHY = { name: '名稱要 2～16 個字，可以用中文、英文、數字、底線', pass: '密碼至少 6 個字', taken: '這個名稱有人用了，換一個', wrong: '名稱或密碼不對', wait: '試太多次了，請 15 分鐘後再試', full: '今天新開的帳號太多了，請明天再試', login: '登入過期了，請重新登入', net: '連不上雲端，進度還是存在這台裝置', server: '雲端出了問題，請稍後再試', space: '瀏覽器空間不夠，沒有換成雲端的進度' };
@@ -47,7 +47,7 @@ export class Cloud {
   bye() { if (!this.on || !this.here || !this.ok || this.busy || this.saves.store.off) return; const b = this.mark(), S = this.s; if (!b || S.sent === S.sig) return; const body = JSON.stringify({ token: S.token, base: S.ver, ago: Math.max(0, this.now() - S.at), d: this.saves.text(b) }), g = S.sig; if (body.length > 60000) return void this.sync(); this.busy = this.fetch(this.url + '/save', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body, keepalive: true }).then((r) => r.json()).then((r) => { if (r.ver && !r.err) { S.ver = r.ver; S.sent = g; this.keep(); this.done(); } else this.ok = false; }).catch(() => { this.ok = false; }).finally(() => { this.busy = null; }); }
   /** 拿回上次被蓋掉的那份，放進空的存檔格 */
   async old() { const r = await this.call('/prev', { token: this.s.token }); if (r.err) return { err: r.err }; const b = r.d && this.saves.check(r.d); if (!b) return { n: 0, none: true }; return { n: this.saves.add(b) }; }
-  start() { if (!this.on) return; this.sync(); setTimeout(() => { this.late = true; }, 45e3); setInterval(() => { if (!document.hidden) this.sync(); }, EVERY); addEventListener('visibilitychange', () => (document.hidden ? this.bye() : this.sync())); addEventListener('online', () => this.sync()); addEventListener('pagehide', () => this.bye()); }
+  start() { if (!this.on) return; if (/[?&]nostat\b/.test(globalThis.location?.search || '')) { this.stat = false; this.say?.('這台裝置之後不列入遊玩人數'); } this.sync(); setTimeout(() => { this.late = true; }, 45e3); setInterval(() => { if (!document.hidden) this.sync(); }, EVERY); addEventListener('visibilitychange', () => (document.hidden ? this.bye() : this.sync())); addEventListener('online', () => this.sync()); addEventListener('pagehide', () => this.bye()); }
 
   // ---------- 匿名人次 ----------
   get stat() { return this.saves.get('nh-stat') !== '0'; }
