@@ -48,7 +48,7 @@ put(fx, boom(.55), hit, 1.0); put(fx, boom(1.0), hit, .7); put(fx, h('metal_hit_
 [put(fx, h(f'glass_0{1 + i % 6}', .5 + .06 * i), hit + .02 + i * .05, .5, pan=(i - 4) * .2) for i in range(9)]; [put(fx, h(f'metal_0{1 + i % 6}', .4 + rd.random() * .4), hit + .03 + rd.random() * .7, .28, pan=rd.random() * 1.6 - .8) for i in range(26)]
 muffle(hit + .25, rw, 300, .08, .01); mus[int((hit + .25) * SR):int(rw * SR)] *= .75; bed(S + 'dark-ambiences/x/dark_ambiences/ambience-2.wav', hit + .4, rw, .55, 1.2, .4, 0, .7); put(fx, norm(load(AIR, .4)[::-1]), fz - .5, .5); put(fx, boom(.45), fz, .5); [whoosh(fz + q, 8, .42, .3, p) for q, p in ((.05, -.6), (1.07, .6))]
 # ---------- 後 2 分 30 秒 ----------
-whoosh(T('hwy') + BAR, 9, 1.0, .2, -.2)
+whoosh(T('hwy') + BAR, 9, 1.0, .2, -.2); whoosh(T('hwy') + BAR + .68, 9, .95, .2, .3)
 [(bed(H + 'loop_highway.ogg', p, q, .42, .02, .05, 2, 1.8), bed(RUM, p, q, .38, .02, .05, 20, 2.1), None) for p, q in ((0, q0), (T('cab'), Z('cab')))]; [whoosh(.35 + q * .55, 6 + q % 4, .26, .4, (-1) ** q * .7) for q in range(int(q0 / .55))]  # 旁邊的車呼嘯而過
 t, z = T('race'), Z('race'); bed(H + 'loop_highway.ogg', t, z, .42, .6, .2, 3, 1.8); bed(RUM, t, z, .42, .6, .2, 25, 2.2); [whoosh(t + q, 9 if i % 2 else 7, .5, .22, (-1) ** i * .7) for i, q in enumerate((.6, 2.3, 3.4, 5.4, 6.6, 8.6, 10.4))]  # 引擎與超車
 t = T('end'); z = t + 2 * BAR; bed(AIR, t, z + .3, .6, .2, .3, 0, .8); bed(RUM, t, z + .2, .4, .2, .2, 20, 2.2); [whoosh(t + .3 + q * .3, 6 + q % 4, .32, .45, (-1) ** q * .8) for q in range(9)]; riser(z, 2.4, .6); put(fx, boom(.5), z + .15, .9); whoosh(z + .25, 9, .5, .14); muffle(z + .1, z + 2.6, 360, .15, 1.2)  # 衝到底 → 像撞進水裡
@@ -70,7 +70,7 @@ sm = lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(min(1, max(0, (x - a) / (b 
 engine(T('nitro'), Z('nitro'), lambda u: L(196, 238, sm(0, .75, u)) if u < .75 else L(262, 334, sm(.75, 3.2, u)), .50, boost=lambda u: sm(.0, .15, u) * (1 - .35 * sm(2.5, 4.4, u)))
 tp = BAR; dop = lambda u, v=64., d=2.6: 343 / (343 + v * v * (u - tp) / ((v * (u - tp)) ** 2 + d * d) ** .5); near = lambda u, v=64., d=2.6: min(1, 7 / ((v * (u - tp)) ** 2 + d * d) ** .5) if u < 9 else .8
 _e = engine  # 擦身而過：都卜勒，靠近時音高、離開時音低
-for q in range(1): n = int(2 * BAR * SR); u = np.arange(n) / SR; r = np.interp(u, u[::240], [dop(x) for x in u[::240]]) * 3.3; ph = np.cumsum(r); y = np.tanh((loopat(EN[0], ph) * .8 + loopat(EN[1], ph * .5) * .5) * 1.8) * .55 * np.interp(u, u[::240], [near(x) for x in u[::240]]); p = np.interp(u, [0, tp - .1, tp + .1, 3], [-.35, -.5, .6, .35]); put(fx, np.stack([y * np.minimum(1, 1 - p), y * np.minimum(1, 1 + p)], 1).astype(np.float32), T('hwy'), .75, .05, .02)
+for q in range(2): n = int(2 * BAR * SR); u = np.arange(n) / SR; r = np.interp(u, u[::240], [dop(x) for x in u[::240]]) * (3.3, 2.75)[q]; ph = np.cumsum(r); y = np.tanh((loopat(EN[0], ph) * .8 + loopat(EN[1], ph * .5) * .5) * 1.8) * .55 * np.interp(u, u[::240], [near(x) for x in u[::240]]); p = np.interp(u, [0, tp - .1, tp + .1, 3], [-.35, -.5, .6, .35]) * (-1) ** q; put(fx, np.stack([y * np.minimum(1, 1 - p), y * np.minimum(1, 1 + p)], 1).astype(np.float32)[:len(y) - int(q * .68 * SR)], T('hwy') + q * .68, (.75, .8)[q], (.05, .4)[q], .02)  # 主角車過去，對手車 0.68 秒後緊跟著過去
 engine(T('drift'), Z('drift'), lambda u: 72 + 11 * np.sin(u * 5.2) + 6 * np.sin(u * 11), .42)
 engine(T('cab'), Z('cab'), lambda u: L(182, 239, sm(0, 1.1, u)) if u < 1.12 else L(246, 330, sm(1.12, 3.4, u)), .40, boost=lambda u: sm(.3, .8, u) * .8)
 engine(T('crash'), hit, lambda u: 176 + 26 * u, .42, a=.02, b=.004)
