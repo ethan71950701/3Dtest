@@ -3,8 +3,8 @@
 const http = require('http'), fs = require('fs'), path = require('path'), PORT = process.argv[2] || 7001, cut = JSON.parse(fs.readFileSync(path.join(__dirname, 'cut.json'))), only = process.argv[3]?.split(','); let bad = 0;
 const ev = (js) => new Promise((ok, no) => { const q = http.request({ port: PORT, path: '/ev', method: 'POST' }, (r) => { let t = ''; r.on('data', (d) => (t += d)); r.on('end', () => (t.startsWith('ERR') ? no(Error(t)) : ok(JSON.parse(t.replace(/ \d+ms\s*$/, ''))))); }); q.on('error', no); q.end(js); });
 const dir = (c) => { const v = [c[3] - c[0], c[4] - c[1], c[5] - c[2]], l = Math.hypot(...v) || 1; return v.map((x) => x / l); }, ang = (a, b) => Math.acos(Math.max(-1, Math.min(1, a.reduce((s, x, i) => s + x * b[i], 0)))) * 57.3, say = (...a) => { bad++; console.log('✗', ...a); };
-// 接得起來的兩顆：[前, 後, 位置最多差幾公尺, 角度最多差幾度]。倒影那顆是「看水面」接「左右相反的真街景」，所以俯仰相反、側傾差半圈
-const JOIN = [['drop', 'flip', 0.1, 1.2, 'mirror'], ['loop', 'drop', 1.5, 2.5]];
+// 接得起來的兩顆：[前, 後, 位置最多差幾公尺, 角度最多差幾度]。
+const JOIN = [['drop', 'flip', 0.05, 0.5], ['loop', 'drop', 1.5, 2.5]];
 (async () => { const C = {}; for (const [n] of cut) { if (only && !only.includes(n)) continue; let t; try { t = await ev(`return STAGE.trace('${n}')`); } catch (e) { say(n, e.message.slice(0, 160)); continue; } const k = t.map((c, i) => (c ? i : -1)).filter((i) => i >= 0); if (k.length < 3) { console.log('－', n, '跟著遊戲的第一人稱鏡頭，不檢查'); continue; } C[n] = t; let w = 0;
     if (t.some((c) => c && c.some((x) => !Number.isFinite(x)))) { say(n, '有 NaN'); continue; } const M = [], R = []; for (let i = 1; i < t.length; i++) if (t[i] && t[i - 1]) { M[i] = Math.hypot(t[i][0] - t[i - 1][0], t[i][1] - t[i - 1][1], t[i][2] - t[i - 1][2]); R[i] = ang(dir(t[i]), dir(t[i - 1])) + Math.abs(t[i][7] - t[i - 1][7]) * 57.3 + Math.abs(t[i][6] - t[i - 1][6]); }
     for (let i = 2; i < t.length - 1; i++) { const m = Math.max(M[i - 1], M[i + 1]), r = Math.max(R[i - 1], R[i + 1]); if (M[i] > 0.4 && M[i] > m * 3 || R[i] > 4 && R[i] > r * 3) { w++; if (w <= 4) (CUTS[n] || []).some((x) => Math.abs(x - i / 30) < 0.08) ? w-- : say(n, `${(i / 30).toFixed(2)} 秒跳了 ${M[i].toFixed(1)} 公尺、${R[i].toFixed(0)} 度`); } }

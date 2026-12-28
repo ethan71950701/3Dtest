@@ -22,7 +22,7 @@ vec3 water(vec2 u){float hz=u.y-.24;if(hz<=0.)return vec3(0.);float d=.30/(hz+.0
 s+=vec2(.8,.6)*sin(dot(P,vec2(.8,.6))*3.1+t*1.7);s+=vec2(-.5,.86)*sin(dot(P,vec2(-.5,.86))*4.7-t*2.1)*.7;s+=vec2(.2,.98)*sin(dot(P,vec2(.2,.98))*8.3+t*2.9)*.4;s*=.10*(.35+.65*n1(P*.7+t*.15)); // 幾乎是鏡子
 for(int j=0;j<1;j++){vec2 g=P*(.75+.35*float(j))+float(j)*7.3,c=floor(g);for(int i=0;i<9;i++){vec2 o=c+vec2(i%3-1,i/3-1);float a0=h1(o+3.1),q=fract(t*(.42+.2*a0)+a0*9.);vec2 e=g-o-vec2(h1(o),h1(o+5.7));float l=length(e);if(h1(o+9.4)<.55)s+=e/(l+1e-3)*sin((l-q*1.15)*30.)*exp(-abs(l-q*1.15)*11.)*(1.-q)*(1.-q)*.85;}}
 float am=smoothstep(0.,.12,hz);return vec3(s*vec2(.0085,.0135)*am*(.45+hz),am*(.5+.5*clamp(s.x*.45+s.y*.5,-1.,1.)));}
-vec4 wat(sampler2D x,vec2 u){vec3 w=water(u);vec2 z=clamp(u+w.xy,0.,1.);z.x=1.-z.x;vec4 c=texture2D(x,z);float am=smoothstep(0.,.12,u.y-.24);c.rgb*=mix(vec3(1.),vec3(.88,.93,.97),am);c.rgb+=vec3(.10,.13,.19)*pow(w.z,5.)*.35*am;return c;}
+vec4 wat(sampler2D x,vec2 u){vec3 w=water(u);vec2 z=clamp(u+w.xy,0.,1.);vec4 c=texture2D(x,z);float am=smoothstep(0.,.12,u.y-.24);c.rgb*=mix(vec3(1.),vec3(.88,.93,.97),am);c.rgb+=vec3(.10,.13,.19)*pow(w.z,5.)*.35*am;return c;}
 vec4 At(vec2 u){return mr<-.5?wat(a,u):texture2D(a,u);}
 vec3 B(vec2 u){vec3 c=mr>.5?wat(b,u).rgb:texture2D(b,u).rgb;if(wp>-.5){float x=u.x+(u.y-.5)*.16;float e=x-wp;if(e>0.)c=texture2D(w,u).rgb;c=mix(c,vec3(1.,.96,.45),smoothstep(.006,.0,abs(e)));c+=vec3(1.,.85,.1)*exp(-abs(e)*42.)*.35;}return c;}
 vec3 mixer(vec2 u){float q=clamp(k,0.,1.);if(q>=1.||m==0)return B(u);vec3 o;
@@ -45,7 +45,7 @@ window.TOTAL = TOTAL; window.frame = async (f) => {
   U.t.value = t; U.k.value = tr ? u / s.td : 1; U.m.value = tr ? MODE[s.tr] : 0; const len = (s.z - s.a) / FPS; U.wp.value = s.wipe ? -0.15 + 1.35 * ((x) => x * x * (3 - 2 * x))(clamp((u - 1.5) / (len - 2.0))) : -1; U.g.value = 0; U.la.value = 0; U.bg.value = 0; U.fade.value = 0; U.dk.value = 0; U.mr.value = 0; U.lc.value.set(0.988, 0.933, 0.039);
   const ss = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
   // 開場：俯視城市，標題疊在上面再淡出；落到一半出第二句
-  if (s.n === 'flip') U.mr.value = 1; else if (tr && p.n === 'flip') U.mr.value = -1; // 倒影：左右相反
+  if (s.n === 'flip') U.mr.value = 1; else if (tr && p.n === 'flip') U.mr.value = -1; // 水面的細波紋
   if (s.n === 'drop') { { U.lg.value = S1; U.lc.value.set(1, 1, 1); U.la.value = ss(2.15, 2.6, u) * (1 - ss(4.1, 4.5, u)); } }
   if (s.n === 'crash') { const H = BAR * 1.75, e = u - H - 2.7, B = BAR * 0.85, c = [B, H - 0.42, H].map((q) => u - q).find((q) => q >= 0 && q < 0.12); U.g.value = c !== undefined ? 0.25 * (1 - c / 0.12) : 0;
     if (u < B) { U.lg.value = W1; U.la.value = u < 0.06 || (u * 3.2) % 1 > 0.76 ? 0 : 1; U.g.value = Math.max(U.g.value, 0.10); U.lc.value.set(1, 0.10, 0.06); } else if (u > B + 0.05 && u < H - 0.42) { const q = u - B - 0.05; U.lg.value = W2; U.la.value = q < 0.1 ? (h(f) > 0.4 ? 1 : 0) : 1; U.lc.value.set(1, 1, 1); } }
