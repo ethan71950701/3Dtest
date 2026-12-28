@@ -1,8 +1,8 @@
 [
 ["drop", 2],
 ["rise", 2, "splash", 0.75],
-["crash", 8, "glitch", 0.3],
-["rt1", 2, "glitch", 0.25, {"wipe": "rt0"}],
+["crash", 7.5, "glitch", 0.3],
+["rt1", 2.5, "fade", 0.2, {"wipe": "rt0"}],
 ["flip", 4, "fade", 0.5],
 ["lapse", 4, "drop", 0.6],
 ["dawn", 4, "fade", 0.8],
