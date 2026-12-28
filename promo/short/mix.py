@@ -45,15 +45,15 @@ while t < hit - .1: put(fx, beep, t, .22); t += .32 - .15 * (t - c) / (hit - c)
 whoosh(c + BAR * .85, 9, .5, .3); whoosh(hit - .42, 7, .5, .3); riser(hit, 2.4, .6)
 put(fx, boom(.55), hit, 1.0); put(fx, boom(1.0), hit, .7); put(fx, h('metal_hit_01', .5), hit, .9); put(fx, h('metal_hit_02', .6), hit + .06, .8); put(fx, h('hit_02', .5), hit, .7)
 [put(fx, h(f'glass_0{1 + i % 6}', .5 + .06 * i), hit + .02 + i * .05, .5, pan=(i - 4) * .2) for i in range(9)]; [put(fx, h(f'metal_0{1 + i % 6}', .4 + rd.random() * .4), hit + .03 + rd.random() * .7, .28, pan=rd.random() * 1.6 - .8) for i in range(26)]
-muffle(hit + .25, rw, 300, .08, .2); mus[int((hit + .25) * SR):int(rw * SR)] *= .75; bed(S + 'dark-ambiences/x/dark_ambiences/ambience-2.wav', hit + .4, rw, .55, 1.2, .4, 0, .7); put(fx, norm(load(AIR, .4)[::-1]), fz - .5, .5); put(fx, boom(.45), fz, .5); [whoosh(fz + q, 8, .42, .3, p) for q, p in ((.05, -.6), (1.1, .6), (2.2, -.4))]
+muffle(hit + .25, rw, 300, .08, .2); mus[int((hit + .25) * SR):int(rw * SR)] *= .75; bed(S + 'dark-ambiences/x/dark_ambiences/ambience-2.wav', hit + .4, rw, .55, 1.2, .4, 0, .7); put(fx, norm(load(AIR, .4)[::-1]), fz - .5, .5); put(fx, boom(.45), fz, .5); [whoosh(fz + q, 8, .42, .3, p) for q, p in ((.05, -.6), (1.07, .6), (2.19, -.4))]
 t, z = rw, Z('crash'); r = np.zeros((int((z - t) * SR), 2), np.float32); L = len(r); k = t + 1.72
 for q in range(26): y = h(f'{"metal" if q % 3 else "glass"}_0{1 + q % 6}', .45 + rd.random() * .3)[::-1]; i = int((.02 + .42 * (q / 26)) * L); r[i:i + len(y)] += y[:L - i] * (.14 + .012 * q)
 put(fx, r, t, 1); y = h('metal_hit_01', .5)[::-1]; put(fx, y, k - len(y) / SR, .9); y = boom(.7)[::-1]; put(fx, y[-int(2.4 * SR):], k - 2.4, .9, 1.9, .01); muffle(t, k, 520, .02, 1.0); whoosh(z - .25, 7, .45, .22); whoosh(z, 9, .5, .3)
-t = T('race') + 6.9; glitch(t - .7, .5, .3); whoosh(t + .5, 9, .6, .14); put(fx, boom(1.2), t + 1.3, .4); whoosh(T('lapse') + 1.2, 7, .3, .14)
+t = T('race') + 6.735; glitch(t - .7, .5, .3); whoosh(t + .5, 9, .6, .14); put(fx, boom(1.2), t + 1.3, .4); whoosh(T('lapse') + 1.2, 7, .3, .14)
 # ---------- 後 2 分 30 秒 ----------
 whoosh(T('hwy') + 1.12, 9, 1.0, .2, -.2)
-[(bed(H + 'loop_highway.ogg', p, q, .42, .02, .05, 2, 1.8), bed(RUM, p, q, .38, .02, .05, 20, 2.1), bed(H + 'loop_machine_04.ogg', p, q, .09, .02, .05, 0, 1.8)) for p, q in ((0, q0), (T('cab'), Z('cab')))]; [whoosh(.35 + q * .55, 6 + q % 4, .26, .4, (-1) ** q * .7) for q in range(int(q0 / .55))]  # 旁邊的車呼嘯而過
-t, z = T('race'), Z('race'); bed(H + 'loop_highway.ogg', t, z, .42, .6, .2, 3, 1.8); bed(RUM, t, z, .42, .6, .2, 25, 2.2); bed(H + 'loop_machine_04.ogg', t + .4, z, .10, .6, .2, 0, 1.7); [whoosh(t + q, 9 if i % 2 else 7, .5, .22, (-1) ** i * .7) for i, q in enumerate((.6, 2.3, 3.4, 5.4, 6.6, 8.6, 10.4))]  # 引擎與超車
+[(bed(H + 'loop_highway.ogg', p, q, .42, .02, .05, 2, 1.8), bed(RUM, p, q, .38, .02, .05, 20, 2.1), None) for p, q in ((0, q0), (T('cab'), Z('cab')))]; [whoosh(.35 + q * .55, 6 + q % 4, .26, .4, (-1) ** q * .7) for q in range(int(q0 / .55))]  # 旁邊的車呼嘯而過
+t, z = T('race'), Z('race'); bed(H + 'loop_highway.ogg', t, z, .42, .6, .2, 3, 1.8); bed(RUM, t, z, .42, .6, .2, 25, 2.2); [whoosh(t + q, 9 if i % 2 else 7, .5, .22, (-1) ** i * .7) for i, q in enumerate((.6, 2.3, 3.4, 5.4, 6.6, 8.6, 10.4))]  # 引擎與超車
 whoosh(T('macro') + 2.0, 8, .4, .3); put(fx, boom(1.2), T('macro') + 2.2, .35)
 t = T('end'); z = t + 2 * BAR; bed(AIR, t, z + .3, .6, .2, .3, 0, .8); bed(RUM, t, z + .2, .4, .2, .2, 20, 2.2); [whoosh(t + .3 + q * .3, 6 + q % 4, .32, .45, (-1) ** q * .8) for q in range(9)]; riser(z, 2.4, .6); put(fx, boom(.5), z + .15, .9); whoosh(z + .25, 9, .5, .14); muffle(z + .1, z + 2.6, 360, .15, 1.2)  # 衝到底 → 像撞進水裡
 t = T('end'); bed(G + 'rain.mp3', T('loop') - 1, END, .28, .5, 1.5); glitch(T('loop') + .4, .2, .18); riser(END, 2.5, .3)
@@ -61,6 +61,28 @@ tr = {'streak': (9, .28, .42), 'glitch': (8, .16, .5), 'up': (7, .4, .3)}
 for c in CUT[1:]:
     if len(c) > 2 and c[2] in tr and c[0] not in ('race', 'end'): i, g, s = tr[c[2]]; whoosh(T(c[0]), i, g, s, rd.random() * .8 - .4)
     if len(c) > 2 and c[2] == 'glitch': glitch(T(c[0]), .18, .12)
+# ---------- 引擎：Racing car engine sound loops（domasx2，CC0）。照每一段的車速算轉速，再改變播放快慢；換檔時轉速會掉一截 ----------
+EN = [load(f'{S}racing-car-engine-sound-loops/loop_{i}.wav') for i in (5, 2)]; GE = [0, 45, 85, 130, 180, 240, 340]
+def loopat(y, ph): y = y.mean(1); n = len(y); x = 900; z = y[:n - x].copy(); w = np.linspace(0, 1, x); z[:x] = y[:x] * w + y[n - x:] * (1 - w); n = len(z); p = ph % n; i = p.astype(int); f = p - i; return z[i] * (1 - f) + z[(i + 1) % n] * f
+def engine(t0, t1, kmh, g=.3, pan=None, vol=None, tone=1.0, boost=None, a=.03, b=.05):
+    n = int((t1 - t0) * SR); u = np.arange(n) / SR; v = np.vectorize(kmh)(u[::480]); v = np.interp(u, u[::480], v); k = np.clip(np.searchsorted(GE, v) , 1, 6); lo, hi = np.array(GE)[k - 1] * .72, np.array(GE)[k]; rpm = np.clip(.46 + .54 * (v - lo) / (hi - lo), .3, 1.05); w = np.ones(1800) / 1800; rpm = np.convolve(np.pad(rpm, 900, 'edge'), w, 'same')[900:900 + n]
+    r = (1.1 + 2.9 * rpm) * tone * (1 + .006 * np.sin(u * 41)); ph = np.cumsum(r); y = loopat(EN[0], ph) * .75 + loopat(EN[1], ph * .5) * .55 + loopat(EN[0], ph * 2.0) * .22; y = np.tanh(y * 1.8) * .55
+    if boost: z = np.vectorize(boost)(u[::480]); z = np.interp(u, u[::480], z); hs = rd.standard_normal(n).astype(np.float32); hs = hs - lp(hs[:, None], 1800)[:, 0]; y = y * (1 + .25 * z) + hs * .16 * z
+    if vol: y *= np.interp(u, u[::480], np.vectorize(vol)(u[::480]))
+    p = np.interp(u, u[::480], np.vectorize(pan)(u[::480])) if pan else np.zeros(n); put(fx, np.stack([y * np.minimum(1, 1 - p), y * np.minimum(1, 1 + p)], 1).astype(np.float32), t0, g, a, b)
+sm = lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(min(1, max(0, (x - a) / (b - a)))); L = lambda a, b, k: a + (b - a) * k
+engine(T('nitro'), Z('nitro'), lambda u: L(196, 238, sm(0, .75, u)) if u < .75 else L(262, 334, sm(.75, 3.2, u)), .50, boost=lambda u: sm(.0, .15, u) * (1 - .35 * sm(2.5, 4.4, u)))
+tp = 1.12; dop = lambda u, v=64., d=2.6: 343 / (343 + v * v * (u - tp) / ((v * (u - tp)) ** 2 + d * d) ** .5); near = lambda u, v=64., d=2.6: min(1, 7 / ((v * (u - tp)) ** 2 + d * d) ** .5) if u < 1.871 else .8
+_e = engine  # 擦身而過：都卜勒，靠近時音高、離開時音低
+for q in range(1): n = int(1.88 * SR); u = np.arange(n) / SR; r = np.interp(u, u[::240], [dop(x) for x in u[::240]]) * 3.3; ph = np.cumsum(r); y = np.tanh((loopat(EN[0], ph) * .8 + loopat(EN[1], ph * .5) * .5) * 1.8) * .55 * np.interp(u, u[::240], [near(x) for x in u[::240]]); p = np.interp(u, [0, tp - .1, tp + .1, 1.88], [-.35, -.5, .6, .35]); put(fx, np.stack([y * np.minimum(1, 1 - p), y * np.minimum(1, 1 + p)], 1).astype(np.float32), T('hwy'), .75, .05, .02)
+engine(T('hwy') + 1.871, Z('hwy'), lambda u: 232 + u * 4, .42, a=.01)
+engine(T('drift'), Z('drift'), lambda u: 72 + 11 * np.sin(u * 5.2) + 6 * np.sin(u * 11), .42)
+for i, (o, p) in enumerate(((.0, .35), (.4, -.4))): engine(T('macro') + 1.9 + o * .3, Z('macro'), lambda u, o=o: 3 + 34 * max(0, np.sin(u * 5.0 + o * 9)) ** 3, .20, pan=lambda u, p=p: p, tone=.8 + i * .12, a=.3, b=.03)  # 對手在前面催油門
+engine(T('cab'), Z('cab'), lambda u: L(182, 239, sm(0, 1.1, u)) if u < 1.12 else L(246, 330, sm(1.12, 3.4, u)), .40, boost=lambda u: sm(.3, .8, u) * .8)
+engine(T('crash'), hit, lambda u: 176 + 26 * u, .42, a=.02, b=.004)
+q = T('race'); engine(q, q + 1.9, lambda u: 262 + 6 * u, .34, vol=lambda u: 1 - sm(1.0, 1.9, u))
+for t0, t1, tone, p in ((.9, 3.0, .92, -.3), (2.7, 4.3, 1.10, -.3), (3.9, 6.2, 1.22, .1), (5.6, 7.9, .74, .3), (7.6, 9.3, .84, .3), (9.0, 11.0, 1.5, .2)): engine(q + t0, q + t1, lambda u: 262 + 7 * np.sin(u * 2.1), .34, pan=lambda u, p=p: p, vol=lambda u, d=t1 - t0: np.sin(np.pi * min(1, u / d)) ** .6, tone=tone)  # 每台車聲音不同
+engine(q + 9.2, Z('race'), lambda u: L(200, 238, sm(0, .55, u)) if u < .55 else L(262, 339, sm(.55, 2.6, u)), .52, pan=lambda u: L(-.45, 0, sm(1.3, 2.0, u)), vol=lambda u: L(.25, 1, sm(.1, 1.6, u)), boost=lambda u: sm(0, .4, u))
 # ---------- 總輸出 ----------
 e = np.abs(fx).max(1); w = int(.05 * SR); e = np.convolve(e, np.ones(w) / w, 'same'); y = mus * .62 * (1 - .32 * np.clip(e * 1.5, 0, 1))[:, None] + fx * .80; y = np.tanh(y * 1.12) * .94
 if ONLY: y = np.concatenate([y[round(T(n) * 30) * 1600:round(Z(n) * 30) * 1600] for n in ONLY])

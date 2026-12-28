@@ -36,6 +36,7 @@
 | 撞擊 | Muffled Distant Explosion | NenadSimic | https://opengameart.org/content/muffled-distant-explosion |
 | 打字 | Keyboard Soundpack #1 | unicaegames | https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes |
 | 警示音 | Beep Tone Sound SFX | qubodup | https://opengameart.org/content/beep-tone-sound-sfx |
+| 引擎（直式短片） | Racing car engine sound loops | domasx2 | https://opengameart.org/content/racing-car-engine-sound-loops |
 | 環境低音 | Dark Ambiences | Ogrebane | https://opengameart.org/content/dark-ambiences |
 | 金屬、玻璃、介面聲 | 100 CC0 SFX #2 | rubberduck | https://opengameart.org/content/100-cc0-sfx-2 |
 | 雨聲、警笛、槍聲 | 遊戲裡的 `snd/` | 見 [snd/README.md](../snd/README.md) | |
@@ -47,7 +48,7 @@
 
 ## 直式短片（`short/`，第二版製作中）
 1080×1920、約 56 秒，畫面全部由遊戲引擎逐格算出來，不改 `src/`。
-- `srv.cjs` 攝影棚（開遊戲、逐格存圖）、`stage.js` 工具、`shots.js`／`shots2.js` 分鏡、`cut.json` 剪接表、`finish.*` 剪接與後製、`mix.py` 混音、`neon.js` 場景裡加的霓虹片名與撞車用的牆、`lens.js` 景深。
+- `srv.cjs` 攝影棚（開遊戲、逐格存圖）、`stage.js` 工具、`shots.js`／`shots2.js` 分鏡、`cut.json` 剪接表、`finish.*` 剪接與後製、`mix.py` 混音、`neon.js` 場景裡加的霓虹片名與撞車用的牆、`lens.js` 景深、`tyres.js` 輪胎。
 - `wreck.js` 撞車：先用低模的節點與樑算一次碰撞，再帶動高模車殼；輕的零件與碎屑是粒子。要 `WRECK=1`，並用 `PARTS` 指到寫實零件的資料夾。
 - 寫實零件（都標示 CC0，檔案沒有放進專案）：[Mint 汽車零件](https://mint.gg/free-3d-models/collection/car-parts)、[Grab3D](https://grab3d.com/models/vehicles/)。每個 glb 拆成 `名稱.bin`（頂點數、索引數、位置、法線、貼圖座標、索引）與 `_b`／`_m`／`_n` 三張 jpg。
 - 音樂：Midnight Drive（congusbongus，CC0）。
