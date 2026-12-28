@@ -239,5 +239,17 @@ export class Traffic {
   collide(pl) { // 玩家與其他車：兩圓近似
     let imp = 0, who = null, at = null; const ps = Math.sin(pl.yaw), pc = Math.cos(pl.yaw); for (const list of [this.cars, this.parked, this.extra || [], this.loose || []]) for (const c of list) { const ms = c.mass || 1, cx = c.x + c.ox, cz = c.z + c.oz; if (Math.abs(cx - pl.x) + Math.abs(cz - pl.z) > 9 + (ext(c) + ext(pl)) * 1.5 || Math.abs((c.y || 0) - pl.y) > 2) continue; const s = Math.sin(c.yaw + c.oy), q = Math.cos(c.yaw + c.oy); for (const a of SPOTS[pl.kind] || [-1.3, 0, 1.3]) for (const b of SPOTS[c.kind] || [-1.3, 0, 1.3]) { const dx = pl.x + ps * a - cx - s * b, dz = pl.z + pc * a - cz - q * b, d = Math.hypot(dx, dz), r = RAD(pl) + RAD(c) - 0.01; if (d < r && d > 1e-3) { const nx = dx / d, nz = dz / d, o = r - d; pl.x += nx * o * 0.6; pl.z += nz * o * 0.6; if (c.parked) { c.mv = true; c.x -= nx * o * 0.4; c.z -= nz * o * 0.4; } else { c.ox -= nx * o * 0.4; c.oz -= nz * o * 0.4; } const cvx = c.parked ? 0 : s * c.v + c.vox, cvz = c.parked ? 0 : q * c.v + c.voz, vn = (pl.vx - cvx) * nx + (pl.vz - cvz) * nz; if (vn < 0) { pl.vx -= nx * vn * 0.7; pl.vz -= nz * vn * 0.7; if (!c.parked) { c.vox += nx * vn * 0.6 / ms; c.voz += nz * vn * 0.6 / ms; c.voy = (c.voy || 0) + vn * 0.06 * (b || 0.4) * (nx * q - nz * s); c.v *= 0.6; } if (-vn / 18 > imp) { imp = -vn / 18; who = c; at = [-(nx * pc - nz * ps), a - (nx * ps + nz * pc), nx * q - nz * s, b + nx * s + nz * q]; } } } } }
     this.tap = who && [who, imp * 18]; if (imp > 0) pl.thud = Math.max(pl.thud || 0, imp * 18); if (imp > 0.08) { pl.hit = Math.min(1, imp); pl.onHit?.(pl.hit); pl.onBump?.(pl.hit, who); pl.onDent?.(pl.hit, who, ...at); } }
+  /** 連線朋友的車：和 collide 一樣用圓近似，但只推自己這台（對方那邊推他自己）。回傳撞擊力 0～1 */
+  peer(pl, o) {
+    if (Math.abs(o.x - pl.x) + Math.abs(o.z - pl.z) > 9 + (ext(o) + ext(pl)) * 1.5 || Math.abs((o.y || 0) - pl.y) > 2) return 0;
+    const ps = Math.sin(pl.yaw), pc = Math.cos(pl.yaw), s = Math.sin(o.yaw), q = Math.cos(o.yaw), mass = (k) => (k === MOTO ? 0.4 : 1), share = mass(o.kind) / (mass(o.kind) + mass(pl.kind)); let imp = 0;
+    for (const a of SPOTS[pl.kind] || [-1.3, 0, 1.3]) for (const b of SPOTS[o.kind] || [-1.3, 0, 1.3]) {
+      const dx = pl.x + ps * a - o.x - s * b, dz = pl.z + pc * a - o.z - q * b, d = Math.hypot(dx, dz), r = RAD(pl) + RAD(o) - 0.01; if (d >= r || d <= 1e-3) continue;
+      const nx = dx / d, nz = dz / d; pl.x += nx * (r - d) * share; pl.z += nz * (r - d) * share; const vn = (pl.vx - o.vx) * nx + (pl.vz - o.vz) * nz; if (vn >= 0) continue;
+      pl.vx -= nx * vn * 1.3 * share; pl.vz -= nz * vn * 1.3 * share; imp = Math.max(imp, -vn / 18);
+    }
+    if (imp > 0) pl.thud = Math.max(pl.thud || 0, imp * 18); if (imp > 0.08) { pl.hit = Math.min(1, imp); pl.onHit?.(pl.hit); }
+    return imp;
+  }
   train() { return [0, 1, 2].map((i) => ({ x: this.trainS - i * 19.8, y: RAIL_Y - 0.25, z: RAIL_Z, yaw: Math.PI / 2 })); }
 }
