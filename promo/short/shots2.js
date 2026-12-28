@@ -46,7 +46,7 @@ const KMH = 1 / 3.6, SPR = 1;
   const clearWay = (pts, m) => { for (const p of people.list) if (p.on && pts.some(([x, z]) => Math.hypot(p.x - x, p.z - z) < (p.at?.room ? 1.3 : m))) { people.drop(p); p.on = false; } };
   const S = {
     crash: { hand: 0.7, d: BAR * 4, heavy: (t) => (t > H1 - 0.07 && t < H1 + 0.24 ? 1 : 8) /* 撞上那幾格火花最快，每次取樣都重算，不然火花邊緣會有鋸齒 */, async load() { await wk0(); }, init() { night(); tr.cars.length = 0; game.safe = true; T.clock(null); T.wk.cut(); wkPut(-2.6); wkSmoke(); }, sim(t) { const s = sim(t); wkPut(s); pl.speed = 0; api.step(1 / 60, 1); wkPut(s); },
-      frame(t) { const live = sim(t), sb = sim(T.still ?? t), s = live < 0 ? live : sb, W = T.wk; /* 真實曝光時車殼只算幾個瞬間（T.still），鏡頭和光線每次都換 */ wkPut(s); wkDraw(sb, live); T.clock(CL + s);
+      frame(t) { const live = sim(t), sb = sim(T.still ?? t), s = live < 0 ? live : sb, W = T.wk; /* 真實曝光時車殼只算幾個瞬間（T.still），鏡頭和光線每次都換 */ W.rate = t < H1 ? 1 : Math.max(0, (sim(t + 1 / 60) - sim(t - 1 / 60)) * 30); /* 時間走得多快：1 是正常，0 是停住 */ wkPut(s); wkDraw(sb, live); T.clock(CL + s);
         const C = (p) => W.local(p), O = (p) => W.world(p), A = (k, tt, f, r, sh, L) => { const q = spline(k, tt), j = (n) => sh * (Math.sin(t * 61 + n * 9) + Math.sin(t * 97 + n * 5)) * 0.5; cam(L([q[0] + j(1), q[1] + j(2), q[2]]), L([q[3] + j(3), q[4] + j(4), q[5]]), f, r + j(5) * 0.3); };
         if (t < BAR * 0.85) { A([[-0.2, 1.4, 1.0, -6.8, 0, 1.0, 3], [0.6, 1.0, 0.5, -4.6, 0, 0.9, 5], [1.4, -0.9, 0.5, -3.8, 0, 0.9, 8]], t, lerp(98, 112, t / 1.3), 0.12 * Math.sin(t * 3.4), 0.075, C); blur(1.9); }
         else if (t < H1 - 0.42) { A([[0, 2.0, 0.30, 2.5, 0.9, 0.42, 1.25], [1.2, 1.75, 0.34, 2.9, 0.86, 0.42, 1.35]], t - BAR * 0.85, 60, 0.10, 0.035, C); blur(1.5); }

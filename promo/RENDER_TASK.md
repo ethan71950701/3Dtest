@@ -24,7 +24,9 @@
 - `nitro hwy drift cab race end loop`：`SPP=192`；`crash`：`SPP=96`。
 - 聲音用 `mix_full.m4a`。片尾字三行：前兩行照擁有者給的，第三行是 `音樂：Hot Roadway ─ MintoDog（CC0）`。
 - 先用 `CRF=12` 輸出母帶，再轉一份 IG 用的（IG 上限：寬 1920、碼率 25 Mbps、300 MB）：
-  `ffmpeg -i 母帶.mp4 -c:v libx264 -preset slow -profile:v high -b:v 20M -maxrate 25M -bufsize 25M -g 60 -flags +cgop -pix_fmt yuv420p -c:a aac -ar 48000 -b:a 128k -movflags +faststart 正式版_IG_1080p.mp4`
+  `ffmpeg -i 母帶.mp4 -an -c:v libx264 -preset slow -profile:v high -b:v 18M -maxrate 22M -bufsize 11M -g 60 -flags +cgop -pix_fmt yuv420p -pass 1 -f null -`（Windows 的輸出寫 `NUL`），再
+  `ffmpeg -i 母帶.mp4 -i mix_ig.m4a -map 0:v -map 1:a -c:v libx264 -preset slow -profile:v high -b:v 18M -maxrate 22M -bufsize 11M -g 60 -flags +cgop -pix_fmt yuv420p -pass 2 -c:a copy -shortest -movflags +faststart 正式版_IG_1080p.mp4`
+  聲音用 `mix_ig.m4a` 直接複製，不要再轉一次：`mix_full.m4a` 轉成 128k 後最高點會到 +2.4 dB，會破音。`-maxrate 25M -bufsize 25M` 會讓單秒碼率衝到 32 Mbps。
 
 ## 段落（約 56 秒）
 主軸是賽車、炫畫質。主角車從頭到尾同一台、同一個橘紅色。沒有功能名稱、時速、劇情字幕，也不拍人（只留賽車裡的機車騎士）。
