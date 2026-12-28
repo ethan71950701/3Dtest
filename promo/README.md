@@ -51,3 +51,10 @@
 - `wreck.js` 撞車：先用低模的節點與樑算一次碰撞，再帶動高模車殼；輕的零件與碎屑是粒子。要 `WRECK=1`，並用 `PARTS` 指到寫實零件的資料夾。
 - 寫實零件（都標示 CC0，檔案沒有放進專案）：[Mint 汽車零件](https://mint.gg/free-3d-models/collection/car-parts)、[Grab3D](https://grab3d.com/models/vehicles/)。每個 glb 拆成 `名稱.bin`（頂點數、索引數、位置、法線、貼圖座標、索引）與 `_b`／`_m`／`_n` 三張 jpg。
 - 音樂：Midnight Drive（congusbongus，CC0）。
+
+### 直式短片：用自己的電腦算
+需要 Node 20 以上與獨立顯示卡，不用另外裝 ffmpeg 或瀏覽器。在 `promo/short/`：
+- `node render.cjs --test`：先算二十幾格，印出抓到的顯示卡與一格幾秒。
+- `node render.cjs`：算前 30 秒（1080×1920、最高畫質），成品是 `out/前30秒.mp4`。中斷了再跑一次會接著算。
+- 顯示卡名稱出現 `SwiftShader` 或 `llvmpipe` 代表沒用到顯示卡，改用 `HEADED=1`。記憶體不夠或太慢就用 `Q=high`。
+- 零件模型與字型第一次執行時會自動下載；音樂是 `mix_30s.m4a`（Midnight Drive 與 CC0 音效混好的）。`out/` 不進版本控制。
