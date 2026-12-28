@@ -82,6 +82,7 @@ ROOT=/路徑/遊戲 node fixes53.js     # 第二次試玩的修正
 （邏輯）node --import ./hook.mjs ending.mjs /路徑/遊戲  # 最後的抉擇只認選好的地方
 （邏輯）node --import ./hook.mjs witness.mjs /路徑/遊戲 # 第 16 段：提示、接著做、不罰錢
 （邏輯）node --import ./hook.mjs cloud.mjs /路徑/遊戲   # 雲端存檔：兩台裝置、離線、時鐘不準（需要 Node 22 的 node:sqlite）
+ROOT=/路徑/遊戲 node upright.js                       # 手機直拿時存檔管理轉直
 ROOT=/路徑/遊戲 node title.js                         # 主畫面開設定後回得去、回主畫面按鈕
 ROOT=/路徑/遊戲 node cloud.js                         # 雲端存檔畫面
 （邏輯）node --import ./hook.mjs race.mjs /路徑/遊戲    # 連輸後對手放慢、比賽中不通緝
