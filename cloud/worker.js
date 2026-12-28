@@ -46,11 +46,14 @@ export default {
       if (path === '/save') { // ago：幾毫秒前玩的。用後台的時間換算，不相信各裝置自己的時鐘
         if (typeof b.d !== 'string' || !b.d.includes('neon-harbor-2088')) return say({ err: 'bad' }, 400); const played = now - Math.max(0, Number.isFinite(b.ago) ? b.ago : 0), other = b.base !== me.ver;
         if (other && me.d && played <= me.played) return say({ err: 'old', ver: me.ver, ago: now - me.played, d: me.d }, 409); // 雲端那份比較新
-        const keep = other && me.d && me.d !== b.d, r = await db.prepare(`UPDATE acc SET ver = ver + 1, played = ?, d = ?${keep ? ', prev = d, prevAt = played' : ''} WHERE name = ? AND ver = ?`).bind(played, b.d, me.name, me.ver).run();
-        return r.meta.changes ? say({ ver: me.ver + 1, kept: !!keep }) : say({ err: 'again' }, 409);
+        const keep = me.d && me.d !== b.d && (other || back(me.d, b.d)), r = await db.prepare(`UPDATE acc SET ver = ver + 1, played = ?, d = ?${keep ? ', prev = d, prevAt = played' : ''} WHERE name = ? AND ver = ?`).bind(played, b.d, me.name, me.ver).run();
+        return r.meta.changes ? say({ ver: me.ver + 1, kept: !!(keep && other) }) : say({ err: 'again' }, 409);
       }
       return say({ err: 'no' }, 404);
     } catch (e) { console.error(e); return say({ err: 'server' }, 500); }
   },
 };
+/** 進度是不是倒退了（重新開始、換回舊檔）：主線段數或聲望變少。倒退時舊的那份要留備份 */
+const far = (t) => { try { const g = JSON.parse(JSON.parse(t).d['nh-game']); return [g.story?.i || 0, g.rep || 0]; } catch { return [0, 0]; } };
+const back = (a, b) => { const x = far(a), y = far(b); return y[0] < x[0] || y[1] < x[1]; };
 const count = (db, now, ev) => db.prepare('INSERT INTO hits (day, ev, n) VALUES (?, ?, 1) ON CONFLICT (day, ev) DO UPDATE SET n = n + 1').bind(day(now), ev).run();
