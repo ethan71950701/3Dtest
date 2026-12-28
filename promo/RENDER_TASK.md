@@ -6,23 +6,20 @@
 ## 目標
 整支 3 分鐘直式短片，2160×3840、30 fps、「極致」畫質、開光追，加一份手機看的小檔。
 
-## 這一版改了什麼（和 `d9df2ab` 比）
+## 這一版改了什麼（和 `4e64215` 比）
 | 段落 | 改動 |
 |---|---|
-| `paint` | 最後一格不再換成下一台車 |
-| `body`、`rear` | 16 公尺內不放別的車，不會穿過鏡頭 |
-| `fist`、`sneak`、`gun`、`roof` | 守衛的護甲先全部做好才開拍，不會拍到一半換裝（`gun`、`roof` 是預防） |
-| `dawn` | 鏡頭起點提高，岸上的東西不會一格內突然出現 |
-| `heli` | 起飛點提高，避開天橋；標題固定在上方 |
-| `loop` | 水面固定，倒影不會變暗；時鐘接到 `drop` 的開頭 |
-| 片尾字 | 行距拉開，音樂那行加大加粗（`finish.js`，只影響 `loop`） |
+| `body` | 開拍前回到固定狀態（車、車色、警察、其他車），不受前面算了哪一段影響；兩行字移到下方 |
+| `rear` | 同上；車子等速前進，鏡頭固定在駕駛座，不再抖動、不再閃黃 |
+| `police` | 同上；原本遇到路口會煞車到幾乎停住，現在等速追逐 |
+| 片尾字 | 移到招牌上方（`finish.js`，只影響 `loop`，`loop` 的圖不用重算） |
 
 長度、順序、配樂都沒動。
 
 ## 步驟
 1. 在 `claude/fervent-euler-tm326t` 分支 `git pull`。
-2. 在 `promo/short/out/frames_2160_ultra`：圖是 `d9df2ab` 算的，只刪這 10 個：`paint body rear fist sneak gun roof dawn heli loop`。更早的或不確定就整個刪掉。`out` 裡其他東西保留。
-3. **先看圖，再剪**。清掉 `W`、`Q`，設 `SHOTS=paint,body,rear,fist,sneak,gun,roof,dawn,heli,loop`，執行 `node render.cjs --4k`。這 10 段請**逐格**比對前後兩格，找一兩格就突然變的地方。結果留言到 [討論串](https://github.com/ethan71950701/3Dtest/issues/4)，等擁有者說可以才做第 4 步。只有部分段落改了，可以只重剪受影響的格數（記得包含下一段開頭的轉場）。
+2. 在 `promo/short/out/frames_2160_ultra`：圖是 `4e64215` 算的，只刪這 3 個：`rear body police`。更早的或不確定就整個刪掉。`out` 裡其他東西保留。
+3. **先看圖，再剪**。清掉 `W`、`Q`，設 `SHOTS=rear,body,police`，執行 `node render.cjs --4k`，逐格比對前後兩格。結果留言到 [討論串](https://github.com/ethan71950701/3Dtest/issues/4)，等擁有者說可以才做第 4 步。可以只重剪受影響的格數（記得包含下一段開頭的轉場）。
 4. 沒問題就清掉 `SHOTS`，在背景執行 `node render.cjs --full --4k --credit "第一行|第二行|第三行"`。片尾字由擁有者在對話裡給，沒給就先問，不要寫進專案檔案。
    - 插電、效能模式、不要睡眠。顯示卡要是獨立顯示卡，不是就設 `HEADED=1`。context lost 或顯示記憶體不足先告訴擁有者，不要自己降畫質。
 5. 檢查 `out/全片_4K.mp4`（約 3 分鐘、有聲音、沒有黑畫面），每段中間一張拼成 `out/總覽.jpg`，再轉一份 1080×1920、100 MB 以內的 `out/全片_手機版.mp4`。
