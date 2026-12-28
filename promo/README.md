@@ -36,6 +36,7 @@
 | 撞擊 | Muffled Distant Explosion | NenadSimic | https://opengameart.org/content/muffled-distant-explosion |
 | 打字 | Keyboard Soundpack #1 | unicaegames | https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes |
 | 警示音 | Beep Tone Sound SFX | qubodup | https://opengameart.org/content/beep-tone-sound-sfx |
+| 直式短片（另一個選擇） | Hot Roadway | MintoDog | https://opengameart.org/content/hot-roadway |
 | 引擎（直式短片） | Racing car engine sound loops | domasx2 | https://opengameart.org/content/racing-car-engine-sound-loops |
 | 環境低音 | Dark Ambiences | Ogrebane | https://opengameart.org/content/dark-ambiences |
 | 金屬、玻璃、介面聲 | 100 CC0 SFX #2 | rubberduck | https://opengameart.org/content/100-cc0-sfx-2 |

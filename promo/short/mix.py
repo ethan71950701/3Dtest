@@ -30,9 +30,10 @@ def glitch(t, d, g=.16):
     q = 0.0
     while q < d: put(fx, h(f'misc_{rd.integers(1, 38):02d}', 1 + rd.random())[:int(.07 * SR)], t + q, g * (.5 + rd.random() * .5), .001, .01, rd.random() - .5); q += .04 + rd.random() * .09
 # ---------- 音樂：Midnight Drive（congusbongus，CC0）。三段都在小節線上接 ----------
-MD = load(A + '/m/midnight-drive.0.ogg'); m = lambda n: int((.206 + n * BAR) * SR)
+HOT = os.environ.get('MUSIC', 'hot') == 'hot'  # hot＝Hot Roadway（MintoDog，CC0，160 BPM，只差 0.2%）；md＝Midnight Drive
+MD = load(A + '/m/hot-roadway.ogg', 160.35 / 160) * .62 if HOT else load(A + '/m/midnight-drive.0.ogg'); m = lambda n: int(((0 if HOT else .206) + n * BAR) * SR)
 def music(b0, b1, src, g=1.0, x=.03): y = MD[max(0, m(src) - int(x * SR)):m(src + b1 - b0) + int(x * SR)]; put(mus, y, b0 * BAR - x, g, x, x)
-E0 = int(at['end'][0]) + 2; music(0, E0, 64); music(E0, b, 118)
+E0 = int(at['end'][0]) + 2; music(0, E0, 74 - E0 if HOT else 64); music(E0, b, 74 if HOT else 118)
 def muffle(t0, t1, fc, a=.05, z=.3):  # 時間停住：音樂像隔著水
     i, j = int(t0 * SR), min(N, int(t1 * SR)); y = lp(mus[max(0, i - SR):j + SR], fc)[min(i, SR):][:j - i] * 1.25; n = j - i; k = np.minimum(1, np.minimum(np.arange(n) / (a * SR), np.arange(n)[::-1] / (z * SR)))[:, None]; mus[i:j] = mus[i:j] * (1 - k) + y * k
 # ---------- 前 30 秒 ----------
@@ -83,7 +84,34 @@ engine(T('crash'), hit, lambda u: 176 + 26 * u, .42, a=.02, b=.004)
 q = T('race'); engine(q, q + 1.9, lambda u: 262 + 6 * u, .34, vol=lambda u: 1 - sm(1.0, 1.9, u))
 for t0, t1, tone, p in ((.9, 3.0, .92, -.3), (2.7, 4.3, 1.10, -.3), (3.9, 6.2, 1.22, .1), (5.6, 7.9, .74, .3), (7.6, 9.3, .84, .3), (9.0, 11.0, 1.5, .2)): engine(q + t0, q + t1, lambda u: 262 + 7 * np.sin(u * 2.1), .34, pan=lambda u, p=p: p, vol=lambda u, d=t1 - t0: np.sin(np.pi * min(1, u / d)) ** .6, tone=tone)  # 每台車聲音不同
 engine(q + 9.2, Z('race'), lambda u: L(200, 238, sm(0, .55, u)) if u < .55 else L(262, 339, sm(.55, 2.6, u)), .52, pan=lambda u: L(-.45, 0, sm(1.3, 2.0, u)), vol=lambda u: L(.25, 1, sm(.1, 1.6, u)), boost=lambda u: sm(0, .4, u))
+# ---------- 細節：真的雨夜開車會有的聲音 ----------
+def noise(n): return rd.standard_normal((n, 2)).astype(np.float32)
+def hp(y, fc): return y - lp(y, fc)
+def reverb(y, sec=1.6, wet=.35, fc=3800): n = int(sec * SR); ir = lp(noise(n), fc) * np.exp(-6.9 * np.arange(n) / n)[:, None]; ir[:int(.012 * SR)] = 0; ir /= np.sqrt((ir ** 2).sum(0)); N2 = len(y) + n; return y + np.fft.irfft(np.fft.rfft(y, N2, axis=0) * np.fft.rfft(ir, N2, axis=0), N2, axis=0)[:len(y)].astype(np.float32) * wet
+def curve(n, pts): return np.interp(np.arange(n) / SR, [p[0] for p in pts], [p[1] for p in pts])[:, None].astype(np.float32)
+def hiss(t0, t1, pts, g):  # 輪胎把水擠開的嘶聲，越快越亮
+    n = int((t1 - t0) * SR); y = hp(lp(noise(n), 7500), 1500); f = lp(np.abs(noise(n)), 9) ; put(fx, y * (.75 + .5 * f / f.mean()) * curve(n, pts), t0, g, .04, .06)
+def crackle(t, g=.5, k=7):  # 換檔時排氣管的爆裂
+    for i in range(k): n = int(.030 * SR); put(fx, np.tanh(hp(lp(noise(n), 5200), 180) * 3) * np.exp(-np.arange(n) / SR * 150)[:, None], t + .02 + i * .034 + rd.random() * .018, g * (1 - i / k * .7), .0005, .004, rd.random() * .5 - .25)
+def blow(t, g=.3): n = int(.42 * SR); u = np.arange(n) / SR; put(fx, hp(lp(noise(n), 6500), 1900) * (np.exp(-u * 8) * (1 + .5 * np.sin(u * 150)))[:, None], t, g, .006, .05)  # 渦輪洩壓
+hiss(T('nitro'), Z('nitro'), [(0, .7), (3, 1), (4.5, 1)], .11); hiss(T('hwy'), T('hwy') + 1.871, [(0, .06), (.75, .25), (1.10, 1.6), (1.16, 1.5), (1.45, .35), (1.88, .12)], .22); hiss(T('hwy') + 1.871, Z('hwy'), [(0, .8), (1.2, .8)], .11)
+hiss(T('drift'), Z('drift'), [(0, .7), (.4, 1.3), (1.0, .9), (1.6, 1.4), (2.3, 1.0), (3, 1.3)], .20); hiss(T('race'), Z('race'), [(0, .2), (1, .8), (9, .8), (10.8, 1.5), (12, 1.2)], .11); hiss(T('crash'), hit, [(0, .5), (2, 1.0), (2.7, 1.3)], .07)
+for t in (T('nitro') + .75, T('cab') + 1.12, T('race') + 9.2 + .55): crackle(t, .42); blow(t, .16)
+crackle(T('drift') + .55, .34, 9); crackle(T('drift') + 1.65, .34, 9); crackle(hit - .75, .3, 6)
+# 車內：外面的聲音隔著玻璃悶掉，聽得到雨打在車頂和雨刷
+i, j = int(T('cab') * SR), int(Z('cab') * SR); fx[i:j] = lp(fx[i:j], 1500) * 1.05 + hp(fx[i:j], 1500) * .18; bed(G + 'rain.mp3', T('cab'), Z('cab'), .24, .03, .03)
+for q in range(5): n = int(.20 * SR); u = np.arange(n) / SR; put(fx, lp(noise(n), 700) * (np.sin(np.pi * u / .2) ** 2)[:, None], T('cab') + .30 + q * .74, .55, .01, .02, (-1) ** q * .35)
+# 隧道：撞車之前全部有回音；大街有一點點樓房的反射
+i, j = int(T('crash') * SR), int(hit * SR); fx[i:j] = reverb(fx[i:j], 1.9, .75, 2600)[:j - i]; i, j = 0, int(q0 * SR); fx[i:j] = reverb(fx[i:j], .8, .16, 4500)[:j - i]
+# 撞擊的尾音在隧道裡散開
+n = int(2.2 * SR); y = np.zeros((n, 2), np.float32); k = np.tanh(boom(.8)[:int(.5 * SR)] * 2); y[:len(k)] = k; put(fx, reverb(y, 2.4, 1.1, 1500) - y, hit, .55, .01, .5)
+# ---------- 起伏：安靜的地方真的安靜，後面的爆發才有力 ----------
+def duck(t0, t1, g, a=.02, z=.02): i, j = max(0, int(t0 * SR)), min(N, int(t1 * SR)); n = j - i; k = np.minimum(1, np.minimum(np.arange(n) / (a * SR + 1), np.arange(n)[::-1] / (z * SR + 1)))[:, None]; mus[i:j] *= 1 - k * (1 - g)
+duck(T('macro'), T('cab'), .62, .3, .01); duck(T('cab') - .14, T('cab'), .0, .03, .002); fx[int((T('cab') - .09) * SR):int(T('cab') * SR)] *= .15  # 爆衝前一瞬間全停
+i, j = int(T('lapse') * SR), int(Z('lapse') * SR); n = j - i; w = np.linspace(0, 1, n)[:, None]; mus[i:j] = lp(mus[i:j], 420) * (1 - w ** 2) * .95 + mus[i:j] * w ** 2 * .7  # 天黑：音樂悶掉再慢慢打開
+duck(T('crash'), hit, .55, .05, .01); duck(hit - .10, hit, .0, .03, .002); fx[int((hit - .07) * SR):int(hit * SR)] *= .1; duck(hit + .2, rw, .55, .1, .3)  # 撞上前抽掉聲音
+z = T('end') + 2 * BAR; duck(z - .12, z + .02, .0, .04, .01); fx[int((z - .08) * SR):int(z * SR)] *= .1; duck(z + .02, z + 2.2, .5, .02, 1.6); duck(T('end') + 3.6, END, .82, .5, .01)
 # ---------- 總輸出 ----------
-e = np.abs(fx).max(1); w = int(.05 * SR); e = np.convolve(e, np.ones(w) / w, 'same'); y = mus * .62 * (1 - .32 * np.clip(e * 1.5, 0, 1))[:, None] + fx * .80; y = np.tanh(y * 1.12) * .94
+e = np.abs(fx).max(1); w = int(.05 * SR); e = np.convolve(e, np.ones(w) / w, 'same'); bus = hp(fx, 45); y = mus * .74 * (1 - .34 * np.clip(e * 1.3, 0, 1))[:, None] + bus * .74; y += hp(y, 3500) * .22; y *= .92 / max(.92, np.quantile(np.abs(y), .9995)); y = np.where(np.abs(y) < .7, y, np.sign(y) * (.7 + .25 * np.tanh((np.abs(y) - .7) / .25)))
 if ONLY: y = np.concatenate([y[round(T(n) * 30) * 1600:round(Z(n) * 30) * 1600] for n in ONLY])
 p = subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', OUT], stdin=subprocess.PIPE); p.communicate(y.astype(np.float32).tobytes()); print(len(y) / SR, float(np.abs(y).max()), float(np.sqrt((y ** 2).mean())))
