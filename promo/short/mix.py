@@ -37,7 +37,7 @@ E0 = int(at['end'][0]) + 2; music(0, E0, 74 - E0 if HOT else 64); music(E0, b, 7
 def muffle(t0, t1, fc, a=.05, z=.3):  # 時間停住：音樂像隔著水
     i, j = int(t0 * SR), min(N, int(t1 * SR)); y = lp(mus[max(0, i - SR):j + SR], fc)[min(i, SR):][:j - i] * 1.25; n = j - i; k = np.minimum(1, np.minimum(np.arange(n) / (a * SR), np.arange(n)[::-1] / (z * SR)))[:, None]; mus[i:j] = mus[i:j] * (1 - k) + y * k
 # ---------- 前 30 秒 ----------
-q0 = T('macro'); put(fx, boom(1.3), 0, .8); riser(q0, 1.4, .4)
+q0 = T('macro'); put(fx, boom(1.3), 0, .8); put(fx, boom(.7), .22, .7); whoosh(.34, 9, .7, .16); riser(q0, 1.4, .4)
 muffle(q0, Z('macro'), 380, .05, .02); mus[int(q0 * SR):int(Z('macro') * SR)] *= .55; bed(K + 'loop_rain.ogg', q0, Z('macro'), .30, .3, .05); bed(S + 'dark-ambiences/x/dark_ambiences/ambience-1.wav', q0, Z('macro'), .22, .4, .05); riser(T('cab'), 1.2, .7); put(fx, boom(1.0), T('cab'), .9)  # 靜下來看畫質，再一下爆衝
 c = T('crash'); hit = c + BAR * 1.75; fz = hit + .8; rw = hit + 4.45  # 煞不住 → 撞上（慢動作）→ 全部停住
 bed(RUM, c, hit, 1.0, .1, .01, 30, 1.5); bed(H + 'loop_highway.ogg', c, hit, .5, .05, .01, 3, 1.3); y = norm(load(H + 'loop_machine_04.ogg', 1.9)); bed(H + 'loop_machine_04.ogg', c + .1, hit, .16, .3, .01, 0, 1.9); beep = norm(load(S + 'beep-tone-sound-sfx/beep.wav', .55), .8)
@@ -95,6 +95,7 @@ def crackle(t, g=.5, k=7):  # 換檔時排氣管的爆裂
 def blow(t, g=.3): n = int(.42 * SR); u = np.arange(n) / SR; put(fx, hp(lp(noise(n), 6500), 1900) * (np.exp(-u * 8) * (1 + .5 * np.sin(u * 150)))[:, None], t, g, .006, .05)  # 渦輪洩壓
 hiss(T('nitro'), Z('nitro'), [(0, .7), (3, 1), (4.5, 1)], .11); hiss(T('hwy'), Z('hwy'), [(0, .05), (1.1, .25), (BAR - .03, 1.6), (BAR + .04, 1.5), (BAR + .35, .35), (3, .10)], .22)
 hiss(T('drift'), Z('drift'), [(0, .7), (.4, 1.3), (1.0, .9), (1.6, 1.4), (2.3, 1.0), (3, 1.3)], .20); hiss(T('race'), Z('race'), [(0, .2), (1, .8), (9, .8), (10.8, 1.5), (12, 1.2)], .11); hiss(T('crash'), hit, [(0, .5), (2, 1.0), (2.7, 1.3)], .07)
+crackle(.02, .45, 5)
 for t in (T('nitro') + .75, T('cab') + 1.12, T('race') + 9.2 + .55): crackle(t, .42); blow(t, .16)
 crackle(T('drift') + .55, .34, 9); crackle(T('drift') + 1.65, .34, 9); crackle(hit - .75, .3, 6)
 # 車內：外面的聲音隔著玻璃悶掉，聽得到雨打在車頂和雨刷
