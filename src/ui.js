@@ -14,6 +14,7 @@ import { TIPS, PERIODS } from './hours.js';
 import { pad as GP, B, glyph } from './pad.js';
 import { verButton } from './version.js';
 import { Saves, SaveView } from './save.js';
+import { Cloud } from './cloud.js';
 import { CARS, STATS, COLORS, PATTERNS, FINISH, PRESETS } from './garage.js';
 const { P, N, RAIL_Z, halfW, districtOf, DISTRICT_NAME } = City;
 const HALF = () => City.HALF || 600;
@@ -38,7 +39,7 @@ const PARTS = [['map', '小地圖'], ['speed', '時速'], ['mission', '任務列
 export class UI {
   /** h：main.js 的掛鉤 { touch, store, audio, opts, act(k), start(full), fullscreen(), release(), wake(), free(cam|null), capture(cb), time() } */
   constructor(h) {
-    { let db; try { db = localStorage; } catch { db = { getItem: () => null, setItem() { throw 0; }, removeItem() {} }; } this.sv = new SaveView(this, new Saves(db, h.store)); this.sv.s.watch(() => this.toast('另一個分頁換了存檔，這一頁不會再存檔，請重新整理', 9000)); }
+    { let db; try { db = localStorage; } catch { db = { getItem: () => null, setItem() { throw 0; }, removeItem() {} }; } this.sv = new SaveView(this, new Saves(db, h.store)); this.cloud = new Cloud({ saves: this.sv.s, url: h.cloudUrl, say: (t) => this.toast(t, 5000), reload: () => { this.toast('雲端的進度比較新，正在換過來…', 9000); this.sv.reload(true); } }); this.sv.s.watch(() => this.toast('另一個分頁換了存檔，這一頁不會再存檔，請重新整理', 9000)); }
     this.kit = new MapKit(h.store); this.kit.gate = (k) => !this.game || this.game.school.open(k); this.kit.stage = () => (this.game?.school.on ? this.game.story.s.i : -1); { const go = (e) => { if (this.mode !== 'drive') return; e.stopPropagation(); this.openMenu('map'); }; $('map').addEventListener('click', go); $('mission').addEventListener('click', (e) => { if (this.tkind !== 'story') return; if (this.game.state.trail === 'e:up') { e.stopPropagation(); this.openMenu('shop'); return; } const m = this.game.lead; go(e); if (!m) return; if (this.tab === 'map' && this.mode === 'menu') this.select(m, true); }); }
     this.h = h; this.game = this.E = this.pl = this.tr = this.wp = this.view = this.cash = null; this.mode = 'intro'; this.tab = 'map'; this.t = this.fps = 0; this.dev = h.touch ? 'touch' : 'kb'; this.txt = new Map(); this.perf = h.store.get('nh-perf') === '1';
     const load = (k, d) => { try { return { ...d, ...JSON.parse(h.store.get(k) || '{}') }; } catch { return d; } }; this.wait = null; this.dl = null; try { Promise.resolve(window.claude?.use?.('downloads')).then((d) => { this.dl = d || null; }, () => {}); } catch { /* 一般網頁沒有這項能力 */ }
@@ -289,7 +290,7 @@ export class UI {
   // ---------- 暫停選單 ----------
   buildMenu() {
     this.tabs = { map: '地圖', story: '主線', jobs: '任務', people: '人脈', ware: '義體', car: '車庫', shop: '改裝', radio: '電台', set: '設定', help: '操作' }; $('pm').innerHTML = `<header><nav role="tablist" aria-label="選單分頁"></nav><button id="pmx" class="k pri">繼續駕駛${this.kbd('close')}</button></header><div id="pmt"></div><div id="pmb"></div><footer><span id="pmh"></span><span id="pmp"></span><claude-share></claude-share></footer>`; $('pmx').onclick = () => this.closeMenu(); this.nav = $('pm').querySelector('nav');
-    $('pmb').addEventListener('keydown', (e) => { if (e.target.tagName !== 'TEXTAREA') return; e.stopPropagation(); if (e.key === 'Escape') e.target.blur(); }); /* 貼存檔碼時按鍵不要當成操作 */
+    $('pmb').addEventListener('keydown', (e) => { if (!e.target.matches('textarea, .svf input')) return; e.stopPropagation(); if (e.key === 'Escape') e.target.blur(); if (e.key === 'Enter' && e.target.id === 'cln') $('clp').focus(); else if (e.key === 'Enter' && e.target.id === 'clp') document.querySelector('[data-sv=cin]')?.click(); }); /* 貼存檔碼時按鍵不要當成操作 */
     this.nav.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) this.setTab(b.dataset.t); }); $('pmb').addEventListener('click', (e) => { if (e.target.id === 'lg') { this.showLog(); return; } if (e.target.id === 'lw') { this.bo = this.loadText(); this.renderTab(); const o = $('bo'); o?.scrollIntoView({ block: 'nearest' }); return; } if (e.target.id === 'bt' || e.target.id === 'lt') { this.h[e.target.id === 'bt' ? 'bench' : 'limit']((t) => { this.bo = t; const o = $('bo'); if (o) { o.hidden = false; o.textContent = t; } }); return; } this.click(e); });
     $('pmb').addEventListener('input', (e) => { const v = e.target.dataset.vol; if (!v) return; this.vol[v] = +e.target.value; e.target.style.setProperty('--v', this.vol[v] * 100 + '%'); e.target.nextElementSibling.textContent = Math.round(this.vol[v] * 100); this.applyVol(); this.h.store.set('nh-vol', JSON.stringify(this.vol)); });
   }

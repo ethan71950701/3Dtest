@@ -1,6 +1,7 @@
 // 存檔管理：四格進度。正在玩的那格直接放在各系統自己的欄位（KEYS），其他格打包放在 nh-s1～nh-s4。
 // 切換＝把現在的打包收好、換成另一格、重新載入頁面。畫質、音量等設定不跟著存檔走。新系統多存一個進度欄位時，要加進 KEYS。
 import { levelOf } from './rep.js';
+import { WHY } from './cloud.js';
 export const KEYS = ['nh-game', 'nh-dens', 'nh-turf', 'nh-shards', 'nh-tops', 'nh-ware', 'nh-car', 'nh-newsed', 'nh-mapf', 'nh-hour'];
 export const MAX = 4; const APP = 'neon-harbor-2088', UNDO = 'nh-undo', SLOT = 'nh-slot', BIG = 400000;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), cash = (v) => '$' + v.toLocaleString('en-US');
@@ -49,13 +50,29 @@ export class SaveView {
     const S = this.s, c = S.cur, free = S.free(), u = S.undo, rows = []; for (let n = 1; n <= MAX; n++) {
       const b = S.slot(n), me = n === c; rows.push(`<li class="k svr${me ? ' me' : ''}"><div class="t"><b>存檔 ${n}${me ? '<em>正在玩</em>' : ''}</b><p>${b ? esc(this.brief(b)) + (me ? '' : `　${this.when(b)}`) : me ? '新遊戲，還沒有進度' : '空的'}</p></div><div class="acts">${me ? '' : this.btn('go', n, b ? '改玩這格' : '開新遊戲', true)}${b ? `${free ? this.btn('copy', n, '複製一份') : ''}${this.btn('out', n, '匯出')}${this.btn('del', n, me ? '重新開始' : '刪除')}` : ''}</div></li>`);
     }
-    return `<div class="scroll svp"><div class="acts"><button class="k" data-sv="back">返回設定</button>${u ? this.btn('undo', 0, `復原存檔 ${u.n}`) : ''}<button class="k" data-sv="inp" aria-expanded="${this.inp}">匯入存檔</button></div>${this.msg ? `<p class="svm" role="status">${esc(this.msg)}</p>` : ''}${this.inp ? (free ? `<section class="svi"><p>選存檔檔案，或把存檔碼貼在下面。會放進存檔 ${free}，不會蓋掉別的進度。</p><textarea id="svt" rows="3" spellcheck="false" autocomplete="off" aria-label="存檔碼" placeholder="在這裡貼上存檔碼"></textarea><div class="acts"><button class="k" data-sv="file">選檔案</button><button class="k pri" data-sv="paste">匯入貼上的</button></div></section>` : '<p class="svm">每一格都滿了，先刪掉一格才能匯入。</p>') : ''}${this.code ? `<section class="svi"><p>存檔碼。複製起來，在另一台裝置的「匯入存檔」貼上。</p><textarea id="svo" rows="3" readonly aria-label="匯出的存檔碼">${esc(this.code)}</textarea><div class="acts"><button class="k pri" data-sv="clip">複製存檔碼</button><button class="k" data-sv="down">下載成檔案</button></div></section>` : ''}<ul class="rows">${rows.join('')}</ul><p class="svn">遊戲會自動存檔，進度只存在這個瀏覽器裡；清除瀏覽資料會一起不見，重要的進度請匯出備份。畫質和音量等設定不會跟著存檔換。</p></div>`;
+    return `<div class="scroll svp"><div class="acts"><button class="k" data-sv="back">返回設定</button>${u ? this.btn('undo', 0, `復原存檔 ${u.n}`) : ''}<button class="k" data-sv="inp" aria-expanded="${this.inp}">匯入存檔</button></div>${this.msg ? `<p class="svm" role="status">${esc(this.msg)}</p>` : ''}${this.cloudHtml()}${this.inp ? (free ? `<section class="svi"><p>選存檔檔案，或把存檔碼貼在下面。會放進存檔 ${free}，不會蓋掉別的進度。</p><textarea id="svt" rows="3" spellcheck="false" autocomplete="off" aria-label="存檔碼" placeholder="在這裡貼上存檔碼"></textarea><div class="acts"><button class="k" data-sv="file">選檔案</button><button class="k pri" data-sv="paste">匯入貼上的</button></div></section>` : '<p class="svm">每一格都滿了，先刪掉一格才能匯入。</p>') : ''}${this.code ? `<section class="svi"><p>存檔碼。複製起來，在另一台裝置的「匯入存檔」貼上。</p><textarea id="svo" rows="3" readonly aria-label="匯出的存檔碼">${esc(this.code)}</textarea><div class="acts"><button class="k pri" data-sv="clip">複製存檔碼</button><button class="k" data-sv="down">下載成檔案</button></div></section>` : ''}<ul class="rows">${rows.join('')}</ul><p class="svn">遊戲會自動存檔，進度只存在這個瀏覽器裡；清除瀏覽資料會一起不見，重要的進度請匯出備份。畫質和音量等設定不會跟著存檔換。</p></div>`;
+  }
+  /** 雲端存檔：沒設定後台網址就不出現 */
+  cloudHtml() {
+    const C = this.ui.cloud; if (!C?.on) return ''; const b = (a, t, pri) => `<button class="k${pri || this.sure === a + 0 ? ' pri' : ''}" data-sv="${a}">${this.sure === a + 0 ? '再按一次確定' : t}</button>`;
+    const stat = `<p class="svn">遊戲會匿名統計有多少人玩、玩到第幾段，不記錄是誰。</p><div class="acts">${b('cstat', `匿名統計：${C.stat ? '開' : '關'}`)}</div>`;
+    if (C.linked) { const n = Math.round((C.now() - C.last) / 60e3), t = C.err ? WHY[C.err] || WHY.server : !C.here ? `現在玩的不是存檔 ${C.s.slot}，不會同步` : C.last ? (n < 1 ? '剛剛同步過' : `${n} 分鐘前同步`) : '正在連線…'; return `<section class="svi svc"><h3>雲端存檔　${esc(C.s.name)}</h3><p>${esc(t)}。在別台裝置用同一個名稱登入就能接著玩，最後玩的那份會蓋過舊的。</p><div class="acts">${b('csync', '立刻同步', true)}${b('cold', '拿回被蓋掉的進度')}${b('cout', '登出')}${b('cdel', '刪除雲端帳號')}</div>${stat}</section>`; }
+    return `<section class="svi svc"><h3>雲端存檔</h3><p>自己取一個名稱和密碼，換裝置也能接著玩。不用信箱，所以<b>忘記密碼就拿不回來</b>；請不要用你在別的地方用的密碼。</p>${this.cl ? `<div class="svf"><input id="cln" maxlength="16" placeholder="名稱（2～16 個字）" aria-label="名稱" autocomplete="username" value="${esc(this.cn || '')}"><input id="clp" type="password" maxlength="64" placeholder="密碼（至少 6 個字）" aria-label="密碼" autocomplete="current-password"></div><div class="acts">${this.wait ? '<p>連線中…</p>' : `${b('cin', '登入', true)}${b('cnew', '開新帳號', true)}`}</div>` : `<div class="acts">${b('copen', '使用雲端存檔', true)}</div>`}${stat}</section>`;
+  }
+  async cloud(a) {
+    const C = this.ui.cloud, T = (e) => WHY[e] || WHY.server; if (a === 'cstat') { C.stat = !C.stat; return this.ui.renderTab(); } if (a === 'copen') { this.cl = true; this.msg = ''; return this.ui.renderTab(); }
+    if (['cdel', 'cout'].includes(a) && this.sure !== a + 0) { this.sure = a + 0; return this.show(a === 'cdel' ? '會刪掉雲端的帳號和進度，這台裝置的進度不受影響' : '登出後，這台裝置的進度不會再上傳'); } this.sure = '';
+    if (a === 'cin' || a === 'cnew') { if (this.wait) return; const n = (this.cn = document.getElementById('cln').value), p = document.getElementById('clp').value; this.ui.game.persist(); this.wait = true; this.show(''); const e = await C.enter(a === 'cnew', n, p); this.wait = false; if (this.s.store.off) return; if (!e) this.cl = false; return this.show(e ? T(e) : a === 'cnew' ? `帳號「${C.s.name}」開好了，進度已經上傳` : '登入成功，進度已經同步'); }
+    if (a === 'csync') { this.ui.game.persist(); const e = await C.sync(); return this.s.store.off ? 0 : this.show(e ? T(e) : '同步好了'); }
+    if (a === 'cout' || a === 'cdel') { const e = await C.leave(a === 'cdel'); return this.show(e ? T(e) : a === 'cdel' ? '雲端帳號已刪除' : '已登出'); }
+    if (a === 'cold') { const r = await C.old(); return this.show(r.err ? T(r.err) : r.none ? '目前沒有被蓋掉的進度' : r.n ? `已放進存檔 ${r.n}，按「改玩這格」就能用` : '四格都滿了，先刪掉一格再拿'); }
   }
   show(m) { this.msg = m; this.ui.renderTab(); }
-  reload() { this.ui.toast('存檔已換好，重新載入中…', 9000); setTimeout(() => (window.frameElement?.id === 'fr' ? window.parent : window).location.reload(), 350); }
+  reload(quiet) { if (!quiet) this.ui.toast('存檔已換好，重新載入中…', 9000); setTimeout(() => (window.frameElement?.id === 'fr' ? window.parent : window).location.reload(), 350); }
   take(t) { const b = this.s.check(t); if (!b) return this.show('看不懂這份存檔。請確認有完整複製，或檔案沒有被改過。'); const n = this.s.add(b); this.inp = !n; this.show(n ? `已匯入到存檔 ${n}，按「改玩這格」就能開始` : '存不進去，瀏覽器的空間可能不夠'); }
   async click(a, n) {
     const S = this.s, ui = this.ui, key = a + n, busy = '這裡有別的分頁換過存檔，請先重新整理'; if (S.store.off && a !== 'back') return this.show(busy);
+    if (/^(cstat|copen|cin|cnew|csync|cout|cdel|cold)$/.test(a)) return this.cloud(a);
     if (a === 'back') { this.close(); return ui.renderTab(true); } if (a === 'inp') { this.inp = !this.inp; this.code = this.sure = this.msg = ''; return ui.renderTab(); }
     if (a === 'clip') { const t = document.getElementById('svo'); let ok = true; try { await navigator.clipboard.writeText(this.code); } catch { t.select(); ok = document.execCommand('copy'); } return this.show(ok ? '已複製存檔碼' : '沒辦法自動複製，請長按或全選上面的文字'); }
     if (a === 'down') { const f = new Blob([this.code], { type: 'application/json' }), name = 'neon-harbor-save.json'; if (ui.dl) { try { await ui.dl.save({ filename: name, data: f }); this.show('已儲存'); } catch { this.show('沒有儲存，可以改用複製存檔碼'); } return; } const l = document.createElement('a'); l.href = URL.createObjectURL(f); l.download = name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 9000); return this.show('已交給瀏覽器下載。沒有出現的話，請改用複製存檔碼'); }
