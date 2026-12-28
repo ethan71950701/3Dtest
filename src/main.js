@@ -129,9 +129,14 @@ function realCost(n = 3, warmup = 2) { for (let i = 0; i < warmup; i++) draw(1 /
 let calib = 0 /* 幾幀後要量 */, autoCap = false;
 function calibrate(cost = realCost) {
   calib = 0; if (autoCap) { fps = 0; autoCap = false; } if (E.gpu.soft || E.tq?.n) return; const D = [1, 0.7, 0.45], C = [1e9, 1e9, 1e9], dyn = E.dyn; E.dyn = 1;
+  /* 量一次畫面會停一秒左右，所以同一種畫質和畫面大小只量一次，記在這台裝置；之後偏掉由遊戲中的自動微調補正。效能檢測一定重量 */
+  const sig = [E.preset, E.ow, E.oh].join(), memo = () => { try { return JSON.parse(store.get('nh-cal')) || {}; } catch { return {}; } }, old = !testing && cost === realCost && memo()[sig];
+  if (Array.isArray(old) && old.length === 3 && old.every((v) => v > 0 && v < 1e4)) C.splice(0, 3, ...old); else {
   for (let i = 0, sum = 0; i < 12 && sum < 350; i++) sum += cost(2, i ? 0 : 1) * 2; // 閒置後顯卡時脈偏低，先持續出力再量，否則先量的會偏慢
   for (const i of [0, 1, 2, 2, 1, 0]) { E.dyn = D[i]; C[i] = Math.min(C[i], cost(C[i] > 60 && C[i] < 1e9 ? 1 : 3, 2)); } // 來回各一次取較快者
-  E.dyn = dyn; C[1] = Math.min(C[1], C[0]); C[2] = Math.min(C[2], C[1]);
+  C[1] = Math.min(C[1], C[0]); C[2] = Math.min(C[2], C[1]);
+  if (cost === realCost) { const all = Object.entries(memo()).filter(([k]) => k !== sig).slice(-5); store.set('nh-cal', JSON.stringify(Object.fromEntries([...all, [sig, C]]))); } }
+  E.dyn = dyn;
   const fit = (f) => { const b = 850 / f; if (C[0] <= b || C[2] > C[0] * 0.9) return 1; /* 降了也不會變快 */ if (C[2] >= b) return 0.45; const k = C[1] <= b ? 0 : 1; return clamp(D[k + 1] + (D[k] - D[k + 1]) * (b - C[k + 1]) / Math.max(C[k] - C[k + 1], 1e-3), 0.45, 1); };
   if (isTouch && !fps && cap() > 31 && fit(cap()) < 0.6) { fps = 30; autoCap = true; toast('已改成 30 幀，換取更清楚的畫面。可在「設定」改回', 5000); }
   E.dyn = Math.floor(fit(goal()) * 20 + 1e-6) / 20; E.costs = C; E.reset = 1; retune(); bad = 9; need = 20; last = 0;
