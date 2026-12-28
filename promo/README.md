@@ -46,7 +46,7 @@
 台詞與名稱都取自遊戲：夜鶯的話在 `src/story.js`，幫派在 `src/dens.js`，義體在 `src/ware.js`，車款在 `src/garage.js`。沒有透露結局。
 
 ## 直式短片（`short/`，第二版製作中）
-1080×1920、約 96 秒，畫面全部由遊戲引擎逐格算出來，不改 `src/`。
+1080×1920、約 91 秒，畫面全部由遊戲引擎逐格算出來，不改 `src/`。
 - `srv.cjs` 攝影棚（開遊戲、逐格存圖）、`stage.js` 工具、`shots.js`／`shots2.js` 分鏡、`cut.json` 剪接表、`finish.*` 剪接與後製、`mix.py` 混音、`neon.js` 場景裡加的霓虹片名與撞車用的牆、`lens.js` 景深與前景鐵絲網。
 - `wreck.js` 撞車：先用低模的節點與樑算一次碰撞，再帶動高模車殼；輕的零件與碎屑是粒子。要 `WRECK=1`，並用 `PARTS` 指到寫實零件的資料夾。
 - 寫實零件（都標示 CC0，檔案沒有放進專案）：[Mint 汽車零件](https://mint.gg/free-3d-models/collection/car-parts)、[Grab3D](https://grab3d.com/models/vehicles/)。每個 glb 拆成 `名稱.bin`（頂點數、索引數、位置、法線、貼圖座標、索引）與 `_b`／`_m`／`_n` 三張 jpg。

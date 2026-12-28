@@ -11,4 +11,4 @@ const JOIN = [['drop', 'flip', 0.05, 0.5], ['loop', 'drop', 1.5, 2.5]];
     if (!w) console.log('✓', n, `最快 ${(Math.max(...M.filter(Boolean)) * 30).toFixed(0)} 公尺／秒`); }
   for (const [a, b, dm, dr, mir] of JOIN) { if (!C[a] || !C[b]) continue; const p = C[a].at(-1), q = C[b][0], d = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), u = dir(p), v = dir(q); if (mir) u[1] = -u[1]; const r = ang(u, v), roll = Math.abs(Math.abs(p[7] - q[7]) - (mir ? Math.PI : 0)) * 57.3, f = Math.abs(p[6] - q[6]); d > dm || r > dr || roll > 1 || f > 1 ? say(`${a} → ${b} 沒接上：差 ${d.toFixed(2)} 公尺、${r.toFixed(1)} 度、側傾 ${roll.toFixed(1)}、視角 ${f.toFixed(1)}`) : console.log('✓', `${a} → ${b} 接得上（差 ${d.toFixed(2)} 公尺、${r.toFixed(1)} 度）`); }
   console.log(bad ? `有 ${bad} 個問題，先修再渲染` : '全部通過'); process.exit(bad ? 1 : 0); })();
-const BAR = 60 / 160.35 * 4, CUTS = { crash: [BAR * 0.85, BAR * 1.75 - 0.42, BAR * 1.75], paint: Array.from({ length: 14 }, (_, i) => i * BAR * 0.5) /* 換車時跟著拍子往後彈 */ }; // 本來就要切鏡頭的地方（秒）
+const BAR = 60 / 160.35 * 4, CUTS = { crash: [BAR * 0.85, BAR * 1.75 - 0.42, BAR * 1.75], hwy: [1.75] }; // 本來就要切鏡頭的地方（秒）
