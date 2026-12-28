@@ -28,6 +28,15 @@
   `ffmpeg -i 母帶.mp4 -i mix_ig.m4a -map 0:v -map 1:a -c:v libx264 -preset slow -profile:v high -b:v 18M -maxrate 20M -bufsize 5M -g 60 -flags +cgop -pix_fmt yuv420p -pass 2 -c:a copy -shortest -movflags +faststart 正式版_IG_1080p.mp4`
   聲音用 `mix_ig.m4a` 直接複製，不要再轉一次：`mix_full.m4a` 轉成 128k 後最高點會到 +2.4 dB，會破音。`-maxrate 25M -bufsize 25M` 會讓單秒碼率衝到 32 Mbps。
 
+## 橫式版（16:9，給 YouTube）
+分鏡、順序、音樂、長度都和直式一樣，只是取景重新調過（`stage.js` 的 `lensf`、各段的 `wk`）；寬大於高就自動切成橫式。**等擁有者看過試片說可以再開始算。**
+- `W=1920`、`H=1080`（兩個都要給）、`SHUT=0.9`，放新的 `OUT` 資料夾，每段從第 0 格連續算；`SPP` 和直式相同（`crash` 是 96，其他 192）。直式的圖不能混用。
+- 片尾字三行由擁有者給（說明｜名稱｜音樂）。橫式會自動把前兩行放在招牌左右。
+- `CRF=12` 輸出母帶，聲音用 `mix_yt.m4a` 直接複製（AAC 384k，最高 -4 dBTP 左右）。YouTube 不限碼率，直接上傳母帶就好，不用再壓一次。
+
+## 直式版只換片尾字
+1080p 的圖全部沿用，**不用重算**：更新程式後用新的三行片尾字重新剪接，再照上面的指令轉一次 IG 版，舊的成品先留著。
+
 ## 段落（約 56 秒）
 主軸是賽車、炫畫質。主角車從頭到尾同一台、同一個橘紅色。沒有功能名稱、時速、劇情字幕，也不拍人（只留賽車裡的機車騎士）。
 
