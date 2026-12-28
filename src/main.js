@@ -297,7 +297,7 @@ addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; }); addEve
   addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch' || e.isPrimary) return; const b = e.target.closest?.('button, #call'); if (!b || b.disabled) return; const r = b.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return; /* 滑出去就不算 */ done = null; setTimeout(() => { if (done !== b && b.isConnected) b.click(); }, 40); }, true); }
 document.addEventListener('visibilitychange', () => { paused = document.hidden; audio.mute(paused); last = 0; });
 let mouse = false, aim = false; /* 左鍵扳機、右鍵瞄準 */ const drag = { id: null, on: false, tap: 0, x0: 0, y0: 0 }, dragEnd = (e) => { if (!e || drag.id === e.pointerId) { if (e?.type === 'pointerup' && drag.id !== null && !drag.on && !pl?.foot && !(arms?.hot && e.pointerType === 'mouse')) { const n = e.timeStamp; /* 用事件時間，掉幀時也準 */ if (n - drag.tap < 350 && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 40) { drag.tap = 0; ACT.home(); } else { drag.tap = n; drag.x0 = e.clientX; drag.y0 = e.clientY; } } drag.id = null; drag.on = look.held = false; look.t = 0; } };
-$('gl').addEventListener('pointerdown', (e) => { if (wired()) return; if (pl?.foot && e.pointerType === 'mouse') { if (!document.pointerLockElement) foot.lock(); return; } if (drag.id !== null) return; /* 第二根手指不搶控制 */ if (e.pointerType === 'mouse' && playing && arms?.hot && !ui.frozen && !auto && !freeCam) { if (e.button === 2) return arms.launch(); if (e.button === 0) mouse = true; } drag.id = e.pointerId; drag.on = false; drag.x = e.clientX; drag.y = e.clientY; try { $('gl').setPointerCapture(e.pointerId); } catch { /* 指標已離開 */ } });
+$('gl').addEventListener('pointerdown', (e) => { if (wired() || floatStick(e)) return; if (pl?.foot && e.pointerType === 'mouse') { if (!document.pointerLockElement) foot.lock(); return; } if (drag.id !== null) return; /* 第二根手指不搶控制 */ if (e.pointerType === 'mouse' && playing && arms?.hot && !ui.frozen && !auto && !freeCam) { if (e.button === 2) return arms.launch(); if (e.button === 0) mouse = true; } drag.id = e.pointerId; drag.on = false; drag.x = e.clientX; drag.y = e.clientY; try { $('gl').setPointerCapture(e.pointerId); } catch { /* 指標已離開 */ } });
 addEventListener('mousemove', (e) => { if (pl?.foot && document.pointerLockElement && !ui.frozen && !wired() && Math.abs(e.movementX) < 400) foot.look(e.movementX, e.movementY); });
 $('gl').addEventListener('contextmenu', (e) => e.preventDefault()); addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') mouse = aim = false; });
 // 步行時兩顆滑鼠鍵會同時按：pointer 事件只報第一顆，所以用 mouse 事件
@@ -311,10 +311,23 @@ addEventListener('pointermove', (e) => {
 for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(n, dragEnd); addEventListener('blur', () => dragEnd());
 let whT = 0; addEventListener('wheel', (e) => { if (ui.frozen || wired()) return; if (pl?.foot) { if (playing && Math.abs(e.deltaY) > 3 && e.timeStamp - whT > 140) { whT = e.timeStamp; arms.cycle(Math.sign(e.deltaY)); } return; } const k = 1 + e.deltaY * 0.001; if (camMode === 2) orbit.d = clamp(orbit.d * k, 3.4, 26); else { look.home = false; look.ta = look.a; look.te = look.e; look.tz = clamp(look.tz * k, 0.6, 4); look.t = 0; } }, { passive: true });
 $('tk').addEventListener('pointerdown', (e) => { e.preventDefault(); foot?.duck(); }); $('tz').addEventListener('pointerdown', (e) => { e.preventDefault(); ACT.q(); });
-for (const [id, k] of [['tg', 'g'], ['tr', 'r'], ['th', 'h'], ['tb', 'b']]) { const b = $(id), s = (v) => (e) => { e.preventDefault(); touch[k] = v; b.classList.toggle('on', !!v); if (v && auto) setAuto(false); }; b.addEventListener('pointerdown', s(1)); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, s(0)); }
+{ // 踏板：拇指不用抬起來，直接滑到旁邊那顆。從油門滑到氮氣／甩尾時油門照踩
+  const P = { tg: 'g', tr: 'r', th: 'h', tb: 'b' }, held = new Map(); // 指頭 → 正按著哪幾顆
+  const apply = () => { for (const id in P) { const v = [...held.values()].some((q) => q.has(id)) ? 1 : 0; touch[P[id]] = v; $(id).classList.toggle('on', !!v); } };
+  for (const id in P) { const b = $(id);
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); held.set(e.pointerId, new Set([id])); apply(); if (auto) setAuto(false); });
+    b.addEventListener('pointermove', (e) => { const q = held.get(e.pointerId); if (!q) return; const to = document.elementFromPoint(e.clientX, e.clientY)?.id; if (!P[to]) return; /* 在縫隙裡：維持原狀 */ held.set(e.pointerId, new Set((to === 'th' || to === 'tb') && q.has('tg') ? ['tg', to] : [to])); apply(); });
+    for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, (e) => { if (held.delete(e.pointerId)) apply(); }); }
+}
+{ // 按著射擊／瞄準／跳的那根拇指拖動＝轉視角（手把可以一邊開槍一邊轉）
+  for (const id of ['ta', 'tm', 'tj']) { const b = $(id); let o = null;
+    b.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') o = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0 }; delete b.dataset.drag; });
+    b.addEventListener('pointermove', (e) => { if (!o || o.id !== e.pointerId || !pl.foot || ui.frozen) return; const dx = e.clientX - o.x, dy = e.clientY - o.y; o.x = e.clientX; o.y = e.clientY; if ((o.far += Math.hypot(dx, dy)) > 14) { b.dataset.drag = 1; foot.look(dx, dy, 0.0062); } });
+    for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { o = null; }); }
+}
 $('tf').onclick = () => { $('tf').blur(); if (!pl.foot || foot.near || foot.target || game.gigs.prompt) ACT.f(); else foot.recall(); };
 { // 機槍鍵：按住射擊；點一下切換自動射擊（鎖定到警車就開火）
-  const b = $('ta'); let t0 = 0; b.addEventListener('pointerdown', (e) => { e.preventDefault(); t0 = performance.now(); touch.a = 1; if (pl.foot && arms.w.melee) arms.fist.tap = true; if (auto) setAuto(false); }); const up = () => { if (!touch.a) return; touch.a = 0; if (!(pl.foot && arms.w.melee) && performance.now() - t0 < 260) { arms.auto = !arms.auto; b.classList.toggle('on', arms.auto); toast(arms.auto ? '自動射擊：開' : '自動射擊：關'); } }; for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, up);
+  const b = $('ta'); let t0 = 0; b.addEventListener('pointerdown', (e) => { e.preventDefault(); t0 = performance.now(); touch.a = 1; if (pl.foot && arms.w.melee) arms.fist.tap = true; if (auto) setAuto(false); }); const up = () => { if (!touch.a) return; touch.a = 0; if (!(pl.foot && arms.w.melee) && !b.dataset.drag && performance.now() - t0 < 260) { arms.auto = !arms.auto; b.classList.toggle('on', arms.auto); toast(arms.auto ? '自動射擊：開' : '自動射擊：關'); } }; for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, up);
   { const b = $('tw'); let t = 0; b.addEventListener('pointerdown', (e) => { e.preventDefault(); clearTimeout(t); t = setTimeout(() => { t = 0; ACT.stow(); }, 420); }); const up = () => { if (t) { clearTimeout(t); t = 0; if (arms && !arms.drawn) ACT.stow(); /* 手機沒有別的辦法拿武器：第一下是拿出來 */ else ACT.wp(); } }; b.addEventListener('pointerup', up); b.addEventListener('pointerleave', () => { clearTimeout(t); t = 0; }); b.addEventListener('pointercancel', () => { clearTimeout(t); t = 0; }); } $('tm').addEventListener('pointerdown', (e) => { e.preventDefault(); if (pl.foot) touch.k = 1; else ACT.t(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('tm').addEventListener(n, () => { touch.k = 0; });
 }
 /** 扳機：R（只限開車，步行時是換彈）、左鍵、觸控、手把 RB（步行時是 RT，LT 瞄準）；手把的飛彈由 ui.poll 觸發 */
@@ -327,6 +340,15 @@ function trigger() { const f = !!pl.foot; if (f && wired()) return { fire: false
   const p = $('joy'), i = p.firstChild, mv = (e) => { const r = p.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / (R * 0.8), y = (e.clientY - r.top - R) / (R * 0.8); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } touch.mx = -x; touch.my = -y; i.style.transform = `translate(${x * R * 0.7}px,${y * R * 0.7}px)`; }, end = () => { touch.mx = touch.my = 0; i.style.transform = ''; };
   p.addEventListener('pointerdown', (e) => { p.setPointerCapture(e.pointerId); mv(e); }); p.addEventListener('pointermove', (e) => { if (p.hasPointerCapture(e.pointerId)) mv(e); }); for (const n of ['pointerup', 'pointercancel']) p.addEventListener(n, end);
   const j = $('tj'); j.addEventListener('pointerdown', (e) => { e.preventDefault(); touch.j = 1; }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) j.addEventListener(n, () => { touch.j = 0; });
+}
+/** 左半邊畫面哪裡按下去，方向盤／搖桿就出現在拇指下面，放開回原位 */
+function floatStick(e) {
+  if (e.pointerType !== 'touch' || !playing || ui.frozen || auto || freeCam || document.body.classList.contains('meet') || e.clientX > innerWidth * 0.42 || e.clientY < innerHeight * 0.36) return false;
+  const el = $(pl.foot ? 'joy' : 'pad'), w = el.offsetWidth, h = el.offsetHeight; if (!w) return false;
+  Object.assign(el.style, { left: `${clamp(e.clientX - w / 2, 4, innerWidth - w - 4)}px`, top: `${clamp(e.clientY - h / 2, 4, innerHeight - h - 4)}px`, bottom: 'auto' });
+  const home = (q) => { if (q.pointerId !== e.pointerId) return; el.style.left = el.style.top = el.style.bottom = ''; el.removeEventListener('pointerup', home); el.removeEventListener('pointercancel', home); };
+  el.addEventListener('pointerup', home); el.addEventListener('pointercancel', home);
+  el.dispatchEvent(new PointerEvent('pointerdown', { pointerId: e.pointerId, pointerType: 'touch', clientX: e.clientX, clientY: e.clientY, bubbles: true })); return true;
 }
 let sprint = false, low0 = null; // 手把步行：RB 快跑（放開左搖桿才停）；按左搖桿立刻蹲下或站起，low0 記住按之前的姿勢
 /** 第一次轉視角時說明怎麼轉回來 */
