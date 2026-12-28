@@ -6,29 +6,16 @@
 ## 目標
 整支 3 分鐘直式短片，2160×3840、30 fps、「極致」畫質、開光追，加一份手機看的小檔。
 
-## 這一版改了什麼（和 `8bed6d1` 比）
-| 段落 | 改動 |
-|---|---|
-| `drop` | 舞者本尊一直都在，只有倒影裡的圓球在高處就淡掉；模糊在 5.7 秒前先收到 0 |
-| `flip` | 時鐘接著 `drop` 走，雨和廣告不會換掉 |
-| `in_ramen`、`in_konbini` | 只清門外的路人，店員和客人留著；標題移到下方，不壓招牌 |
-| `paint` | 車名固定在畫面上方 |
-| `fist` | 出拳的手臂在更靠邊時才不畫 |
-| `glide` | 後段往右看，避開左邊的黑牆 |
-
-長度、順序、配樂、`finish.js` 都沒動。
+## 這一版改了什麼（和 `07f99ee` 比）
+只有 `in_ramen`：等店員和客人到齊才開拍，不會在 0.1 秒突然冒出來。其他段落沒動。
 
 ## 步驟
 1. 在 `claude/fervent-euler-tm326t` 分支 `git pull`。
-2. 在 `promo/short/out/frames_2160_ultra`：圖是 `8bed6d1` 算的，只刪這 7 個資料夾：`drop flip in_ramen in_konbini paint fist glide`。更早的或不確定就整個 `frames_2160_ultra` 刪掉。`out` 裡其他東西保留。
-3. **先看圖，再剪**。清掉 `W`、`Q`，設 `SHOTS=drop,flip,in_ramen,in_konbini,paint,fist,glide`，執行 `node render.cjs --4k`，每段開頭、中間、結尾各看一張實際畫面。結果留言到 [討論串](https://github.com/ethan71950701/3Dtest/issues/4)，等擁有者說可以才做第 4 步。
+2. 在 `promo/short/out/frames_2160_ultra`：圖是 `07f99ee` 算的，只刪 `in_ramen`。更早的或不確定就整個刪掉。`out` 裡其他東西保留。
+3. **先看圖，再剪**。清掉 `W`、`Q`，設 `SHOTS=in_ramen`，執行 `node render.cjs --4k`，看前 0.5 秒、中間、結尾。結果留言到 [討論串](https://github.com/ethan71950701/3Dtest/issues/4)，等擁有者說可以才做第 4 步。
 4. 沒問題就清掉 `SHOTS`，在背景執行 `node render.cjs --full --4k --credit "第一行|第二行|第三行"`。片尾字由擁有者在對話裡給，沒給就先問，不要寫進專案檔案。
    - 插電、效能模式、不要睡眠。顯示卡要是獨立顯示卡，不是就設 `HEADED=1`。context lost 或顯示記憶體不足先告訴擁有者，不要自己降畫質。
 5. 檢查 `out/全片_4K.mp4`（約 3 分鐘、有聲音、沒有黑畫面），每段中間一張拼成 `out/總覽.jpg`，再轉一份 1080×1920、100 MB 以內的 `out/全片_手機版.mp4`。
-
-## 推上來之前檢查過什麼
-- 走位的數字檢查通過；上面 7 段都用低畫質彩色圖抽看過（關光追）。
-- 沒辦法在雲端確認：店裡有沒有店員和客人、`drop` 5.7 秒前後清晰度有沒有連續、`drop` 接 `flip` 的廣告有沒有一樣。
 
 ## 回報
 檔案路徑、有問題的段落與秒數、用的 commit。
