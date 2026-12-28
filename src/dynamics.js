@@ -83,21 +83,23 @@ export function drive(S, dt, o) {
     // ---------- 方向盤 ----------
     const v = Math.abs(f), down = C.down * v * v, grip = C.mu[0] * muS * (G + down / m), lock = clamp(Math.atan(L * grip / Math.max(v * v, 1)) + C.alpha[0] * 1.15, 0.06, 0.6);
     const caster = f > 3 ? clamp(Math.atan2(l + r * C.a, f), -0.6, 0.6) : 0; delta = Math.abs(o.st) < 0.04 ? caster /* 放開方向盤：前輪被輪胎自己拉正（主銷後傾） */ : clamp(o.st * lock, -0.6, 0.6);
-    if (o.assist && !o.hand && f > 3) { const beta = Math.atan2(l, f), w = clamp((Math.abs(beta) - 0.16) * 5, 0, 0.9); delta += (caster - delta) * w; } // 車身快打橫：主動轉向幫忙反打
+    if (o.assist && (!o.hand || Math.abs(Math.atan2(l, Math.max(f, 1))) > 0.5) && f > 3) { const beta = Math.atan2(l, f), w = clamp((Math.abs(beta) - 0.16) * 5, 0, 0.9); delta += (caster - delta) * w; } // 車身快打橫：主動轉向幫忙反打
+    // 按著手煞不放也不會整台打轉：車身橫到約 30 度，電子系統就接手（放鬆後輪、幫忙反打）。過彎輔助關掉就照真車
+    const hand = o.hand && !(o.assist && Math.abs(Math.atan2(l, Math.max(f, 1))) > 0.5);
     // ---------- 引擎與變速箱 ----------
     const wr = front_ * (S.w[0] + S.w[1]) / 2 + (1 - front_) * (S.w[2] + S.w[3]) / 2, ratio = reverse ? 3.2 * final : C.gears[S.gear - 1] * final, shaft = Math.abs(wr) * ratio * RPM, spin = Math.max(front_ ? Math.max(S.k[0], S.k[1]) : 0, front_ < 1 ? Math.max(S.k[2], S.k[3]) : 0);
     const roll_ = Math.hypot(f, l) / C.R * RPM; // 換檔看車速：後輪鎖住或空轉時，變速箱不會被騙
     S.shift = Math.max(0, S.shift - h);
-    if (reverse) S.gear = 1; else if (!o.hand && !S.shift) {
+    if (reverse) S.gear = 1; else if (!hand && !S.shift) {
       if (S.gear < C.gears.length && shaft > C.red * (gas > 0.6 ? 0.96 : 0.55) && spin < 0.25) { S.gear++; S.shift = 0.09; }
       else if (S.gear > 1 && (roll_ * ratio < C.red * 0.3 || (gas > 0.9 && roll_ * C.gears[S.gear - 2] * final < C.red * 0.8))) { S.gear--; S.shift = 0.09; }
     }
     const rpm = clamp(Math.max(shaft, gas ? C.idle + (C.launch - C.idle) * gas : C.idle), C.idle, C.red * 1.04); S.rpm += (rpm - S.rpm) * Math.min(1, h * 18); // 起步時離合器打滑，引擎停在起步轉速
-    let Te = 0; if (!o.hand && !S.shift) { // 拉手煞時踩著離合器，引擎不出力
+    let Te = 0; if (!hand && !S.shift) { // 拉手煞時踩著離合器，引擎不出力
       if (reverse) Te = shaft < 3000 ? -torqueAt(C, 2000) * 0.45 * -o.throttle : 0; else if (gas) Te = shaft > C.red ? 0 : torqueAt(C, rpm) * gas * mu.engine * (1 + 0.35 * o.boost); else if (shaft > C.idle * 1.3 && !(o.assist && Math.min(S.k[2], S.k[3]) < -0.08) /* 引擎煞車太強讓後輪打滑時，電腦會收掉 */) Te = -(20 + shaft * 0.008) * (C.red < 3000 ? 5 : 1) * Math.sign(wr); }
     if (Te > 0 && C.vmax && f > C.vmax * mu.top) Te = 0; // 電子限速
     // ---------- 電子穩定系統：和真車一樣，煞某一個輪子把車拉回方向盤指的方向 ----------
-    let esc = -1, escT = 0, cut = 1; if (o.assist && !o.hand && f > 4) { const want = clamp(f * Math.tan(delta) / L, -grip / f, grip / f), err = r - want, beta = Math.atan2(l, f), slide = Math.abs(err) > 0.16 || Math.abs(beta) > 0.09; if (slide && Math.abs(err) > 0.06) { const over = Math.abs(r) > Math.abs(want) || Math.abs(beta) > 0.12, turn = Math.sign(r) || 1; esc = over ? (turn > 0 ? 0 : 1) /* 轉過頭：煞彎外前輪 */ : (turn > 0 ? 3 : 2) /* 推頭：煞彎內後輪 */; escT = clamp((Math.abs(err) - 0.06) * 9000 + Math.max(0, Math.abs(beta) - 0.09) * 18000, 0, 8000) * big; cut = over ? clamp(1 - (Math.abs(err) - 0.06) * 2.4, 0.15, 1) : 0.6; } }
+    let esc = -1, escT = 0, cut = 1; if (o.assist && !hand && f > 4) { const want = clamp(f * Math.tan(delta) / L, -grip / f, grip / f), err = r - want, beta = Math.atan2(l, f), slide = Math.abs(err) > 0.16 || Math.abs(beta) > 0.09; if (slide && Math.abs(err) > 0.06) { const over = Math.abs(r) > Math.abs(want) || Math.abs(beta) > 0.12, turn = Math.sign(r) || 1; esc = over ? (turn > 0 ? 0 : 1) /* 轉過頭：煞彎外前輪 */ : (turn > 0 ? 3 : 2) /* 推頭：煞彎內後輪 */; escT = clamp((Math.abs(err) - 0.06) * 9000 + Math.max(0, Math.abs(beta) - 0.09) * 18000, 0, 8000) * big; cut = over ? clamp(1 - (Math.abs(err) - 0.06) * 2.4, 0.15, 1) : 0.6; } }
     // ---------- 輪胎 ----------
     let Fx = 0, Fy = 0, Mz = 0;
     for (let i = 0; i < 4; i++) {
@@ -107,8 +109,8 @@ export function drive(S, dt, o) {
       const tm = C.mu[e] * muS, [tx, ty] = tire(S.k[i], S.al[i], Fz[i], tm, C.alpha[e], F0), slow = clamp(1 - Math.hypot(av, wy) / 4, 0, 1), px = tx + cd * ux * slow, py = ty - cd * wy * slow; // 幾乎停住時多一點阻尼，不會原地抖
       const lim = tm * Fz[i] * 1.12, mag = Math.hypot(px, py), q = mag > lim ? lim / mag : 1, bx = (px * c - py * s) * q, by = (px * s + py * c) * q;
       Fx += bx; Fy += by; Mz += X[i] * by - Y[i] * bx; S.load[i] = Fz[i];
-      let T = 0, Iw = C.Iw; const share = front ? front_ : 1 - front_; if (share) { T = Te * cut * ratio * 0.9 * share / 2; if (o.assist && gas && !o.hand && S.k[i] > 0.12) T *= clamp(1 - (S.k[i] - 0.12) * 12, 0, 1); /* 循跡控制 */ T -= (S.w[i] - S.w[i ^ 1]) * 110 * big; /* 限滑差速器 */ if (!o.hand && !S.shift) Iw += J * ratio * ratio * share; /* 引擎飛輪 */ }
-      let Tb = brake * C.brake * (front ? C.brakeFront : 1 - C.brakeFront) / 2; if (Tb && o.assist && S.k[i] < -0.11 && av > 2) Tb *= 0.25; /* 防鎖死 */ if (o.hand && !front) Tb += C.brake * 0.3; if (i === esc) Tb += escT;
+      let T = 0, Iw = C.Iw; const share = front ? front_ : 1 - front_; if (share) { T = Te * cut * ratio * 0.9 * share / 2; if (o.assist && gas && !hand && S.k[i] > 0.12) T *= clamp(1 - (S.k[i] - 0.12) * 12, 0, 1); /* 循跡控制 */ T -= (S.w[i] - S.w[i ^ 1]) * 110 * big; /* 限滑差速器 */ if (!hand && !S.shift) Iw += J * ratio * ratio * share; /* 引擎飛輪 */ }
+      let Tb = brake * C.brake * (front ? C.brakeFront : 1 - C.brakeFront) / 2; if (Tb && o.assist && S.k[i] < -0.11 && av > 2) Tb *= 0.25; /* 防鎖死 */ if (hand && !front) Tb += C.brake * 0.3; if (i === esc) Tb += escT;
       const K = tm * Fz[i] * 1.6 * Math.tan(Math.PI / 3.2) / 0.11, den = Iw + h * (K * h * C.R * C.R / 0.12 / (1 + h * Math.max(av, 1.5) / 0.12) + cd * slow * C.R * C.R); let w = S.w[i] + h * (T - px * q * C.R) / den;
       if (Tb) { const dw = h * Tb / den; w = Math.abs(w) <= dw ? 0 : w - Math.sign(w) * dw; } S.w[i] = w;
     }
