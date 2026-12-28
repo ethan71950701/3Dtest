@@ -3,10 +3,8 @@
 ["hwy", 2, "streak", 0.2],
 ["drift", 2, "streak", 0.2],
 ["cab", 2.5, "streak", 0.2],
-["lapse", 2, "fade", 0.3],
 ["crash", 6.5, "fade", 0.15],
-["macro", 2, "fade", 0.2],
-["race", 8],
+["race", 8, "fade", 0.1],
 ["end", 5, "streak", 0.2],
 ["loop", 3.5, "fade", 0.4]
 ]
