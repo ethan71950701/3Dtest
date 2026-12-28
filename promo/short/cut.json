@@ -1,19 +1,13 @@
 [
 ["nitro", 3],
-["drop", 4],
-["flip", 1.5, "fade", 0.15],
-["still", 1.5, "fade", 0.3],
-["rack", 2, "fade", 0.2],
-["macro", 2, "fade", 0.25],
 ["hwy", 2, "streak", 0.2],
 ["drift", 2, "streak", 0.2],
-["police", 3, "streak", 0.2],
-["rear", 2, "fade", 0.1],
-["hush", 1, "fade", 0.08],
+["rack", 2, "fade", 0.25],
+["macro", 2, "fade", 0.25],
 ["cab", 2.5],
 ["lapse", 2, "fade", 0.3],
 ["crash", 6.5, "fade", 0.15],
 ["race", 8, "fade", 0.2, {"wipe": "race0", "at": 6.9, "len": 1.5}],
-["end", 6, "streak", 0.2],
-["loop", 3.5, "fade", 0.5]
+["end", 5, "streak", 0.2],
+["loop", 3.5, "fade", 0.4]
 ]
