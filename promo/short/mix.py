@@ -38,18 +38,15 @@ def muffle(t0, t1, fc, a=.05, z=.3):  # 時間停住：音樂像隔著水
     i, j = int(t0 * SR), min(N, int(t1 * SR)); y = lp(mus[max(0, i - SR):j + SR], fc)[min(i, SR):][:j - i] * 1.25; n = j - i; k = np.minimum(1, np.minimum(np.arange(n) / (a * SR), np.arange(n)[::-1] / (z * SR)))[:, None]; mus[i:j] = mus[i:j] * (1 - k) + y * k
 # ---------- 前 30 秒 ----------
 q0 = T('cab'); put(fx, boom(1.3), 0, .8); put(fx, boom(.7), .22, .7); whoosh(.34, 9, .7, .16)
-riser(T('race'), 1.0, .7); put(fx, boom(1.0), T('race'), .8)  # 倒放結束 → 開跑
-c = T('crash'); hit = c + BAR * 1.75; fz = hit + .8; rw = hit + 3.7  # 煞不住 → 撞上（慢動作）→ 全部停住
+put(fx, boom(.6), T('race'), 1.0); put(fx, boom(1.1), T('race'), .8); whoosh(T('race') + .08, 9, .9, .16)  # 黑一瞬間之後直接炸開
+c = T('crash'); hit = c + BAR * 1.75; fz = hit + .8; rw = Z('crash')  # 煞不住 → 撞上（慢動作）→ 全部停住
 bed(RUM, c, hit, 1.0, .1, .01, 30, 1.5); bed(H + 'loop_highway.ogg', c, hit, .5, .05, .01, 3, 1.3); y = norm(load(H + 'loop_machine_04.ogg', 1.9)); bed(H + 'loop_machine_04.ogg', c + .1, hit, .16, .3, .01, 0, 1.9); beep = norm(load(S + 'beep-tone-sound-sfx/beep.wav', .55), .8)
 t = c + .1
 while t < hit - .1: put(fx, beep, t, .22); t += .32 - .15 * (t - c) / (hit - c)
 whoosh(c + BAR * .85, 9, .5, .3); whoosh(hit - .42, 7, .5, .3); riser(hit, 2.4, .6)
 put(fx, boom(.55), hit, 1.0); put(fx, boom(1.0), hit, .7); put(fx, h('metal_hit_01', .5), hit, .9); put(fx, h('metal_hit_02', .6), hit + .06, .8); put(fx, h('hit_02', .5), hit, .7)
 [put(fx, h(f'glass_0{1 + i % 6}', .5 + .06 * i), hit + .02 + i * .05, .5, pan=(i - 4) * .2) for i in range(9)]; [put(fx, h(f'metal_0{1 + i % 6}', .4 + rd.random() * .4), hit + .03 + rd.random() * .7, .28, pan=rd.random() * 1.6 - .8) for i in range(26)]
-muffle(hit + .25, rw, 300, .08, .2); mus[int((hit + .25) * SR):int(rw * SR)] *= .75; bed(S + 'dark-ambiences/x/dark_ambiences/ambience-2.wav', hit + .4, rw, .55, 1.2, .4, 0, .7); put(fx, norm(load(AIR, .4)[::-1]), fz - .5, .5); put(fx, boom(.45), fz, .5); [whoosh(fz + q, 8, .42, .3, p) for q, p in ((.05, -.6), (1.07, .6), (2.19, -.4))]
-t, z = rw, Z('crash'); r = np.zeros((int((z - t) * SR), 2), np.float32); L = len(r); k = t + 1.05
-for q in range(26): y = h(f'{"metal" if q % 3 else "glass"}_0{1 + q % 6}', .45 + rd.random() * .3)[::-1]; i = int(max(0, 1.05 * (q / 26) ** (1 / 2.4) * SR - len(y))); r[i:i + len(y)] += y[:L - i] * (.05 + .30 * (q / 26) ** 2)
-put(fx, r, t, 1); y = h('metal_hit_01', .5)[::-1]; put(fx, y, k - len(y) / SR, .9); y = boom(.7)[::-1]; put(fx, y[-int(2.4 * SR):], k - 2.4, .9, 1.9, .01); muffle(t, k, 520, .02, 1.0); riser(k, 1.0, 1.0); fx[int((k - .05) * SR):int(k * SR)] *= .1; put(fx, boom(.6), k, 1.0); put(fx, h('metal_hit_02', .55), k, .9); put(fx, h('hit_02', .6), k, .6); whoosh(k + .12, 9, 1.0, .12); whoosh(k + .45, 7, .6, .22)  # 越收越快 → 啪一聲合上 → 被扯走
+muffle(hit + .25, rw, 300, .08, .01); mus[int((hit + .25) * SR):int(rw * SR)] *= .75; bed(S + 'dark-ambiences/x/dark_ambiences/ambience-2.wav', hit + .4, rw, .55, 1.2, .4, 0, .7); put(fx, norm(load(AIR, .4)[::-1]), fz - .5, .5); put(fx, boom(.45), fz, .5); [whoosh(fz + q, 8, .42, .3, p) for q, p in ((.05, -.6), (1.07, .6))]
 # ---------- 後 2 分 30 秒 ----------
 whoosh(T('hwy') + BAR, 9, 1.0, .2, -.2)
 [(bed(H + 'loop_highway.ogg', p, q, .42, .02, .05, 2, 1.8), bed(RUM, p, q, .38, .02, .05, 20, 2.1), None) for p, q in ((0, q0), (T('cab'), Z('cab')))]; [whoosh(.35 + q * .55, 6 + q % 4, .26, .4, (-1) ** q * .7) for q in range(int(q0 / .55))]  # 旁邊的車呼嘯而過
@@ -104,7 +101,7 @@ i, j = int(T('crash') * SR), int(hit * SR); fx[i:j] = reverb(fx[i:j], 1.9, .75, 
 n = int(2.2 * SR); y = np.zeros((n, 2), np.float32); k = np.tanh(boom(.8)[:int(.5 * SR)] * 2); y[:len(k)] = k; put(fx, reverb(y, 2.4, 1.1, 1500) - y, hit, .55, .01, .5)
 # ---------- 起伏：安靜的地方真的安靜，後面的爆發才有力 ----------
 def duck(t0, t1, g, a=.02, z=.02): i, j = max(0, int(t0 * SR)), min(N, int(t1 * SR)); n = j - i; k = np.minimum(1, np.minimum(np.arange(n) / (a * SR + 1), np.arange(n)[::-1] / (z * SR + 1)))[:, None]; mus[i:j] *= 1 - k * (1 - g)
-duck(T('race') - .12, T('race'), .0, .03, .002); fx[int((T('race') - .08) * SR):int(T('race') * SR)] *= .15  # 爆衝前一瞬間全停
+riser(rw - .24, 1.3, .9); [x.__setitem__(slice(int((rw - .24) * SR), int(rw * SR)), 0) for x in (mus, fx)]  # 爆衝前一瞬間全停
 duck(T('crash'), hit, .55, .05, .01); duck(hit - .10, hit, .0, .03, .002); fx[int((hit - .07) * SR):int(hit * SR)] *= .1; duck(hit + .2, rw, .55, .1, .3)  # 撞上前抽掉聲音
 z = T('end') + 2 * BAR; duck(z - .12, z + .02, .0, .04, .01); fx[int((z - .08) * SR):int(z * SR)] *= .1; duck(z + .02, z + 2.2, .5, .02, 1.6); duck(T('end') + 3.6, END, .82, .5, .01)
 # ---------- 總輸出 ----------
