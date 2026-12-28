@@ -37,11 +37,11 @@ def muffle(t0, t1, fc, a=.05, z=.3):  # 時間停住：音樂像隔著水
     i, j = int(t0 * SR), min(N, int(t1 * SR)); y = lp(mus[max(0, i - SR):j + SR], fc)[min(i, SR):][:j - i] * 1.25; n = j - i; k = np.minimum(1, np.minimum(np.arange(n) / (a * SR), np.arange(n)[::-1] / (z * SR)))[:, None]; mus[i:j] = mus[i:j] * (1 - k) + y * k
 # ---------- 前 30 秒 ----------
 glitch(0, 1.2, .3); glitch(1.2, .25, .2); glitch(2.3, .2, .2); bed(AIR, 1.0, Z('drop'), .55, 1.0, .02, 0, .6); bed(K + 'loop_rain.ogg', 0, Z('rise'), .28); t = T('rise'); put(fx, norm(load(K + 'splash_04.ogg', .5)), t, .9); put(fx, boom(.8), t, .8); whoosh(t + .7, 7, .5, .22)
-c = T('crash'); hit = c + BAR * 2.25; fz = hit + 2.7  # 煞不住 → 撞上（慢動作）→ 全部停住
+c = T('crash'); hit = c + BAR * 1.75; fz = hit + 2.7  # 煞不住 → 撞上（慢動作）→ 全部停住
 bed(RUM, c, hit, 1.0, .1, .01, 30, 1.5); bed(H + 'loop_highway.ogg', c, hit, .5, .05, .01, 3, 1.3); y = norm(load(H + 'loop_machine_04.ogg', 1.9)); bed(H + 'loop_machine_04.ogg', c + .1, hit, .16, .3, .01, 0, 1.9); beep = norm(load(S + 'beep-tone-sound-sfx/beep.wav', .55), .8)
 t = c + .1
 while t < hit - .1: put(fx, beep, t, .22); t += .32 - .15 * (t - c) / (hit - c)
-whoosh(c + BAR * 1.1, 9, .5, .3); whoosh(hit - .62, 7, .5, .3); riser(hit, 2.4, .6)
+whoosh(c + BAR * .85, 9, .5, .3); whoosh(hit - .55, 7, .5, .3); riser(hit, 2.4, .6)
 put(fx, boom(.55), hit, 1.0); put(fx, boom(1.0), hit, .7); put(fx, h('metal_hit_01', .5), hit, .9); put(fx, h('metal_hit_02', .6), hit + .06, .8); put(fx, h('hit_02', .5), hit, .7)
 [put(fx, h(f'glass_0{1 + i % 6}', .5 + .06 * i), hit + .5 + i * .16, .5, pan=(i - 4) * .2) for i in range(9)]; [put(fx, h(f'metal_0{1 + i % 6}', .4 + rd.random() * .4), hit + .15 + rd.random() * 2.3, .28, pan=rd.random() * 1.6 - .8) for i in range(26)]
 muffle(hit + .12, Z('crash'), 300, .08, .2); mus[int((hit + .12) * SR):int(Z('crash') * SR)] *= .75; bed(S + 'dark-ambiences/x/dark_ambiences/ambience-2.wav', hit + .4, Z('crash'), .55, 1.2, .4, 0, .7); put(fx, norm(load(AIR, .4)[::-1]), fz - 1.2, .4); put(fx, boom(.45), fz, .5); [whoosh(fz + q, 8, .20, .16, p) for q, p in ((.8, -.5), (2.2, .5), (3.6, -.3))]
