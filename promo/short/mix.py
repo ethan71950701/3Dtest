@@ -50,7 +50,7 @@ muffle(hit + .25, rw, 300, .08, .2); mus[int((hit + .25) * SR):int(rw * SR)] *= 
 t, z = rw, Z('crash'); r = np.zeros((int((z - t) * SR), 2), np.float32); L = len(r); k = t + 1.72
 for q in range(26): y = h(f'{"metal" if q % 3 else "glass"}_0{1 + q % 6}', .45 + rd.random() * .3)[::-1]; i = int((.02 + .42 * (q / 26)) * L); r[i:i + len(y)] += y[:L - i] * (.14 + .012 * q)
 put(fx, r, t, 1); y = h('metal_hit_01', .5)[::-1]; put(fx, y, k - len(y) / SR, .9); y = boom(.7)[::-1]; put(fx, y[-int(2.4 * SR):], k - 2.4, .9, 1.9, .01); muffle(t, k, 520, .02, 1.0); whoosh(z - .25, 7, .45, .22); whoosh(z, 9, .5, .3)
-t = T('race') + 6.735; glitch(t - .7, .5, .3); whoosh(t + .5, 9, .6, .14); put(fx, boom(1.2), t + 1.3, .4); whoosh(T('lapse') + 1.2, 7, .3, .14)
+whoosh(T('lapse') + 1.2, 7, .3, .14)
 # ---------- 後 2 分 30 秒 ----------
 whoosh(T('hwy') + BAR, 9, 1.0, .2, -.2)
 [(bed(H + 'loop_highway.ogg', p, q, .42, .02, .05, 2, 1.8), bed(RUM, p, q, .38, .02, .05, 20, 2.1), None) for p, q in ((0, q0), (T('cab'), Z('cab')))]; [whoosh(.35 + q * .55, 6 + q % 4, .26, .4, (-1) ** q * .7) for q in range(int(q0 / .55))]  # 旁邊的車呼嘯而過
