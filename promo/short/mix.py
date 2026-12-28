@@ -58,11 +58,11 @@ bed(AIR, T('lift'), Z('zip'), .16, .6, .4, 0, .5); bed(H + 'loop_machine_02.ogg'
 t, z = T('still'), Z('still'); muffle(t + .05, z - .2, 380, .05, .5); bed(S + 'dark-ambiences/x/dark_ambiences/ambience-1.wav', t, z, .25); whoosh(t + 1.6, 8, .22, .18, -.5); whoosh(t + 3.1, 8, .22, .18, .5); riser(z, 1.6, .4); put(fx, boom(.9), z, .7)
 bed(WAVE, T('harbor'), Z('harbor'), .32, .3, .5, 20)
 for i in range(12): put(fx, h(f'metal_0{1 + i % 6}', 1.2), T('paint', i * .75 * BAR), .22); whoosh(T('paint', i * .75 * BAR), 6, .20, .5, (-1) ** i * .4)
-t = T('parts'); whoosh(t + .2, 9, .5, .2); [put(fx, h(f'metal_0{1 + i % 6}', .8 + rd.random() * .5), t + .15 + i * .07, .16, pan=rd.random() - .5) for i in range(12)]; [put(fx, h(f'metal_0{1 + i % 6}', .9 + rd.random() * .4), t + 4.8 + i * .06, .2, pan=rd.random() - .5) for i in range(14)]; put(fx, h('metal_hit_02', .8), t + 5.72, .5)
+t = T('fly'); bed(AIR, t, Z('fly'), .45, .5, .1, 0, .5); whoosh(t + 1.6, 7, .4, .2, -.4); whoosh(t + 3.4, 9, .5, .2, .4); riser(Z('fly'), 2.2, .4)
 t = T('end'); glitch(t, .4, .25); put(fx, boom(.8), t, .8); bed(G + 'rain.mp3', t, END, .28, .5, 1.5); glitch(T('loop') + .7, .2, .18); riser(END, 2.5, .3)
 tr = {'streak': (9, .28, .42), 'glitch': (8, .16, .5), 'up': (7, .4, .3)}
 for c in CUT[7:]:
-    if len(c) > 2 and c[2] in tr and c[0] not in ('paint', 'parts', 'end'): i, g, s = tr[c[2]]; whoosh(T(c[0]), i, g, s, rd.random() * .8 - .4)
+    if len(c) > 2 and c[2] in tr and c[0] not in ('paint', 'end'): i, g, s = tr[c[2]]; whoosh(T(c[0]), i, g, s, rd.random() * .8 - .4)
     if len(c) > 2 and c[2] == 'glitch': glitch(T(c[0]), .18, .12)
 # ---------- 總輸出 ----------
 e = np.abs(fx).max(1); w = int(.05 * SR); e = np.convolve(e, np.ones(w) / w, 'same'); y = mus * .62 * (1 - .32 * np.clip(e * 1.5, 0, 1))[:, None] + fx * .80; y = np.tanh(y * 1.12) * .94

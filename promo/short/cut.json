@@ -31,10 +31,10 @@
 ["dancer", 1, "streak", 0.2],
 ["crash", 7.5, "glitch", 0.3],
 ["paint", 9, "fade", 0.2],
-["parts", 4, "streak", 0.25],
 ["roof", 2, "glitch", 0.2],
 ["harbor", 4, "fade", 0.3],
 ["noon", 3.5, "fade", 0.3],
+["fly", 4, "fade", 0.3],
 ["end", 6, "glitch", 0.4],
 ["loop", 5, "fade", 0.5]
 ]

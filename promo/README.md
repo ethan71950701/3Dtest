@@ -55,6 +55,7 @@
 ### 直式短片：用自己的電腦算
 需要 Node 20 以上與獨立顯示卡，不用另外裝 ffmpeg 或瀏覽器。在 `promo/short/`：
 - `node render.cjs --test`：先算二十幾格，印出抓到的顯示卡與一格幾秒。
+- 加上 `--full` 是整支 3 分鐘（`out/全片.mp4`），已經算好的段落不會重算；片尾字用 `--credit "第一行|第二行|第三行"`。
 - 加上 `--4k` 就是 2160×3840：`node render.cjs --4k --test`、`node render.cjs --4k`，成品是 `out/前30秒_4K.mp4`。顯示記憶體需求大很多，不夠就用 `W=1440`。
 - `node render.cjs`：算前 30 秒（1080×1920、最高畫質），成品是 `out/前30秒.mp4`。中斷了再跑一次會接著算。
 - 顯示卡名稱出現 `SwiftShader` 或 `llvmpipe` 代表沒用到顯示卡，改用 `HEADED=1`。記憶體不夠或太慢就用 `Q=high`。
