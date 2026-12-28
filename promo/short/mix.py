@@ -111,6 +111,6 @@ i, j = int(T('lapse') * SR), int(Z('lapse') * SR); n = j - i; w = np.linspace(0,
 duck(T('crash'), hit, .55, .05, .01); duck(hit - .10, hit, .0, .03, .002); fx[int((hit - .07) * SR):int(hit * SR)] *= .1; duck(hit + .2, rw, .55, .1, .3)  # 撞上前抽掉聲音
 z = T('end') + 2 * BAR; duck(z - .12, z + .02, .0, .04, .01); fx[int((z - .08) * SR):int(z * SR)] *= .1; duck(z + .02, z + 2.2, .5, .02, 1.6); duck(T('end') + 3.6, END, .82, .5, .01)
 # ---------- 總輸出 ----------
-e = np.abs(fx).max(1); w = int(.05 * SR); e = np.convolve(e, np.ones(w) / w, 'same'); bus = hp(fx, 45); y = mus * .74 * (1 - .34 * np.clip(e * 1.3, 0, 1))[:, None] + bus * .74; y += hp(y, 3500) * .22; y *= .92 / max(.92, np.quantile(np.abs(y), .9995)); y = np.where(np.abs(y) < .7, y, np.sign(y) * (.7 + .25 * np.tanh((np.abs(y) - .7) / .25)))
+e = np.abs(fx).max(1); w = int(.05 * SR); e = np.convolve(e, np.ones(w) / w, 'same'); bus = hp(fx, 45); y = mus * .74 * (1 - .34 * np.clip(e * 1.3, 0, 1))[:, None] + bus * .74; y += hp(y, 3500) * .22; y *= .92 / max(.92, np.quantile(np.abs(y), .9995)); y = np.where(np.abs(y) < .7, y, np.sign(y) * (.7 + .25 * np.tanh((np.abs(y) - .7) / .25))) * .87  # 最高點留 1 dB 以上，平台重新壓縮才不會破音
 if ONLY: y = np.concatenate([y[round(T(n) * 30) * 1600:round(Z(n) * 30) * 1600] for n in ONLY])
 p = subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', OUT], stdin=subprocess.PIPE); p.communicate(y.astype(np.float32).tobytes()); print(len(y) / SR, float(np.abs(y).max()), float(np.sqrt((y ** 2).mean())))
