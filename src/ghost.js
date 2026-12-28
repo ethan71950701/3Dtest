@@ -1,6 +1,8 @@
-// 幽靈車：記下每場比賽跑得最快那一次的路線，下次跑同一場時看到一台半透明的青色車照那次的跑法走（不會撞到）。
-// 自己的紀錄存在這台裝置；有登入雲端帳號時，最快紀錄會上傳到排行榜（可以關掉）。
-const STEP = 0.2, MAX = 1800, KEY = 'nh-ghosts', COL = [0.02, 0.85, 1]; // 每 0.2 秒記一點，最長 6 分鐘
+// 幽靈車：記下每場比賽跑得最快的路線，下次跑同一場時看到半透明的車照那次的跑法走（不會撞到）。
+//   青色細點＝你自己最快（存在這台裝置）；紅色橫紋＝世界紀錄（存在雲端，登入帳號跑出更快的成績會自動登上去，可以關掉）。
+const STEP = 0.2, MAX = 1800, KEY = 'nh-ghosts';
+/** 兩種幽靈車：brake 值讓著色器分辨花紋（-9 細點、-13 橫紋） */
+const LOOK = { me: { col: [0.02, 0.85, 1], brake: -9, css: '#23e0ee' }, wr: { col: [1, 0.06, 0.12], brake: -13, css: '#ff3b52' } }; // 每 0.2 秒記一點，最長 6 分鐘
 const J = (t) => { try { return JSON.parse(t); } catch { return null; } };
 const r = (v) => Math.round(v * 100) / 100;
 export const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
@@ -14,32 +16,31 @@ export function at(d, t) {
 export class Ghost {
   /** o：{ game, store, cloud() 雲端物件, toast(文字) } */
   constructor(o) { Object.assign(this, o); this.rec = null; this.run = null; }
-  get mode() { const v = this.store.get('nh-ghost'); return v === '0' ? 0 : v === '2' ? 2 : 1; }
+  /** 0 關、1 自己最快、2 世界紀錄、3 兩台都顯示 */
+  get mode() { const v = this.store.get('nh-ghost'); return v === '0' || v === '1' || v === '2' ? +v : 3; }
   set mode(v) { this.store.set('nh-ghost', String(v)); }
   get upload() { return this.store.get('nh-ghost-up') !== '0'; }
   set upload(v) { this.store.set('nh-ghost-up', v ? '1' : '0'); }
   /** 街機和擬真跑出來的時間不能比，分開記 */
   key(id) { const p = this.game.pl; return id + (p.sim && p.kind !== 20 ? 's' : ''); }
-  local(key) { const g = (J(this.store.get(KEY)) || {})[key]; return g && valid(g.d) ? { ...g, name: '你' } : null; }
+  local(key) { const g = (J(this.store.get(KEY)) || {})[key]; return g && valid(g.d) ? g : null; }
   save(key, g) { const all = J(this.store.get(KEY)) || {}; all[key] = g; this.store.set(KEY, JSON.stringify(all)); }
-  async top(key) { const C = this.cloud(); if (!C?.on) return []; const v = await C.call('/ghost/top', { race: key }); return v.top || []; }
-  async fetch(key) {
-    const C = this.cloud(), first = (await this.top(key))[0]; if (!first) return null;
-    const v = await C.call('/ghost/get', { race: key, name: first.name }), d = J(v.d); return valid(d) ? { d, t: v.t, k: v.kind, name: v.name } : null;
-  }
+  /** 所有比賽的世界紀錄 { 編號: { name, t } }；連不上回傳 null */
+  async records() { const C = this.cloud(); if (!C?.on) return null; return (await C.call('/wr', {})).wr || null; }
   /** game 的事件：比賽開始、完成、失敗 */
   on(type, e) {
     if (type === 'start' && e.type === 'race') {
-      const key = this.key(e.id), run = (this.run = { id: e.id, key, g: null }); this.rec = { id: e.id, key, d: [] }; if (!this.mode) return;
-      run.g = this.local(key); const show = () => run.g && this.toast(`幽靈車：${run.g.name}　${fmt(run.g.t)}`); if (this.mode !== 2) return void show();
-      this.fetch(key).then((g) => { if (this.run !== run) return; if (g) run.g = g; show(); }).catch(show);
-    } else if (type === 'complete' && this.rec?.id === e.id) { this.finish(e.value); } else if (type === 'fail' && this.rec?.id === e.id) { this.rec = this.run = null; }
+      const key = this.key(e.id), run = (this.run = { id: e.id, me: this.mode & 1 ? this.local(key) : null, wr: null }); this.rec = { id: e.id, key, d: [] };
+      const show = () => { const t = [run.me && `青色：你最快 ${fmt(run.me.t)}`, run.wr && `紅色：世界紀錄 ${fmt(run.wr.t)}　${run.wr.name}`].filter(Boolean); if (t.length) this.toast(t.join('　｜　')); };
+      const C = this.cloud(); if (!(this.mode & 2) || !C?.on) return void show();
+      C.call('/wr/get', { race: key }).then((v) => { if (this.run !== run) return; const d = J(v.d); if (valid(d)) { const g = { d, t: v.t, k: v.kind, name: String(v.name) }; if (run.me && Math.abs(run.me.t - g.t) < 0.02) run.me = null; /* 紀錄就是你自己的：只畫一台 */ run.wr = g; } show(); }).catch(show);
+    } else if (type === 'complete' && this.rec?.id === e.id) { this.finish(e.value); } else if (type === 'fail' && this.rec?.id === e.id) { this.rec = this.run = null; this.tags([]); }
   }
   finish(t) {
-    const { key, d } = this.rec, ghost = this.run?.g, kind = this.game.pl.kind; this.rec = this.run = null; if (!valid(d) || !(t > 0)) return;
-    if (ghost) this.toast(t < ghost.t ? `比幽靈車快 ${(ghost.t - t).toFixed(2)} 秒` : `比幽靈車慢 ${(t - ghost.t).toFixed(2)} 秒`);
-    const best = this.local(key); if (!best || t < best.t) this.save(key, { t: r(t), k: kind, d });
-    const C = this.cloud(); if (C?.on && C.linked && this.upload) C.call('/ghost/put', { token: C.s.token, race: key, t: r(t), kind, d: JSON.stringify(d) });
+    const { key, d } = this.rec, kind = this.game.pl.kind, wr = this.run?.wr; this.rec = this.run = null; this.tags([]); if (!valid(d) || !(t > 0)) return;
+    const best = this.local(key), say = [best && (t < best.t ? `刷新自己的紀錄，快了 ${(best.t - t).toFixed(2)} 秒` : `比自己最快慢 ${(t - best.t).toFixed(2)} 秒`), wr && t >= wr.t && `離世界紀錄 ${(t - wr.t).toFixed(2)} 秒`].filter(Boolean); if (say.length) this.toast(say.join('　｜　'));
+    if (!best || t < best.t) this.save(key, { t: r(t), k: kind, d });
+    const C = this.cloud(); if (C?.on && C.linked && this.upload) C.call('/wr/put', { token: C.s.token, race: key, t: r(t), kind, d: JSON.stringify(d) }).then((v) => { if (v.record) this.toast(`世界紀錄！${fmt(t)}`); });
   }
   /** 每幀：比賽開跑後記位置 */
   tick() {
@@ -48,7 +49,21 @@ export class Ghost {
   }
   /** 要畫的幽靈車 */
   items(cx, cz) {
-    const g = this.run?.g, c = this.game.cur; if (!g || c?.m.id !== this.run.id) return []; const t = c.count > 0 || c.ask > 0 ? 0 : c.t; if (t > (g.d.length / 4) * STEP + 2) return []; const q = at(g.d, t), dist = Math.hypot(q.x - cx, q.z - cz); if (dist > 250) return [];
-    return [{ k: 'ghost', t: Number.isInteger(g.k) && g.k >= 0 && g.k <= 20 ? g.k : 0, x: q.x, y: q.y, z: q.z, yaw: q.yaw, pitch: 0, roll: 0, col: COL, brake: -9 /* 著色器用這個值認出幽靈車 */, ghost: true, d: dist }];
+    const run = this.run, c = this.game.cur, out = []; this.shown = []; if (!run || c?.m.id !== run.id) return out; const t = c.count > 0 || c.ask > 0 ? 0 : c.t;
+    for (const who of ['me', 'wr']) {
+      const g = run[who]; if (!g || t > (g.d.length / 4) * STEP + 2) continue; const q = at(g.d, t), dist = Math.hypot(q.x - cx, q.z - cz); if (dist > 250) continue; const L = LOOK[who];
+      out.push({ k: 'ghost' + who, t: Number.isInteger(g.k) && g.k >= 0 && g.k <= 20 ? g.k : 0, x: q.x, y: q.y, z: q.z, yaw: q.yaw, pitch: 0, roll: 0, col: L.col, brake: L.brake, ghost: true, d: dist });
+      this.shown.push({ who, x: q.x, y: q.y + 2.1, z: q.z, d: dist, text: who === 'me' ? `你最快 ${fmt(g.t)}` : `${g.name} ${fmt(g.t)}`, css: L.css });
+    }
+    return out;
+  }
+  /** 車頭上的名牌。project(x, y, z) 回傳畫面座標（像素），在鏡頭後面回傳 null */
+  tags(list, project) {
+    if (typeof document === 'undefined') return; const E = (this.el ||= {}), used = [];
+    for (const who of ['me', 'wr']) {
+      const g = list.find((o) => o.who === who), q = g && g.d < 140 ? project(g.x, g.y, g.z) : null; let e = E[who];
+      if (!q) { if (e) e.hidden = true; continue; } if (!e) { e = E[who] = document.createElement('div'); e.className = 'gtag'; document.getElementById('hud').append(e); }
+      e.hidden = false; if (e.textContent !== g.text) { e.textContent = g.text; e.style.color = e.style.borderColor = g.css; } let y = q[1]; for (const u of used) if (Math.abs(u[0] - q[0]) < 150 && Math.abs(u[1] - y) < 24) y = u[1] - 24; used.push([q[0], y]); /* 兩塊名牌上下錯開 */ e.style.transform = `translate(${q[0].toFixed(0)}px, ${y.toFixed(0)}px) translate(-50%, -100%)`;
+    }
   }
 }
