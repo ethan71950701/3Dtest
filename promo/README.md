@@ -45,9 +45,9 @@
 ## 內容
 台詞與名稱都取自遊戲：夜鶯的話在 `src/story.js`，幫派在 `src/dens.js`，義體在 `src/ware.js`，車款在 `src/garage.js`。沒有透露結局。
 
-## 直式短片（`short/`，製作中）
-1080×1920、3 分鐘，畫面全部由遊戲引擎逐格算出來，不改 `src/`。
-- `srv.cjs` 攝影棚（開遊戲、逐格存圖）、`stage.js` 工具、`shots.js`／`shots2.js` 分鏡、`cut.json` 剪接表、`finish.*` 剪接與後製、`mix.py` 混音、`neon.js` 場景裡加的霓虹片名與撞車用的牆。
+## 直式短片（`short/`，第二版製作中）
+1080×1920、約 96 秒，畫面全部由遊戲引擎逐格算出來，不改 `src/`。
+- `srv.cjs` 攝影棚（開遊戲、逐格存圖）、`stage.js` 工具、`shots.js`／`shots2.js` 分鏡、`cut.json` 剪接表、`finish.*` 剪接與後製、`mix.py` 混音、`neon.js` 場景裡加的霓虹片名與撞車用的牆、`lens.js` 景深與前景鐵絲網。
 - `wreck.js` 撞車：先用低模的節點與樑算一次碰撞，再帶動高模車殼；輕的零件與碎屑是粒子。要 `WRECK=1`，並用 `PARTS` 指到寫實零件的資料夾。
 - 寫實零件（都標示 CC0，檔案沒有放進專案）：[Mint 汽車零件](https://mint.gg/free-3d-models/collection/car-parts)、[Grab3D](https://grab3d.com/models/vehicles/)。每個 glb 拆成 `名稱.bin`（頂點數、索引數、位置、法線、貼圖座標、索引）與 `_b`／`_m`／`_n` 三張 jpg。
 - 音樂：Midnight Drive（congusbongus，CC0）。
@@ -55,7 +55,7 @@
 ### 直式短片：用自己的電腦算
 需要 Node 20 以上與獨立顯示卡，不用另外裝 ffmpeg 或瀏覽器。在 `promo/short/`：
 - `node render.cjs --test`：先算二十幾格，印出抓到的顯示卡與一格幾秒。
-- 加上 `--full` 是整支 3 分鐘（`out/全片.mp4`），已經算好的段落不會重算；片尾字用 `--credit "第一行|第二行|第三行"`。
+- 加上 `--full` 是整支（`out/全片.mp4`），已經算好的段落不會重算；片尾字用 `--credit "第一行|第二行|第三行"`。
 - 加上 `--4k` 就是 2160×3840：`node render.cjs --4k --test`、`node render.cjs --4k`，成品是 `out/前30秒_4K.mp4`。顯示記憶體需求大很多，不夠就用 `W=1440`。
 - `node render.cjs`：算前 30 秒（1080×1920、最高畫質），成品是 `out/前30秒.mp4`。中斷了再跑一次會接著算。
 - 顯示卡名稱出現 `SwiftShader` 或 `llvmpipe` 代表沒用到顯示卡，改用 `HEADED=1`。記憶體不夠或太慢就用 `Q=high`。
