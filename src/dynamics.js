@@ -2,16 +2,57 @@
 // 車身座標：x 向前、y 是 yaw 增加時車頭轉過去的那一側。輪序 0 前−y、1 前+y、2 後−y、3 後+y（和畫面的輪子一致）。單位一律公尺、公斤、秒、牛頓。
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), G = 9.81, RPM = 60 / (2 * Math.PI);
 
-/** 車種規格。a／b：重心到前／後軸；k／bump／reb／arb：彈簧、壓縮與回彈阻尼、防傾桿 [前, 後]；mu／alpha：抓地係數與抓地最大時的側偏角 [前, 後]；torque：引擎扭力曲線 [轉速, Nm] */
-export const SPEC = {
-  sport: { m: 1450, a: 1.55, b: 1.15, half: 0.82, h: 0.42, R: 0.37, Iz: 2100, Ix: 580, Iy: 2000, Iw: 1.3, k: [56000, 74000], bump: [4200, 5200], reb: [7000, 8400], arb: [30000, 12000], travel: 0.08, mu: [1.27, 1.38], alpha: [0.125, 0.11], brake: 13500, front: 0.6, drag: 0.55, down: 0.6,
-    torque: [[900, 380], [2000, 620], [3000, 720], [6000, 710], [7200, 620], [8200, 500]], gears: [3.1, 2.15, 1.65, 1.32, 1.08, 0.89, 0.74], final: 3.7, red: 8200, idle: 900, launch: 4200 },
-  sedan: { m: 1500, a: 1.22, b: 1.5, half: 0.78, h: 0.54, R: 0.35, Iz: 2500, Ix: 620, Iy: 2400, Iw: 1.2, k: [30000, 28000], bump: [2400, 2200], reb: [4200, 4000], arb: [16000, 8000], travel: 0.1, mu: [0.98, 1.02], alpha: [0.14, 0.13], brake: 9500, front: 0.66, drag: 0.42, down: 0,
-    torque: [[800, 220], [1800, 350], [4500, 350], [6000, 270], [6600, 220]], gears: [4.1, 2.45, 1.6, 1.18, 0.93, 0.76], final: 3.6, red: 6500, idle: 800, launch: 2600 },
-  heavy: { m: 11000, a: 2.9, b: 2.2, half: 1.0, h: 1.25, R: 0.5, Iz: 85000, Ix: 14000, Iy: 70000, Iw: 14, k: [190000, 320000], bump: [18000, 28000], reb: [28000, 42000], arb: [160000, 160000], travel: 0.11, mu: [0.82, 0.86], alpha: [0.15, 0.14], brake: 52000, front: 0.45, drag: 2.6, down: 0,
-    torque: [[600, 750], [1100, 1250], [1600, 1250], [2200, 1000], [2500, 750]], gears: [5.6, 4.2, 2.7, 1.8, 1.3, 1.0], final: 4.3, red: 2500, idle: 600, launch: 1200 },
+/**
+ * 各車款規格，數值照最接近的量產車（不在遊戲裡提品牌）。車重含一名駕駛。
+ * wb 軸距（和模型一致）、front 前軸配重、drive 前輪分到的驅動力（0 後驅、1 前驅）、freq 懸吊頻率 [前, 後]、
+ * mu／alpha 抓地係數與抓地最大時的側偏角、drag 風阻 ½ρCdA、down 下壓力係數、vmax 電子限速（公尺／秒）、base 街機模式的車款加成（擬真不重複計算）
+ */
+const car = (o) => {
+  const a = o.wb * (1 - o.front), b = o.wb * o.front, ms = o.m * 0.91, corner = [ms * b / o.wb / 2, ms * a / o.wb / 2], k = o.freq.map((f, i) => corner[i] * (2 * Math.PI * f) ** 2), z = o.zeta || 0.65;
+  return { h: 0.5, half: 0.8, R: 0.35, travel: 0.09, drive: 0, J: 0.11, alpha: [0.13, 0.12], brakeFront: 0.64, down: 0, vmax: 0, idle: 800, launch: 2500, base: [1, 1, 1], ...o, a, b, k,
+    bump: k.map((v, i) => 2 * z * 0.75 * Math.sqrt(v * corner[i])), reb: k.map((v, i) => 2 * z * 1.25 * Math.sqrt(v * corner[i])), arb: o.arb || [k[0] * 0.55, k[1] * 0.22],
+    Iz: o.m * a * b * 1.0, Iy: o.m * a * b * 0.95, Ix: o.m * (0.3 + (o.h || 0.5) * 0.18), Iw: o.Iw || 1.2, brake: o.brake || o.m * 9.81 * o.mu[0] * (o.R || 0.35) * 1.25 };
 };
-export const specOf = (kind) => (kind === 6 || kind === 14 ? SPEC.heavy : kind === 0 || (kind >= 7 && kind <= 11) ? SPEC.sport : SPEC.sedan);
+export const SPEC = {
+  // 0 中置 V8 超跑
+  sport: car({ m: 1510, wb: 2.8, front: 0.415, half: 0.86, h: 0.42, R: 0.37, freq: [2.3, 2.6], travel: 0.075, mu: [1.3, 1.42], alpha: [0.122, 0.108], down: 0.9, drag: 0.52, brakeFront: 0.6, J: 0.1,
+    torque: [[900, 420], [2000, 660], [3250, 770], [6000, 745], [7000, 722], [8000, 620]], gears: [3.13, 2.19, 1.71, 1.36, 1.1, 0.9, 0.73], final: 4.2, red: 8000, idle: 900, launch: 4200 }),
+  // 7 機械增壓 V8 肌肉車
+  muscle: car({ m: 2100, wb: 2.9, front: 0.57, half: 0.86, h: 0.52, R: 0.38, freq: [1.7, 1.85], mu: [1.04, 1.32] /* 後胎比前胎寬得多 */, drag: 0.63, J: 0.16, base: [1.14, 1.02, 0.9],
+    torque: [[800, 520], [2000, 780], [4000, 881], [5700, 860], [6000, 840], [6300, 780]], gears: [4.71, 3.14, 2.1, 1.67, 1.29, 1.0, 0.84, 0.67], final: 2.62, red: 6200, idle: 800, launch: 2800 }),
+  // 8 四驅雙渦輪豪華跑車
+  gt: car({ m: 2070, wb: 3.05, front: 0.55, half: 0.85, h: 0.48, R: 0.39, freq: [1.8, 2.0], mu: [1.13, 1.18], drag: 0.54, drive: 0.35, base: [1.02, 1.07, 1],
+    torque: [[800, 450], [1960, 770], [4500, 770], [5750, 671], [6800, 540]], gears: [5.97, 3.24, 2.08, 1.42, 1.05, 0.84, 0.68, 0.53], final: 3.36, red: 6800, launch: 3800 }),
+  // 9 高性能越野車
+  offroad: car({ m: 2675, wb: 2.84, front: 0.55, half: 0.9, h: 0.82, R: 0.48, freq: [1.35, 1.5], travel: 0.17, mu: [0.88, 0.9], alpha: [0.16, 0.15], drag: 0.95, drive: 0.4, vmax: 49, Iw: 3, base: [0.96, 0.9, 0.96],
+    torque: [[800, 350], [1800, 560], [3000, 597], [5000, 590], [5750, 516], [6200, 450]], gears: [4.69, 2.99, 2.15, 1.77, 1.52, 1.28, 1.0, 0.85, 0.69, 0.64], final: 4.7, red: 6000, launch: 2400 }),
+  // 10 八零年代輕量後驅小車
+  classic: car({ m: 1025, wb: 2.45, front: 0.53, half: 0.74, h: 0.47, R: 0.32, freq: [1.7, 1.8], mu: [0.95, 0.98], drag: 0.45, Iw: 0.8, J: 0.12, base: [0.97, 0.94, 1.14],
+    torque: [[900, 90], [3000, 126], [5200, 149], [6600, 139], [7600, 115]], gears: [3.587, 2.022, 1.384, 1.0, 0.861], final: 4.3, red: 7600, idle: 850, launch: 4000 }),
+  // 11 賽道原型車：光頭胎、下壓力超過車重
+  proto: car({ m: 1105, wb: 2.9, front: 0.45, half: 0.88, h: 0.34, R: 0.37, freq: [3.4, 3.8], travel: 0.05, mu: [1.62, 1.74], alpha: [0.11, 0.1], down: 3.0, drag: 0.75, J: 0.08, brakeFront: 0.58, base: [1.1, 1.06, 1.1],
+    torque: [[2000, 450], [5000, 700], [7000, 780], [9000, 725], [10500, 680], [11000, 620]], gears: [2.9, 2.1, 1.7, 1.42, 1.2, 1.03, 0.9], final: 4.0, red: 11000, idle: 1100, launch: 6000 }),
+  // 1 前驅中型房車
+  sedan: car({ m: 1625, wb: 2.72, front: 0.6, half: 0.78, h: 0.54, freq: [1.4, 1.55], mu: [0.98, 1.0], alpha: [0.14, 0.13], drag: 0.39, drive: 1, vmax: 58,
+    torque: [[800, 170], [2000, 222], [4000, 245], [5000, 250], [6600, 218]], gears: [5.25, 3.03, 1.95, 1.46, 1.22, 1.0, 0.81, 0.67], final: 2.8, red: 6600, launch: 2600 }),
+  // 5 後驅 V8 警車
+  police: car({ m: 2000, wb: 2.72, front: 0.54, half: 0.78, h: 0.55, freq: [1.7, 1.85], mu: [1.0, 1.04], drag: 0.48, vmax: 62,
+    torque: [[800, 350], [2500, 500], [4200, 536], [5200, 500], [6000, 430]], gears: [4.71, 3.14, 2.1, 1.67, 1.29, 1.0, 0.84, 0.67], final: 2.62, red: 5900 }),
+  // 2 柴油廂型車
+  van: car({ m: 2300, wb: 2.72, front: 0.55, half: 0.82, h: 0.9, freq: [1.5, 1.8], mu: [0.9, 0.92], alpha: [0.15, 0.14], drag: 0.85, vmax: 44, J: 0.25,
+    torque: [[800, 230], [1500, 390], [2500, 390], [3500, 341], [4200, 260]], gears: [4.17, 2.34, 1.52, 1.14, 0.87, 0.69], final: 3.9, red: 4200, launch: 1800 }),
+  // 13 四驅電動計程車：單一檔位
+  cab: car({ m: 2200, wb: 2.84, front: 0.5, half: 0.79, h: 0.45, R: 0.36, freq: [1.45, 1.55], mu: [0.98, 1.0], drag: 0.42, drive: 0.5, vmax: 55, J: 0.05,
+    torque: [[0, 696], [4000, 696], [8000, 350], [13000, 216]], gears: [1], final: 9.0, red: 13500, idle: 0, launch: 0 }),
+  // 6 貨櫃卡車
+  truck: car({ m: 18000, wb: 4.7, front: 0.42, half: 1.0, h: 1.6, R: 0.5, freq: [1.6, 2.0], travel: 0.11, mu: [0.66, 0.69] /* 卡車輪胎抓地本來就低 */, alpha: [0.15, 0.14], drag: 3.2, vmax: 25, Iw: 16, J: 1.8, brakeFront: 0.42,
+    torque: [[600, 1700], [1000, 2500], [1400, 2500], [1800, 2000], [2100, 1500]], gears: [11.7, 7.9, 5.6, 4.0, 2.8, 2.0, 1.4, 1.0], final: 2.8, red: 2100, idle: 600, launch: 1000 }),
+  // 14 低地板城市公車
+  bus: car({ m: 12500, wb: 6.35, front: 0.37, half: 1.06, h: 1.2, R: 0.48, freq: [1.3, 1.5], travel: 0.11, mu: [0.8, 0.82], alpha: [0.15, 0.14], drag: 2.4, vmax: 23.6, Iw: 14, J: 1.4, brakeFront: 0.45,
+    torque: [[600, 900], [1100, 1400], [1600, 1400], [2200, 1100], [2500, 850]], gears: [5.6, 4.2, 2.7, 1.8, 1.3, 1.0], final: 4.3, red: 2400, idle: 600, launch: 1100 }),
+};
+const BY_KIND = { 0: 'sport', 1: 'sedan', 2: 'van', 5: 'police', 6: 'truck', 7: 'muscle', 8: 'gt', 9: 'offroad', 10: 'classic', 11: 'proto', 13: 'cab', 14: 'bus' };
+export const specOf = (kind) => SPEC[BY_KIND[kind] || 'sedan'];
 export const torqueAt = (C, rpm) => { const T = C.torque; if (rpm <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (rpm <= T[i][0]) { const [a, p] = T[i - 1], [b, q] = T[i]; return p + (q - p) * (rpm - a) / (b - a); } return T[T.length - 1][1]; };
 /** 抓地曲線（魔術公式）：s＝1 抓地最大，再滑下去慢慢掉。C 越大掉得越多 */
 const curve = (s, C) => Math.sin(C * Math.atan(Math.tan(Math.PI / (2 * C)) * s));
@@ -24,7 +65,7 @@ export const rig = () => ({ z: 0, vz: 0, th: 0, vth: 0, ph: 0, vph: 0, w: [0, 0,
 
 /** o：{ f 前進速度, l 側向速度, r 轉向率, st 方向盤 -1..1, throttle, hand, assist, boost 0..1, wet, mu 升級倍率, spec, gx gy 坡道重力, road [四輪路面高低] } */
 export function drive(S, dt, o) {
-  const C = o.spec || SPEC.sport, L = C.a + C.b, mu = o.mu, m = C.m, big = m / 1450;
+  const C = o.spec || SPEC.sport, L = C.a + C.b, m = C.m, big = m / 1450, mu = { engine: o.mu.engine / C.base[0], top: o.mu.top / C.base[1], grip: o.mu.grip / C.base[2] } /* 只算玩家買的升級 */, F0 = m * G / 4, front_ = C.drive, J = C.J;
   const X = [C.a, C.a, -C.b, -C.b], Y = [-C.half, C.half, -C.half, C.half], stat = [m * G * C.b / L / 2, m * G * C.a / L / 2], mw = 40 * big, kt = 250000 * big, ct = 900 * big, cd = 9000 * big;
   const road = o.road || [0, 0, 0, 0], muS = (0.8 + 0.2 * mu.grip) * (1 - 0.3 * o.wet), final = C.final / mu.top, gx = o.gx || 0, gy = o.gy || 0;
   let { f, l, r } = o, yawed = 0; const n = Math.max(1, Math.ceil(dt * 1000)), h = dt / n;
@@ -44,7 +85,7 @@ export function drive(S, dt, o) {
     const caster = f > 3 ? clamp(Math.atan2(l + r * C.a, f), -0.6, 0.6) : 0; delta = Math.abs(o.st) < 0.04 ? caster /* 放開方向盤：前輪被輪胎自己拉正（主銷後傾） */ : clamp(o.st * lock, -0.6, 0.6);
     if (o.assist && !o.hand && f > 3) { const beta = Math.atan2(l, f), w = clamp((Math.abs(beta) - 0.16) * 5, 0, 0.9); delta += (caster - delta) * w; } // 車身快打橫：主動轉向幫忙反打
     // ---------- 引擎與變速箱 ----------
-    const wr = (S.w[2] + S.w[3]) / 2, ratio = reverse ? 3.2 * final : C.gears[S.gear - 1] * final, shaft = Math.abs(wr) * ratio * RPM, spin = Math.max(S.k[2], S.k[3]);
+    const wr = front_ * (S.w[0] + S.w[1]) / 2 + (1 - front_) * (S.w[2] + S.w[3]) / 2, ratio = reverse ? 3.2 * final : C.gears[S.gear - 1] * final, shaft = Math.abs(wr) * ratio * RPM, spin = Math.max(front_ ? Math.max(S.k[0], S.k[1]) : 0, front_ < 1 ? Math.max(S.k[2], S.k[3]) : 0);
     const roll_ = Math.hypot(f, l) / C.R * RPM; // 換檔看車速：後輪鎖住或空轉時，變速箱不會被騙
     S.shift = Math.max(0, S.shift - h);
     if (reverse) S.gear = 1; else if (!o.hand && !S.shift) {
@@ -54,6 +95,7 @@ export function drive(S, dt, o) {
     const rpm = clamp(Math.max(shaft, gas ? C.idle + (C.launch - C.idle) * gas : C.idle), C.idle, C.red * 1.04); S.rpm += (rpm - S.rpm) * Math.min(1, h * 18); // 起步時離合器打滑，引擎停在起步轉速
     let Te = 0; if (!o.hand && !S.shift) { // 拉手煞時踩著離合器，引擎不出力
       if (reverse) Te = shaft < 3000 ? -torqueAt(C, 2000) * 0.45 * -o.throttle : 0; else if (gas) Te = shaft > C.red ? 0 : torqueAt(C, rpm) * gas * mu.engine * (1 + 0.35 * o.boost); else if (shaft > C.idle * 1.3 && !(o.assist && Math.min(S.k[2], S.k[3]) < -0.08) /* 引擎煞車太強讓後輪打滑時，電腦會收掉 */) Te = -(20 + shaft * 0.008) * (C.red < 3000 ? 5 : 1) * Math.sign(wr); }
+    if (Te > 0 && C.vmax && f > C.vmax * mu.top) Te = 0; // 電子限速
     // ---------- 電子穩定系統：和真車一樣，煞某一個輪子把車拉回方向盤指的方向 ----------
     let esc = -1, escT = 0, cut = 1; if (o.assist && !o.hand && f > 4) { const want = clamp(f * Math.tan(delta) / L, -grip / f, grip / f), err = r - want, beta = Math.atan2(l, f), slide = Math.abs(err) > 0.16 || Math.abs(beta) > 0.09; if (slide && Math.abs(err) > 0.06) { const over = Math.abs(r) > Math.abs(want) || Math.abs(beta) > 0.12, turn = Math.sign(r) || 1; esc = over ? (turn > 0 ? 0 : 1) /* 轉過頭：煞彎外前輪 */ : (turn > 0 ? 3 : 2) /* 推頭：煞彎內後輪 */; escT = clamp((Math.abs(err) - 0.06) * 9000 + Math.max(0, Math.abs(beta) - 0.09) * 18000, 0, 8000) * big; cut = over ? clamp(1 - (Math.abs(err) - 0.06) * 2.4, 0.15, 1) : 0.6; } }
     // ---------- 輪胎 ----------
@@ -62,11 +104,11 @@ export function drive(S, dt, o) {
       const front = i < 2, e = i >> 1, d = front ? delta : 0, c = Math.cos(d), s = Math.sin(d), vx = f - r * Y[i], vy = l + r * X[i], wx = vx * c + vy * s, wy = -vx * s + vy * c, av = Math.abs(wx);
       // 輪胎要滾過一小段距離力量才建立起來（鬆弛長度）
       const ux = S.w[i] * C.R - wx; S.k[i] = clamp((S.k[i] + h * ux / 0.12) / (1 + h * Math.max(av, 1.5) / 0.12), -1.5, 1.5); S.al[i] = clamp((S.al[i] + h * wy / 0.3) / (1 + h * Math.max(av, 1.5) / 0.3), -1.2, 1.2);
-      const tm = C.mu[e] * muS, [tx, ty] = tire(S.k[i], S.al[i], Fz[i], tm, C.alpha[e], stat[0] * 0.5 + stat[1] * 0.5), slow = clamp(1 - Math.hypot(av, wy) / 4, 0, 1), px = tx + cd * ux * slow, py = ty - cd * wy * slow; // 幾乎停住時多一點阻尼，不會原地抖
+      const tm = C.mu[e] * muS, [tx, ty] = tire(S.k[i], S.al[i], Fz[i], tm, C.alpha[e], F0), slow = clamp(1 - Math.hypot(av, wy) / 4, 0, 1), px = tx + cd * ux * slow, py = ty - cd * wy * slow; // 幾乎停住時多一點阻尼，不會原地抖
       const lim = tm * Fz[i] * 1.12, mag = Math.hypot(px, py), q = mag > lim ? lim / mag : 1, bx = (px * c - py * s) * q, by = (px * s + py * c) * q;
       Fx += bx; Fy += by; Mz += X[i] * by - Y[i] * bx; S.load[i] = Fz[i];
-      let T = 0, Iw = C.Iw; if (!front) { T = Te * cut * ratio * 0.9 / 2; if (o.assist && gas && !o.hand && S.k[i] > 0.12) T *= clamp(1 - (S.k[i] - 0.12) * 12, 0, 1); /* 循跡控制 */ T -= (S.w[i] - S.w[i ^ 1]) * 110 * big; /* 限滑差速器 */ if (!o.hand && !S.shift) Iw += 0.11 * (C.red < 3000 ? 14 : 1) * ratio * ratio; /* 引擎飛輪 */ }
-      let Tb = brake * C.brake * (front ? C.front : 1 - C.front) / 2; if (Tb && o.assist && S.k[i] < -0.11 && av > 2) Tb *= 0.25; /* 防鎖死 */ if (o.hand && !front) Tb += C.brake * 0.3; if (i === esc) Tb += escT;
+      let T = 0, Iw = C.Iw; const share = front ? front_ : 1 - front_; if (share) { T = Te * cut * ratio * 0.9 * share / 2; if (o.assist && gas && !o.hand && S.k[i] > 0.12) T *= clamp(1 - (S.k[i] - 0.12) * 12, 0, 1); /* 循跡控制 */ T -= (S.w[i] - S.w[i ^ 1]) * 110 * big; /* 限滑差速器 */ if (!o.hand && !S.shift) Iw += J * ratio * ratio * share; /* 引擎飛輪 */ }
+      let Tb = brake * C.brake * (front ? C.brakeFront : 1 - C.brakeFront) / 2; if (Tb && o.assist && S.k[i] < -0.11 && av > 2) Tb *= 0.25; /* 防鎖死 */ if (o.hand && !front) Tb += C.brake * 0.3; if (i === esc) Tb += escT;
       const K = tm * Fz[i] * 1.6 * Math.tan(Math.PI / 3.2) / 0.11, den = Iw + h * (K * h * C.R * C.R / 0.12 / (1 + h * Math.max(av, 1.5) / 0.12) + cd * slow * C.R * C.R); let w = S.w[i] + h * (T - px * q * C.R) / den;
       if (Tb) { const dw = h * Tb / den; w = Math.abs(w) <= dw ? 0 : w - Math.sign(w) * dw; } S.w[i] = w;
     }
