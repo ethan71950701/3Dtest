@@ -1,9 +1,11 @@
 // 霓港 2088 雲端存檔後台：貼到 Cloudflare Worker，並綁定一個名稱為 DB 的 D1 資料庫。步驟見 cloud/README.md。
 // 只存：帳號名稱、換算過的密碼、遊戲進度、每天的匿名人次。不收信箱，也不記錄網路位址。
+const RACE = /^[a-z]\d{1,2}s?$/;
 const ORIGINS = ['https://ethan71950701.github.io'], BIG = 200000, TRY = 10, LOCK = 15 * 60e3, NEW_A_DAY = 500, EVENTS = /^(new|back|end|s\d{1,2})$/;
 const SQL = [
   'CREATE TABLE IF NOT EXISTS acc (name TEXT PRIMARY KEY, shown TEXT NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL, ver INTEGER NOT NULL, played INTEGER NOT NULL, d TEXT, prev TEXT, prevAt INTEGER, bad INTEGER NOT NULL DEFAULT 0, badAt INTEGER NOT NULL DEFAULT 0)',
   'CREATE TABLE IF NOT EXISTS tok (hash TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS ghost (race TEXT NOT NULL, name TEXT NOT NULL, t REAL NOT NULL, kind INTEGER NOT NULL, d TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (race, name))',
   'CREATE TABLE IF NOT EXISTS hits (day TEXT NOT NULL, ev TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, ev))',
 ];
 let ready = false; const hex = (b) => [...new Uint8Array(b)].map((v) => v.toString(16).padStart(2, '0')).join('');
@@ -37,12 +39,20 @@ export default {
         }
         const token = rand(24); await db.prepare('INSERT INTO tok (hash, name, at) VALUES (?, ?, ?)').bind(await sha(token), n.key, now).run(); return say({ token, name: n.shown });
       }
+      // 排行榜：不用登入就能看
+      if (path === '/ghost/top') { if (!RACE.test(b.race)) return say({ err: 'bad' }, 400); const r = await db.prepare('SELECT acc.shown AS name, ghost.t AS t, ghost.kind AS kind FROM ghost JOIN acc ON acc.name = ghost.name WHERE race = ? ORDER BY t ASC, at ASC LIMIT 10').bind(b.race).all(); return say({ top: r.results }); }
+      if (path === '/ghost/get') { const n = nameOf(b.name); if (!RACE.test(b.race) || !n) return say({ err: 'bad' }, 400); const g = await db.prepare('SELECT acc.shown AS name, ghost.t AS t, ghost.kind AS kind, ghost.d AS d FROM ghost JOIN acc ON acc.name = ghost.name WHERE race = ? AND ghost.name = ?').bind(b.race, n.key).first(); return g ? say(g) : say({ err: 'none' }, 404); }
       // 以下都要登入
       const me = typeof b.token === 'string' && (await db.prepare('SELECT acc.* FROM tok JOIN acc ON acc.name = tok.name WHERE tok.hash = ?').bind(await sha(b.token)).first()); if (!me) return say({ err: 'login' }, 401);
       if (path === '/load') return say({ name: me.shown, ver: me.ver, ago: me.d ? now - me.played : null, d: me.d, prevAgo: me.prev ? now - me.prevAt : null });
       if (path === '/prev') return say({ d: me.prev, ago: me.prev ? now - me.prevAt : null });
       if (path === '/logout') { await db.prepare('DELETE FROM tok WHERE hash = ?').bind(await sha(b.token)).run(); return say({ ok: 1 }); }
-      if (path === '/delete') { await db.batch([db.prepare('DELETE FROM tok WHERE name = ?').bind(me.name), db.prepare('DELETE FROM acc WHERE name = ?').bind(me.name)]); return say({ ok: 1 }); }
+      if (path === '/delete') { await db.batch([db.prepare('DELETE FROM tok WHERE name = ?').bind(me.name), db.prepare('DELETE FROM acc WHERE name = ?').bind(me.name), db.prepare('DELETE FROM ghost WHERE name = ?').bind(me.name)]); return say({ ok: 1 }); }
+      if (path === '/ghost/put') { // 每人每場只留最快的一次
+        let d; try { d = JSON.parse(b.d); } catch { return say({ err: 'bad' }, 400); }
+        if (!RACE.test(b.race) || !Number.isFinite(b.t) || b.t < 10 || b.t > 360 || !Number.isInteger(b.kind) || b.kind < 0 || b.kind > 20 || b.d.length > 80000 || !Array.isArray(d) || d.length % 4 || !d.every(Number.isFinite) || Math.abs(d.length / 4 * 0.2 - b.t) > 3) return say({ err: 'bad' }, 400);
+        await db.prepare('INSERT INTO ghost (race, name, t, kind, d, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (race, name) DO UPDATE SET t = excluded.t, kind = excluded.kind, d = excluded.d, at = excluded.at WHERE excluded.t < ghost.t').bind(b.race, me.name, b.t, b.kind, b.d, now).run(); return say({ ok: 1 });
+      }
       if (path === '/save') { // ago：幾毫秒前玩的。用後台的時間換算，不相信各裝置自己的時鐘
         if (typeof b.d !== 'string' || !b.d.includes('neon-harbor-2088')) return say({ err: 'bad' }, 400); const played = now - Math.max(0, Number.isFinite(b.ago) ? b.ago : 0), other = b.base !== me.ver;
         if (other && me.d && played <= me.played) return say({ err: 'old', ver: me.ver, ago: now - me.played, d: me.d }, 409); // 雲端那份比較新

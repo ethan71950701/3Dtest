@@ -55,12 +55,12 @@ export class SaveView {
   /** 雲端存檔：沒設定後台網址就不出現 */
   cloudHtml() {
     const C = this.ui.cloud; if (!C?.on) return ''; const b = (a, t, pri) => `<button class="k${pri || this.sure === a + 0 ? ' pri' : ''}" data-sv="${a}">${this.sure === a + 0 ? '再按一次確定' : t}</button>`;
-    const stat = `<p class="svn">遊戲會匿名統計有多少人玩、玩到第幾段，不記錄是誰。</p><div class="acts">${b('cstat', `匿名統計：${C.stat ? '開' : '關'}`)}</div>`;
+    const G = this.ui.ghost, stat = `<p class="svn">遊戲會匿名統計有多少人玩、玩到第幾段，不記錄是誰。${C.linked ? '比賽的最快紀錄會用你的帳號名稱列在排行榜。' : ''}</p><div class="acts">${b('cstat', `匿名統計：${C.stat ? '開' : '關'}`)}${C.linked && G ? b('cup', `上傳比賽成績：${G.upload ? '開' : '關'}`) : ''}</div>`;
     if (C.linked) { const n = Math.round((C.now() - C.last) / 60e3), t = C.err ? WHY[C.err] || WHY.server : !C.here ? `現在玩的不是存檔 ${C.s.slot}，不會同步` : C.last ? (n < 1 ? '剛剛同步過' : `${n} 分鐘前同步`) : '正在連線…'; return `<section class="svi svc"><h3>雲端存檔　${esc(C.s.name)}</h3><p>${esc(t)}。在別台裝置用同一個名稱登入就能接著玩，最後玩的那份會蓋過舊的。</p><div class="acts">${b('csync', '立刻同步', true)}${b('cold', '拿回被蓋掉的進度')}${b('cout', '登出')}${b('cdel', '刪除雲端帳號')}</div>${stat}</section>`; }
     return `<section class="svi svc"><h3>雲端存檔</h3><p>自己取一個名稱和密碼，換裝置也能接著玩。不用信箱，所以<b>忘記密碼就拿不回來</b>；請不要用你在別的地方用的密碼。</p>${this.cl ? `<div class="svf"><input id="cln" maxlength="16" placeholder="名稱（2～16 個字）" aria-label="名稱" autocomplete="username" value="${esc(this.cn || '')}"><input id="clp" type="password" maxlength="64" placeholder="密碼（至少 6 個字）" aria-label="密碼" autocomplete="current-password"></div><div class="acts">${this.wait ? '<p>連線中…</p>' : `${b('cin', '登入', true)}${b('cnew', '開新帳號', true)}`}</div>` : `<div class="acts">${b('copen', '使用雲端存檔', true)}</div>`}${stat}</section>`;
   }
   async cloud(a) {
-    const C = this.ui.cloud, T = (e) => WHY[e] || WHY.server; if (a === 'cstat') { C.stat = !C.stat; return this.ui.renderTab(); } if (a === 'copen') { this.cl = true; this.msg = ''; return this.ui.renderTab(); }
+    const C = this.ui.cloud, T = (e) => WHY[e] || WHY.server; if (a === 'cup') { this.ui.ghost.upload = !this.ui.ghost.upload; return this.ui.renderTab(); } if (a === 'cstat') { C.stat = !C.stat; return this.ui.renderTab(); } if (a === 'copen') { this.cl = true; this.msg = ''; return this.ui.renderTab(); }
     if (['cdel', 'cout'].includes(a) && this.sure !== a + 0) { this.sure = a + 0; return this.show(a === 'cdel' ? '會刪掉雲端的帳號和進度，這台裝置的進度不受影響' : '登出後，這台裝置的進度不會再上傳'); } this.sure = '';
     if (a === 'cin' || a === 'cnew') { if (this.wait) return; const n = (this.cn = document.getElementById('cln').value), p = document.getElementById('clp').value; this.ui.game.persist(); this.wait = true; this.show(''); const e = await C.enter(a === 'cnew', n, p); this.wait = false; if (this.s.store.off) return; if (!e) this.cl = false; return this.show(e ? T(e) : a === 'cnew' ? `帳號「${C.s.name}」開好了，進度已經上傳` : '登入成功，進度已經同步'); }
     if (a === 'csync') { this.ui.game.persist(); const e = await C.sync(); return this.s.store.off ? 0 : this.show(e ? T(e) : '同步好了'); }
@@ -72,7 +72,7 @@ export class SaveView {
   take(t) { const b = this.s.check(t); if (!b) return this.show('看不懂這份存檔。請確認有完整複製，或檔案沒有被改過。'); const n = this.s.add(b); this.inp = !n; this.show(n ? `已匯入到存檔 ${n}，按「改玩這格」就能開始` : '存不進去，瀏覽器的空間可能不夠'); }
   async click(a, n) {
     const S = this.s, ui = this.ui, key = a + n, busy = '這裡有別的分頁換過存檔，請先重新整理'; if (S.store.off && a !== 'back') return this.show(busy);
-    if (/^(cstat|copen|cin|cnew|csync|cout|cdel|cold)$/.test(a)) return this.cloud(a);
+    if (/^(cup|cstat|copen|cin|cnew|csync|cout|cdel|cold)$/.test(a)) return this.cloud(a);
     if (a === 'back') { this.close(); return ui.renderTab(true); } if (a === 'inp') { this.inp = !this.inp; this.code = this.sure = this.msg = ''; return ui.renderTab(); }
     if (a === 'clip') { const t = document.getElementById('svo'); let ok = true; try { await navigator.clipboard.writeText(this.code); } catch { t.select(); ok = document.execCommand('copy'); } return this.show(ok ? '已複製存檔碼' : '沒辦法自動複製，請長按或全選上面的文字'); }
     if (a === 'down') { const f = new Blob([this.code], { type: 'application/json' }), name = 'neon-harbor-save.json'; if (ui.dl) { try { await ui.dl.save({ filename: name, data: f }); this.show('已儲存'); } catch { this.show('沒有儲存，可以改用複製存檔碼'); } return; } const l = document.createElement('a'); l.href = URL.createObjectURL(f); l.download = name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 9000); return this.show('已交給瀏覽器下載。沒有出現的話，請改用複製存檔碼'); }

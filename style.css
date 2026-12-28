@@ -256,3 +256,4 @@ body:has(#tow:not([hidden])) #card{visibility:hidden}
 #cc .mute{font-weight:400;color:var(--dim)}.touch #cc .mute{position:absolute;right:12px;top:8px;min-height:36px;padding:3px 12px 3px 4px;font-size:15px}
 .svc h3{margin:0 0 8px}.svc{padding:12px 14px;border-left:3px solid var(--c,#23e0ee);background:rgba(7,6,8,.55)}.svf{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 10px}.svf input{flex:1 1 220px;min-width:0;box-sizing:border-box;padding:12px;background:rgba(7,6,8,.8);color:var(--ink);border:1px solid rgba(241,239,240,.35);font:16px/1.4 inherit;font-family:inherit}.svf input:focus{outline:2px solid var(--y)}
 body.paused #intro .box{visibility:hidden} /* 從主畫面開設定時，後面的字不要透出來 */
+.rows li.lbl p{margin:0;line-height:1.8}
