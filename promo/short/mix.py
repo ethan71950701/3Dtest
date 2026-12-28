@@ -37,8 +37,8 @@ E0 = int(at['end'][0]) + 2; music(0, E0, 74 - E0 if HOT else 64); music(E0, b, 7
 def muffle(t0, t1, fc, a=.05, z=.3):  # 時間停住：音樂像隔著水
     i, j = int(t0 * SR), min(N, int(t1 * SR)); y = lp(mus[max(0, i - SR):j + SR], fc)[min(i, SR):][:j - i] * 1.25; n = j - i; k = np.minimum(1, np.minimum(np.arange(n) / (a * SR), np.arange(n)[::-1] / (z * SR)))[:, None]; mus[i:j] = mus[i:j] * (1 - k) + y * k
 # ---------- 前 30 秒 ----------
-q0 = T('macro'); put(fx, boom(1.3), 0, .8); put(fx, boom(.7), .22, .7); whoosh(.34, 9, .7, .16); riser(q0, 1.4, .4)
-muffle(q0, Z('macro'), 380, .05, .02); mus[int(q0 * SR):int(Z('macro') * SR)] *= .55; bed(K + 'loop_rain.ogg', q0, Z('macro'), .30, .3, .05); bed(S + 'dark-ambiences/x/dark_ambiences/ambience-1.wav', q0, Z('macro'), .22, .4, .05); riser(T('cab'), 1.2, .7); put(fx, boom(1.0), T('cab'), .9)  # 靜下來看畫質，再一下爆衝
+q0 = T('cab'); m0 = T('macro'); put(fx, boom(1.3), 0, .8); put(fx, boom(.7), .22, .7); whoosh(.34, 9, .7, .16)
+muffle(m0, Z('macro'), 380, .05, .02); mus[int(m0 * SR):int(Z('macro') * SR)] *= .55; bed(K + 'loop_rain.ogg', m0, Z('macro'), .30, .3, .05); bed(S + 'dark-ambiences/x/dark_ambiences/ambience-1.wav', m0, Z('macro'), .22, .4, .05); riser(T('race'), 1.0, .8); put(fx, boom(1.0), T('race'), .95)  # 靜下來看畫質，再一下爆衝
 c = T('crash'); hit = c + BAR * 1.75; fz = hit + .8; rw = hit + 4.45  # 煞不住 → 撞上（慢動作）→ 全部停住
 bed(RUM, c, hit, 1.0, .1, .01, 30, 1.5); bed(H + 'loop_highway.ogg', c, hit, .5, .05, .01, 3, 1.3); y = norm(load(H + 'loop_machine_04.ogg', 1.9)); bed(H + 'loop_machine_04.ogg', c + .1, hit, .16, .3, .01, 0, 1.9); beep = norm(load(S + 'beep-tone-sound-sfx/beep.wav', .55), .8)
 t = c + .1
@@ -50,12 +50,12 @@ muffle(hit + .25, rw, 300, .08, .2); mus[int((hit + .25) * SR):int(rw * SR)] *= 
 t, z = rw, Z('crash'); r = np.zeros((int((z - t) * SR), 2), np.float32); L = len(r); k = t + 1.72
 for q in range(26): y = h(f'{"metal" if q % 3 else "glass"}_0{1 + q % 6}', .45 + rd.random() * .3)[::-1]; i = int((.02 + .42 * (q / 26)) * L); r[i:i + len(y)] += y[:L - i] * (.14 + .012 * q)
 put(fx, r, t, 1); y = h('metal_hit_01', .5)[::-1]; put(fx, y, k - len(y) / SR, .9); y = boom(.7)[::-1]; put(fx, y[-int(2.4 * SR):], k - 2.4, .9, 1.9, .01); muffle(t, k, 520, .02, 1.0); whoosh(z - .25, 7, .45, .22); whoosh(z, 9, .5, .3)
-whoosh(T('lapse') + 1.2, 7, .3, .14)
+whoosh(T('lapse') + 1.2, 7, .3, .14); whoosh(T('crash') + BAR * 1.75 + 6.85, 9, .9, .3, -.3)  # 倒退的車從鏡頭旁邊掃過
 # ---------- 後 2 分 30 秒 ----------
 whoosh(T('hwy') + BAR, 9, 1.0, .2, -.2)
 [(bed(H + 'loop_highway.ogg', p, q, .42, .02, .05, 2, 1.8), bed(RUM, p, q, .38, .02, .05, 20, 2.1), None) for p, q in ((0, q0), (T('cab'), Z('cab')))]; [whoosh(.35 + q * .55, 6 + q % 4, .26, .4, (-1) ** q * .7) for q in range(int(q0 / .55))]  # 旁邊的車呼嘯而過
 t, z = T('race'), Z('race'); bed(H + 'loop_highway.ogg', t, z, .42, .6, .2, 3, 1.8); bed(RUM, t, z, .42, .6, .2, 25, 2.2); [whoosh(t + q, 9 if i % 2 else 7, .5, .22, (-1) ** i * .7) for i, q in enumerate((.6, 2.3, 3.4, 5.4, 6.6, 8.6, 10.4))]  # 引擎與超車
-whoosh(T('macro') + 2.0, 8, .4, .3); put(fx, boom(1.2), T('macro') + 2.2, .35)
+whoosh(m0 + 1.2, 8, .4, .3); [(put(fx, boom(1.5), m0 + q, .55), put(fx, h('misc_12', .8)[:int(.10 * SR)], m0 + q, .30, .001, .05, p)) for q, p in ((1.62, .35), (1.92, -.35))]  # 對手的車燈先後亮起
 t = T('end'); z = t + 2 * BAR; bed(AIR, t, z + .3, .6, .2, .3, 0, .8); bed(RUM, t, z + .2, .4, .2, .2, 20, 2.2); [whoosh(t + .3 + q * .3, 6 + q % 4, .32, .45, (-1) ** q * .8) for q in range(9)]; riser(z, 2.4, .6); put(fx, boom(.5), z + .15, .9); whoosh(z + .25, 9, .5, .14); muffle(z + .1, z + 2.6, 360, .15, 1.2)  # 衝到底 → 像撞進水裡
 t = T('end'); bed(G + 'rain.mp3', T('loop') - 1, END, .28, .5, 1.5); glitch(T('loop') + .4, .2, .18); riser(END, 2.5, .3)
 tr = {'streak': (9, .28, .42), 'glitch': (8, .16, .5), 'up': (7, .4, .3)}
@@ -77,7 +77,7 @@ tp = BAR; dop = lambda u, v=64., d=2.6: 343 / (343 + v * v * (u - tp) / ((v * (u
 _e = engine  # 擦身而過：都卜勒，靠近時音高、離開時音低
 for q in range(1): n = int(2 * BAR * SR); u = np.arange(n) / SR; r = np.interp(u, u[::240], [dop(x) for x in u[::240]]) * 3.3; ph = np.cumsum(r); y = np.tanh((loopat(EN[0], ph) * .8 + loopat(EN[1], ph * .5) * .5) * 1.8) * .55 * np.interp(u, u[::240], [near(x) for x in u[::240]]); p = np.interp(u, [0, tp - .1, tp + .1, 3], [-.35, -.5, .6, .35]); put(fx, np.stack([y * np.minimum(1, 1 - p), y * np.minimum(1, 1 + p)], 1).astype(np.float32), T('hwy'), .75, .05, .02)
 engine(T('drift'), Z('drift'), lambda u: 72 + 11 * np.sin(u * 5.2) + 6 * np.sin(u * 11), .42)
-for i, (o, p) in enumerate(((.0, .35), (.4, -.4))): engine(T('macro') + 1.9 + o * .3, Z('macro'), lambda u, o=o: 3 + 34 * max(0, np.sin(u * 5.0 + o * 9)) ** 3, .20, pan=lambda u, p=p: p, tone=.8 + i * .12, a=.3, b=.03)  # 對手在前面催油門
+for i, (o, p) in enumerate(((.0, .35), (.4, -.4))): engine(m0 + 1.62 + o * .75, Z('macro'), lambda u, o=o: 5 + 40 * max(0, np.sin(u * 5.6 + .3)) ** 2, .34, pan=lambda u, p=p: p, tone=.8 + i * .12, a=.3, b=.03)  # 對手在前面催油門
 engine(T('cab'), Z('cab'), lambda u: L(182, 239, sm(0, 1.1, u)) if u < 1.12 else L(246, 330, sm(1.12, 3.4, u)), .40, boost=lambda u: sm(.3, .8, u) * .8)
 engine(T('crash'), hit, lambda u: 176 + 26 * u, .42, a=.02, b=.004)
 q = T('race'); engine(q, q + 1.9, lambda u: 262 + 6 * u, .34, vol=lambda u: 1 - sm(1.0, 1.9, u))
@@ -107,7 +107,7 @@ i, j = int(T('crash') * SR), int(hit * SR); fx[i:j] = reverb(fx[i:j], 1.9, .75, 
 n = int(2.2 * SR); y = np.zeros((n, 2), np.float32); k = np.tanh(boom(.8)[:int(.5 * SR)] * 2); y[:len(k)] = k; put(fx, reverb(y, 2.4, 1.1, 1500) - y, hit, .55, .01, .5)
 # ---------- 起伏：安靜的地方真的安靜，後面的爆發才有力 ----------
 def duck(t0, t1, g, a=.02, z=.02): i, j = max(0, int(t0 * SR)), min(N, int(t1 * SR)); n = j - i; k = np.minimum(1, np.minimum(np.arange(n) / (a * SR + 1), np.arange(n)[::-1] / (z * SR + 1)))[:, None]; mus[i:j] *= 1 - k * (1 - g)
-duck(T('macro'), T('cab'), .62, .3, .01); duck(T('cab') - .14, T('cab'), .0, .03, .002); fx[int((T('cab') - .09) * SR):int(T('cab') * SR)] *= .15  # 爆衝前一瞬間全停
+duck(m0, T('race'), .62, .3, .01); duck(T('race') - .12, T('race'), .0, .03, .002); fx[int((T('race') - .08) * SR):int(T('race') * SR)] *= .15  # 爆衝前一瞬間全停
 i, j = int(T('lapse') * SR), int(Z('lapse') * SR); n = j - i; w = np.linspace(0, 1, n)[:, None]; mus[i:j] = lp(mus[i:j], 420) * (1 - w ** 2) * .95 + mus[i:j] * w ** 2 * .7  # 天黑：音樂悶掉再慢慢打開
 duck(T('crash'), hit, .55, .05, .01); duck(hit - .10, hit, .0, .03, .002); fx[int((hit - .07) * SR):int(hit * SR)] *= .1; duck(hit + .2, rw, .55, .1, .3)  # 撞上前抽掉聲音
 z = T('end') + 2 * BAR; duck(z - .12, z + .02, .0, .04, .01); fx[int((z - .08) * SR):int(z * SR)] *= .1; duck(z + .02, z + 2.2, .5, .02, 1.6); duck(T('end') + 3.6, END, .82, .5, .01)

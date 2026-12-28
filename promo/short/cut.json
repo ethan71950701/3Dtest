@@ -2,11 +2,11 @@
 ["nitro", 3],
 ["hwy", 2, "streak", 0.2],
 ["drift", 2, "streak", 0.2],
-["macro", 3, "fade", 0.25],
-["cab", 2.5],
+["cab", 2.5, "streak", 0.2],
 ["lapse", 2, "fade", 0.3],
 ["crash", 6.5, "fade", 0.15],
-["race", 8, "fade", 0.2],
+["macro", 2, "fade", 0.2],
+["race", 8],
 ["end", 5, "streak", 0.2],
 ["loop", 3.5, "fade", 0.4]
 ]
