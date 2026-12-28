@@ -34,10 +34,10 @@ export class Ghost {
       const show = () => { const t = [run.me && `青色：你最快 ${fmt(run.me.t)}`, run.wr && `紅色：世界紀錄 ${fmt(run.wr.t)}　${run.wr.name}`].filter(Boolean); if (t.length) this.toast(t.join('　｜　')); };
       const C = this.cloud(); if (!(this.mode & 2) || !C?.on) return void show();
       C.call('/wr/get', { race: key }).then((v) => { if (this.run !== run) return; const d = J(v.d); if (valid(d)) { const g = { d, t: v.t, k: v.kind, name: String(v.name) }; if (run.me && Math.abs(run.me.t - g.t) < 0.02) run.me = null; /* 紀錄就是你自己的：只畫一台 */ run.wr = g; } show(); }).catch(show);
-    } else if (type === 'complete' && this.rec?.id === e.id) { this.finish(e.value); } else if (type === 'fail' && this.rec?.id === e.id) { this.rec = this.run = null; this.tags([]); }
+    } else if (type === 'complete' && this.rec?.id === e.id) { this.finish(e.value); } else if (type === 'fail' && this.rec?.id === e.id) { this.rec = this.run = null; }
   }
   finish(t) {
-    const { key, d } = this.rec, kind = this.game.pl.kind, wr = this.run?.wr; this.rec = this.run = null; this.tags([]); if (!valid(d) || !(t > 0)) return;
+    const { key, d } = this.rec, kind = this.game.pl.kind, wr = this.run?.wr; this.rec = this.run = null; if (!valid(d) || !(t > 0)) return;
     const best = this.local(key), say = [best && (t < best.t ? `刷新自己的紀錄，快了 ${(best.t - t).toFixed(2)} 秒` : `比自己最快慢 ${(t - best.t).toFixed(2)} 秒`), wr && t >= wr.t && `離世界紀錄 ${(t - wr.t).toFixed(2)} 秒`].filter(Boolean); if (say.length) this.toast(say.join('　｜　'));
     if (!best || t < best.t) this.save(key, { t: r(t), k: kind, d });
     const C = this.cloud(); if (C?.on && C.linked && this.upload) C.call('/wr/put', { token: C.s.token, race: key, t: r(t), kind, d: JSON.stringify(d) }).then((v) => { if (v.record) this.toast(`世界紀錄！${fmt(t)}`); });
@@ -57,13 +57,14 @@ export class Ghost {
     }
     return out;
   }
-  /** 車頭上的名牌。project(x, y, z) 回傳畫面座標（像素），在鏡頭後面回傳 null */
+  /** 車頭上的名牌（幽靈車和連線玩家共用）。project(x, y, z) 回傳畫面座標（像素），在鏡頭後面回傳 null */
   tags(list, project) {
-    if (typeof document === 'undefined') return; const E = (this.el ||= {}), used = [];
-    for (const who of ['me', 'wr']) {
-      const g = list.find((o) => o.who === who), q = g && g.d < 140 ? project(g.x, g.y, g.z) : null; let e = E[who];
-      if (!q) { if (e) e.hidden = true; continue; } if (!e) { e = E[who] = document.createElement('div'); e.className = 'gtag'; document.getElementById('hud').append(e); }
-      e.hidden = false; if (e.textContent !== g.text) { e.textContent = g.text; e.style.color = e.style.borderColor = g.css; } let y = q[1]; for (const u of used) if (Math.abs(u[0] - q[0]) < 150 && Math.abs(u[1] - y) < 24) y = u[1] - 24; used.push([q[0], y]); /* 兩塊名牌上下錯開 */ e.style.transform = `translate(${q[0].toFixed(0)}px, ${y.toFixed(0)}px) translate(-50%, -100%)`;
+    if (typeof document === 'undefined') return; const E = (this.el ||= new Map()), used = [], live = new Set();
+    for (const g of list) {
+      const q = g.d < 140 ? project(g.x, g.y, g.z) : null; if (!q) continue; let e = E.get(g.who); if (!e) { e = document.createElement('div'); e.className = 'gtag'; document.getElementById('hud').append(e); E.set(g.who, e); }
+      live.add(g.who); e.hidden = false; if (e.textContent !== g.text) e.textContent = g.text; if (e.dataset.css !== g.css) { e.dataset.css = g.css; e.style.color = e.style.borderColor = g.css; }
+      let y = q[1]; for (const u of used) if (Math.abs(u[0] - q[0]) < 150 && Math.abs(u[1] - y) < 24) y = u[1] - 24; used.push([q[0], y]); /* 兩塊名牌上下錯開 */ e.style.transform = `translate(${q[0].toFixed(0)}px, ${y.toFixed(0)}px) translate(-50%, -100%)`;
     }
+    for (const [who, e] of E) if (!live.has(who)) { e.remove(); E.delete(who); }
   }
 }

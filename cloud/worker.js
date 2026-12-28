@@ -6,6 +6,8 @@ const SQL = [
   'CREATE TABLE IF NOT EXISTS acc (name TEXT PRIMARY KEY, shown TEXT NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL, ver INTEGER NOT NULL, played INTEGER NOT NULL, d TEXT, prev TEXT, prevAt INTEGER, bad INTEGER NOT NULL DEFAULT 0, badAt INTEGER NOT NULL DEFAULT 0)',
   'CREATE TABLE IF NOT EXISTS tok (hash TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS wr (race TEXT PRIMARY KEY, name TEXT NOT NULL, t REAL NOT NULL, kind INTEGER NOT NULL, d TEXT NOT NULL, at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS room (code TEXT PRIMARY KEY, hash TEXT NOT NULL, at INTEGER NOT NULL)', // 連線房間：只幫忙交換連線資料，兩小時後清掉
+  'CREATE TABLE IF NOT EXISTS knock (code TEXT NOT NULL, id TEXT NOT NULL, offer TEXT NOT NULL, answer TEXT, at INTEGER NOT NULL, PRIMARY KEY (code, id))',
   'CREATE TABLE IF NOT EXISTS hits (day TEXT NOT NULL, ev TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, ev))',
 ];
 let ready = false; const hex = (b) => [...new Uint8Array(b)].map((v) => v.toString(16).padStart(2, '0')).join('');
@@ -14,6 +16,27 @@ const sha = async (t) => hex(await crypto.subtle.digest('SHA-256', new TextEncod
 export const nameOf = (s) => { const t = String(s ?? '').normalize('NFKC').trim(); return /^[\p{L}\p{N}_-]{2,16}$/u.test(t) ? { key: t.toLowerCase(), shown: t } : null; };
 const day = (t) => new Date(t).toISOString().slice(0, 10);
 
+const ROOM_LIFE = 2 * 3600e3, KNOCKS = 12, SDP = 20000, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/** 連線房間，回傳 [內容, 狀態碼] */
+async function room(db, path, b, now) {
+  const pick = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((v) => ABC[v % ABC.length]).join(''), sdp = (v) => typeof v === 'string' && v.length > 20 && v.length < SDP;
+  if (path === '/room/new') {
+    await db.batch([db.prepare('DELETE FROM knock WHERE at < ?').bind(now - ROOM_LIFE), db.prepare('DELETE FROM room WHERE at < ?').bind(now - ROOM_LIFE)]);
+    const key = pick(24); for (let i = 0; i < 5; i++) { const code = pick(4), r = await db.prepare('INSERT INTO room (code, hash, at) VALUES (?, ?, ?) ON CONFLICT (code) DO NOTHING').bind(code, await sha(key), now).run(); if (r.meta.changes) return [{ code, key }]; }
+    return [{ err: 'busy' }, 503];
+  }
+  if (typeof b.code !== 'string' || !/^[A-Z2-9]{4}$/.test(b.code)) return [{ err: 'code' }, 400];
+  const R = await db.prepare('SELECT hash FROM room WHERE code = ? AND at > ?').bind(b.code, now - ROOM_LIFE).first(); if (!R) return [{ err: 'noroom' }, 404];
+  if (path === '/room/knock') {
+    if (!sdp(b.offer)) return [{ err: 'bad' }, 400]; const n = await db.prepare('SELECT COUNT(*) AS n FROM knock WHERE code = ?').bind(b.code).first(); if (n.n >= KNOCKS) return [{ err: 'full' }, 429];
+    const id = pick(8); await db.prepare('INSERT INTO knock (code, id, offer, at) VALUES (?, ?, ?, ?)').bind(b.code, id, b.offer, now).run(); return [{ id }];
+  }
+  if (path === '/room/wait') { const k = await db.prepare('SELECT answer FROM knock WHERE code = ? AND id = ?').bind(b.code, String(b.id)).first(); return [{ answer: k?.answer || null }]; }
+  if (typeof b.key !== 'string' || (await sha(b.key)) !== R.hash) return [{ err: 'no' }, 403]; // 以下只有房主
+  if (path === '/room/poll') { const r = await db.prepare('SELECT id, offer FROM knock WHERE code = ? AND answer IS NULL').bind(b.code).all(); return [{ knocks: r.results }]; }
+  if (path === '/room/answer') { if (!sdp(b.answer)) return [{ err: 'bad' }, 400]; await db.prepare('UPDATE knock SET answer = ? WHERE code = ? AND id = ?').bind(b.answer, b.code, String(b.id)).run(); return [{ ok: 1 }]; }
+  return [{ err: 'no' }, 404];
+}
 export default {
   async fetch(req, env) {
     const o = req.headers.get('Origin') || '', okO = ORIGINS.includes(o), head = { 'Access-Control-Allow-Origin': okO ? o : ORIGINS[0], Vary: 'Origin', 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
@@ -42,6 +65,7 @@ export default {
       // 世界紀錄：每場比賽只留最快的一個，不用登入就能看
       if (path === '/wr') { const r = await db.prepare('SELECT wr.race AS race, acc.shown AS name, wr.t AS t FROM wr JOIN acc ON acc.name = wr.name').all(); return say({ wr: Object.fromEntries(r.results.map((q) => [q.race, { name: q.name, t: q.t }])) }); }
       if (path === '/wr/get') { if (!RACE.test(b.race)) return say({ err: 'bad' }, 400); const g = await db.prepare('SELECT acc.shown AS name, wr.t AS t, wr.kind AS kind, wr.d AS d FROM wr JOIN acc ON acc.name = wr.name WHERE race = ?').bind(b.race).first(); return g ? say(g) : say({ err: 'none' }, 404); }
+      if (path.startsWith('/room/')) return say(...(await room(db, path, b, now)));
       // 以下都要登入
       const me = typeof b.token === 'string' && (await db.prepare('SELECT acc.* FROM tok JOIN acc ON acc.name = tok.name WHERE tok.hash = ?').bind(await sha(b.token)).first()); if (!me) return say({ err: 'login' }, 401);
       if (path === '/load') return say({ name: me.shown, ver: me.ver, ago: me.d ? now - me.played : null, d: me.d, prevAgo: me.prev ? now - me.prevAt : null });
