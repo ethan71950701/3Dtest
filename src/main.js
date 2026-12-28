@@ -127,16 +127,35 @@ const alive = () => { if (E.gl.isContextLost()) throw new Error('顯示卡中途
 function realCost(n = 3, warmup = 2) { for (let i = 0; i < warmup; i++) draw(1 / 60); const t = E.sync(); for (let i = 0; i < n; i++) draw(1 / 60); return (E.sync() - t) / n; }
 /** 瀏覽器不提供顯卡計時（多數手機）時：直接量三種解析度的耗時，一次設到這台裝置撐得住的最高檔，不必慢慢試 */
 let calib = 0 /* 幾幀後要量 */, autoCap = false;
-function calibrate(cost = realCost) {
+/* 量一次顯卡的結果按「畫質＋畫面大小」記在這台裝置；之後偏掉由遊戲中的自動微調補正 */
+const calSig = () => [E.preset, E.ow, E.oh].join(), calMemo = () => { try { return JSON.parse(store.get('nh-cal')) || {}; } catch { return {}; } };
+const calKnown = () => { const v = calMemo()[calSig()]; return Array.isArray(v) && v.length === 3 && v.every((q) => q > 0 && q < 1e4) ? v : null; };
+let calWork = null /* 正在分幀量 */;
+/** 分幀量：每個畫面照常畫一幀，順便量花多久，不會停住。yield true＝這一幀要量 */
+function* calSteps() {
+  const D = [1, 0.7, 0.45], C = [1e9, 1e9, 1e9], dyn = E.dyn;
+  try {
+    E.dyn = 1; for (let i = 0; i < 10; i++) yield false; // 先出力一下，顯卡時脈才會上來
+    for (const i of [0, 1, 2, 2, 1, 0]) { E.dyn = D[i]; yield false; yield false; for (let n = 0; n < 3; n++) { const ms = yield true; if (ms > 0) C[i] = Math.min(C[i], ms); } }
+    E.dyn = dyn; calibrate(realCost, C);
+  } finally { if (calWork) E.dyn = dyn; }
+}
+function calStart() {
+  if (testing || E.gpu.soft || E.tq?.n || calKnown()) return calibrate(); /* 不用量，或早就量過：立刻套用 */
+  calib = 0; calWork = calSteps(); calWork.want = calWork.next().value;
+}
+function calFrame(dt) {
+  const job = calWork, t = job.want ? E.sync() : 0; draw(dt); const r = job.next(job.want ? E.sync() - t : 0); if (r.done) { calWork = null; } else job.want = r.value;
+}
+function calibrate(cost = realCost, measured) {
   calib = 0; if (autoCap) { fps = 0; autoCap = false; } if (E.gpu.soft || E.tq?.n) return; const D = [1, 0.7, 0.45], C = [1e9, 1e9, 1e9], dyn = E.dyn; E.dyn = 1;
-  /* 量一次畫面會停一秒左右，所以同一種畫質和畫面大小只量一次，記在這台裝置；之後偏掉由遊戲中的自動微調補正。效能檢測一定重量 */
-  const sig = [E.preset, E.ow, E.oh].join(), memo = () => { try { return JSON.parse(store.get('nh-cal')) || {}; } catch { return {}; } }, old = !testing && cost === realCost && memo()[sig];
-  if (Array.isArray(old) && old.length === 3 && old.every((v) => v > 0 && v < 1e4)) C.splice(0, 3, ...old); else {
+  const old = measured || (!testing && cost === realCost && calKnown());
+  if (old) C.splice(0, 3, ...old); else {
   for (let i = 0, sum = 0; i < 12 && sum < 350; i++) sum += cost(2, i ? 0 : 1) * 2; // 閒置後顯卡時脈偏低，先持續出力再量，否則先量的會偏慢
   for (const i of [0, 1, 2, 2, 1, 0]) { E.dyn = D[i]; C[i] = Math.min(C[i], cost(C[i] > 60 && C[i] < 1e9 ? 1 : 3, 2)); } // 來回各一次取較快者
-  C[1] = Math.min(C[1], C[0]); C[2] = Math.min(C[2], C[1]);
-  if (cost === realCost) { const all = Object.entries(memo()).filter(([k]) => k !== sig).slice(-5); store.set('nh-cal', JSON.stringify(Object.fromEntries([...all, [sig, C]]))); } }
-  E.dyn = dyn;
+  }
+  C[1] = Math.min(C[1], C[0]); C[2] = Math.min(C[2], C[1]); E.dyn = dyn;
+  if (cost === realCost) { const sig = calSig(), all = Object.entries(calMemo()).filter(([k]) => k !== sig).slice(-5); store.set('nh-cal', JSON.stringify(Object.fromEntries([...all, [sig, C]]))); }
   const fit = (f) => { const b = 850 / f; if (C[0] <= b || C[2] > C[0] * 0.9) return 1; /* 降了也不會變快 */ if (C[2] >= b) return 0.45; const k = C[1] <= b ? 0 : 1; return clamp(D[k + 1] + (D[k] - D[k + 1]) * (b - C[k + 1]) / Math.max(C[k] - C[k + 1], 1e-3), 0.45, 1); };
   if (isTouch && !fps && cap() > 31 && fit(cap()) < 0.6) { fps = 30; autoCap = true; toast('已改成 30 幀，換取更清楚的畫面。可在「設定」改回', 5000); }
   E.dyn = Math.floor(fit(goal()) * 20 + 1e-6) / 20; E.costs = C; E.reset = 1; retune(); bad = 9; need = 20; last = 0;
@@ -270,6 +289,9 @@ const ui = new UI({ auto: isTouch && Math.min(screen.width, screen.height) <= 60
 addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (!playing) { if (ui.mode === 'menu') { ui.key(e, k); return; } if (k === 'enter' && !$('menu').hidden && !document.activeElement?.closest('button')) start(); return; } if (ui.key(e, k)) return; if (k === ' ' && e.repeat && !keys[k]) return; /* 在小遊戲裡按著的空白鍵，放開再按才算跳 */ if (k === 'c' && pl.foot) { if (!e.repeat) foot.duck(); return; } if (k === 'u' && !ACT.u) return void ACT.home(); if (!e.repeat && arms && '123456'.includes(k)) return arms.pick(+k - 1); if (k === 'e' && pl.foot && !e.repeat) return void ACT.jab(); if (k === 'r' && !e.repeat) { if (pl.foot) arms.reload(); else toast('車上開槍改成 E 鍵', 1800); } if (k.startsWith('arrow') || k === ' ') e.preventDefault(); if (auto && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { setAuto(false); toast('手動接管'); } keys[k] = true; if (!e.repeat && ACT[k]) ACT[k](); });
 addEventListener('pointerdown', () => { land(); scene?.nudge(); }, true);
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur', release);
+/* 瀏覽器只替第一根手指發出 click：一手推搖桿或踩油門、另一手點對話回覆／下車／定速會沒反應。第二根手指放開時補上 */
+{ let done = null; addEventListener('click', (e) => { done = e.target.closest?.('button, #call'); }, true);
+  addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch' || e.isPrimary) return; const b = e.target.closest?.('button, #call'); if (!b || b.disabled) return; const r = b.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return; /* 滑出去就不算 */ done = null; setTimeout(() => { if (done !== b && b.isConnected) b.click(); }, 40); }, true); }
 document.addEventListener('visibilitychange', () => { paused = document.hidden; audio.mute(paused); last = 0; });
 let mouse = false, aim = false; /* 左鍵扳機、右鍵瞄準 */ const drag = { id: null, on: false, tap: 0, x0: 0, y0: 0 }, dragEnd = (e) => { if (!e || drag.id === e.pointerId) { if (e?.type === 'pointerup' && drag.id !== null && !drag.on && !pl?.foot && !(arms?.hot && e.pointerType === 'mouse')) { const n = e.timeStamp; /* 用事件時間，掉幀時也準 */ if (n - drag.tap < 350 && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 40) { drag.tap = 0; ACT.home(); } else { drag.tap = n; drag.x0 = e.clientX; drag.y0 = e.clientY; } } drag.id = null; drag.on = look.held = false; look.t = 0; } };
 $('gl').addEventListener('pointerdown', (e) => { if (wired()) return; if (pl?.foot && e.pointerType === 'mouse') { if (!document.pointerLockElement) foot.lock(); return; } if (drag.id !== null) return; /* 第二根手指不搶控制 */ if (e.pointerType === 'mouse' && playing && arms?.hot && !ui.frozen && !auto && !freeCam) { if (e.button === 2) return arms.launch(); if (e.button === 0) mouse = true; } drag.id = e.pointerId; drag.on = false; drag.x = e.clientX; drag.y = e.clientY; try { $('gl').setPointerCapture(e.pointerId); } catch { /* 指標已離開 */ } });
@@ -290,7 +312,7 @@ for (const [id, k] of [['tg', 'g'], ['tr', 'r'], ['th', 'h'], ['tb', 'b']]) { co
 $('tf').onclick = () => { $('tf').blur(); if (!pl.foot || foot.near || foot.target || game.gigs.prompt) ACT.f(); else foot.recall(); };
 { // 機槍鍵：按住射擊；點一下切換自動射擊（鎖定到警車就開火）
   const b = $('ta'); let t0 = 0; b.addEventListener('pointerdown', (e) => { e.preventDefault(); t0 = performance.now(); touch.a = 1; if (pl.foot && arms.w.melee) arms.fist.tap = true; if (auto) setAuto(false); }); const up = () => { if (!touch.a) return; touch.a = 0; if (!(pl.foot && arms.w.melee) && performance.now() - t0 < 260) { arms.auto = !arms.auto; b.classList.toggle('on', arms.auto); toast(arms.auto ? '自動射擊：開' : '自動射擊：關'); } }; for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, up);
-  { const b = $('tw'); let t = 0; b.addEventListener('pointerdown', (e) => { e.preventDefault(); clearTimeout(t); t = setTimeout(() => { t = 0; ACT.stow(); }, 420); }); const up = () => { if (t) { clearTimeout(t); t = 0; ACT.wp(); } }; b.addEventListener('pointerup', up); b.addEventListener('pointerleave', () => { clearTimeout(t); t = 0; }); b.addEventListener('pointercancel', () => { clearTimeout(t); t = 0; }); } $('tm').addEventListener('pointerdown', (e) => { e.preventDefault(); if (pl.foot) touch.k = 1; else ACT.t(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('tm').addEventListener(n, () => { touch.k = 0; });
+  { const b = $('tw'); let t = 0; b.addEventListener('pointerdown', (e) => { e.preventDefault(); clearTimeout(t); t = setTimeout(() => { t = 0; ACT.stow(); }, 420); }); const up = () => { if (t) { clearTimeout(t); t = 0; if (arms && !arms.drawn) ACT.stow(); /* 手機沒有別的辦法拿武器：第一下是拿出來 */ else ACT.wp(); } }; b.addEventListener('pointerup', up); b.addEventListener('pointerleave', () => { clearTimeout(t); t = 0; }); b.addEventListener('pointercancel', () => { clearTimeout(t); t = 0; }); } $('tm').addEventListener('pointerdown', (e) => { e.preventDefault(); if (pl.foot) touch.k = 1; else ACT.t(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('tm').addEventListener(n, () => { touch.k = 0; });
 }
 /** 扳機：R（只限開車，步行時是換彈）、左鍵、觸控、手把 RB（步行時是 RT，LT 瞄準）；手把的飛彈由 ui.poll 觸發 */
 function trigger() { const f = !!pl.foot; if (f && wired()) return { fire: false, aim: false }; return { fire: !!((keys.e && !f) || mouse || touch.a || pad.b(f ? B.RT : B.RB)) && !auto, aim: f && (aim || touch.k || pad.v(B.LT) > 0.4) }; }
@@ -470,6 +492,6 @@ function loop(t) { requestAnimationFrame(loop); if (paused || testing || api.man
   const n = Math.round(hz / cap()); if (n > 1 && last && t - last < (n - 0.5) * 1000 / hz) return;
   const raw = last ? t - last : 16; last = t; const dt = clamp(raw / 1000, 0.001, 0.05); ui.poll(); if (auto && playing && pad.g && (Math.abs(pad.v(B.RT) - pad.v(B.LT)) > 0.3 || Math.abs(pad.g.axes[0] || 0) > 0.5) && !ui.frozen) { setAuto(false); toast('手動接管'); }
   awake.set(ui.photo ? !!master && !master.done : playing && !ui.frozen); if (ui.frozen) { audio.siren(0); if (ui.photo && master && !testing) guard('拍照', () => master.frame(t)); else if (ui.photo || ui.garage || still-- > 0) draw(dt); audio.update(Object.assign(Object.create(pl), { speed: 0, slip: 0, throttle: 0, rpm: 0, boosting: 0 }), E.U.uRain.value, false); return; } // 選單與拍照時世界暫停；選單只重畫幾十幀讓畫面收斂
-  if (calib && playing && !freeCam && !fly && !--calib) { calibrate(); return; } const c0 = performance.now(); guard('模擬', () => { net?.frame(); sim(dt); track(dt); if (playing) ghost?.tick(); }); flyDt = Math.min(raw / 1000, 0.15); guard('繪圖', () => draw(dt)); flyDt = 0; if (playing) guard('介面', () => { ui.frame(raw / 1000); { const dry = game?.inside?.here ? 0.3 : 1; audio.update(pl, E.U.uRain.value * dry, !auto, E.U.uWet.value * dry); } }); cpuMs = lerp(cpuMs, performance.now() - c0, 0.05); adapt(raw); }
+  if (calib) calWork = null; /* 換了畫質：重來 */ if (calib && playing && !freeCam && !fly && !--calib) { calStart(); if (!calWork) return; } const c0 = performance.now(); guard('模擬', () => { net?.frame(); sim(dt); track(dt); if (playing) ghost?.tick(); }); flyDt = Math.min(raw / 1000, 0.15); guard('繪圖', () => (calWork && !testing ? calFrame(dt) : draw(dt))); flyDt = 0; if (playing) guard('介面', () => { ui.frame(raw / 1000); { const dry = game?.inside?.here ? 0.3 : 1; audio.update(pl, E.U.uRain.value * dry, !auto, E.U.uWet.value * dry); } }); cpuMs = lerp(cpuMs, performance.now() - c0, 0.05); if (!calWork) adapt(raw); }
 $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); paused = true; toast('顯示卡中斷了連線，請重新整理頁面並改用較低品質', 1e9); });
 boot();
