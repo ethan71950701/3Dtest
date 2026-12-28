@@ -52,7 +52,7 @@ for q in range(26): y = h(f'{"metal" if q % 3 else "glass"}_0{1 + q % 6}', .45 +
 put(fx, r, t, 1); y = h('metal_hit_01', .5)[::-1]; put(fx, y, k - len(y) / SR, .9); y = boom(.7)[::-1]; put(fx, y[-int(2.4 * SR):], k - 2.4, .9, 1.9, .01); muffle(t, k, 520, .02, 1.0); whoosh(z - .25, 7, .45, .22); whoosh(z, 9, .5, .3)
 t = T('race') + 6.735; glitch(t - .7, .5, .3); whoosh(t + .5, 9, .6, .14); put(fx, boom(1.2), t + 1.3, .4); whoosh(T('lapse') + 1.2, 7, .3, .14)
 # ---------- 後 2 分 30 秒 ----------
-whoosh(T('hwy') + 1.12, 9, 1.0, .2, -.2)
+whoosh(T('hwy') + BAR, 9, 1.0, .2, -.2)
 [(bed(H + 'loop_highway.ogg', p, q, .42, .02, .05, 2, 1.8), bed(RUM, p, q, .38, .02, .05, 20, 2.1), None) for p, q in ((0, q0), (T('cab'), Z('cab')))]; [whoosh(.35 + q * .55, 6 + q % 4, .26, .4, (-1) ** q * .7) for q in range(int(q0 / .55))]  # 旁邊的車呼嘯而過
 t, z = T('race'), Z('race'); bed(H + 'loop_highway.ogg', t, z, .42, .6, .2, 3, 1.8); bed(RUM, t, z, .42, .6, .2, 25, 2.2); [whoosh(t + q, 9 if i % 2 else 7, .5, .22, (-1) ** i * .7) for i, q in enumerate((.6, 2.3, 3.4, 5.4, 6.6, 8.6, 10.4))]  # 引擎與超車
 whoosh(T('macro') + 2.0, 8, .4, .3); put(fx, boom(1.2), T('macro') + 2.2, .35)
@@ -73,10 +73,9 @@ def engine(t0, t1, kmh, g=.3, pan=None, vol=None, tone=1.0, boost=None, a=.03, b
     p = np.interp(u, u[::480], np.vectorize(pan)(u[::480])) if pan else np.zeros(n); put(fx, np.stack([y * np.minimum(1, 1 - p), y * np.minimum(1, 1 + p)], 1).astype(np.float32), t0, g, a, b)
 sm = lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(min(1, max(0, (x - a) / (b - a)))); L = lambda a, b, k: a + (b - a) * k
 engine(T('nitro'), Z('nitro'), lambda u: L(196, 238, sm(0, .75, u)) if u < .75 else L(262, 334, sm(.75, 3.2, u)), .50, boost=lambda u: sm(.0, .15, u) * (1 - .35 * sm(2.5, 4.4, u)))
-tp = 1.12; dop = lambda u, v=64., d=2.6: 343 / (343 + v * v * (u - tp) / ((v * (u - tp)) ** 2 + d * d) ** .5); near = lambda u, v=64., d=2.6: min(1, 7 / ((v * (u - tp)) ** 2 + d * d) ** .5) if u < 1.871 else .8
+tp = BAR; dop = lambda u, v=64., d=2.6: 343 / (343 + v * v * (u - tp) / ((v * (u - tp)) ** 2 + d * d) ** .5); near = lambda u, v=64., d=2.6: min(1, 7 / ((v * (u - tp)) ** 2 + d * d) ** .5) if u < 9 else .8
 _e = engine  # 擦身而過：都卜勒，靠近時音高、離開時音低
-for q in range(1): n = int(1.88 * SR); u = np.arange(n) / SR; r = np.interp(u, u[::240], [dop(x) for x in u[::240]]) * 3.3; ph = np.cumsum(r); y = np.tanh((loopat(EN[0], ph) * .8 + loopat(EN[1], ph * .5) * .5) * 1.8) * .55 * np.interp(u, u[::240], [near(x) for x in u[::240]]); p = np.interp(u, [0, tp - .1, tp + .1, 1.88], [-.35, -.5, .6, .35]); put(fx, np.stack([y * np.minimum(1, 1 - p), y * np.minimum(1, 1 + p)], 1).astype(np.float32), T('hwy'), .75, .05, .02)
-engine(T('hwy') + 1.871, Z('hwy'), lambda u: 232 + u * 4, .42, a=.01)
+for q in range(1): n = int(2 * BAR * SR); u = np.arange(n) / SR; r = np.interp(u, u[::240], [dop(x) for x in u[::240]]) * 3.3; ph = np.cumsum(r); y = np.tanh((loopat(EN[0], ph) * .8 + loopat(EN[1], ph * .5) * .5) * 1.8) * .55 * np.interp(u, u[::240], [near(x) for x in u[::240]]); p = np.interp(u, [0, tp - .1, tp + .1, 3], [-.35, -.5, .6, .35]); put(fx, np.stack([y * np.minimum(1, 1 - p), y * np.minimum(1, 1 + p)], 1).astype(np.float32), T('hwy'), .75, .05, .02)
 engine(T('drift'), Z('drift'), lambda u: 72 + 11 * np.sin(u * 5.2) + 6 * np.sin(u * 11), .42)
 for i, (o, p) in enumerate(((.0, .35), (.4, -.4))): engine(T('macro') + 1.9 + o * .3, Z('macro'), lambda u, o=o: 3 + 34 * max(0, np.sin(u * 5.0 + o * 9)) ** 3, .20, pan=lambda u, p=p: p, tone=.8 + i * .12, a=.3, b=.03)  # 對手在前面催油門
 engine(T('cab'), Z('cab'), lambda u: L(182, 239, sm(0, 1.1, u)) if u < 1.12 else L(246, 330, sm(1.12, 3.4, u)), .40, boost=lambda u: sm(.3, .8, u) * .8)
@@ -94,7 +93,7 @@ def hiss(t0, t1, pts, g):  # 輪胎把水擠開的嘶聲，越快越亮
 def crackle(t, g=.5, k=7):  # 換檔時排氣管的爆裂
     for i in range(k): n = int(.030 * SR); put(fx, np.tanh(hp(lp(noise(n), 5200), 180) * 3) * np.exp(-np.arange(n) / SR * 150)[:, None], t + .02 + i * .034 + rd.random() * .018, g * (1 - i / k * .7), .0005, .004, rd.random() * .5 - .25)
 def blow(t, g=.3): n = int(.42 * SR); u = np.arange(n) / SR; put(fx, hp(lp(noise(n), 6500), 1900) * (np.exp(-u * 8) * (1 + .5 * np.sin(u * 150)))[:, None], t, g, .006, .05)  # 渦輪洩壓
-hiss(T('nitro'), Z('nitro'), [(0, .7), (3, 1), (4.5, 1)], .11); hiss(T('hwy'), T('hwy') + 1.871, [(0, .06), (.75, .25), (1.10, 1.6), (1.16, 1.5), (1.45, .35), (1.88, .12)], .22); hiss(T('hwy') + 1.871, Z('hwy'), [(0, .8), (1.2, .8)], .11)
+hiss(T('nitro'), Z('nitro'), [(0, .7), (3, 1), (4.5, 1)], .11); hiss(T('hwy'), Z('hwy'), [(0, .05), (1.1, .25), (BAR - .03, 1.6), (BAR + .04, 1.5), (BAR + .35, .35), (3, .10)], .22)
 hiss(T('drift'), Z('drift'), [(0, .7), (.4, 1.3), (1.0, .9), (1.6, 1.4), (2.3, 1.0), (3, 1.3)], .20); hiss(T('race'), Z('race'), [(0, .2), (1, .8), (9, .8), (10.8, 1.5), (12, 1.2)], .11); hiss(T('crash'), hit, [(0, .5), (2, 1.0), (2.7, 1.3)], .07)
 for t in (T('nitro') + .75, T('cab') + 1.12, T('race') + 9.2 + .55): crackle(t, .42); blow(t, .16)
 crackle(T('drift') + .55, .34, 9); crackle(T('drift') + 1.65, .34, 9); crackle(hit - .75, .3, 6)
