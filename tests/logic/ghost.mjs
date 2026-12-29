@@ -23,4 +23,14 @@ ok('亂填的成績擋掉',(await put({t:3})).err==='bad'&&(await put({race:"r1'
 ok('沒登入不能上傳',(await A.c.call('/wr/put',{token:'x',race:'r1',t:20})).err==='login');
 ok('壞掉的路線不畫',!valid([1,2,3])&&!valid(null)&&Number.isFinite(at([0,0,0,3.1,0,0,4,-3.1,0,0,8,-3.1],0.1).yaw));
 await B.c.leave(true);w=await A.g.records();ok('刪帳號，他的世界紀錄一起移除',!w.r1&&w.r1s?.name==='阿明',w);
+// 沒登入：打暱稱上榜
+{const C=dev(),D=dev(),asked=[];for(const d of [C,D])d.g.prompt=(c,run,why)=>asked.push({c,run,why,g:d.g});
+await race(C,60,20,'r3');await wait();ok('沒登入破紀錄會問暱稱',asked.length===1&&asked[0].run.t===60,asked.length);
+const{c,run}=asked[0];ok('暱稱太短、撞到帳號名稱都擋',await C.g.submit(c,run,'x')==='name'&&await C.g.submit(c,run,'阿明')==='taken');
+ok('打暱稱就上榜',await C.g.submit(c,run,'小路人')===''&&(await C.g.records()).r3?.name==='小路人');
+await race(C,50,24,'r3');await wait();ok('之後自動用同一個暱稱，不再問',asked.length===1&&(await C.g.records()).r3.t===50);
+await race(D,70,17,'r3');await wait();ok('沒破紀錄不打擾',asked.length===1);
+await race(D,40,30,'r3');await wait();const q=asked[1];ok('別台不能冒用暱稱',q&&await D.g.submit(q.c,q.run,'小路人')==='taken'&&await D.c.enter(true,'小路人','secret1')==='taken');
+ok('本人可以用自己的暱稱開帳號',await C.c.enter(true,'小路人','secret1')==='');
+ok('亂填的訪客成績擋掉',(await D.c.call('/wr/guest',{...q.run,name:'壞人',id:'123'})).err==='bad'&&(await D.c.call('/wr/guest',{...q.run,t:3,name:'壞人',id:'a'.repeat(48)})).err==='bad')}
 console.log('失敗',bad);process.exit(bad?1:0);
