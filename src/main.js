@@ -23,7 +23,7 @@ import * as THREE from 'three';
 import { Engine, PRESETS } from './engine.js';
 import { P, N, halfW, rng, RAIL_Z, RAIL_V } from './city.js';
 import { Player, Traffic, Agent, Solids, pose, groundY } from './vehicles.js';
-import { probe, at, cutAt } from './ways.js';
+import { probe, at, cutAt, surface } from './ways.js';
 import { Storm } from './storm.js';
 import { Ghost } from './ghost.js';
 import { Net } from './net.js';
@@ -477,9 +477,11 @@ function camera(dt) {
 /** 畫座艙的時機：車內視角、不在上下車運鏡中 */
 let cabTurn = 0; const cabOn = () => playing && camMode === 1 && pl.kind !== MOTO && !sky?.on && !pl.foot && !foot?.film && !freeCam && !ui.frozen, camM = new Float32Array(12);
 const low = () => (pl.on ? -99 : 0.35);
-const clip = (p) => { if (sky?.on && !freeCam) return sky.clear(pl.x, pl.y + 1.8, pl.z, p); if (pl.on && !freeCam) { const q = probe(pl.on, p.x, p.z), over = Math.abs(q.lat) - (q.hw - 0.45), roof = q.top === null ? 1e9 : q.top - 0.35; if (Math.abs(q.h) > 0.35 || q.rail || q.top !== null) { if (over > 0 && !q.end && p.y < q.h + 30 && (!q.w.up || p.y < q.h + 1.4)) { const e = Math.sign(q.lat); p.x -= e * over * q.tz; p.z += e * over * q.tx; } p.y = Math.min(roof, Math.max(p.y, (q.w.up && over > 0.9 ? -99 : q.h) + 0.35)); return; } } const h = solids.push(p.x, p.z, 0.5); if (h && p.y < 40) { p.x = h.x; p.z = h.z; } if (!pl.foot && !freeCam && p.y < 12) wall(p); tall(p); };
+const clip = (p) => { if (sky?.on && !freeCam) return sky.clear(pl.x, pl.y + 1.8, pl.z, p); if (pl.on && !freeCam) { const q = probe(pl.on, p.x, p.z), over = Math.abs(q.lat) - (q.hw - 0.45), roof = q.top === null ? 1e9 : q.top - 0.35; if (Math.abs(q.h) > 0.35 || q.rail || q.top !== null) { if (over > 0 && !q.end && p.y < q.h + 30 && (!q.w.up || p.y < q.h + 1.4)) { const e = Math.sign(q.lat); p.x -= e * over * q.tz; p.z += e * over * q.tx; } p.y = Math.min(roof, Math.max(p.y, (q.w.up && over > 0.9 ? -99 : q.h) + 0.35)); return; } } const h = !onWay(p.x, p.z) && solids.push(p.x, p.z, 0.5); if (h && p.y < 40) { p.x = h.x; p.z = h.z; } if (!pl.foot && !freeCam && p.y < 12) wall(p); tall(p); };
+/** 車子正在匝道上、或那一點就是匝道路面：匝道口擋地面車的看不見方塊不算牆，不然鏡頭會瞬間拉近又彈回 */
+const onWay = (x, z) => !!(pl.on || surface(x, z, pl.y, 2));
 /** 車子與鏡頭之間隔著牆（撞進店面時）：鏡頭收到牆的這一側 */
-const wall = (p) => { const x = p.x, z = p.z; for (let k = 0.3; k < 1; k += 0.07) { const X = pl.x + (x - pl.x) * k, Z = pl.z + (z - pl.z) * k; if (solids.near(X, Z).some((s) => { if (s.up || s.hx + s.hz < 2.5) return false; const c = Math.cos(s.yaw || 0), q = Math.sin(s.yaw || 0), dx = X - s.x, dz = Z - s.z; return Math.abs(c * dx - q * dz) < s.hx + 0.1 && Math.abs(q * dx + c * dz) < s.hz + 0.1; })) { const e = Math.max(0.28, k - 0.1); p.x = pl.x + (x - pl.x) * e; p.z = pl.z + (z - pl.z) * e; return; } } };
+const wall = (p) => { const x = p.x, z = p.z; for (let k = 0.3; k < 1; k += 0.07) { const X = pl.x + (x - pl.x) * k, Z = pl.z + (z - pl.z) * k; if (solids.near(X, Z).some((s) => { if (s.up || s.hx + s.hz < 2.5 || (s.fix && onWay(X, Z))) return false; const c = Math.cos(s.yaw || 0), q = Math.sin(s.yaw || 0), dx = X - s.x, dz = Z - s.z; return Math.abs(c * dx - q * dz) < s.hx + 0.1 && Math.abs(q * dx + c * dz) < s.hz + 0.1; })) { const e = Math.max(0.28, k - 0.1); p.x = pl.x + (x - pl.x) * e; p.z = pl.z + (z - pl.z) * e; return; } } };
 /** 鏡頭不要跑進公車、貨櫃車裡：往玩家這邊收，收到車外為止 */
 const TALL = { 2: 2.4, 6: 3.9, 14: 3.5 }, tall = (p) => { if (pl.foot || freeCam) return; for (const l of [tr.cars, tr.parked, tr.loose || [], game?.rivals || []]) for (const c of l) { const H = TALL[c.kind], x = c.x + (c.ox || 0), z = c.z + (c.oz || 0); if (!H || Math.abs(x - p.x) > 8 || Math.abs(z - p.z) > 8 || p.y > (c.y ?? 0) + H + 0.3 || p.y < (c.y ?? 0) - 1) continue; const y = c.yaw + (c.oy || 0), s = Math.sin(y), q = Math.cos(y), [w, L] = HS[c.kind], into = (X, Z) => Math.abs(q * (X - x) - s * (Z - z)) < w + 0.35 && Math.abs(s * (X - x) + q * (Z - z)) < L + 0.35; if (!into(p.x, p.z)) continue; const ax = p.x, az = p.z; for (let k = 0.08; k < 0.8; k += 0.08) { const X = ax + (pl.x - ax) * k, Z = az + (pl.z - az) * k; if (!into(X, Z)) { p.x = X; p.z = Z; p.y += k * 0.5; break; } } } };
 const shake = (C, sp) => { const a = sp * sp * 2.2e-6 + pl.hit * 0.07 + pl.boosting * 0.004; C.position.x += Math.sin(time * 61) * a; C.position.y += Math.sin(time * 73 + 1) * a; };
