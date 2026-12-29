@@ -30,6 +30,16 @@ await ev(()=>__nh.ui.net.offer('r1'));await until(()=>A.evaluate(()=>N.lobby?.ra
 await ev(()=>{__nh.ui.openMenu('net');document.querySelector('[data-net=go]').click()});ok('按開始後大家收到，沒加入的人不傳送',!!await until(async()=>(await A.evaluate(()=>log.some(l=>l[0]==='go'&&l[1].n===2)))&&!(await B.evaluate(()=>log.some(l=>l[0]==='go')))));
 q=await ev(()=>{const{game:G,pl,ui}=__nh,m=G.missions.find(x=>x.id==='r1');return{cur:G.cur?.m.id,d:Math.hypot(pl.x-m.x,pl.z-m.z),mode:ui.mode}});ok('自己在起點開始比賽',q.cur==='r1'&&q.d<3&&q.mode==='drive',q);
 await ev(()=>__nh.game.complete(1,33.5,''));ok('完成時間傳給朋友',!!await until(()=>A.evaluate(()=>log.some(l=>/完成比賽　0:33\.50/.test(l[1])))));
+// 名次表
+const rb=()=>ev(()=>{const e=document.getElementById('rboard');return e?{title:e.querySelector('b').textContent,rows:[...e.querySelectorAll('li')].map(l=>[...l.children].map(c=>c.textContent).join('|')),btn:[...e.querySelectorAll('button')].map(b=>b.textContent),p:e.querySelector('p')?.textContent||''}:null});
+q=await until(async()=>{const r=await rb();return r&&r.rows.length===2&&r});ok('自己跑完就跳名次表，別人還在跑',!!q&&q.rows[0].startsWith('1|房主b|0:33.50')&&q.rows[1].includes('還在跑'),q);
+await A.evaluate(()=>N.done(35.75));q=await until(async()=>{const r=await rb();return r&&r.rows[1].includes('0:35.75')&&r});ok('朋友回報後名次與秒差更新',!!q&&q.rows[1]==='2|小安|0:35.75|+2.25'&&q.btn[0]==='再來一場',q||await rb());
+if(O)await p.screenshot({path:O+'board.png',timeout:150000});
+await ev(()=>document.querySelector('#rboard [data-a=again]').click());q=await until(()=>A.evaluate(()=>N.lobby?.race==='r1'));ok('再來一場：朋友收到邀請',!!q);
+await A.evaluate(()=>N.enter());q=await until(async()=>{const r=await rb();return r&&r.btn[0]==='開始（2 人）'&&r});ok('朋友加入後可以直接按開始',!!q,q||await rb());
+await ev(()=>document.querySelector('#rboard [data-a=go]').click());ok('開始後兩邊都開賽、名次表收起',!!await until(async()=>!(await rb())&&(await A.evaluate(()=>log.filter(l=>l[0]==='go').length===2))&&(await ev(()=>__nh.game.cur?.m.id==='r1'))));
+await ev(()=>{__nh.game.abort();__nh.api.step(1/60,1);__nh.ui.net.watch(__nh.game.cur?.m.id)});q=await until(async()=>{const r=await rb();return r&&r});ok('中途放棄算沒跑完',!!q&&q.rows.some(x=>x.startsWith('—|房主b|沒跑完')),q);
+await A.evaluate(()=>N.done(40));await until(async()=>(await rb())?.rows[0].includes('0:40'));await ev(()=>document.querySelector('#rboard [data-a=close]').click());ok('按關閉就收掉',!await rb());
 await B.evaluate(()=>N.leave());ok('朋友離開後名單更新',!!await until(async()=>(await A.evaluate(()=>N.players.size===1))&&(await ev(()=>__nh.ui.net.players.size===1))));
 await ev(()=>__nh.ui.net.leave());ok('房主離開，朋友知道',!!await until(()=>A.evaluate(()=>!N.on&&log.some(l=>/房主離開/.test(l[1])))));
 sv.close();await t.end()})().catch(e=>{console.log('掛',e.message.slice(0,700));process.exit(1)});
