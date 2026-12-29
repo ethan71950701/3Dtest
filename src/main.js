@@ -1,3 +1,4 @@
+import { hdrSupported, makeHDR } from './hdr.js';
 import { News } from './news.js';
 import { Horn } from './horn.js';
 import { Chat } from './chat.js';
@@ -48,6 +49,13 @@ const gar = new Garage(store); // 車庫：目前的車款與塗裝
 const VIEWS = ['最終畫面', '漫射光', '反射', '反照率', '法線'], CAMS = ['追車', '遠距追車', '車內', '車頭'], CAMI = [0, 4, 1, 5] /* 內部編號；2 環繞、3 電影只供開場與測試 */, WX = [['暴雨', 1, 1, 0.0078], ['雨後', 1, 0, 0.0058], ['乾燥', 0, 0, 0.004]];
 
 const PACE = [0.75, 1, 1.4, Infinity];
+const HDRK = [1, 1.4, 1.8, 2.4]; let hdrLv = 0, hdr = null, hdrWait = null;
+/** HDR 開關與強弱；第一次打開才建立 */
+function setHDR(i) {
+  hdrLv = i; store.set('nh-hdr', i); if (!i) { hdr?.off(); hdr = null; return; } if (hdr || hdrWait) return;
+  const fail = () => { hdr?.off(); hdr = null; hdrLv = 0; store.set('nh-hdr', 0); toast('這台裝置開不了 HDR', 3000); };
+  hdrWait = makeHDR($('gl'), fail).then((h) => { if (!h) return fail(); if (hdrLv) hdr = h; else h.off(); }, fail).finally(() => { hdrWait = null; });
+}
 let talk = 1;
 let ghost = null, net = null, netView = { items: [], tags: [] }, netBump = null;
 const tagV = new THREE.Vector3();
@@ -82,7 +90,7 @@ async function boot() {
   function netGo({ race, i, n }) {
     const m = game.missions.find((q) => q.id === race && q.type === 'race'); if (!m) return; if (pl.foot) return ui.toast('你在步行，沒趕上這場。下次先上車', 3500); if (game.cur) return ui.toast('你正在做任務，沒趕上這場', 3500);
     ui.closeMenu(); const off = (i - (n - 1) / 2) * 3.2; Object.assign(pl, { x: m.x + Math.cos(m.yaw) * off, z: m.z - Math.sin(m.yaw) * off, y: 0, on: null, yaw: m.yaw, vx: 0, vz: 0 }); game.begin(race);
-  } game.safe = !dmgOn; game.stunts.auto = () => !!auto; useCar(); gar.ends = () => [...game.data.story.ends, ...(game.turf?.prizes || [])]; ui.attach({ E, pl, tr, game }); talk = clamp(saved('nh-talk', isTouch ? 2 : 1) | 0, 0, 3); /* 手機預設慢一點 */ if (game.story) game.story.pace = PACE[talk]; crash = new Crash({ E, pl, tr, solids, game, audio }); crash.on = dmgOn; pl.onDent = (...a) => { if (playing && !auto) crash.bump(...a); };
+  } game.safe = !dmgOn; game.stunts.auto = () => !!auto; useCar(); gar.ends = () => [...game.data.story.ends, ...(game.turf?.prizes || [])]; ui.attach({ E, pl, tr, game }); if (hdrSupported()) setHDR(clamp(saved('nh-hdr', 0) | 0, 0, 3)); talk = clamp(saved('nh-talk', isTouch ? 2 : 1) | 0, 0, 3); /* 手機預設慢一點 */ if (game.story) game.story.pace = PACE[talk]; crash = new Crash({ E, pl, tr, solids, game, audio }); crash.on = dmgOn; pl.onDent = (...a) => { if (playing && !auto) crash.bump(...a); };
   foot = ui.foot = new Foot({ E, pl, tr, solids, game, crash, audio, gar, toast, touch: ui.touch, kbd: (k) => ui.kbd(k), auto: () => auto, view: () => camMode, cut: (soft) => { if (!soft) cut = true; cam.init = false; look.reset(); prev.delete('pl'); } }); spill = new Spill({ pl, tr, game, foot, solids, audio, crash, fx: E.fx, toast, accent: () => pl.stolen || gar.acc }); spill.on = !!saved('nh-spill', 1);
   foot.breach = (o) => ui.breach(o); foot.play = !!saved('nh-hg', 1);
   arms = new Arms({ E, pl, tr, solids, game, crash, audio, foot, toast, touch: ui.touch }); game.gigs.link({ ui, foot, arms, crash, audio, E }); game.dispatch.link({ foot, crash }); { const f = foot.all; foot.all = () => [...f.call(foot), ...game.rivals.filter((c) => c.raider)]; } /* 幫派的車打得到 */
@@ -231,6 +239,7 @@ const OPTS = [
   { k: 'tg', name: '手把扳機', list: () => ['自動' + (pad.g ? (pad.mode ? '' : pad.linear() ? '（線性）' : '（微動）') : ''), '線性', '微動'], get: () => pad.mode, set: (i) => { pad.mode = i; store.set('nh-trig', i); } },
   { k: 'l', name: '路面導航', list: () => ['關', '彎前', '全程'], get: () => nav, set: (i) => { nav = i; store.set('nh-nav', i); if (E?.fx) E.fx.navMode = i; } },
   { k: 'talk', name: '對話速度', list: () => ['快', '正常', '慢', '手動'], get: () => talk, set: (i) => { talk = i; store.set('nh-talk', i); if (game?.story) game.story.pace = PACE[i]; } },
+  ...(hdrSupported() ? [{ k: 'hdr', name: 'HDR', list: () => ['關', '弱', '中', '強'], get: () => hdrLv, set: (i) => setHDR(i) }] : []),
   { k: 'ghost', name: '幽靈車', list: () => ['關', '自己最快', '世界紀錄', '兩台都顯示'], get: () => ghost?.mode ?? 3, set: (i) => { if (ghost) ghost.mode = i; } },
   { k: 'sim', name: '操控', list: () => ['街機', '擬真（輪胎與懸吊）'], get: () => sim_, set: (i) => { sim_ = i; store.set('nh-sim', i); if (pl) pl.sim = !!i; } },
   { k: 'j', name: '過彎輔助', list: () => ['關', '路口過彎', '過彎＋提前煞車'], get: () => assist, set: (i) => { assist = i; store.set('nh-help', i); if (pl) pl.assist = !!assist; } },
@@ -512,7 +521,7 @@ function instant(u) {
     time += u; if (E.shot) E.shot.v = w; draw(1e-4); /* 時間幾乎不走：不會多噴出煙和水花 */
   } finally { for (const [o, k, x] of keep.reverse()) o[k] = x; time = t0; freeCam = cam; }
 }
-function draw(dt) { padLook(dt); E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); if (scene?.on) scene.apply(E.cam); else if (fly && !freeCam) fly.apply(E.cam, flyDt || dt); else if (playing && !freeCam) { foot?.shoot(E.cam, clip); spill?.camera(E.cam, dt, clip); arms?.camera(E.cam, dt); } E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); if (playing) { foot?.hud(E.cam); arms?.hud(E.cam); } if (ghost && playing) ghost.tags([...(ghost.shown || []), ...netView.tags], (x, y, z) => { const v = tagV.set(x, y, z).project(E.cam); return v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 ? [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight] : null; }); E.U.uHit.value = pl.hit; E.day.apply(dt, { rain: E.U.uRain.value, wet: E.U.uWet.value, fog: WX[wx][3], under: covered() }); weatherFx(dt); E.render({ time: time + (scene?.off || 0), dt, cut: c0 || cut, blur: blurK(), gy: pl.y }); cut = false; }
+function draw(dt) { padLook(dt); E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); if (scene?.on) scene.apply(E.cam); else if (fly && !freeCam) fly.apply(E.cam, flyDt || dt); else if (playing && !freeCam) { foot?.shoot(E.cam, clip); spill?.camera(E.cam, dt, clip); arms?.camera(E.cam, dt); } E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); if (playing) { foot?.hud(E.cam); arms?.hud(E.cam); } if (ghost && playing) ghost.tags([...(ghost.shown || []), ...netView.tags], (x, y, z) => { const v = tagV.set(x, y, z).project(E.cam); return v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 ? [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight] : null; }); E.U.uHit.value = pl.hit; E.day.apply(dt, { rain: E.U.uRain.value, wet: E.U.uWet.value, fog: WX[wx][3], under: covered() }); weatherFx(dt); E.render({ time: time + (scene?.off || 0), dt, cut: c0 || cut, blur: blurK(), gy: pl.y }); cut = false; hdr?.frame(HDRK[hdrLv]); }
 /** 某一步出錯時記下來並繼續跑，畫面不會因此停住；同一個錯誤只提示一次 */
 const faults = new Set(); const guard = (name, f) => { try { f(); } catch (e) { const k = name + e.message; if (faults.has(k)) return; faults.add(k); console.error(name, e); const at = /([\w-]+\.js)[^:\s]*:(\d+)/.exec(String(e.stack || '')); toast(`程式出錯（${name}${at ? ` ${at[1]}:${at[2]}` : ''}）：${e.message}`.slice(0, 110), 8000); } };
 function loop(t) { requestAnimationFrame(loop); if (paused || testing || api.manual) return;
