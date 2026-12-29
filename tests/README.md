@@ -95,6 +95,7 @@ ROOT=/路徑/遊戲 node touchplay.js                     # 浮動方向盤、�
 ROOT=/路徑/遊戲 node missile.js                       # 飛彈齊射
 ARGS="…" node hdr.js                                  # HDR 設定（參數見檔頭）
 ROOT=/路徑/遊戲 node hdrpix.js                          # HDR 輸出像素
+ROOT=/路徑/遊戲 node hdrscene.js                        # HDR 著色器：哪些像素超過一般白色
 ROOT=/路徑/遊戲 node multitouch.js                    # 手機第二指點按鈕
 ROOT=/路徑/遊戲 OUT=前綴 node btn.js                  # 手機車上／步行有哪些按鈕
 ROOT=/路徑/遊戲 node net.js                           # P2P 連線（三個分頁）

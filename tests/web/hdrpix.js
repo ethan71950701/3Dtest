@@ -5,7 +5,7 @@ const r=await p.evaluate(async()=>{let dev,out;const rd=GPUAdapter.prototype.req
 const g=document.getElementById('g'),gl=g.getContext('webgl2',{alpha:false}),{makeHDR}=await import('/src/hdr.js'),h=await makeHDR(g);
 const paint=()=>{gl.disable(gl.SCISSOR_TEST);gl.clearColor(0.2,0.1,0.3,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.SCISSOR_TEST);gl.scissor(0,180,640,180);/* WebGL 的 y 由下往上：這是上半部 */gl.clearColor(1,0.5,0.2,1);gl.clear(gl.COLOR_BUFFER_BIT)};
 const read=async(y)=>{const buf=dev.createBuffer({size:256,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),e=dev.createCommandEncoder();e.copyTextureToBuffer({texture:out,origin:[300,y]},{buffer:buf},[1,1]);dev.queue.submit([e.finish()]);await buf.mapAsync(GPUMapMode.READ);const d=new DataView(buf.getMappedRange()),half=(v)=>{const s=v>>15?-1:1,x=(v>>10)&31,m=v&1023;return s*(x?2**(x-15)*(1+m/1024):2**-14*m/1024)};return[0,2,4].map(i=>Math.round(half(d.getUint16(i,true))*100)/100)};
-const res={};for(const k of [1,1.8]){paint();h.frame(k);res[k]={top:await read(60),bottom:await read(300)}}return res});
+const res={};for(const k of [1,3]){paint();h.frame(k);res[k]={top:await read(60),bottom:await read(300)}}return res});
 console.log(JSON.stringify(r));const near=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<0.03);
 console.log(near(r[1].top,[1,0.5,0.2])&&near(r[1].bottom,[0.2,0.1,0.3])?'OK   倍率 1：顏色和上下方向與原畫面一致':'FAIL 倍率 1');
-console.log(near(r['1.8'].top,[1.8,0.9,0.36])&&near(r['1.8'].bottom,[0.2,0.1,0.3])?'OK   倍率 1.8：亮的部分超過 1，暗的部分不變':'FAIL 倍率 1.8');await b.close();srv.close()})();
+const g=Math.pow(3,1/2.2),want=[1,0.5,0.2].map(v=>v*g),wd=[0.2,0.1,0.3].map(v=>v*g);console.log(near(r['3'].top,want)&&near(r['3'].bottom,wd)?'OK   峰值 3：整張乘回 3 的 2.2 次方根':'FAIL 峰值 3');await b.close();srv.close()})();
