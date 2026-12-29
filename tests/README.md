@@ -102,6 +102,7 @@ ROOT=/路徑/遊戲 OUT=圖 node wrask.js                 # 沒登入上榜的�
 ROOT=/路徑/遊戲 node update.js                       # 手機按更新要真的換到新版
 ROOT=/路徑/遊戲 node rampcam.js                      # 匝道上下時追車鏡頭不跳動
 ROOT=/路徑/遊戲 OUT=圖 node lboard.js                # 地圖點比賽看排行榜
+ROOT=/路徑/遊戲 node spray.js                        # 對手與朋友車後的水霧
 ROOT=/路徑/遊戲 node multitouch.js                    # 手機第二指點按鈕
 ROOT=/路徑/遊戲 OUT=前綴 node btn.js                  # 手機車上／步行有哪些按鈕
 ROOT=/路徑/遊戲 node net.js                           # P2P 連線（三個分頁）
