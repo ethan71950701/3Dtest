@@ -284,3 +284,8 @@ body.paused #intro .box{visibility:hidden} /* 從主畫面開設定時，後面�
 /* 沒登入破世界紀錄時的暱稱卡片；放上方，手機鍵盤跳出來才不會蓋住 */
 #wrask{position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:25;display:grid;gap:8px;width:min(300px,calc(100vw - 32px));padding:12px 14px;background:rgba(11,9,13,.94);border:1px solid var(--y);border-left-width:4px;color:var(--ink)}
 #wrask b{color:var(--y);font-size:18px}#wrask small{color:var(--dim)}#wrask input{font:inherit;font-size:16px;padding:7px 9px;background:#000;color:var(--ink);border:1px solid var(--c);min-width:0;user-select:text;-webkit-user-select:text}#wrask div{display:flex;gap:8px}#wrask .k{flex:1;min-height:40px}
+/* 連線比賽名次表 */
+#rboard{position:fixed;left:50%;top:33%;transform:translateX(-50%);z-index:24;width:min(340px,calc(100vw - 32px));max-height:62%;overflow:auto;padding:12px 14px;background:rgba(11,9,13,.92);border:1px solid var(--c);border-left-width:4px;color:var(--ink)}
+#rboard b{color:var(--y);font-size:17px}#rboard ol{list-style:none;margin:8px 0;padding:0}#rboard li{display:grid;grid-template-columns:24px 1fr auto 54px;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid rgba(241,239,240,.14)}#rboard li.me{color:var(--c)}#rboard i{font-style:normal;font-weight:700}#rboard span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#rboard u{text-decoration:none;font-variant-numeric:tabular-nums}#rboard small{color:var(--dim);text-align:right}#rboard p{margin:0 0 8px;font-size:13px;color:var(--dim)}
+#rboard div{display:flex;gap:8px;align-items:center}#rboard .k{flex:1;min-height:40px}#rboard em{flex:1;font-style:normal;font-size:14px}
+.paused #rboard,.photo #rboard,body:has(#wrask) #rboard{display:none}

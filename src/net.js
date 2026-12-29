@@ -28,7 +28,7 @@ export function advance(p, now, rtt) {
 export class Net {
   /** o：{ cloud() 雲端物件, state() 我的位置陣列, event(類型, 資料), RTC } */
   constructor(o) { Object.assign(this, o); this.RTC ||= globalThis.RTCPeerConnection; this.reset(); }
-  reset() { this.room = null; this.links = new Map(); this.players = new Map(); this.lobby = null; this.busy = false; this.err = ''; this.hit = true; this.rtt = 0; this.lv = 0; this.sentAt = 0; this.better = 0; this.pingAt = 0; clearInterval(this.sendT); clearTimeout(this.pollT); }
+  reset() { this.room = null; this.links = new Map(); this.players = new Map(); this.lobby = null; this.board = null; this.busy = false; this.err = ''; this.hit = true; this.rtt = 0; this.lv = 0; this.sentAt = 0; this.better = 0; this.pingAt = 0; clearInterval(this.sendT); clearTimeout(this.pollT); }
   get on() { return !!this.room; }
   get ready() { return !!(this.cloud()?.on && this.RTC); }
   get me() { return this.room?.id; }
@@ -79,7 +79,7 @@ export class Net {
     const L = this.links.get(id); if (!L) return; this.links.delete(id); L.safe.onclose = null; L.pc.close();
     if (!this.room?.host) { if (id !== 'h') return; const was = L.open; this.leave(); if (was) this.event('toast', '房主離開了，連線結束'); else this.fail('path'); return; } this.gone(id); this.relay({ t: 'bye', f: id });
   }
-  gone(id) { const p = this.players.get(id); if (!p) return; this.players.delete(id); this.lobby?.in.delete(id); if (this.lobby?.by === id) this.lobby = null; this.event('toast', `${p.name} 離開了`); this.event('change'); }
+  gone(id) { const p = this.players.get(id); if (!p) return; const r = this.board?.rows.get(id); if (r && r.sec == null) r.left = true; this.players.delete(id); this.lobby?.in.delete(id); if (this.lobby?.by === id) this.lobby = null; this.event('toast', `${p.name} 離開了`); this.event('change'); }
   leave() { for (const L of this.links.values()) { L.safe.onclose = null; L.pc.close(); } this.reset(); this.event('change'); }
 
   raw(L, m, fast) { const c = fast ? L.fast : L.safe; if (c.readyState === 'open' && !(fast && c.bufferedAmount > 8000)) c.send(JSON.stringify(m)); }
@@ -100,16 +100,21 @@ export class Net {
     else if (m.t === 'race' && /^[a-z]\d{1,2}$/.test(m.id)) { if (this.lobby && this.lobby.by !== id) return; this.lobby = { race: m.id, by: id, in: new Set([id]) }; this.event('invite', { name: p.name, race: m.id }); this.event('change'); }
     else if (m.t === 'in' && this.lobby?.race === m.id) { this.lobby.in.add(id); this.event('change'); }
     else if (m.t === 'off' && this.lobby?.by === id) { this.lobby = null; this.event('change'); }
-    else if (m.t === 'go' && this.lobby?.by === id && Array.isArray(m.in)) { const list = m.in.slice(0, MAX).map(String), race = this.lobby.race; this.lobby = null; if (list.includes(this.me)) this.event('go', { race, i: list.indexOf(this.me), n: list.length }); this.event('change'); }
-    else if (m.t === 'done') { const t = num(m.sec, 0, 3600); this.event('toast', t > 0 ? `${p.name} 完成比賽　${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}` : `${p.name} 沒有跑完`); }
+    else if (m.t === 'go' && this.lobby?.by === id && Array.isArray(m.in)) { const list = m.in.slice(0, MAX).map(String), race = this.lobby.race; this.lobby = null; if (list.includes(this.me)) { this.field(race, list); this.event('go', { race, i: list.indexOf(this.me), n: list.length }); } this.event('change'); }
+    else if (m.t === 'done') { const t = num(m.sec, 0, 3600), r = this.board?.rows.get(id); if (r && r.sec == null) { r.sec = t > 0 ? t : 0; this.event('change'); } this.event('toast', t > 0 ? `${p.name} 完成比賽　${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}` : `${p.name} 沒有跑完`); }
   }
   say(i) { if (!SAYS[i]) return; this.send({ t: 'say', i }); this.event('toast', `你：${SAYS[i]}`); }
   /** 開一場：先讓大家按加入，再由開的人按開始 */
   offer(race) { if (!this.on || (this.lobby && this.lobby.by !== this.me)) return; this.lobby = { race, by: this.me, in: new Set([this.me]) }; this.send({ t: 'race', id: race }); this.event('change'); }
   enter() { const b = this.lobby; if (!b || b.in.has(this.me)) return; b.in.add(this.me); this.send({ t: 'in', id: b.race }); this.event('change'); }
   cancel() { if (this.lobby?.by !== this.me) return; this.lobby = null; this.send({ t: 'off' }); this.event('change'); }
-  go() { const b = this.lobby; if (b?.by !== this.me) return; const list = [...b.in]; this.lobby = null; this.send({ t: 'go', in: list }); this.event('go', { race: b.race, i: list.indexOf(this.me), n: list.length }); this.event('change'); }
-  done(sec) { if (this.on) this.send({ t: 'done', sec }); }
+  go() { const b = this.lobby; if (b?.by !== this.me) return; const list = [...b.in]; this.lobby = null; this.send({ t: 'go', in: list }); this.field(b.race, list); this.event('go', { race: b.race, i: list.indexOf(this.me), n: list.length }); this.event('change'); }
+  /** 這一場有誰：名次表用 */
+  field(race, list) { this.board = { race, rows: new Map(list.map((id) => [id, { name: this.nameOf(id), sec: null }])) }; }
+  /** 我跑完（秒數）或沒跑完（0）。同一場只算第一次 */
+  done(sec) { if (!this.on) return; const r = this.board?.rows.get(this.me); if (r && r.sec != null) return; this.send({ t: 'done', sec }); if (r) { r.sec = sec > 0 ? sec : 0; this.event('change'); } }
+  /** 每幀：正在做的任務不是這場了（放棄、沒趕上、失敗）就算沒跑完 */
+  watch(doing) { const r = this.board?.rows.get(this.me); if (r && r.sec == null && doing !== this.board.race) this.done(0); }
   setHit(v) { if (!this.room?.host) return; this.hit = !!v; this.send({ t: 'opt', hit: this.hit }); this.event('change'); }
   /** 送出我的位置（照連線品質決定多久一次）、量延遲、踢掉沒消息的人 */
   tick() {
