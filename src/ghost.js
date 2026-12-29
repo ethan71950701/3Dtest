@@ -41,27 +41,33 @@ export class Ghost {
     const best = this.local(key), say = [best && (t < best.t ? `刷新自己的紀錄，快了 ${(best.t - t).toFixed(2)} 秒` : `比自己最快慢 ${(t - best.t).toFixed(2)} 秒`), wr && t >= wr.t && `離世界紀錄 ${(t - wr.t).toFixed(2)} 秒`].filter(Boolean); if (say.length) this.toast(say.join('　｜　'));
     if (!best || t < best.t) this.save(key, { t: r(t), k: kind, d });
     const C = this.cloud(); if (!C?.on || !this.upload) return; const run = { race: key, t: r(t), kind, d: JSON.stringify(d) };
-    if (C.linked) C.call('/wr/put', { token: C.s.token, ...run }).then((v) => { if (v.record) this.toast(`世界紀錄！${fmt(t)}`); });
+    if (C.linked) C.call('/wr/put', { token: C.s.token, ...run }).then((v) => this.placed(v, t));
     else this.guest(C, run);
   }
-  /** 沒登入：真的破紀錄才打擾。取過暱稱就直接用，第一次（或暱稱被別人用走）才問 */
+  /** 上傳後告訴玩家結果 */
+  placed(v, t, as = '') { if (v.record) this.toast(`世界紀錄！${fmt(t)}${as}`); else if (v.rank <= 10) this.toast(`排行榜第 ${v.rank} 名　${fmt(t)}${as}`); }
+  /** 沒登入：取過暱稱就直接上傳；還沒取過，擠得進前十名才問（按過「不用」這次就不再問） */
   async guest(C, run) {
-    const v = await C.call('/wr', {}); if (!v.guest || !v.wr) return; /* 雲端還是舊版 */ const old = v.wr[run.race]; if (old && old.t <= run.t) return;
-    const name = this.store.get('nh-wr-name'); if (name && (await this.submit(C, run, name)) !== 'taken') return; this.prompt(C, run, name ? `「${name}」有人用了，換一個` : '');
+    const v = await C.call('/wr', {}); if (!v.guest || !v.wr) return; /* 雲端還是舊版 */ const name = this.store.get('nh-wr-name');
+    if (name && v.board) { if ((await this.submit(C, run, name)) === 'taken') this.prompt(C, run, `「${name}」有人用了，換一個`); return; }
+    let place = 1;
+    if (v.board) { const top = (await C.call('/board', { race: run.race })).top; if (!top) return; place = top.filter((q) => q.t <= run.t).length + 1; if (place > 10) return; }
+    else { const old = v.wr[run.race]; if (old && old.t <= run.t) return; if (name && (await this.submit(C, run, name)) !== 'taken') return; } /* 還沒有排行榜的後台：只有破紀錄才傳 */
+    if (!this.declined) this.prompt(C, run, name ? `「${name}」有人用了，換一個` : '', place);
   }
   /** 回傳錯誤代碼；成功回傳空字串 */
   async submit(C, run, name) {
     let id = this.store.get('nh-wr-id'); if (!/^[0-9a-f]{48}$/.test(id || '')) { id = [...crypto.getRandomValues(new Uint8Array(24))].map((v) => v.toString(16).padStart(2, '0')).join(''); this.store.set('nh-wr-id', id); }
-    const v = await C.call('/wr/guest', { ...run, name, id }); if (v.err) return v.err; this.store.set('nh-wr-name', name); if (v.record) this.toast(`世界紀錄！${fmt(run.t)}　以「${name}」上榜`); return '';
+    const v = await C.call('/wr/guest', { ...run, name, id }); if (v.err) return v.err; this.store.set('nh-wr-name', name); this.placed(v, run.t, `　以「${name}」上榜`); return '';
   }
   /** 輸入暱稱的小卡片。不搶游標（車可能還在開），40 秒沒理就自己收掉 */
-  prompt(C, run, why) {
+  prompt(C, run, why, place = 1) {
     this.ask?.close(); const e = document.createElement('div'); e.id = 'wrask'; e.className = 'svf';
-    e.innerHTML = `<b>破世界紀錄！${fmt(run.t)}</b><small></small><input maxlength="16" aria-label="上榜暱稱"><div><button type="button" class="k pri">上榜</button><button type="button" class="k">不用</button></div>`;
+    e.innerHTML = `<b>${place === 1 ? '破世界紀錄！' : `排行榜第 ${place} 名！`}${fmt(run.t)}</b><small></small><input maxlength="16" aria-label="上榜暱稱"><div><button type="button" class="k pri">上榜</button><button type="button" class="k">不用</button></div>`;
     const [say, input, yes, no] = [e.querySelector('small'), e.querySelector('input'), ...e.querySelectorAll('button')]; say.textContent = why || '打個暱稱就能上榜，不用登入'; input.value = '玩家' + (1000 + Math.floor(Math.random() * 9000));
     const close = () => { clearTimeout(timer); e.remove(); if (this.ask?.el === e) this.ask = null; }, timer = setTimeout(close, 40e3);
     const send = async () => { clearTimeout(timer); yes.disabled = true; const err = await this.submit(C, run, input.value.trim()); yes.disabled = false; if (!err) return close(); say.textContent = { name: '暱稱要 2～16 個字（中文、英文、數字、底線）', taken: '這個暱稱有人用了，換一個', net: '連不上雲端，再按一次試試' }[err] || '上傳失敗'; };
-    yes.onclick = send; no.onclick = close; input.onfocus = () => clearTimeout(timer); e.addEventListener('keydown', (k) => { k.stopPropagation(); if (k.key === 'Enter' && !k.isComposing) send(); else if (k.key === 'Escape') close(); });
+    yes.onclick = send; no.onclick = () => { this.declined = true; close(); }; input.onfocus = () => clearTimeout(timer); e.addEventListener('keydown', (k) => { k.stopPropagation(); if (k.key === 'Enter' && !k.isComposing) send(); else if (k.key === 'Escape') close(); });
     document.body.append(e); this.ask = { el: e, yes: send, close };
   }
   /** 每幀：比賽開跑後記位置 */
