@@ -539,6 +539,7 @@ export class UI {
     if (!GP.g) return; const hit = (i) => GP.hit(i), [lx, ly, lm] = GP.stick(0), [rx, ry, rm] = GP.stick(1), z = GP.v(B.LT) - GP.v(B.RT), k = dt * 60;
     if (this.mode === 'intro') { if ($('menu').hidden) return; const d = GP.dir(t); if (d) this.move(d); if (hit(B.MENU)) this.h.start(false); else if (hit(B.A)) { if (!$('menu').contains(document.activeElement)) this.first(); document.activeElement.click(); } return; }
     if (this.mode === 'drive') {
+      const ask = this.ghost?.ask; if (ask) { if (hit(B.A)) return void ask.yes(); if (hit(B.B)) return ask.close(); }
       const A = this.h.act, foot = !!this.pl.foot, st = this.game?.story, G = this.game; if (st?.choice) { if (hit(B.U) || hit(B.D)) return this.aimReply((this.ri || 0) + (hit(B.U) ? -1 : 1)); if (hit(B.X)) return void this.choose(); }
       if (hit(B.MENU)) return this.openMenu(); if (hit(B.VIEW)) return this.openMenu('map');
       if (foot) { if (hit(B.R3)) this.r3 = 1; if (GP.b(B.L3)) this.r3 = 0; if (this.r3 && !GP.b(B.R3)) { this.r3 = 0; A('jab'); } } else this.r3 = 0; /* 放開才出拳，才不會跟兩支搖桿一起按的拍照打架 */

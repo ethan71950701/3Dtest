@@ -1,5 +1,5 @@
 // 幽靈車：記下每場比賽跑得最快的路線，下次跑同一場時看到半透明的車照那次的跑法走（不會撞到）。
-//   青色細點＝你自己最快（存在這台裝置）；紅色橫紋＝世界紀錄（存在雲端，登入帳號跑出更快的成績會自動登上去，可以關掉）。
+//   青色細點＝你自己最快（存在這台裝置）；紅色橫紋＝世界紀錄（存在雲端；登入帳號自動上榜，沒登入的打個暱稱就上榜，可以關掉）。
 const STEP = 0.2, MAX = 1800, KEY = 'nh-ghosts';
 /** 兩種幽靈車：brake 值讓著色器分辨花紋（-9 細點、-13 橫紋） */
 const LOOK = { me: { col: [0.02, 0.85, 1], brake: -9, css: '#23e0ee' }, wr: { col: [1, 0.06, 0.12], brake: -13, css: '#ff3b52' } }; // 每 0.2 秒記一點，最長 6 分鐘
@@ -40,7 +40,29 @@ export class Ghost {
     const { key, d } = this.rec, kind = this.game.pl.kind, wr = this.run?.wr; this.rec = this.run = null; if (!valid(d) || !(t > 0)) return;
     const best = this.local(key), say = [best && (t < best.t ? `刷新自己的紀錄，快了 ${(best.t - t).toFixed(2)} 秒` : `比自己最快慢 ${(t - best.t).toFixed(2)} 秒`), wr && t >= wr.t && `離世界紀錄 ${(t - wr.t).toFixed(2)} 秒`].filter(Boolean); if (say.length) this.toast(say.join('　｜　'));
     if (!best || t < best.t) this.save(key, { t: r(t), k: kind, d });
-    const C = this.cloud(); if (C?.on && C.linked && this.upload) C.call('/wr/put', { token: C.s.token, race: key, t: r(t), kind, d: JSON.stringify(d) }).then((v) => { if (v.record) this.toast(`世界紀錄！${fmt(t)}`); });
+    const C = this.cloud(); if (!C?.on || !this.upload) return; const run = { race: key, t: r(t), kind, d: JSON.stringify(d) };
+    if (C.linked) C.call('/wr/put', { token: C.s.token, ...run }).then((v) => { if (v.record) this.toast(`世界紀錄！${fmt(t)}`); });
+    else this.guest(C, run);
+  }
+  /** 沒登入：真的破紀錄才打擾。取過暱稱就直接用，第一次（或暱稱被別人用走）才問 */
+  async guest(C, run) {
+    const v = await C.call('/wr', {}); if (!v.guest || !v.wr) return; /* 雲端還是舊版 */ const old = v.wr[run.race]; if (old && old.t <= run.t) return;
+    const name = this.store.get('nh-wr-name'); if (name && (await this.submit(C, run, name)) !== 'taken') return; this.prompt(C, run, name ? `「${name}」有人用了，換一個` : '');
+  }
+  /** 回傳錯誤代碼；成功回傳空字串 */
+  async submit(C, run, name) {
+    let id = this.store.get('nh-wr-id'); if (!/^[0-9a-f]{48}$/.test(id || '')) { id = [...crypto.getRandomValues(new Uint8Array(24))].map((v) => v.toString(16).padStart(2, '0')).join(''); this.store.set('nh-wr-id', id); }
+    const v = await C.call('/wr/guest', { ...run, name, id }); if (v.err) return v.err; this.store.set('nh-wr-name', name); if (v.record) this.toast(`世界紀錄！${fmt(run.t)}　以「${name}」上榜`); return '';
+  }
+  /** 輸入暱稱的小卡片。不搶游標（車可能還在開），40 秒沒理就自己收掉 */
+  prompt(C, run, why) {
+    this.ask?.close(); const e = document.createElement('div'); e.id = 'wrask'; e.className = 'svf';
+    e.innerHTML = `<b>破世界紀錄！${fmt(run.t)}</b><small></small><input maxlength="16" aria-label="上榜暱稱"><div><button type="button" class="k pri">上榜</button><button type="button" class="k">不用</button></div>`;
+    const [say, input, yes, no] = [e.querySelector('small'), e.querySelector('input'), ...e.querySelectorAll('button')]; say.textContent = why || '打個暱稱就能上榜，不用登入'; input.value = '玩家' + (1000 + Math.floor(Math.random() * 9000));
+    const close = () => { clearTimeout(timer); e.remove(); if (this.ask?.el === e) this.ask = null; }, timer = setTimeout(close, 40e3);
+    const send = async () => { clearTimeout(timer); yes.disabled = true; const err = await this.submit(C, run, input.value.trim()); yes.disabled = false; if (!err) return close(); say.textContent = { name: '暱稱要 2～16 個字（中文、英文、數字、底線）', taken: '這個暱稱有人用了，換一個', net: '連不上雲端，再按一次試試' }[err] || '上傳失敗'; };
+    yes.onclick = send; no.onclick = close; input.onfocus = () => clearTimeout(timer); e.addEventListener('keydown', (k) => { k.stopPropagation(); if (k.key === 'Enter' && !k.isComposing) send(); else if (k.key === 'Escape') close(); });
+    document.body.append(e); this.ask = { el: e, yes: send, close };
   }
   /** 每幀：比賽開跑後記位置 */
   tick() {

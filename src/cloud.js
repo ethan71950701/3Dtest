@@ -19,7 +19,7 @@ export class Cloud {
   async call(path, body, o = {}) { let r; try { r = await this.fetch(this.url + path, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), ...o }); } catch { return { err: 'net' }; } const v = await r.json().catch(() => null); return v || { err: 'server' }; }
   /** 開新帳號或登入。join：開新的 */
   async enter(join, name, pass) {
-    if (String(name ?? '').trim().length < 2) return 'name'; if (String(pass ?? '').length < 6) return 'pass'; const r = await this.call(join ? '/join' : '/login', { name, pass: await secret(name, pass) }); if (r.err) return r.err;
+    if (String(name ?? '').trim().length < 2) return 'name'; if (String(pass ?? '').length < 6) return 'pass'; const r = await this.call(join ? '/join' : '/login', { name, pass: await secret(name, pass), guest: this.saves.get('nh-wr-id') || undefined }); if (r.err) return r.err;
     this.s = { token: r.token, name: r.name, slot: this.saves.cur, ver: -1, at: 0, sig: '', sent: '' }; this.keep(); this.ok = false; return (await this.sync(!join)) || '';
   }
   async leave(all) { if (!this.s) return ''; const r = await this.call(all ? '/delete' : '/logout', { token: this.s.token }); if (all && r.err) return r.err; this.s = null; this.ok = false; this.keep(); return ''; }

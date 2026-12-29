@@ -281,3 +281,6 @@ body.paused #intro .box{visibility:hidden} /* 從主畫面開設定時，後面�
 .touch:has(#call:not([hidden])) #less,.touch:has(#toast.on) #less{visibility:hidden}
 .touch #toast{max-width:max(300px,calc(100vw - 480px))}
 @media(max-width:700px){.touch:has(#call:not([hidden])) #turn{display:none}.touch:has(#call:not([hidden])) #toast{top:130px}.touch #toast{max-width:196px}.touch.turning #less{visibility:hidden}.touch #less{width:195px}}
+/* 沒登入破世界紀錄時的暱稱卡片；放上方，手機鍵盤跳出來才不會蓋住 */
+#wrask{position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:25;display:grid;gap:8px;width:min(300px,calc(100vw - 32px));padding:12px 14px;background:rgba(11,9,13,.94);border:1px solid var(--y);border-left-width:4px;color:var(--ink)}
+#wrask b{color:var(--y);font-size:18px}#wrask small{color:var(--dim)}#wrask input{font:inherit;font-size:16px;padding:7px 9px;background:#000;color:var(--ink);border:1px solid var(--c);min-width:0;user-select:text;-webkit-user-select:text}#wrask div{display:flex;gap:8px}#wrask .k{flex:1;min-height:40px}
