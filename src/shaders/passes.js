@@ -398,15 +398,15 @@ vec3 aces(vec3 c){ c=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.
 void main(){ vec2 d=vUv-.5; float r2=dot(d,d); vec2 ca=d*r2*(.0012+.05*uHit),uv=vUv; vec4 Ln=vec4(0.); if(uView==0&&uLens.x>0.){ Ln=lens(vUv); uv+=Ln.xy*step(.01,Ln.z); } float gl=max(uHurt.x,uGl); // 中彈：畫面水平撕裂加色散
   if(gl>.01){ float t=floor(uTime*22.),b=floor(uv.y*26.+h(vec2(t,2.))*3.); uv.x+=(h(vec2(b,t))-.5)*.085*gl*step(.74,h(vec2(b*1.7,t+3.))); ca+=vec2(.0075*gl,0.)+d*.012*gl; }
   vec3 c=vec3(texture(tC,uv-ca).r,texture(tC,uv).g,texture(tC,uv+ca).b);
-  float gm=1., pk=max(uPeak,1.), pg=pow(pk,1./2.2); // HDR：原始亮度越高的燈與招牌，往一般白色以上拉越多；先除掉峰值存進 8 位元畫布，HDR 那邊再乘回來
+  float gm=1., pk=max(uPeak,1.), pg=pow(pk,1./2.2); // HDR：原始亮度越高的燈與招牌拉得越亮。先降下來再套電影色調、最後乘回去，燈的顏色才不會洗成白的（和介紹影片同一條曲線）。除掉峰值存進 8 位元畫布，HDR 那邊再乘回來
   if(uView==0){ vec2 e=1./uOut; if(Ln.z<.01){ vec3 N1=texture(tC,vUv+vec2(e.x,0.)).rgb,N2=texture(tC,vUv-vec2(e.x,0.)).rgb,N3=texture(tC,vUv+vec2(0.,e.y)).rgb,N4=texture(tC,vUv-vec2(0.,e.y)).rgb; // 對比自適應銳化，結果夾在鄰域範圍內避免白邊
     vec3 lo=min(c,min(min(N1,N2),min(N3,N4))),hi=max(c,max(max(N1,N2),max(N3,N4))); c=clamp(c+(c-(N1+N2+N3+N4)*.25)*.85,lo*.8,hi*1.12); } else c=mix(texture(tC,vUv).rgb,c*1.12+.004,Ln.z); c*=1.-.93*Ln.w;
-    vec3 b=texture(tB,vUv).rgb; c+=b*.24+b*b/(b+1.)*.2; c*=uExp*(1.-r2*.7); gm=1.+(uPeak-1.)*(1.-exp(-max(max(c.r,max(c.g,c.b))-.4,0.)*.5)); c=aces(c); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.2); // 霓虹光暈
+    vec3 b=texture(tB,vUv).rgb; c+=b*.24+b*b/(b+1.)*.2; c*=uExp*(1.-r2*.7); if(pk>1.001){ float y=max(c.r,max(c.g,c.b)),g=pow(1.+y*y/.3025,.31)-1.; gm=1.+g/(1.+g/(pk-1.)); } c=aces(c/gm); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.2); // 霓虹光暈
     if(uGr>0.) c=mix(c,vec3(l),uGr*(.16+.3*smoothstep(.12,.55,l))); // 白天亮處稍微褪色：日曬與粉塵感，牆面不會像玩具
     c*=mix(mix(vec3(.80,1.01,1.13),vec3(.94,1.,1.06),uGr),mix(vec3(1.05,1.,.95),vec3(1.05,1.,.90),uGr),smoothstep(.0,.42,l)); c=max(c-.0014,0.); c=sqrt(c); c=mix(c,c*c*(3.-2.*c),.3-.2*uGr); c*=c; } // 暗部偏青、亮部偏暖，黑的更黑
   else if(uView==4||uView==3) c=c; else c=aces(c*uExp);
   { float ed=smoothstep(.08,.52,r2),k=ed*clamp(uHurt.x*.8+uHurt.y*(.5+.12*sin(uTime*5.5)),0.,.9); c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.5,.12,.17)+vec3(.09,0.,.008),k); c*=1.-.22*gl*step(.5,fract(gl_FragCoord.y*.25)); }
-  c=pow(max(c*gm/pk,0.),vec3(1./2.2)); c+=(h(gl_FragCoord.xy+fract(uTime)*311.)-.5)*.022/pg; o=vec4(c,1.); }`;
+  c=pow(max(c*gm/pk,0.),vec3(1./2.2)); float gr=mix(.006,.022,smoothstep(.05,.45,max(c.r,max(c.g,c.b))*pg)); /* 底片顆粒：暗部少一點，不然黑色的地方像雜訊；不能低於一階，否則夜空和霧會有色帶 */ c+=(h(gl_FragCoord.xy+fract(uTime)*311.)-.5)*max(gr/pg,.0043); o=vec4(c,1.); }`;
 
 /** 手機用半精度版本：只用在輸入本來就是半精度貼圖、沒有世界座標的濾鏡；貼圖座標仍為全精度 */
 export const half = (f) => f.replace('precision highp float;', 'precision mediump float;').replace('in vec2 vUv;', 'in highp vec2 vUv;').replace('uniform vec2 uPx;', 'uniform highp vec2 uPx;');
