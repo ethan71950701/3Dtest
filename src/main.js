@@ -49,11 +49,11 @@ const gar = new Garage(store); // 車庫：目前的車款與塗裝
 const VIEWS = ['最終畫面', '漫射光', '反射', '反照率', '法線'], CAMS = ['追車', '遠距追車', '車內', '車頭'], CAMI = [0, 4, 1, 5] /* 內部編號；2 環繞、3 電影只供開場與測試 */, WX = [['暴雨', 1, 1, 0.0078], ['雨後', 1, 0, 0.0058], ['乾燥', 0, 0, 0.004]];
 
 const PACE = [0.75, 1, 1.4, Infinity];
-const HDRK = [1, 1.4, 1.8, 2.4]; let hdrLv = 0, hdr = null, hdrWait = null;
+const HDRK = [1, 2.2, 3.5, 5]; /* 峰值：一般白色的幾倍 */ let hdrLv = 0, hdr = null, hdrWait = null;
 /** HDR 開關與強弱；第一次打開才建立 */
 function setHDR(i) {
-  hdrLv = i; store.set('nh-hdr', i); if (!i) { hdr?.off(); hdr = null; return; } if (hdr || hdrWait) return;
-  const fail = () => { hdr?.off(); hdr = null; hdrLv = 0; store.set('nh-hdr', 0); toast('這台裝置開不了 HDR', 3000); };
+  hdrLv = i; store.set('nh-hdr', i); if (!i) { hdr?.off(); hdr = null; E.peak = 1; return; } if (hdr || hdrWait) return;
+  const fail = () => { hdr?.off(); hdr = null; E.peak = 1; hdrLv = 0; store.set('nh-hdr', 0); toast('這台裝置開不了 HDR', 3000); };
   hdrWait = makeHDR($('gl'), fail).then((h) => { if (!h) return fail(); if (hdrLv) hdr = h; else h.off(); }, fail).finally(() => { hdrWait = null; });
 }
 let talk = 1;
@@ -521,7 +521,7 @@ function instant(u) {
     time += u; if (E.shot) E.shot.v = w; draw(1e-4); /* 時間幾乎不走：不會多噴出煙和水花 */
   } finally { for (const [o, k, x] of keep.reverse()) o[k] = x; time = t0; freeCam = cam; }
 }
-function draw(dt) { padLook(dt); E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); if (scene?.on) scene.apply(E.cam); else if (fly && !freeCam) fly.apply(E.cam, flyDt || dt); else if (playing && !freeCam) { foot?.shoot(E.cam, clip); spill?.camera(E.cam, dt, clip); arms?.camera(E.cam, dt); } E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); if (playing) { foot?.hud(E.cam); arms?.hud(E.cam); } if (ghost && playing) ghost.tags([...(ghost.shown || []), ...netView.tags], (x, y, z) => { const v = tagV.set(x, y, z).project(E.cam); return v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 ? [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight] : null; }); E.U.uHit.value = pl.hit; E.day.apply(dt, { rain: E.U.uRain.value, wet: E.U.uWet.value, fog: WX[wx][3], under: covered() }); weatherFx(dt); E.render({ time: time + (scene?.off || 0), dt, cut: c0 || cut, blur: blurK(), gy: pl.y }); cut = false; hdr?.frame(HDRK[hdrLv]); }
+function draw(dt) { padLook(dt); E.resize(innerWidth, innerHeight, devicePixelRatio || 1); const c0 = cut; camera(dt); if (scene?.on) scene.apply(E.cam); else if (fly && !freeCam) fly.apply(E.cam, flyDt || dt); else if (playing && !freeCam) { foot?.shoot(E.cam, clip); spill?.camera(E.cam, dt, clip); arms?.camera(E.cam, dt); } E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld(); instances(); if (playing) { foot?.hud(E.cam); arms?.hud(E.cam); } if (ghost && playing) ghost.tags([...(ghost.shown || []), ...netView.tags], (x, y, z) => { const v = tagV.set(x, y, z).project(E.cam); return v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 ? [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight] : null; }); E.U.uHit.value = pl.hit; E.day.apply(dt, { rain: E.U.uRain.value, wet: E.U.uWet.value, fog: WX[wx][3], under: covered() }); weatherFx(dt); E.peak = hdr ? HDRK[hdrLv] : 1; E.render({ time: time + (scene?.off || 0), dt, cut: c0 || cut, blur: blurK(), gy: pl.y }); cut = false; hdr?.frame(E.q.photo ? 1 : E.peak); }
 /** 某一步出錯時記下來並繼續跑，畫面不會因此停住；同一個錯誤只提示一次 */
 const faults = new Set(); const guard = (name, f) => { try { f(); } catch (e) { const k = name + e.message; if (faults.has(k)) return; faults.add(k); console.error(name, e); const at = /([\w-]+\.js)[^:\s]*:(\d+)/.exec(String(e.stack || '')); toast(`程式出錯（${name}${at ? ` ${at[1]}:${at[2]}` : ''}）：${e.message}`.slice(0, 110), 8000); } };
 function loop(t) { requestAnimationFrame(loop); if (paused || testing || api.manual) return;

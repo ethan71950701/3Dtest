@@ -4,7 +4,7 @@ export const hdrSupported = () => !!navigator.gpu && matchMedia('(dynamic-range:
 const CODE = `
 @group(0) @binding(0) var<uniform> k: f32; @group(0) @binding(1) var t: texture_2d<f32>;
 @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return vec4f(f32((i << 1u) & 2u) * 2.0 - 1.0, 1.0 - f32(i & 2u) * 2.0, 0.0, 1.0); }
-@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f { let c = textureLoad(t, vec2i(p.xy), 0).rgb; return vec4f(c * (1.0 + (k - 1.0) * smoothstep(0.55, 1.0, max(c.r, max(c.g, c.b)))), 1.0); }`;
+@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f { let c = textureLoad(t, vec2i(p.xy), 0).rgb; return vec4f(c * k, 1.0); }`; // 加亮哪裡已經在最後一道著色器決定，這裡只把除掉的峰值乘回來
 /** 建立蓋在 src 畫布上的高亮度畫布。失敗回傳 null；顯卡中途出問題會自己撤掉並呼叫 lost */
 export async function makeHDR(src, lost) {
   const ad = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }); if (!ad) return null;
@@ -21,7 +21,9 @@ export async function makeHDR(src, lost) {
   return {
     canvas: c, off,
     /** 必須和 WebGL 畫圖在同一個工作裡呼叫（畫布內容只保留到那時） */
-    frame(k) {
+    /** peak＝線性亮度是一般白色的幾倍；畫布裡存的是開過 2.2 次方根的值 */
+    frame(peak) {
+      const k = Math.pow(peak || 1, 1 / 2.2);
       const w = src.width, h = src.height; if (dead || !w || !h) return;
       if (!tex || tex.width !== w || tex.height !== h) { tex?.destroy(); c.width = w; c.height = h; tex = dev.createTexture({ size: [w, h], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT }); bg = dev.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ub } }, { binding: 1, resource: tex.createView() }] }); }
       dev.queue.writeBuffer(ub, 0, new Float32Array([k])); dev.queue.copyExternalImageToTexture({ source: src }, { texture: tex }, [w, h]);
