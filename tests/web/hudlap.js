@@ -1,0 +1,14 @@
+// 手機行車介面不互相蓋到：任務卡、轉彎提示、字幕／選項框、按鍵。OUT=截圖前綴
+const {boot,ok}=require('./h');(async()=>{const O=process.env.OUT,t=await boot({w:1000,h:461,touch:true,q:'low'}),{ev,p}=t;
+await ev(()=>{const{api,ui,game:G}=__nh;ui.glOn=false;ui.h.glitch=()=>{};ui.setDev('touch');G.story.wait=1e9;const m=G.missions.find(m=>m.story)||G.missions[0];for(let i=0;i<30;i++){api.step(1/60,1);ui.frame(1/60)}
+window.pin=(kind)=>{const S=G.story;S.q.length=0;S.line=null;S.choice=null;if(kind==='ask')S.q.push({c:[['妳是誰？'],['導航就好，別聊天。']],d:[{}]});else if(kind==='nav')S.q.push({c:[['好，走那條'],['我要自己開'],['再說']]});else S.q.push('ye：更正。前面以前有一間花店，門口的燈總是壞的，老闆娘每天傍晚都坐在外面。');S.next();for(let i=0;i<3;i++)ui.frame(1/60);
+ const el=(id)=>document.getElementById(id);ui.toast('右下「油門」加速，左下滑桿轉向',60000);document.body.classList.add('turning');el('turn').hidden=false;el('turn').style.display='';
+ if(el('mission')){el('mission').hidden=false;el('mission').innerHTML='<small>任務進行中</small><div><b>◆ 借來的車</b><span>0:09.1</span></div><p>把車開到麥姨店門口</p><em>349 m</em>'}};});
+const lap=()=>ev(()=>{const vis=(e)=>{const s=getComputedStyle(e),r=e.getBoundingClientRect();return r.width>2&&r.height>2&&s.visibility!=='hidden'&&!e.closest('[hidden]')};const L=['call','toast','mission','turn','speedo','side','map','tools','pad','tg','tr','th','tb','tf','tw','cru','near'].map(id=>document.getElementById(id)).filter(e=>e&&vis(e));
+ const hit=[];for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(a.contains(b)||b.contains(a))continue;const p=a.getBoundingClientRect(),q=b.getBoundingClientRect(),x=Math.min(p.right,q.right)-Math.max(p.left,q.left),y=Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top);if(x>3&&y>3)hit.push(a.id+'×'+b.id)}
+ const bs=[...document.querySelectorAll('#cc button')],c=document.getElementById('call').getBoundingClientRect(),cx=document.getElementById('cx').getBoundingClientRect();
+ const out=bs.filter(b=>{const r=b.getBoundingClientRect();return r.top<c.top-1||r.bottom>c.bottom+1||r.right>c.right+1||(r.top<cx.bottom-2&&r.bottom>cx.top+2)}).length;return{hit,out,h:Math.round(c.height),top:Math.round(c.top),w:Math.round(c.width)}});
+for(const [w,h] of [[1000,461],[844,390],[667,375]]){await ev(()=>document.fullscreenElement&&document.exitFullscreen());await new Promise(r=>setTimeout(r,500));await p.setViewportSize({width:w,height:h});await new Promise(r=>setTimeout(r,700));await ev(()=>window.dispatchEvent(new Event('resize')));
+ for(const k of ['line','ask','nav']){await ev(k=>pin(k),k);await new Promise(r=>setTimeout(r,300));const r=await lap();ok(`${w}×${h} ${k==='line'?'字幕':k==='ask'?'兩個回覆＋沉默':'三個回覆'}：沒有互相蓋到`,!r.hit.length&&!r.out,r);
+  if(O&&w===1000&&k!=='nav'){await ev(()=>{for(let i=0;i<3;i++)__nh.api.draw(.03)});await new Promise(r=>setTimeout(r,1500));await p.screenshot({path:O+k+'.png',timeout:150000})}}}
+await t.end()})().catch(e=>{console.log('掛',e.message.slice(0,500));process.exit(1)});
