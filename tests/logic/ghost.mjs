@@ -29,8 +29,15 @@ await race(C,60,20,'r3');await wait();ok('沒登入破紀錄會問暱稱',asked.
 const{c,run}=asked[0];ok('暱稱太短、撞到帳號名稱都擋',await C.g.submit(c,run,'x')==='name'&&await C.g.submit(c,run,'阿明')==='taken');
 ok('打暱稱就上榜',await C.g.submit(c,run,'小路人')===''&&(await C.g.records()).r3?.name==='小路人');
 await race(C,50,24,'r3');await wait();ok('之後自動用同一個暱稱，不再問',asked.length===1&&(await C.g.records()).r3.t===50);
-await race(D,70,17,'r3');await wait();ok('沒破紀錄不打擾',asked.length===1);
+const top=async(id='r3')=>(await C.c.call('/board',{race:id})).top.map(q=>q.name+':'+q.t);
+ok('排行榜每人只留最快的一次',(await top()).join()==='小路人:50',await top());
+await race(C,55,20,'r3');await wait();ok('比較慢不蓋掉排行榜',(await top()).join()==='小路人:50');
 await race(D,40,30,'r3');await wait();const q=asked[1];ok('別台不能冒用暱稱',q&&await D.g.submit(q.c,q.run,'小路人')==='taken'&&await D.c.enter(true,'小路人','secret1')==='taken');
 ok('本人可以用自己的暱稱開帳號',await C.c.enter(true,'小路人','secret1')==='');
+ok('第二名也上排行榜',await D.g.submit(q.c,{...q.run,t:60,d:JSON.stringify(Array(1200).fill(1))},'阿二')===''&&(await top()).join()==='小路人:40,阿二:60'||(await top()).join()==='小路人:50,阿二:60',await top());
+for(let i=0;i<10;i++)await D.c.call('/wr/guest',{...q.run,race:'r5',t:20+i,d:JSON.stringify(Array((20+i)*20).fill(1)),name:'人'+i+'號',id:String(i).repeat(48)});
+const E2=dev();E2.g.prompt=(c,run,why,place)=>asked.push({place,run,g:E2.g});const n=asked.length;await race(E2,35,20,'r5');await wait();ok('擠不進前十名不打擾',asked.length===n&&(await top('r5')).length===10);
+await race(E2,25,20,'r5');await wait();ok('擠得進前十名會問名次',asked.length===n+1&&asked[n].place===7,asked[n]?.place);
+E2.g.declined=true;await race(E2,24,20,'r5');await wait();ok('按過不用就不再問',asked.length===n+1);
 ok('亂填的訪客成績擋掉',(await D.c.call('/wr/guest',{...q.run,name:'壞人',id:'123'})).err==='bad'&&(await D.c.call('/wr/guest',{...q.run,t:3,name:'壞人',id:'a'.repeat(48)})).err==='bad')}
 console.log('失敗',bad);process.exit(bad?1:0);
