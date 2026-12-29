@@ -115,7 +115,7 @@ export class FX {
   }
   rate(key, perSec, dt) { const d = (this.debt[key] || 0) + perSec * dt, n = Math.floor(d); this.debt[key] = d - n; return Math.min(n, 12); }
 
-  update(dt, time, { pl, tr, game } = {}) {
+  update(dt, time, { pl, tr, game, mates } = {}) {
     this.dt = dt; { const L = this.E.U.uFl.value; for (const [i, k] of [[0, 34], [1, 5]]) { L[i].w *= Math.exp(-dt * k); if (L[i].w < 0.02) L[i].w = 0; } }
     if (!pl) return; const R = (a, b) => a + Math.random() * (b - a), s = Math.sin(pl.yaw), c = Math.cos(pl.yaw), at = (x, z) => [pl.x + c * x + s * z, pl.z - s * x + c * z], sp = Math.abs(pl.speed), wet = this.E.U.uWet.value, U = this.u;
     // 尾燈照亮後方的煙與水霧
@@ -126,7 +126,7 @@ export class FX {
     if (sl > 0.05 && sp > 2) { if (!this.last) this.last = wheels; else if (Math.hypot(wheels[0][0] - this.last[0][0], wheels[0][1] - this.last[0][1]) > 0.45) { wheels.forEach((w, i) => { const q = this.last[i]; if (Math.hypot(w[0] - q[0], w[1] - q[1]) < 4) this.push(this.sk, [[...q, ...w], [(pl.on ? pl.y : groundY(w[0], w[1])) + 0.012, time, (0.75 - 0.35 * wet) * Math.min(1, 0.35 + sl), 0.13]], time + 22); }); this.last = wheels; } } else this.last = null;
     // 濕地水花：自己 + 附近的車
     if (wet > 0.3) {
-      const spray = (key, x, z, vx, vz, sy, cy, v, hw, zr, k) => { for (let i = this.rate(key, k * Math.min(1, (v - 7) / 26) * wet, dt); i-- > 0;) { const e = i & 1 || Math.random() < 0.3 ? 1 : -1, sx = e * hw, j = Math.random() * dt, px = x + cy * sx + sy * zr - vx * j, pz = z - sy * sx + cy * zr - vz * j, o = e * R(0.3, 1.5) * (0.4 + v * 0.03); this.part(SPRAY, time - j, px, 0.14, pz, vx * R(0.25, 0.6) + cy * o, R(0.9, 2.1) * (0.5 + v * 0.025), vz * R(0.25, 0.6) - sy * o, R(0.45, 0.85), R(0.6, 0.95) * (0.75 + v * 0.012), 0.62); } };
+      const spray = (key, x, z, vx, vz, sy, cy, v, hw, zr, k, y = 0) => { if (y < -0.5) return; /* 地下道是乾的 */ for (let i = this.rate(key, k * Math.min(1, (v - 7) / 26) * wet, dt); i-- > 0;) { const e = i & 1 || Math.random() < 0.3 ? 1 : -1, sx = e * hw, j = Math.random() * dt, px = x + cy * sx + sy * zr - vx * j, pz = z - sy * sx + cy * zr - vz * j, o = e * R(0.3, 1.5) * (0.4 + v * 0.03); this.part(SPRAY, time - j, px, y + 0.14, pz, vx * R(0.25, 0.6) + cy * o, R(0.9, 2.1) * (0.5 + v * 0.025), vz * R(0.25, 0.6) - sy * o, R(0.45, 0.85), R(0.6, 0.95) * (0.75 + v * 0.012), 0.62); } };
       if (sp > 7 && !pl.on && this.puddle) { // 壓過積水：每個輪胎在水窪上就往外掀起一片水牆
         const rn = this.E.U.uRain.value; for (const [k, sx, zr] of [['wl', -1, 1.35], ['wr', 1, 1.35], ['xl', -1, -1.35], ['xr', 1, -1.35]]) { const [wx, wz] = at(sx * 0.85, zr), dep = this.puddle(wx, wz) - (rn > 0.5 ? 0.47 : 0.52); if (dep < 0 || groundY(wx, wz) > 0.05) { this.debt[k] = 0; continue; }
           const v = Math.min(1, (sp - 5) / 24), amt = Math.min(1, 0.45 + dep * 5); this.wet = Math.max(this.wet || 0, v * amt);
@@ -135,8 +135,8 @@ export class FX {
           for (let i = this.rate(k + 'd', (zr > 0 ? 230 : 80) * (0.3 + 0.7 * v) * amt, dt); i-- > 0;) { const j = Math.random() * dt, o = sx * R(1.8, 9) * q, f = R(0.25, 0.8); this.part(GLASS, time - j, wx - pl.vx * j, 0.08, wz - pl.vz * j, pl.vx * f + c * o, R(1.5, 7) * q * hi, pl.vz * f - s * o, R(0.4, 0.95), 1, R(0.05, 0.16)); }
           for (let i = this.rate(k + 'm', 22 * v * amt, dt); i-- > 0;) { const j = Math.random() * dt, o = sx * R(1, 3.4) * q, f = R(0.3, 0.6); this.part(SPRAY, time - j, wx - pl.vx * j, 0.12, wz - pl.vz * j, pl.vx * f + c * o, R(0.8, 2.6) * q, pl.vz * f - s * o, R(0.5, 0.9), R(0.35, 0.65), 0.5); } }
       }
-      if (sp > 9) spray('me', pl.x, pl.z, pl.vx, pl.vz, s, c, sp, 0.86, -1.5, 95);
-      const near = (l, tag) => l?.forEach((a, i) => { const v = Math.abs(a.v ?? a.speed ?? 0); if (v < 8 || Math.abs(a.x - pl.x) + Math.abs(a.z - pl.z) > 85) return; const y = a.yaw, sy = Math.sin(y), cy = Math.cos(y); spray(tag + i, a.x + (a.ox || 0), a.z + (a.oz || 0), sy * v, cy * v, sy, cy, v, 0.8, a.kind === 6 ? -3.1 : -1.6, 46); }); near(tr?.cars, 'c'); near(game?.cops, 'k');
+      if (sp > 9) spray('me', pl.x, pl.z, pl.vx, pl.vz, s, c, sp, 0.86, -1.5, 95, pl.y);
+      const near = (l, tag, k = 46) => l?.forEach((a, i) => { const v = Math.abs(a.v ?? a.speed ?? 0); if (v < 8 || Math.abs(a.x - pl.x) + Math.abs(a.z - pl.z) > 85) return; const y = a.yaw, sy = Math.sin(y), cy = Math.cos(y); spray(tag + i, a.x + (a.ox || 0), a.z + (a.oz || 0), sy * v, cy * v, sy, cy, v, 0.8, a.kind === 6 ? -3.1 : -1.6, k, a.y || 0); }); near(tr?.cars, 'c'); near(game?.cops, 'k'); near(game?.rivals, 'r', 70); near(mates, 'n', 70); // 比賽對手和連線的朋友，常常就跟在他們後面
     }
     // 碰撞火花：hit 上升沿
     if (pl.hit > this.hit + 0.04) { const l = Math.hypot(...this.v) || 1, dx = this.v[0] / l, dz = this.v[1] / l, n = Math.round(18 + 55 * pl.hit), x = pl.x + dx * 1.9, z = pl.z + dz * 1.9; for (let i = 0; i < n; i++) { const a = R(0, 6.283), v = R(1.5, 9) * (0.5 + pl.hit); this.part(SPARK, time, x + R(-0.4, 0.4), pl.y + R(0.25, 0.8), z + R(-0.4, 0.4), Math.cos(a) * v + pl.vx * 0.6, R(0.5, 5.5), Math.sin(a) * v + pl.vz * 0.6, R(0.35, 1.0), 1, R(0.5, 1)); } }

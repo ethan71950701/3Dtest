@@ -403,7 +403,7 @@ function sim(dt) {
   if (scene?.on) { const any = Object.values(keys).some(Boolean) || Object.values(touch).some(Boolean) || pad.now.some(Boolean); if (any && !scnKey) scene.nudge(); scnKey = any; scene.step(flyDt || dt); }
   if (fly && (pl.foot || auto)) land(true); if (fly && (Object.values(keys).some(Boolean) || Object.values(touch).some(Boolean) || pad.now.some(Boolean) || pad.stick(0)[2] > 0.3)) land();
   if (playing && !fly && !scene?.on) { guard('任務', () => game?.update(dt, time)); if (!sky?.on) guard('武器', () => arms?.step(ware?.k ? real : dt, time, trigger())); guard('車損', () => crash?.update(dt, time)); if (!auto) guard('新聞', () => { news?.update(dt); horn?.update(dt); game?.chat?.update(dt); }); guard('店家', () => game?.inside?.update(dt)); guard('電梯', () => lifts?.update(dt)); guard('據點', () => dens?.update(dt)); guard('街頭', () => game?.street?.update(dt)); }
-  guard('特效', () => E.fx?.update(dt, time, { pl, tr, game: playing ? game : null }));
+  guard('特效', () => E.fx?.update(dt, time, { pl, tr, game: playing ? game : null, mates: playing && net?.on ? [...net.players.values()].map((p) => p.shown).filter((q) => q && !q.foot && q.kind !== 16).map((q) => ({ ...q, v: Math.hypot(q.vx, q.vz) })) : null }));
 }
 // 實例表：前 uRtN 列會進入光追場景
 const HIW = Object.fromEntries(TYPES.map((t, i) => [i, t.rim]).filter((q) => q[1]).map(([i], k) => [i, k + 1])); // 有專屬高模輪子的車款 → 第幾組
