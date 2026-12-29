@@ -264,16 +264,7 @@ const OPTS = [
   { k: '.', name: '天氣', list: () => WX.map((w) => w[0]), get: () => wx, set: (i) => weather(i) },
   { k: 'm', name: '音樂', list: ONOFF, get: () => +audio.music, set: (i) => { audio.music = !!i; } },
 ];
-/** 定速：維持按下當時的車速。按住油門可以加速，放開後改以新的車速為準；煞車、手煞車或再按一次就解除 */
-let cruise = null; const KMH = 3.6, setCruise = (v) => { cruise = v ? { v, hold: true } : null; ui.cruise(v ? Math.round(v * KMH) : 0); };
-const near5 = (v) => Math.max(20, Math.round(v * KMH / 5) * 5) / KMH;
-function cruising(th, hand) { // 傳入玩家自己的油門，回傳實際要用的油門
-  if (!cruise) return th; if (th < -0.08 || hand || pl.hold || pl.hit > 0.55) { setCruise(0); return th; }
-  if (th > 0.08) { if (!cruise.hold) { cruise.push = true; ui.cruise(Math.round(pl.speed * KMH)); return th; } } else { cruise.hold = false; if (cruise.push) { cruise.push = false; cruise.v = near5(pl.speed); ui.cruise(Math.round(cruise.v * KMH)); } }
-  const e = cruise.v - pl.speed; return clamp((cruise.v / 62 - 0.12) / 0.85 + e * 1.2, e < -2 ? -0.3 : 0.02, 1);
-}
 const ACT = {
-  v: () => { if (!playing || pl.foot || auto || sky.on) return; if (cruise) { setCruise(0); toast('定速解除'); } else if (pl.speed * KMH < 18) toast('車速到 20 km/h 以上才能定速'); else { setCruise(near5(pl.speed)); toast(`定速 ${Math.round(cruise.v * KMH)} km/h`); audio.sfx?.('ui'); } },
   home: () => { if (playing && !pl.foot && !freeCam) recenter(); },
   /** F：做眼前這件事。通話選項 → 失敗重試 → 互動／上車／下車 */
   f: () => { if (!foot || !playing) return; if (ui.choose()) return; const idle = pl.foot ? !foot.talk && !game.gigs.prompt && !foot.near && !foot.target : true; if (idle && game.state.near) return ACT.again(); ACT.leave(); },
@@ -284,7 +275,7 @@ const ACT = {
   t: () => { if (playing && arms && !sky.on) { if (auto) setAuto(false); arms.launch(); } },
   h: () => ui.hudHidden(), g: () => { fullscreen(); }, b: () => { if (low0 !== null && pad.b(B.L3)) foot.duck(low0); low0 = null; ui.openPhoto(); }, /* 兩支搖桿一起按：先碰到左邊而蹲下的要還原 */ again: () => { if (game?.interact()) { if (auto) setAuto(false); audio.sfx?.('accept'); } },
   n: () => ui.nextStation(), k: () => { if (game && playing && !pl.foot) { if (!pl.dmg && game.health > 0.98) toast('車況良好，不用修'); else if (game.repair(pl.dmg?.sum || 0)) audio.sfx?.('accept'); } },
-  x: () => { if (pl.foot) return foot.recall(); if (sky.on) return toast('直升機停在原地，下機後可以叫車'); if (cruise) setCruise(0); auto = null; if (pl.on) { const q = probe(pl.on, pl.x, pl.z), d = Math.sin(pl.yaw) * q.tx + Math.cos(pl.yaw) * q.tz < 0 ? -1 : 1, g = at(q.id, clamp(q.s, 4, q.w.L - 4), -3 * d); pl.x = g.x; pl.z = g.z; pl.y = g.y; pl.yaw = Math.atan2(g.tx * d, g.tz * d); pl.vx = pl.vz = pl.vy = 0; cut = true; cam.init = false; return; } const a = Math.abs(Math.cos(pl.yaw)) > 0.7 ? 0 : 1, k = clamp(Math.round((a ? pl.z : pl.x) / P), -N, N); const w = cutAt(a, k * P, a ? pl.x : pl.z, 14) ? 9 : 3; if (a) { pl.z = k * P + w; pl.yaw = Math.PI / 2; } else { pl.x = k * P - w; pl.yaw = 0; } pl.vx = pl.vz = 0; cut = true; cam.init = false; },
+  x: () => { if (pl.foot) return foot.recall(); if (sky.on) return toast('直升機停在原地，下機後可以叫車'); auto = null; if (pl.on) { const q = probe(pl.on, pl.x, pl.z), d = Math.sin(pl.yaw) * q.tx + Math.cos(pl.yaw) * q.tz < 0 ? -1 : 1, g = at(q.id, clamp(q.s, 4, q.w.L - 4), -3 * d); pl.x = g.x; pl.z = g.z; pl.y = g.y; pl.yaw = Math.atan2(g.tx * d, g.tz * d); pl.vx = pl.vz = pl.vy = 0; cut = true; cam.init = false; return; } const a = Math.abs(Math.cos(pl.yaw)) > 0.7 ? 0 : 1, k = clamp(Math.round((a ? pl.z : pl.x) / P), -N, N); const w = cutAt(a, k * P, a ? pl.x : pl.z, 14) ? 9 : 3; if (a) { pl.z = k * P + w; pl.yaw = Math.PI / 2; } else { pl.x = k * P - w; pl.yaw = 0; } pl.vx = pl.vz = 0; cut = true; cam.init = false; },
 };
 for (const o of OPTS) if (!'qm'.includes(o.k)) /* 畫質與音樂只在設定裡改，避免誤按 */ ACT[o.k] = () => { const l = o.list(); o.set((o.get() + 1) % l.length); toast(`${o.name}：${l[o.get()]}`); };
 { const nav0 = ACT.l; ACT.l = () => (playing && pl?.foot ? ACT.torch() : nav0()); } // L：走路時開關手電筒，開車時切換路面導航
@@ -302,7 +293,7 @@ ui.mates = () => (net?.on ? net.where() : []);
 addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (!playing) { if (ui.mode === 'menu') { ui.key(e, k); return; } if (k === 'enter' && !$('menu').hidden && !document.activeElement?.closest('button')) start(); return; } if (ui.key(e, k)) return; if (k === ' ' && e.repeat && !keys[k]) return; /* 在小遊戲裡按著的空白鍵，放開再按才算跳 */ if (k === 'c' && pl.foot) { if (!e.repeat) foot.duck(); return; } if (k === 'u' && !ACT.u) return void ACT.home(); if (!e.repeat && arms && '123456'.includes(k)) return arms.pick(+k - 1); if (k === 'e' && pl.foot && !e.repeat) return void ACT.jab(); if (k === 'r' && !e.repeat) { if (pl.foot) arms.reload(); else toast('車上開槍改成 E 鍵', 1800); } if (k.startsWith('arrow') || k === ' ') e.preventDefault(); if (auto && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { setAuto(false); toast('手動接管'); } keys[k] = true; if (!e.repeat && ACT[k]) ACT[k](); });
 addEventListener('pointerdown', () => { land(); scene?.nudge(); }, true);
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur', release);
-/* 瀏覽器只替第一根手指發出 click：一手推搖桿或踩油門、另一手點對話回覆／下車／定速會沒反應。第二根手指放開時補上 */
+/* 瀏覽器只替第一根手指發出 click：一手推搖桿或踩油門、另一手點對話回覆／下車會沒反應。第二根手指放開時補上 */
 { let done = null; addEventListener('click', (e) => { done = e.target.closest?.('button, #call, #map, #mission'); }, true);
   addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch' || e.isPrimary) return; const b = e.target.closest?.('button, #call, #map, #mission'); if (!b || b.disabled) return; const r = b.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return; /* 滑出去就不算 */ done = null; setTimeout(() => { if (done !== b && b.isConnected) b.click(); }, 40); }, true); }
 document.addEventListener('visibilitychange', () => { paused = document.hidden; audio.mute(paused); last = 0; });
@@ -393,7 +384,7 @@ function input(dt) { // 轉向為正 = 左轉（yaw 增加）
   let st = (keys.a || keys.arrowleft ? 1 : 0) - (keys.d || keys.arrowright ? 1 : 0) + touch.steer, th = (keys.w || keys.arrowup || touch.g || touch.b ? 1 : 0) - (keys.s || keys.arrowdown || touch.r ? 1 : 0), hand = keys[' '] || touch.h, boost = keys.shift || touch.b;
   if (pad.g) { const ax = pad.g.axes[0] || 0; if (Math.abs(ax) > 0.1) st -= Math.sign(ax) * Math.pow((Math.abs(ax) - 0.1) / 0.9, 1.5); const g = pad.trig(B.RT, dt), b = pad.trig(B.LT, dt); if (pad.v(B.RT) > 0.3 && pad.v(B.LT) > 0.3) both(g, b); else th += g - b; boost ||= pad.b(B.LB); }
   if (((keys.w || keys.arrowup) && (keys.s || keys.arrowdown)) || (touch.g && touch.r)) { th = 0; both(1, 1); }
-  if (cruise) th = cruising(th, hand); else if (autoGas && ui.touch && !th && !keys.s) th = pl.sim && (pl.speed > 17 || hand) ? 0 : 1; /* 擬真：自動油門只帶到市區速度（約 60 公里） */
+  if (autoGas && ui.touch && !th && !keys.s) th = pl.sim && (pl.speed > 17 || hand) ? 0 : 1; /* 擬真：自動油門只帶到市區速度（約 60 公里） */
   const t = (assist > 1 || (pl.sim && assist)) && playing ? turns[0] : null; // 導航的下一個彎太近又太快時先幫忙煞；按氮氣就不管
   return { steer: clamp(st, -1, 1), throttle: clamp(th, -1, 1), hand, boost, wet: E.U.uWet.value, free: game?.cur?.m.type === 'drift', limit: t && !game?.state.trail /* 只是帶路，不一定要照著開 */ && (t.k === 'turn' || t.k === 'u') && t.d < 240 ? Math.sqrt(pl.sim ? (t.k === 'u' ? 49 : 121) + 11 * Math.max(0, t.d - 16) : (t.k === 'u' ? 120 : 480) + 26 * Math.max(0, t.d - 14)) : 0 /* 擬真：路口約 40 公里，提早煞 */ };
 }
@@ -401,7 +392,7 @@ function input(dt) { // 轉向為正 = 左轉（yaw 增加）
 // ---------- 模擬 ----------
 function sim(dt) {
   const real = dt;
-  time += dt; if (playing) { E.day.step(dt); if (game?.cur?.m.final && !E.day.mode && !scene?.on) { /* 最後一段一定在天亮以前 */ const h = E.day.hour; if (h < 3 || h > 5) E.day.skip(h > 5 && h < 5.2 ? 5 : 4.2); } if (!E.day.mode && (hourT -= dt) < 0) { hourT = 15; store.set('nh-hour', E.day.hour.toFixed(2)); } } turns = playing && !pl.foot && !sky?.on && !auto && game?.nav ? guide.next(pl, game.nav) : []; ui.turns = turns; if (cruise && (pl.foot || auto || foot?.busy)) setCruise(0);
+  time += dt; if (playing) { E.day.step(dt); if (game?.cur?.m.final && !E.day.mode && !scene?.on) { /* 最後一段一定在天亮以前 */ const h = E.day.hour; if (h < 3 || h > 5) E.day.skip(h > 5 && h < 5.2 ? 5 : 4.2); } if (!E.day.mode && (hourT -= dt) < 0) { hourT = 15; store.set('nh-hour', E.day.hour.toFixed(2)); } } turns = playing && !pl.foot && !sky?.on && !auto && game?.nav ? guide.next(pl, game.nav) : []; ui.turns = turns;
   if (pl.foot && lifts?.ride) lifts.step(dt, walk); else if (pl.foot && zips?.ride) zips.step(dt, walk); else if (pl.foot) { foot.wired = wired(); if (foot.wired) sprint = false; foot.step(dt, foot.busy || foot.wired ? { f: 0, s: 0 } : walk(dt)); }
   else if (auto) { auto.step(dt, time, tr.cars, null, !playing); autoK = Math.min(1, autoK + dt * 0.8); const k = autoK * autoK * (3 - 2 * autoK), ox = pl.x, oz = pl.z, oy = pl.yaw; pl.x = lerp(pl.x, auto.x, k); pl.z = lerp(pl.z, auto.z, k); pl.yaw = angLerp(pl.yaw, auto.yaw, Math.min(1, k * dt * 14)); if (cut && autoK === 1) pl.yaw = auto.yaw; pl.vx = (pl.x - ox) / dt; pl.vz = (pl.z - oz) / dt; pl.speed = auto.v; pl.steer = clamp(Math.atan2(Math.sin(pl.yaw - oy), Math.cos(pl.yaw - oy)) / dt * 2.8 / Math.max(auto.v, 3), -0.5, 0.5); pl.y = lerp(pl.y, auto.y ?? groundY(pl.x, pl.z), auto.on || pl.on ? k : 1); pl.on = auto.on ? { ...auto.on } : null; pl.vy = 0; pl.pitch = lerp(pl.pitch, auto.pitch || 0, 0.08); pl.roll *= 0.95; pl.slip = 0; pl.brake = auto.brake; pl.throttle = 0.4; pl.rpm = 0.3 + (pl.speed / 17) * 0.25; pl.gear = 2; pl.boosting = 0; pl.hit = 0; pl.spin += pl.speed / 0.37 * dt; }
   else if (sky?.on) sky.step(dt, foot?.busy ? { turn: 0, f: 0, up: 0 } : lift(dt));
