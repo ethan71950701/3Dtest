@@ -128,13 +128,15 @@ export class Net {
   tau() { return Math.round(1000 * Math.max(LAN, ...[...this.players.values()].map((p) => p.tau || 0))); }
   /** 這個畫面要拿來碰撞的朋友車 */
   solids() { return this.hit ? [...this.players.values()].map((p) => p.shown).filter((q) => q && q.solid && q.kind !== 16 /* 直升機不算 */) : []; }
+  /** 地圖用：所有人的位置，不管多遠 */
+  where() { return [...this.players.values()].filter((p) => p.shown).map((p) => ({ name: p.name, x: p.shown.x, z: p.shown.z, yaw: p.shown.yaw, foot: !!p.shown.foot })); }
   /** 要畫的車與名牌 */
   view(cx, cz) {
     const items = [], tags = [], now = Date.now();
     for (const p of this.players.values()) {
       const q = p.shown; if (!q) continue; const d = Math.hypot(q.x - cx, q.z - cz); if (d > 300) continue;
       if (!q.foot) items.push({ k: 'net' + p.id, t: q.kind, x: q.x, y: q.y, z: q.z, yaw: q.yaw, pitch: 0, roll: 0, col: q.col, brake: 0, d });
-      const said = p.say && now - p.sayAt < 5000; tags.push({ who: 'n' + p.id, x: q.x, y: q.y + (q.foot ? 2.3 : 2.1), z: q.z, d, text: p.name + (q.foot ? '（步行）' : '') + (said ? `：${p.say}` : ''), css: '#fcee0a' });
+      const said = p.say && now - p.sayAt < 5000; tags.push({ who: 'n' + p.id, x: q.x, y: q.y + (q.foot ? 2.3 : 2.1), z: q.z, d, text: p.name + (q.foot ? '（步行）' : '') + (said ? `：${p.say}` : ''), css: '#5dff9a' });
     }
     return { items, tags };
   }
