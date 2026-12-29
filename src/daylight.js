@@ -67,7 +67,7 @@ export class Daylight {
     const [, a, b] = FIX[this.mode]; this.tick += dt * PACE / 10; if (this.tick > b) this.tick = a;
   }
   clock() { const m = Math.floor((this.tick % 24) * 60 + 0.5); return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
-  /** 每幀畫之前呼叫。o：{ rain, wet, fog 天氣給的霧濃度, under 頭上有遮蔽 } */
+  /** 每幀畫之前呼叫。o：{ rain, wet, fog 天氣給的霧濃度, gloom 陰沉程度 0..1, under 頭上有遮蔽 } */
   apply(dt, o) {
     const U = this.E.U, q = at(this.hour), r = o.rain, f = q.day; this.under += ((o.under ? 1 : 0) - this.under) * Math.min(1, dt * 2.2); if (this.E.reset) this.under = o.under ? 1 : 0;
     this.head = 1 - 0.72 * (1 - q.lit[0]) / 0.9 * (1 - this.under) * (1 - 0.6 * r);
@@ -76,8 +76,10 @@ export class Daylight {
     const clear = (1 - r) * (o.wet && !r ? 0.88 : 1), sun = q.sun.map((v) => v * clear * Math.min(1, e / 0.05)), on = sun[0] > 0.02;
     U.uSun.value.set(this.dir.x, this.dir.y, this.dir.z, on ? 1 : 0); U.uSunC.value.set(...(on ? sun : [0, 0, 0]));
     const cl = r * f, amb = gray(q.amb, 0.95, cl), hor = gray(q.hor, 0.68, cl), zen = gray(q.zen, 1, cl), fog = gray(q.fog, 0.62, cl), L = q.lit.map((v, i) => v + (1 - v) * [0.18, 0.3, 0.3][i] * r);
+    /* 豪雨濃霧：天空、環境光、霧都壓暗偏青灰；車燈和招牌不壓，紅尾燈才跳得出來。只改參數，不動著色器 */
+    const gm = o.gloom || 0; if (gm) { const tint = [1 - 0.34 * gm, 1 - 0.16 * gm, 1 - 0.13 * gm]; for (const c of [amb, hor, zen, fog]) c.forEach((v, i) => { c[i] = v * tint[i]; }); hor.forEach((v, i) => { hor[i] = v * (1 + 0.6 * gm * f); fog[i] = mix(fog[i], hor[i] * 0.8, gm * f); }); /* 白天：霧是亮灰色，遠處的樓融進天空 */ }
     U.uAmb.value.set(...amb); U.uSkyH.value.set(...hor); U.uSkyZ.value.set(...zen); U.uSkyC.value.set(...hor.map((v, i) => v * 0.95 + zen[i] * 0.3)); U.uFogCol.value.set(...fog); U.uLit.value.set(L[0], L[1], L[2], f); U.uFog.value = o.fog * q.den;
-    const g = f * (1 - 0.6 * this.under); U.uGr.value = g * (1 - 0.6 * r); U.uExp.value = q.exp + (1.38 - q.exp) * Math.max(this.under, r * 0.35); U.uBl.value = 1.5 * Math.min(1, lum(q.sun) / 9) * (1 - this.under);
+    const g = f * (1 - 0.6 * this.under); U.uGr.value = g * (1 - 0.6 * r); U.uExp.value = (q.exp + (1.38 - q.exp) * Math.max(this.under, r * 0.35)) * (1 - 0.1 * gm * (1 - this.under)); U.uBl.value = 1.5 * Math.min(1, lum(q.sun) / 9) * (1 - this.under);
   }
   /** 太陽移動夠多才重算陰影高度圖；平常一幀做一步，分攤在十幾幀裡 */
   bake(force) {
