@@ -264,10 +264,20 @@ body.paused #intro .box{visibility:hidden} /* 從主畫面開設定時，後面�
 /* 手機瀏覽器點按鈕時會蓋一層藍色半透明：關掉，改成按下時亮一下 */
 *{-webkit-tap-highlight-color:transparent}button:active,#call:active{filter:brightness(1.45)}
 /* 手機：一般台詞用字幕（畫面上方、沒有大頭像）；要選回覆時才用原本的大框 */
-.touch:not(.meet) #call:not(.ask){left:50%;transform:translateX(-50%);top:78px;bottom:auto;width:max-content;max-width:min(580px,calc(100vw - 220px));padding:5px 14px;background:rgba(9,8,11,.66)}
+.touch:not(.meet) #call:not(.ask){left:50%;transform:translateX(-50%);top:78px;bottom:auto;width:max-content;max-width:min(560px,calc(100vw - 480px));padding:5px 14px;background:rgba(9,8,11,.66)}
 .touch:not(.meet) #call:not(.ask) canvas,.touch:not(.meet) #call:not(.ask) #cr,.touch:not(.meet) #call:not(.ask) #cb{display:none}
 .touch:not(.meet) #call:not(.ask) .h{display:inline;margin-right:9px}.touch:not(.meet) #call:not(.ask) #cn{font-size:15px}.touch:not(.meet) #call:not(.ask) #cx{display:inline}
 .touch:not(.meet) #call:not(.ask) #cc:not(:empty){margin-top:2px}#cc .next{font-style:normal;font-size:13px;color:var(--y);text-align:right}
+/* 對話出現時任務卡先收起來（不然一定撞在一起）；有轉彎提示時字幕讓到它下面 */
+.touch:has(#call:not([hidden])) #mission{display:none}
+.touch.turning:not(.meet) #call:not(.ask){top:162px}
+.touch:has(#call:not(.ask):not([hidden])) #toast{top:232px;bottom:auto}
+/* 要回覆：貼著底邊、放在兩手按鍵中間，回覆排成一排 */
+.touch:not(.meet) #call.ask{left:172px;right:240px;bottom:10px;top:auto;width:auto;transform:none;padding:7px 10px 9px 12px}
+.touch:not(.meet) #call.ask canvas,.touch:not(.meet) #call.ask #cr{display:none}
+.touch:not(.meet) #call.ask .h{display:inline;margin-right:8px}.touch:not(.meet) #call.ask #cn{font-size:15px}.touch:not(.meet) #call.ask #cx{display:inline;font-size:14px}
+.touch:not(.meet) #call.ask #cc{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.touch:not(.meet) #call.ask #cc button{flex:1 1 130px;min-height:44px;font-size:15px;line-height:1.25;text-align:left}
+.touch:not(.meet) #call.ask #cc .mute{position:static;flex:0 1 auto;padding:3px 12px 3px 6px}
+@media(max-width:700px){.touch:not(.meet) #call:not(.ask){left:12px;top:128px;transform:none;max-width:calc(100vw - 300px)}.touch:not(.meet) #call.ask{left:168px;right:162px}.touch:has(#call.ask:not([hidden])) #tw{visibility:hidden}.touch:has(#call.ask:not([hidden])) #toast{visibility:hidden}.touch:has(#call:not([hidden])) #turn{display:none}.touch.turning:not(.meet) #call:not(.ask){top:128px}}
 .slogbtn{margin:0 0 12px;display:none}.touch .slogbtn{display:inline-block}
 
-@media(max-width:700px){.touch:not(.meet) #call:not(.ask){left:12px;transform:none;top:128px;max-width:calc(100vw - 300px)}}
