@@ -279,3 +279,7 @@ body.paused #intro .box{visibility:hidden} /* 從主畫面開設定時，後面�
 @media(max-width:700px){.touch:not(.meet) #call:not(.ask),.touch:not(.meet) #call.ask{left:168px;right:162px}.touch:has(#call.ask:not([hidden])) #tw{visibility:hidden}.touch:has(#call.ask:not([hidden])) #toast{visibility:hidden}.touch:has(#call.ask:not([hidden])) #turn{display:none}}
 .slogbtn{margin:0 0 12px;display:none}.touch .slogbtn{display:inline-block}
 
+/* 手機的提示一次只出現一條：有對話、或另一條提示時，新手提示先收起來；提示寬度避開右邊按鍵 */
+.touch:has(#call:not([hidden])) #less,.touch:has(#toast.on) #less{visibility:hidden}
+.touch #toast{max-width:max(300px,calc(100vw - 480px))}
+@media(max-width:700px){.touch:has(#call:not([hidden])) #turn{display:none}.touch:has(#call:not([hidden])) #toast{top:130px}.touch #toast{max-width:196px}.touch.turning #less{visibility:hidden}.touch #less{width:195px}}
