@@ -248,7 +248,7 @@ export class Engine {
       cam.position.copy(eye); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); this.gpuEnd(); this.frame++; this.reset = this.resetT = 0; if (shot.show) this.present(); return; }
     const ta = this.TT[this.frame & 1], tb = this.TT[1 - (this.frame & 1)]; U.tC.value = this.HDR.texture; U.tH.value = tb.texture; U.uReset.value = this.resetT || st.cut ? 1 : 0; this.pass(this.M.taa, ta); this.resetT = 0; let out = ta.texture;
     if (this.view === 0) { if (U.uRain.value > 0.02) { // 雨滴畫在獨立拷貝上，不汙染 TAA 歷史
-        const keep = U.tC.value; U.tC.value = ta.texture; this.pass(this.M.copy, this.POST); this.rainDraw(st); r.render(this.rs, this.qc); out = this.POST.texture; void keep; }
+        const keep = U.tC.value; U.tC.value = ta.texture; this.pass(this.M.copy, this.POST); this.rainDraw(st); r.render(this.rs, this.qc); if (this.prof) this.mark('rainfx'); out = this.POST.texture; void keep; }
       if (st.blur > 0.02 && !st.cut) { // 強度與幀率無關：把每幀位移換算成固定的曝光時間
         U.uMb.value = st.blur * 0.0167 / Math.max(st.dt, 1e-3); U.uMbR.value = 0.012 + 0.014 * st.blur; this.pass(this.M.mbv, this.MV); U.tMv.value = this.MV.texture; this.pass(this.M.mbt, this.MT[0]); U.tMb.value = this.MT[0].texture; this.pass(this.M.mbn, this.MT[1]); U.tMb.value = this.MT[1].texture; U.tC.value = out; this.pass(this.M.mb, this.MB); out = this.MB.texture; }
       this.bloom(out); } else U.tB.value = out;
