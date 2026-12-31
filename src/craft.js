@@ -30,10 +30,12 @@ export const heliBuilders = ({ key, M }) => ({
   },
 });
 export const liftBuilders = ({ M }) => ({
-  /** 開放式的車廂：踏板、四角立柱、兩側扶手、頂框 */
+  /** 車廂：踏板、四角立柱、兩側扶手、頂板；零件 1 是四面捲門，穿過樓板時放下（lifts.js） */
   lift(S, hi) {
     S.box(0, -0.05, 0, 1.36, 0.05, 1.36, M.BLACK); for (const a of [-1, 1]) for (const b of [-1, 1]) S.box(a * 1.32, 1.25, b * 1.32, 0.035, 1.25, 0.035, M.RIM); for (const a of [-1, 1]) { S.box(a * 1.32, 2.5, 0, 0.05, 0.05, 1.36, M.BLACK); S.box(0, 2.5, a * 1.32, 1.36, 0.05, 0.05, M.BLACK); S.box(a * 1.3, 0.01, 0, 0.03, 0.012, 1.3, M.GLOW); S.box(0, 0.01, a * 1.3, 1.3, 0.012, 0.03, M.GLOW); }
+    S.box(0, 2.52, 0, 1.36, 0.02, 1.36, M.BLACK); S.box(0, 2.495, 0, 0.5, 0.008, 0.06, M.GLOW);
     if (hi) for (const a of [-1, 1]) { S.box(a * 1.32, 1.0, 0, 0.025, 0.025, 1.3, M.RIM); S.box(a * 1.32, 0.55, 0, 0.012, 0.012, 1.3, M.RIM); } S.box(1.26, 1.25, 1.12, 0.02, 0.2, 0.1, M.GLOW);
+    S.pt = S.cur = 1; for (const a of [-1, 1]) { S.box(a * 1.35, 1.24, 0, 0.012, 1.25, 1.36, M.BLACK); S.box(0, 1.24, a * 1.35, 1.36, 1.25, 0.012, M.BLACK); if (hi) for (let y = 0.12; y < 2.45; y += 0.21) { S.box(a * 1.334, y, 0, 0.008, 0.07, 1.3, M.RIM); S.box(0, y, a * 1.334, 1.3, 0.07, 0.008, M.RIM); } S.box(a * 1.33, 1.62, 0, 0.008, 0.018, 1.28, M.GLOW); S.box(0, 1.62, a * 1.33, 1.28, 0.018, 0.008, M.GLOW); }
   },
 });
 export const wingBuilders = ({ M }) => ({

@@ -186,6 +186,7 @@ export class Engine {
   lot(mat, order) { const m = new THREE.Mesh(this.tiles[0].m.geometry, mat), B = { m, list: [] }; m.frustumCulled = false; m.renderOrder = order; m.onAfterRender = () => this.rest(B.list); return B; }
   /** 挑出看得見的分塊，由近到遠。每幀要看幾千塊，所以先比距離、直接用數字算，不建立物件 */
   sift(planes, c, deep, open, k) {
+    if (this.boxed) { for (const t of this.tiles) t.m.visible = false; return []; } /* 人在四面關上的電梯裡：外面看不到，樓板也不會戳進來 */
     const T = this.tiles, out = [], fu = deep > 0 ? 1e9 : open < 150 ? 190 : -1, B = this.boxes ||= Float64Array.from(T.flatMap((t) => [t.bb.min.x, t.bb.min.y, t.bb.min.z, t.bb.max.x, t.bb.max.y, t.bb.max.z]));
     for (let i = 0, o = 0; i < T.length; i++, o += 6) {
       const t = T[i], m = t.m, far = t.under ? fu : deep > 1 ? -1 : t.far * k; m.visible = false; if (far < 0) continue; const dx = Math.max(B[o] - c.x, 0, c.x - B[o + 3]), dy = Math.max(B[o + 1] - c.y, 0, c.y - B[o + 4]), dz = Math.max(B[o + 2] - c.z, 0, c.z - B[o + 5]), d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > far) continue;

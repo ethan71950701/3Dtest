@@ -24,7 +24,7 @@ export const NEON = [[0.05, 0.85, 1], [1, 0.08, 0.32], [1, 0.62, 0.05], [0.3, 1,
 export class People {
   constructor({ E, tr, pl, touch, game }) { Object.assign(this, { E, tr, pl, touch, game }); this.list = []; this.all = this.list; this.named = new Map(); this.up = {}; this.sub = {}; this.rigs = []; this.pool = []; this.crews = []; this.places = null; this.draws = []; this.want = 0; this.ready = false; this.tick = 0; this.cur = new Float32Array(MAX * STRIDE); this.old = new Float32Array(MAX * STRIDE); const tex = (d) => { const t = new THREE.DataTexture(d, SLOT * 3, MAX, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }; E.U.tPpl.value = this.tc = tex(this.cur); E.U.tPplP.value = this.to = tex(this.old); this.F = new THREE.Frustum(); this.M4 = new THREE.Matrix4(); this.S = new THREE.Sphere(); }
   /** 0 關、1 少、2 多；第一次打開才下載 */
-  set(k) { this.want = Math.min(CROWD[k], CAP); if (k && !this.job) this.job = this.load().catch((e) => { console.warn('行人載入失敗，遊戲照常進行', e); }); while (this.list.length > this.want) this.list.pop().on = false; this.roll(); WALK.length = 0; }
+  set(k) { this.want = Math.min(CROWD[k], CAP); if (k && !this.job) this.job = this.load().catch((e) => { console.warn('行人載入失敗，遊戲照常進行', e); }); for (let i = this.list.length; i-- > 0 && this.list.length > this.want;) if (!this.list[i].foe) this.list.splice(i, 1)[0].on = false; /* 正在演守衛的人留著 */ this.roll(); WALK.length = 0; }
   /** 所有人＝有名字的演員＋路人 */
   roll() { this.all = []; for (const a of this.named.values()) if (a.p) this.all.push(a.p); this.all.push(...this.list); }
   /** 有名字、固定站位的人（劇情用）：不佔路人名額，人數設為 0 也會出現；重複呼叫只更新有改變的欄位。還沒載入好回傳 null */
@@ -35,8 +35,12 @@ export class People {
     const p = a.p, ch = (k) => S[k] !== undefined && S[k] !== was[k]; if (ch('x') || ch('z') || ch('y')) { p.hx = S.x ?? p.x; p.hz = S.z ?? p.z; p.hy = S.y; p.x = p.hx; p.z = p.hz; p.y = p.hy ?? groundY(p.x, p.z); p.fresh = true; } if (ch('yaw')) p.hyaw = S.yaw; p.hyaw ??= p.yaw; for (const k of ['act', 'gear', 'size', 'umb', 'face']) if (ch(k)) p[k] = S[k]; return p; }
   fire(id) { if (this.named.delete(id)) this.roll(); }
   /** 借一個看不見的路人去演據點的敵人；路人關掉或還沒載入時回傳 null */
+  /** 據點需要人：行人關掉時也把模型載進來（街上還是不會有人） */
+  call() { if (!this.job) this.job = this.load().catch((e) => { this.job = null; console.warn('守衛載入失敗，先用無人機', e); }); }
+  /** 沒有人用的骨架編號 */
+  slot() { let k = 0; while (this.list.some((p) => p.slot === k)) k++; return k; }
   /** fit：挑哪些路人（例如只要男的） */
-  enlist(x, z, y, fit) { if (!this.ready || !this.places || !this.list.length) return null; const pl = this.pl, L = this.list.filter((q) => (!fit || fit(q)) && !q.foe && !(q.on && q.at?.room) && !(q.on && q.cross) && (!q.on || (hyp(q.x - pl.x, q.z - pl.z, q.y - pl.y - (pl.foot?.h || 0)) > 18))), q = L.find((o) => !o.on) || L.sort((a, b) => hyp(b.x - pl.x, b.z - pl.z) - hyp(a.x - pl.x, a.z - pl.z))[0]; if (!q || !this.rigs.includes(q.rig)) return null; if (q.pal) q.pal = q.pal.pal = null; this.drop(q); Object.assign(q, { on: true, x, z, y, fresh: true, mode: 'stand', act: 'wait', v: 0, d: 0, t: 0, f: 1, fear: 0, cross: null, wait: 0, umb: false, text: 0, tk: 0, arm: '', armC: '', armK: 0, fall: 0, fallT: undefined, aimK: 0, re: null, wild: true, clip: 'wait', clip2: 'wait', gaze: 0 }); return q; }
+  enlist(x, z, y, fit) { if (!this.ready || !this.places || !this.pool.length) return null; if (!this.list.some((q) => !q.foe) && this.list.length < CAP) { const p = this.make(this.slot()); this.list.push(p); this.roll(); } const pl = this.pl, L = this.list.filter((q) => (!fit || fit(q)) && !q.foe && !(q.on && q.at?.room) && !(q.on && q.cross) && (!q.on || (hyp(q.x - pl.x, q.z - pl.z, q.y - pl.y - (pl.foot?.h || 0)) > 18))), q = L.find((o) => !o.on) || L.sort((a, b) => hyp(b.x - pl.x, b.z - pl.z) - hyp(a.x - pl.x, a.z - pl.z))[0]; if (!q || !this.rigs.includes(q.rig)) return null; if (q.pal) q.pal = q.pal.pal = null; this.drop(q); Object.assign(q, { on: true, x, z, y, fresh: true, mode: 'stand', act: 'wait', v: 0, d: 0, t: 0, f: 1, fear: 0, cross: null, wait: 0, umb: false, text: 0, tk: 0, arm: '', armC: '', armK: 0, fall: 0, fallT: undefined, aimK: 0, re: null, wild: true, clip: 'wait', clip2: 'wait', gaze: 0 }); return q; }
   /** 右手的世界座標（上一次畫的姿勢） */
   hand(p) { return p.drawn ? this.C.joint(p.rig, this.cur, p.slot * STRIDE, 'R_Hand') : null; }
   cast(id) { return this.named.get(id)?.p || undefined; }
@@ -151,7 +155,7 @@ export class People {
 
   step(dt, time) {
     this.time = time; if (!this.ready || !this.all.length && !this.want) return; if (!this.obs) this.props0(); const cam = this.E.cam.position, pl = this.pl; if (this.cx === undefined || hyp(cam.x - this.cx, cam.z - this.cz) > 90) for (const p of this.list) if (!p.foe) p.on = false; const first = this.cx === undefined || this.list.every((p) => !p.on); this.vx = clamp((cam.x - (this.cx ?? cam.x)) / dt, -80, 80); this.vz = clamp((cam.z - (this.cz ?? cam.z)) / dt, -80, 80); this.cx = cam.x; this.cz = cam.z; this.tick++;
-    const high = cam.y > 70 || cam.y < -3, room = (this.wait0 = (this.wait0 || 0) + dt) < 40 ? 8 + this.pool.length * 6 : 1e9; /* 長相還在載入：載好一種補一批，不要全部同一張臉 */ for (let n = first ? 64 : 2; this.pool.length && this.places && n-- > 0 && this.list.length < Math.min(this.want, room);) { const p = this.make(this.list.length); this.list.push(p); this.all.push(p); } const lim = this.touch ? 74 : 88; let tries = first ? 99 : 3;
+    const high = cam.y > 70 || cam.y < -3, room = (this.wait0 = (this.wait0 || 0) + dt) < 40 ? 8 + this.pool.length * 6 : 1e9; /* 長相還在載入：載好一種補一批，不要全部同一張臉 */ for (let n = first ? 64 : 2; this.pool.length && this.places && n-- > 0 && this.list.length < Math.min(this.want, room);) { const p = this.make(this.slot()); this.list.push(p); this.all.push(p); } const lim = this.touch ? 74 : 88; let tries = first ? 99 : 3;
     for (const p of this.list) { if (p.foe) continue; const d = hyp(p.x - cam.x, p.z - cam.z); if (p.on && (d > lim || high)) { p.on = false; if (p.pal) { p.pal.pal = null; p.pal = null; } } if (!p.on) { if (!high && tries-- > 0) { p.pal = null; if (!this.rigs.includes(p.rig)) continue; this.vary(p); this.born(p, first); } continue; } }
     // 危險：槍口火光與爆炸、衝過來的車
     for (const f of this.E.U.uFl.value) if (f.w > 0.02) this.scare(f.x, f.z, 48);
