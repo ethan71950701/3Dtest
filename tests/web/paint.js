@@ -1,0 +1,6 @@
+// 車漆近照：OUT=前綴 [HOUR=4 夜 2 白天] [WX=天氣] [CAR=車款 F=漆面] node paint.js
+const {boot}=require('./h');(async()=>{const O=process.env.OUT||'paint',q=process.env.Q||'high',t=await boot({w:960,h:540,q,ls:{'nh-split':'1'}}),{ev,p}=t;
+await ev(([tod,wx,car,f])=>{const{api,ui,pl,E,tr,game:G}=__nh;G.story.clear?.();G.story.wait=1e9;api.set({tod,wx,car});ui.h.gar.f=f;pl.x=-243;pl.z=-112;pl.y=0;pl.on=null;pl.yaw=.35;pl.vx=pl.vz=0;tr.setTraffic?.(false);for(let i=0;i<20;i++)api.step(1/60,1);E.jitter=true;document.getElementById('hud').style.display='none';document.getElementById('toast').style.display='none';ui.glOn=false;ui.h.glitch=()=>{};E.U.uGl.value=0;E.dyn=1},[+(process.env.HOUR||4),+(process.env.WX||1),+(process.env.CAR||0),+(process.env.F||0)]);
+const V=[['側前',[3.3,1.35,3.6],[0,.55,.4],42],['車門',[2.5,.95,.5],[.6,.55,-.1],40],['車尾',[-2.6,1.5,-4.2],[0,.6,-.6],42]];
+for(const[i,v]of V.entries()){await ev(([c,l,f])=>{const{api,pl}=__nh,s=Math.sin(pl.yaw),q=Math.cos(pl.yaw),W=a=>[pl.x+q*a[0]+s*a[2],pl.y+a[1],pl.z-s*a[0]+q*a[2]];api.freeCam(W(c),W(l),f)},v.slice(1));for(let k=0;k<Math.ceil(+(process.env.N||14)/2);k++)await ev(()=>{for(let i=0;i<2;i++)__nh.api.draw(1/60)});await p.screenshot({path:`${O}${i}.png`,timeout:90000})}
+await t.end()})().catch(e=>{console.log('CRASH',e.message.slice(0,500));process.exit(1)});
