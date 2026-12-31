@@ -137,7 +137,7 @@ function setRes(r) { res = E.res = r; store.set('nh-res', r === Infinity ? 'max'
 const alive = () => { if (E.gl.isContextLost()) throw new Error('顯示卡中途重啟了，請重新整理網頁再測'); };
 function realCost(n = 3, warmup = 2) { for (let i = 0; i < warmup; i++) draw(1 / 60); const t = E.sync(); for (let i = 0; i < n; i++) draw(1 / 60); return (E.sync() - t) / n; }
 /** 瀏覽器不提供顯卡計時（多數手機）時：直接量三種解析度的耗時，一次設到這台裝置撐得住的最高檔，不必慢慢試 */
-let calib = 0 /* 幾幀後要量 */, autoCap = false;
+let calib = 0 /* 幾幀後要量 */, autoCap = false, doubt = 0 /* 還要實跑多少毫秒才決定要不要改 30 幀 */;
 /* 量一次顯卡的結果按「畫質＋畫面大小」記在這台裝置；之後偏掉由遊戲中的自動微調補正 */
 const calSig = () => [E.preset, E.ow, E.oh].join(), calMemo = () => { try { return JSON.parse(store.get('nh-cal')) || {}; } catch { return {}; } };
 const calKnown = () => { const v = calMemo()[calSig()]; return Array.isArray(v) && v.length === 3 && v.every((q) => q > 0 && q < 1e4) ? v : null; };
@@ -168,7 +168,7 @@ function calibrate(cost = realCost, measured) {
   C[1] = Math.min(C[1], C[0]); C[2] = Math.min(C[2], C[1]); E.dyn = dyn;
   if (cost === realCost) { const sig = calSig(), all = Object.entries(calMemo()).filter(([k]) => k !== sig).slice(-5); store.set('nh-cal', JSON.stringify(Object.fromEntries([...all, [sig, C]]))); }
   const fit = (f) => { const b = 850 / f; if (C[0] <= b || C[2] > C[0] * 0.9) return 1; /* 降了也不會變快 */ if (C[2] >= b) return 0.45; const k = C[1] <= b ? 0 : 1; return clamp(D[k + 1] + (D[k] - D[k + 1]) * (b - C[k + 1]) / Math.max(C[k] - C[k + 1], 1e-3), 0.45, 1); };
-  if (isTouch && !fps && cap() > 31 && fit(cap()) < 0.6) { fps = 30; autoCap = true; toast('已改成 30 幀，換取更清楚的畫面。可在「設定」改回', 5000); }
+  doubt = isTouch && !fps && cap() > 31 && fit(cap()) < 0.6 ? 8000 : 0; /* 手機顯卡跑得動時會自己降頻，單獨量一幀會偏慢（S25+ 的「低」量到 21 毫秒，實際穩定 60 幀）。先真的跑八秒，解析度還是升不上來才改 30 幀 */
   E.dyn = Math.floor(fit(goal()) * 20 + 1e-6) / 20; E.costs = C; E.reset = 1; retune(); bad = 9; need = 20; last = 0;
 }
 /** 效能檢測：比較兩種光追寫法，改用較快的那種，並列出每一步的占比 */
@@ -491,6 +491,7 @@ const shake = (C, sp) => { const a = sp * sp * 2.2e-6 + pl.hit * 0.07 + pl.boost
 // 有顯卡計時就看顯卡耗時（60Hz 螢幕的幀間隔永遠 ≥16.7ms，看不出有沒有餘裕）；沒有就看幀間隔並試探性調高，失敗則加長等待
 let slow = 0, fast = 0, warm = 0, need = 5, since = 99, tqN = 0, bad = 9 /* 試過會掉幀的檔位 */, from = null /* 這一輪開始降之前 */, hold = 0, prevDyn = 1 /* 這次試升之前 */, cpuMs = 0; const acc = [], accG = [];
 function adapt(ms, tq = E.tq) {
+  if (doubt > 0 && playing && ms < 400 && (doubt -= ms) <= 0) { doubt = 0; if (E.dyn < 0.6 && !fps && cap() > 31) { fps = 30; autoCap = true; E.dyn = 1; retune(); toast('已改成 30 幀，換取更清楚的畫面。可在「設定」改回', 5000); return; } }
   if (++warm < 30 || ms > 400) return; acc.push(ms); if (tq?.n && tq.n !== tqN) { tqN = tq.n; accG.push(tq.ms); }
   if (acc.length < (ms > 45 ? 8 : 24)) return; const med = (l) => l.sort((x, y) => x - y)[l.length >> 1], m = med(acc), g = accG.length ? med(accG) : 0; acc.length = accG.length = 0; since++;
   const B = 1000 / goal(), busy = m > B * 1.29 && (!g || g > B * 1.02), idle = g ? g < B * 0.66 && m < B * 1.5 : m < B * 1.08, set = (v) => { E.dyn = clamp(Math.round(v * 100) / 100, 0.45, 1); slow = fast = 0; warm = 10; };
