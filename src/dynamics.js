@@ -44,6 +44,15 @@ export const SPEC = {
   // 13 四驅電動計程車：單一檔位
   cab: car({ m: 2200, wb: 2.84, front: 0.5, half: 0.79, h: 0.45, R: 0.36, freq: [1.45, 1.55], mu: [0.98, 1.0], drag: 0.42, drive: 0.5, vmax: 55, J: 0.05,
     torque: [[0, 696], [4000, 696], [8000, 350], [13000, 216]], gears: [1], final: 9.0, red: 13500, idle: 0, launch: 0 }),
+  // 23 前驅小鋼砲
+  hot: car({ m: 1240, wb: 2.44, front: 0.61, half: 0.78, h: 0.48, R: 0.34, freq: [2.0, 2.3], travel: 0.08, mu: [1.14, 1.1], drag: 0.42, drive: 1, vmax: 61, Iw: 0.9, base: [1.04, 0.93, 1.17],
+    torque: [[900, 180], [2000, 370], [4500, 380], [6000, 345], [7000, 290]], gears: [3.63, 2.2, 1.54, 1.21, 1.0, 0.77], final: 4.1, red: 7000, launch: 3000 }),
+  // 24 四驅雙排座皮卡
+  pickup: car({ m: 2550, wb: 3.3, front: 0.57, half: 0.9, h: 0.78, R: 0.47, freq: [1.45, 1.7], travel: 0.15, mu: [0.9, 0.92], alpha: [0.15, 0.14], drag: 0.92, drive: 0.4, vmax: 50, Iw: 3, base: [1.0, 0.91, 0.92],
+    torque: [[800, 380], [1800, 620], [3500, 650], [5000, 600], [5900, 480]], gears: [4.69, 2.99, 2.15, 1.77, 1.52, 1.28, 1.0, 0.85, 0.69, 0.64], final: 4.3, red: 6000, launch: 2400 }),
+  // 25 四驅 V12 長轎車
+  limo: car({ m: 2450, wb: 3.5, front: 0.52, half: 0.82, h: 0.53, R: 0.38, freq: [1.3, 1.4], travel: 0.1, mu: [1.05, 1.07], drag: 0.5, drive: 0.35, base: [1.0, 1.05, 0.93],
+    torque: [[800, 480], [1700, 850], [4500, 850], [5500, 740], [6200, 620]], gears: [5.0, 3.2, 2.14, 1.72, 1.31, 1.0, 0.82, 0.64], final: 3.0, red: 6200, idle: 650, launch: 2600 }),
   // 6 貨櫃卡車
   truck: car({ m: 18000, wb: 4.7, front: 0.42, half: 1.0, h: 1.6, R: 0.5, freq: [1.6, 2.0], travel: 0.11, mu: [0.66, 0.69] /* 卡車輪胎抓地本來就低 */, alpha: [0.15, 0.14], drag: 3.2, vmax: 25, Iw: 16, J: 1.8, brakeFront: 0.42,
     torque: [[600, 1700], [1000, 2500], [1400, 2500], [1800, 2000], [2100, 1500]], gears: [11.7, 7.9, 5.6, 4.0, 2.8, 2.0, 1.4, 1.0], final: 2.8, red: 2100, idle: 600, launch: 1000 }),
@@ -51,7 +60,7 @@ export const SPEC = {
   bus: car({ m: 12500, wb: 6.35, front: 0.37, half: 1.06, h: 1.2, R: 0.48, freq: [1.3, 1.5], travel: 0.11, mu: [0.8, 0.82], alpha: [0.15, 0.14], drag: 2.4, vmax: 23.6, Iw: 14, J: 1.4, brakeFront: 0.45,
     torque: [[600, 900], [1100, 1400], [1600, 1400], [2200, 1100], [2500, 850]], gears: [5.6, 4.2, 2.7, 1.8, 1.3, 1.0], final: 4.3, red: 2400, idle: 600, launch: 1100 }),
 };
-const BY_KIND = { 0: 'sport', 1: 'sedan', 2: 'van', 5: 'police', 6: 'truck', 7: 'muscle', 8: 'gt', 9: 'offroad', 10: 'classic', 11: 'proto', 13: 'cab', 14: 'bus' };
+const BY_KIND = { 0: 'sport', 1: 'sedan', 2: 'van', 5: 'police', 6: 'truck', 7: 'muscle', 8: 'gt', 9: 'offroad', 10: 'classic', 11: 'proto', 13: 'cab', 14: 'bus', 23: 'hot', 24: 'pickup', 25: 'limo' };
 export const specOf = (kind) => SPEC[BY_KIND[kind] || 'sedan'];
 export const torqueAt = (C, rpm) => { const T = C.torque; if (rpm <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (rpm <= T[i][0]) { const [a, p] = T[i - 1], [b, q] = T[i]; return p + (q - p) * (rpm - a) / (b - a); } return T[T.length - 1][1]; };
 /** 抓地曲線（魔術公式）：s＝1 抓地最大，再滑下去慢慢掉。C 越大掉得越多 */

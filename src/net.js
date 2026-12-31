@@ -8,7 +8,7 @@ const LOST = 20000, GAP = [7, 33, 66] /* 三種傳送間隔（毫秒）：每幀
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0);
 export const cleanName = (v) => String(v ?? '').replace(/[\u0000-\u001f<>&"'`]/g, '').trim().slice(0, 12) || '玩家';
 /** 位置：[x, y, z, 車頭方向, 車款, 旗標（1 步行、2 現在不能撞）, r, g, b, vx, vz, 到房主的延遲毫秒] */
-export const unpack = (s) => (Array.isArray(s) && s.length === 12 && s.every(Number.isFinite) ? { x: num(s[0], -5000, 5000), y: num(s[1], -100, 1000), z: num(s[2], -5000, 5000), yaw: num(s[3], -7, 7), kind: Number.isInteger(s[4]) && s[4] >= 0 && s[4] <= 20 ? s[4] : 0, foot: !!(s[5] & 1), solid: !(s[5] & 3), col: [num(s[6], 0, 2), num(s[7], 0, 2), num(s[8], 0, 2)], vx: num(s[9], -120, 120), vz: num(s[10], -120, 120), rtt: num(s[11], 0, 2000) } : null);
+export const unpack = (s) => (Array.isArray(s) && s.length === 12 && s.every(Number.isFinite) ? { x: num(s[0], -5000, 5000), y: num(s[1], -100, 1000), z: num(s[2], -5000, 5000), yaw: num(s[3], -7, 7), kind: Number.isInteger(s[4]) && s[4] >= 0 && (s[4] <= 20 || s[4] >= 23 && s[4] <= 25) ? s[4] : 0, foot: !!(s[5] & 1), solid: !(s[5] & 3), col: [num(s[6], 0, 2), num(s[7], 0, 2), num(s[8], 0, 2)], vx: num(s[9], -120, 120), vz: num(s[10], -120, 120), rtt: num(s[11], 0, 2000) } : null);
 /** 連線品質 0 好、1 普通、2 差 */
 export const level = (rtt, jit) => (rtt < 80 && jit < 20 ? 0 : rtt < 200 && jit < 45 ? 1 : 2);
 /** 收到一筆位置：量抖動、算轉向速度 */

@@ -10,6 +10,10 @@ export const CARS = [
   { kind: 11, name: 'ONI X', cls: '賽道原型車', desc: '巨大尾翼，又快又脆', mul: { engine: 1.1, top: 1.06, grip: 1.1, nitro: 1, armor: 1.35 } },
   { kind: 20, name: 'HAYATE 9', cls: '機車', desc: '車身很窄，能鑽車縫；加速最快但不耐撞；不能甩尾，改成壓低過彎', mul: { engine: 1.2, top: 1.03, grip: 1.12, nitro: 0.95, armor: 1.5 } },
   { kind: 2, name: 'KARASU', cls: '廂型車', desc: '老鴉留下的車，又重又硬，撞什麼都不心疼', mul: { engine: 0.92, top: 0.88, grip: 0.9, nitro: 1.05, armor: 0.45 }, lock: 'harbor' },
+  // 存檔記的是順序，新車一律接在最後面
+  { kind: 23, name: 'KOMA 3', cls: '小鋼砲', desc: '又短又輕，窄巷急彎最好開；極速偏低', mul: { engine: 1.04, top: 0.93, grip: 1.17, nitro: 1.06, armor: 1.2 } },
+  { kind: 24, name: 'BASALT 6', cls: '皮卡', desc: '後面拖著一斗貨，慢熱但很難撞壞', mul: { engine: 1.0, top: 0.91, grip: 0.92, nitro: 1.08, armor: 0.52 } },
+  { kind: 25, name: 'ARGENT L', cls: '豪華長轎車', desc: '車身很長，直線穩、極速高，急彎要早點轉', mul: { engine: 1.0, top: 1.05, grip: 0.93, nitro: 0.96, armor: 0.8 } },
 ];
 export const STATS = [['加速', (m) => (m.engine - 0.8) / 0.4], ['極速', (m) => (m.top - 0.8) / 0.32], ['操控', (m) => (m.grip - 0.75) / 0.45], ['氮氣', (m) => (m.nitro - 0.75) / 0.45], ['耐撞', (m) => (1.55 - m.armor) / 1.05]];
 export const COLORS = [['警示黃', 0xffbb00], ['熔岩橙', 0xff5a0a], ['緋紅', 0xc8102e], ['霓虹粉', 0xff2a8a], ['毒藤紫', 0x6a1fd0], ['午夜藍', 0x10245e], ['電光藍', 0x0a6cff], ['冰河青', 0x12c8d8], ['翡翠綠', 0x0a7a4a], ['酸液綠', 0x9be600], ['沙漠褐', 0x9a7446], ['香檳金', 0xc9a25a], ['珍珠白', 0xe4e4ea], ['鈦灰', 0x7c838c], ['石墨', 0x2c3036], ['曜石黑', 0x0c0c10]].map(([n, h]) => ({ n, css: '#' + h.toString(16).padStart(6, '0'), c: lin(h) }));

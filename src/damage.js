@@ -4,9 +4,10 @@ import { groundY } from './vehicles.js';
 import { GARAGE_TYPES } from './carmodels.js';
 import { FLEET_TYPES } from './fleet.js';
 import { MOTO_TYPE } from './moto.js';
+import { NEW_TYPES } from './newcars.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a);
 // 半寬、半長（與著色器 CHS 相同）
-export const HS = [[0.97, 2.35], [0.92, 2.22], [1.05, 2.9], [1.5, 3.4], [1.45, 9.6], [0.92, 2.22], [1.2, 3.57], ...GARAGE_TYPES.map((t) => t.hs), [1, 1] /* 砲塔 */, ...FLEET_TYPES.map((t) => t.hs), [0.8, 0.7] /* 步行任務機具 */, [1.05, 2.6] /* 直升機 */, [1, 1], [1, 1], [1, 1], MOTO_TYPE.hs, [0.4, 0.6] /* 騎士 */, [0.4, 0.6] /* 摔車的騎士 */];
+export const HS = [[0.97, 2.35], [0.92, 2.22], [1.05, 2.9], [1.5, 3.4], [1.45, 9.6], [0.92, 2.22], [1.2, 3.57], ...GARAGE_TYPES.map((t) => t.hs), [1, 1] /* 砲塔 */, ...FLEET_TYPES.map((t) => t.hs), [0.8, 0.7] /* 步行任務機具 */, [1.05, 2.6] /* 直升機 */, [1, 1], [1, 1], [1, 1], MOTO_TYPE.hs, [0.4, 0.6] /* 騎士 */, [0.4, 0.6] /* 摔車的騎士 */, ...NEW_TYPES.map((t) => t.hs)];
 const ZC = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]]; // 方位 0 = 正前，順著 +x（左側）繞一圈
 export const PART = { FB: 1, RB: 2, HOOD: 3, WING: 4, DL: 5, DR: 6, ML: 7, MR: 8, SL: 9, SR: 10, BAR: 11, WHEEL: 0 };
 const NAME = { 1: '前保險桿', 2: '後保險桿', 3: '引擎蓋', 4: '尾翼', 5: '左車門', 6: '右車門' };
@@ -16,7 +17,7 @@ const RULES = [
   [1, (z) => m3(z, 0, 1, 7), 0.42, 0.22, 12], [3, (z) => m3(z, 0, 1, 7), 0.7, 0.46, 13], [2, (z) => m3(z, 4, 3, 5), 0.42, 0.22, 14], [4, (z) => m3(z, 4, 3, 5), 0.62],
   [5, (z) => z[2], 0.62], [6, (z) => z[6], 0.62], [7, (z) => Math.max(z[2], z[1]), 0.17], [8, (z) => Math.max(z[6], z[7]), 0.17],
   [9, (z) => Math.max(z[2], z[1], z[3]), 0.34], [10, (z) => Math.max(z[6], z[5], z[7]), 0.34], [11, (z) => z.reduce((s, v) => s + v, 0), 2.4]];
-const HP = { 0: 1, 1: 1, 2: 1.3, 5: 1.3, 6: 2.6, 14: 3.2, 20: 0.6 };
+const HP = { 0: 1, 1: 1, 2: 1.3, 5: 1.3, 6: 2.6, 14: 3.2, 20: 0.6, 24: 1.4 };
 
 export class Damage {
   constructor(type, parts) { this.t = type; this.parts = parts; this.z = new Float32Array(8); this.off = 0; this.loose = 0; this.glass = 0; this.burn = 0; this.wheels = 0; this.sum = 0; }
@@ -117,7 +118,7 @@ export class Crash {
   /** 爆炸閃光或火光：回傳 [x, y, z, 強度] */
   light() { if (this.flash) { const f = this.flash, k = Math.exp(-f.t * 5); return [f.x, f.y, f.z, 20 + 420 * k]; } const f = this.fire; return f ? [f.x, f.y, f.z, 24 * (0.94 + 0.06 * Math.sin(this.time * 7))] : null; }
 }
-const E_FRONT = { 0: 1.35, 1: 1.4, 2: 2.0, 5: 1.4, 6: 2.8 };
+const E_FRONT = { 0: 1.35, 1: 1.4, 2: 2.0, 5: 1.4, 6: 2.8, 23: 1.15, 24: 1.7, 25: 1.8 };
 function ortho(R) { // 以欄向量做正交化，避免累積誤差把零件拉扁
   let l = Math.hypot(R[0], R[3], R[6]) || 1; R[0] /= l; R[3] /= l; R[6] /= l; const d = R[0] * R[1] + R[3] * R[4] + R[6] * R[7]; R[1] -= d * R[0]; R[4] -= d * R[3]; R[7] -= d * R[6]; l = Math.hypot(R[1], R[4], R[7]) || 1; R[1] /= l; R[4] /= l; R[7] /= l;
   R[2] = R[3] * R[7] - R[6] * R[4]; R[5] = R[6] * R[1] - R[0] * R[7]; R[8] = R[0] * R[4] - R[3] * R[1];
