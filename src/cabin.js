@@ -30,6 +30,10 @@ export function buildCabin(t, full) {
   // 車身：只留擋風玻璃前的引擎蓋與車尾，玻璃與車頂都不要
   const cut = ez + 0.86, back = ez - 1.3, P = full.pos, keep = []; for (let i = 0; i < full.mat.length; i += 3) { const o = i * 3, z = [P[o + 2], P[o + 5], P[o + 8]]; if ([M.GLASS, M.HEAD, M.GLOW, M.RIM, M.SPOKE].includes(full.mat[i] % 100)) continue; if (full.mat[i] % 100 === M.BLACK && Math.min(Math.abs(P[o]), Math.abs(P[o + 3]), Math.abs(P[o + 6])) > 0.42) continue; /* 輪拱內側 */ const top = Math.max(P[o + 1], P[o + 4], P[o + 7]); if (top < (full.mat[i] % 100 === M.PAINT ? ey - 0.07 : ey - 0.2) && (Math.min(...z) > cut || Math.max(...z) < back)) keep.push(i); }
   const hood = { pos: new Float32Array(keep.length * 9), normal: new Float32Array(keep.length * 9), mat: new Float32Array(keep.length * 3) }; keep.forEach((i, k) => { hood.pos.set(P.subarray(i * 3, i * 3 + 9), k * 9); hood.normal.set(full.normal.subarray(i * 3, i * 3 + 9), k * 9); hood.mat.set(full.mat.subarray(i, i + 3), k * 3); });
+  // 儀表台前緣到引擎蓋之間補一片黑色飾板，沿著這台車引擎蓋的高度走；不然坐得低的車會從縫裡看進車頭內部
+  { const H = hood.pos, n = 24, X = Array.from({ length: n + 1 }, (_, i) => (i / n * 2 - 1) * (w + 0.16)), Y = X.map((x) => { let h = -1; for (let o = 0; o < H.length; o += 3) if (H[o + 2] > cut - 0.01 && H[o + 2] < cut + 0.16 && Math.abs(H[o] - x) < 0.09) h = Math.max(h, H[o + 1]); return h < 0 ? null : Math.min(h - ey - 0.012, -0.08); });
+    for (let k = 0; k < 2; k++) { const o = Y.slice(); for (let i = 0; i <= n; i++) if (o[i] !== null) Y[i] = Math.min(o[i], o[i - 1] ?? o[i], o[i + 1] ?? o[i]); } // 取附近最低的，葉子板隆起處才不會出現一階一階的
+    for (let i = 0; i < n; i++) if (Y[i] !== null && Y[i + 1] !== null) S.quad([X[i], -0.4, 0.98], [X[i + 1], -0.4, 0.98], [X[i + 1], Y[i + 1], cut - ez + 0.03], [X[i], Y[i], cut - ez + 0.03], T); }
   return { seat: [ex, ey, ez], room: pack(S), wheel: pack(Q), hood };
 }
 /** 3×4 矩陣（列優先）相乘 */
