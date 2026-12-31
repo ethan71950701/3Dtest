@@ -3,6 +3,7 @@
 import { ext } from './extrude.js';
 
 export const mix = (a, b, t) => a + (b - a) * t, cl = (v) => Math.min(1, Math.max(0, v)), sm = (a, b, v) => { const t = cl((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+export const bell = (v, c, w) => Math.exp(-(((v - c) / w) ** 2));
 export const seq = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
 const TAU = 6.28319;
 
@@ -18,27 +19,29 @@ export function tools(S, hi) {
 /**
  * 曲面定義。c：z0 z1 sill wf wr r gap、W／H／SH 控制點（半寬、中線高、輪拱頂高）、tx 截面橫向分布、
  * dv [頂面落差1, 落差2, 肩部混合, 肩落差, 腰線落差]、fs／rs [前後緣後掠量, 參考寬, 次方, 起點]、tuck waist crease[[q, 量, 寬]]、
+ * fy／ry(y) 端面的側面輪廓：高度 y 處往車內縮多少（保桿凸、引擎蓋緣與行李廂蓋往內傾、下緣內收），不給就是垂直的；under [前, 後] 下緣在兩端抬高多少、
  * arch 輪拱方正度、top(橫向比例, z) 高度加減、sideX(q, z) 側面加減、cut { f h d1 d0 b th } 零件分界
  */
 export function makeShell(key, c) {
   const W = key(c.W), H = key(c.H), SH = key(c.SH), AR = c.r + (c.gap ?? 0.058), [d1, d2, mxs, dsh, db] = c.dv, an = c.arch ?? 2, TX = c.tx;
   const swp = (x, z) => (z > 0 ? -c.fs[0] * Math.pow(Math.abs(x) / c.fs[1], c.fs[2]) * sm(c.fs[3], c.z1, z) : c.rs[0] * Math.pow(Math.abs(x) / c.rs[1], c.rs[2]) * sm(c.rs[3], c.z0, z));
-  const arch = (z) => { let y = c.sill; for (const w of [c.wf, c.wr]) { const u = Math.abs(z - w) / AR; if (u < 1) y = Math.max(y, c.r + AR * (1 - u ** an) ** (1 / an)); } return y; };
+  const vp = (y, z) => (z > 0 ? (c.fy ? -c.fy(y) * sm(c.fs[3], c.z1, z) : 0) : c.ry ? c.ry(y) * sm(c.rs[3], c.z0, z) : 0), un = c.under || [0, 0];
+  const arch = (z) => { let y = c.sill + un[0] * sm(c.z1 - 0.55, c.z1, z) + un[1] * sm(c.z0 + 0.6, c.z0, z); for (const w of [c.wf, c.wr]) { const u = Math.abs(z - w) / AR; if (u < 1) y = Math.max(y, c.r + AR * (1 - u ** an) ** (1 / an)); } return y; };
   const belt = (z) => SH(z) - db;
   const side = (y, z, raw) => { const q = cl((belt(z) - y) / (belt(z) - c.sill)), body = sm(-1.0, -0.5, z) * sm(1.02, 0.7, z); let x = W(z) - (0.4 + body) * c.waist * Math.sin(Math.PI * Math.min(1, q * 1.12)) - c.tuck * q ** 3; for (const [k, a, w] of c.crease || []) x += a * body * Math.exp(-(((q - k) / w) ** 2)); if (!raw && c.sideX) x += c.sideX(q, z); return x; };
   const P = (t, z) => { const w = W(z);
     if (t <= 1) { const h = H(z), s = SH(z), v = [h, h - d1, h - d2, mix(h - d2, s, mxs), s, s - dsh, belt(z)], u = t * 6, i = Math.min(5, Math.floor(u)), f = u - i, a = Math.max(0, i - 1), d = Math.min(6, i + 2), cr = (p) => { const m1 = i ? (p[i + 1] - p[a]) / 2 : p[1] - p[0], m2 = i < 5 ? (p[d] - p[i]) / 2 : p[6] - p[5]; return (2 * f ** 3 - 3 * f * f + 1) * p[i] + (f ** 3 - 2 * f * f + f) * (i ? m1 : 0) + (3 * f * f - 2 * f ** 3) * p[i + 1] + (f ** 3 - f * f) * (i === 5 ? m2 * 1.6 : m2); };
-      const x = Math.max(0, i ? cr(TX) : TX[1] * f) * w; return [x, cr(v) + (c.top ? c.top(x / w, z) : 0), z + swp(x, z)]; }
-    const yb = Math.min(arch(z), belt(z) - 0.012), y = mix(belt(z), yb, t - 1), x = side(y, z); return [x, y, z + swp(x, z)]; };
+      const x = Math.max(0, i ? cr(TX) : TX[1] * f) * w; const y = cr(v) + (c.top ? c.top(x / w, z) : 0); return [x, y, z + swp(x, z) + vp(y, z)]; }
+    const yb = Math.min(arch(z), belt(z) - 0.012), y = mix(belt(z), yb, t - 1), x = side(y, z); return [x, y, z + swp(x, z) + vp(y, z)]; };
   const N = (t, z) => { const e = 0.004, a = P(Math.max(0, t - e), z), b = P(Math.min(2, t + e), z), p = P(t, z - e), d = P(t, z + e), u = b.map((v, i) => v - a[i]), v = d.map((q, i) => q - p[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1; const s = n[0] * (t > 1 ? 1 : 0.001) + n[1] * (t > 1 ? 0.001 : 1) < 0 ? -1 : 1; return n.map((q) => q / l * s); };
   const off = (t, z, d) => { const p = P(t, z), n = N(t, z); return p.map((v, i) => v + n[i] * d); };
   const fz = (x) => c.z1 - c.fs[0] * Math.pow(Math.abs(x) / c.fs[1], c.fs[2]), rz = (x) => c.z0 + c.rs[0] * Math.pow(Math.abs(x) / c.rs[1], c.rs[2]);
-  return { ...c, W, H, SH, AR, an, swp, arch, belt, side, P, N, off, fz, rz };
+  return { ...c, W, H, SH, AR, an, swp, vp, arch, belt, side, P, N, off, fz, rz };
 }
 
 /** 在 Soup 上建造：hi 為高模。每個函式都沿用 S.pt 當下的零件編號 */
 export function kit(S, hi, M, B) {
-  const T = tools(S, hi), { both, mx, grid, tube, blob } = T, { P, off, side, belt, arch, swp, fz, rz, AR, an, cut } = B, fn = (v) => (typeof v === 'function' ? v : () => v), n_ = (a, b) => (hi ? a : b);
+  const T = tools(S, hi), { both, mx, grid, tube, blob } = T, { P, off, side, belt, arch, swp, vp, fz, rz, AR, an, cut } = B, fn = (v) => (typeof v === 'function' ? v : () => v), n_ = (a, b) => (hi ? a : b);
   const skin = (t0, t1, z0, z1, nt, nz, d, m) => grid(seq(z0, z1, n_(nz, 1)).map((z, i) => seq(0, 1, n_(nt, Math.min(nt, 3))).map((u) => off(mix(fn(t0)(i / n_(nz, 1)), fn(t1)(i / n_(nz, 1)), u), z, d))), m);
   /** 車身外殼、底盤；bm(t, z) 可覆寫材質（回傳 undefined 用烤漆） */
   const hull = (bm, exZ = [], exT = []) => {
@@ -48,23 +51,23 @@ export function kit(S, hi, M, B) {
     const near = (z, w) => Math.abs(z - w) < G * 0.9, seam = (t, z) => hi && (near(z, t < th ? cut.h : cut.d1) && (t < th || t > 0.55) || near(z, cut.f) || t > 0.62 && near(z, cut.d0) || near(z, cut.b) || z > cut.h && z < cut.f && Math.abs(t - th) < 0.0021);
     const part = (t, z, s) => (z > cut.f ? 1 : z < cut.b ? 2 : t < th && z > cut.h ? 3 : t > 0.55 && z > cut.d0 && z < cut.d1 ? (s > 0 ? 5 : 6) : 0);
     const V = Zs.map((z) => ts.map((t) => P(t, z))); for (let i = 0; i < Zs.length - 1; i++) for (let j = 0; j < ts.length - 1; j++) { const z = (Zs[i] + Zs[i + 1]) / 2, t = (ts[j] + ts[j + 1]) / 2, m = seam(t, z) ? M.BLACK : bm?.(t, z) ?? M.PAINT; both((s) => { S.cur = part(t, z, s); const q = [V[i][j], V[i + 1][j], V[i + 1][j + 1], V[i][j + 1]].map((p) => mx(p, s)); if (s < 0) q.reverse(); S.quad(...q, m); }); }
-    S.pt = 0; const bot = B.bot ?? 0.15, lx = B.liner ?? 0.56; grid(Zs.map((z) => { const p = P(2, z), y = arch(z); return [p, [lx, y, z], [lx - 0.01, bot, z], [0, bot, z]]; }), M.RUBBER);
+    S.pt = 0; const bot = B.bot ?? 0.15, lx = B.liner ?? 0.56; grid(Zs.map((z) => { const p = P(2, z), y = arch(z), za = z + swp(lx, z) + vp(y, z), zb = Math.min(B.z1 - 0.3, Math.max(B.z0 + 0.3, za)); return [p, [lx, y, za], [lx - 0.01, bot, zb], [0, bot, zb]]; }), M.RUBBER); // 底盤在兩端往內收，不會從保桿下面伸出一塊方板
   };
   /** 車頭／車尾封面：把端面輪廓往中心縮的同心圈。steps [[縮放, 前後位移]...] */
-  const cap = (e, yc, steps, m) => { const z = e > 0 ? B.z1 : B.z0, k = n_(26, 6), L = [...seq(0, 2, k).map((t) => P(t, z)), ...seq(1, 0, n_(10, 3)).slice(1).map((u) => { const q = P(2, z); return [q[0] * u, B.sill, z + swp(q[0] * u, z)]; })]; grid(steps.map(([s, d]) => L.map((p) => { const x = p[0] * s, y = mix(yc, p[1], s); return [x, y, z + swp(x, z) + d * e]; })), (i) => m[i]); };
-  const Z = (e, x) => (e > 0 ? fz(x) : rz(x));
+  const cap = (e, yc, steps, m) => { const z = e > 0 ? B.z1 : B.z0, k = n_(26, 6), L = [...seq(0, 2, k).map((t) => P(t, z)), ...seq(1, 0, n_(10, 3)).slice(1).map((u) => { const q = P(2, z); return [q[0] * u, q[1], z + swp(q[0] * u, z)]; })]; grid(steps.map(([s, d]) => L.map((p) => { const x = p[0] * s, y = mix(yc, p[1], s); return [x, y, z + swp(x, z) + vp(y, z) + d * e]; })), (i) => m[i]); };
+  const Z = (e, x, y) => (e > 0 ? fz(x) : rz(x)) + (y === undefined ? 0 : vp(y, e > 0 ? B.z1 : B.z0));
   /** 端面上的薄片，與有厚度、倒圓邊的面板。y0、y1 可以是 x 的函式；d 往外為正，fade 讓兩端收進車身 */
-  const face = (e, x0, x1, y0, y1, d, m, nx = 10) => grid([0, 0.5, 1].map((v) => seq(0, 1, n_(nx, 2)).map((u) => { const x = mix(x0, x1, u); return [x, mix(fn(y0)(x), fn(y1)(x), v), Z(e, x) + d * e]; })), m);
-  const plate = (e, x0, x1, y0, y1, d, th, m, nx = 10, r = 0.008, fade = 0) => { const xs = seq(x0, x1, n_(nx, 2)), at = (x, dd) => { const k = fade * sm(x1 * 0.72, x1, x); return Z(e, x) + (dd * (1 - k) - 0.006 * k) * e; }, row = (yf, dd) => { const l = xs.map((x) => [x, yf(x), at(x, dd)]), f = (x) => [x, yf(x), at(x, d - th)]; return [...(x0 > 1e-6 ? [f(x0)] : []), ...l, f(x1)]; }, a = fn(y0), b = fn(y1); grid([row(a, d - th), row(a, d - r), row((x) => a(x) + r, d), row((x) => b(x) - r, d), row(b, d - r), row(b, d - th)], m); };
+  const face = (e, x0, x1, y0, y1, d, m, nx = 10) => grid([0, 0.5, 1].map((v) => seq(0, 1, n_(nx, 2)).map((u) => { const x = mix(x0, x1, u), y = mix(fn(y0)(x), fn(y1)(x), v); return [x, y, Z(e, x, y) + d * e]; })), m);
+  const plate = (e, x0, x1, y0, y1, d, th, m, nx = 10, r = 0.008, fade = 0) => { const xs = seq(x0, x1, n_(nx, 2)), at = (x, dd, y) => { const k = fade * sm(x1 * 0.72, x1, x); return Z(e, x, y) + (dd * (1 - k) - 0.006 * k) * e; }, row = (yf, dd) => { const l = xs.map((x) => [x, yf(x), at(x, dd, yf(x))]), f = (x) => [x, yf(x), at(x, d - th, yf(x))]; return [...(x0 > 1e-6 ? [f(x0)] : []), ...l, f(x1)]; }, a = fn(y0), b = fn(y1); grid([row(a, d - th), row(a, d - r), row((x) => a(x) + r, d), row((x) => b(x) - r, d), row(b, d - r), row(b, d - th)], m); };
   /** 端面上的超橢圓環（燈環、進氣口框）；cx 為 0 時橫跨中線 */
-  const loop = (e, cx, cy, rx, ry, w, d, th, m, pw = 3.2) => { const pt = (a, k, dd) => { const cs = Math.cos(a), sn = Math.sin(a), x = cx + Math.sign(cs) * Math.abs(cs) ** (2 / pw) * (rx + k), y = cy + Math.sign(sn) * Math.abs(sn) ** (2 / pw) * (ry + k); return [x, y, Z(e, x) + dd * e]; }; grid((cx ? seq(0, TAU, n_(40, 10)) : seq(-Math.PI / 2, Math.PI / 2, n_(36, 8))).map((a) => [pt(a, 0, d - th), pt(a, 0, d), pt(a, w, d), pt(a, w, d - th)]), m); };
-  const disc = (e, cx, cy, r, d, m) => grid(seq(0, TAU, n_(26, 8)).map((a) => [r, r * 0.5, 0].map((q) => { const x = cx + Math.cos(a) * q; return [x, cy + Math.sin(a) * q, Z(e, x) + d * e]; })), m);
+  const loop = (e, cx, cy, rx, ry, w, d, th, m, pw = 3.2) => { const pt = (a, k, dd) => { const cs = Math.cos(a), sn = Math.sin(a), x = cx + Math.sign(cs) * Math.abs(cs) ** (2 / pw) * (rx + k), y = cy + Math.sign(sn) * Math.abs(sn) ** (2 / pw) * (ry + k); return [x, y, Z(e, x, y) + dd * e]; }; grid((cx ? seq(0, TAU, n_(40, 10)) : seq(-Math.PI / 2, Math.PI / 2, n_(36, 8))).map((a) => [pt(a, 0, d - th), pt(a, 0, d), pt(a, w, d), pt(a, w, d - th)]), m); };
+  const disc = (e, cx, cy, r, d, m) => grid(seq(0, TAU, n_(26, 8)).map((a) => [r, r * 0.5, 0].map((q) => { const x = cx + Math.cos(a) * q, y = cy + Math.sin(a) * q; return [x, y, Z(e, x, y) + d * e]; })), m);
   /** 排氣管：外翻的金屬管口，裡面是氮氣噴口 */
   const pipe = (x, y, z, r, len = 0.11) => both((s) => { if (!hi) return S.cylZ(s * x, y, z - 0.05, r * 0.9, 0.06, 6, M.RIM, M.JET); S.side(s); const ring = (q, w) => seq(0, TAU, 28).map((a) => [s * x + Math.cos(a) * q, y + Math.sin(a) * q, w]), keep = S.pt; if (Array.isArray(keep)) S.pt = keep[s > 0 ? 0 : 1]; grid([[1, 0], [1, -len], [0.95, -len - 0.008], [0.85, -len - 0.004], [0.78, -len + 0.04], [0.74, -len + 0.07]].map(([k, d]) => ring(r * k, z + d)), (i) => (i > 3 ? M.BLACK : M.RIM), { one: 1 }); grid([ring(r * 0.74, z - len + 0.055), ring(0, z - len + 0.055)], M.JET, { one: 1 }); S.pt = keep; });
   /** 前擾流薄板：沿端面弧線，兩端上翹 */
-  const lip = (e, w, y, d, back, up, m, th = 0.013) => { const xs = seq(0, w, n_(22, 5)), u = (x) => up * sm(w * 0.8, w, x), o = xs.map((x) => [x, y + u(x), Z(e, x) + d * e]), i = xs.map((x) => [x, y + 0.004 + u(x), e > 0 ? Math.min(back, Z(e, x)) : Math.max(back, Z(e, x))]), dn = (l) => l.map((p) => [p[0], p[1] - th, p[2]]); grid([i, o, dn(o), dn(i)], m); };
+  const lip = (e, w, y, d, back, up, m, th = 0.013) => { const xs = seq(0, w, n_(22, 5)), u = (x) => up * sm(w * 0.8, w, x), o = xs.map((x) => [x, y + u(x), Z(e, x, y) + d * e]), i = xs.map((x) => [x, y + 0.004 + u(x), e > 0 ? Math.min(back, Z(e, x, y)) : Math.max(back, Z(e, x, y))]), dn = (l) => l.map((p) => [p[0], p[1] - th, p[2]]); grid([i, o, dn(o), dn(i)], m); };
   /** 輪拱上某角度的點，與沿輪拱的飾邊／寬體。prof [[徑向, 外擴]...] */
-  const archPt = (w, a, r, dx) => { const q = (v) => Math.sign(v) * Math.abs(v) ** (2 / an), z = w + q(Math.cos(a)) * r, y = Math.max(B.sill, B.r + q(Math.sin(a)) * r), x = y > belt(z) ? P(1, z)[0] : side(y, z, 1); return [x + dx, y, z + swp(x, z)]; };
+  const archPt = (w, a, r, dx) => { const q = (v) => Math.sign(v) * Math.abs(v) ** (2 / an), z = w + q(Math.cos(a)) * r, y = Math.max(B.sill, B.r + q(Math.sin(a)) * r), x = y > belt(z) ? P(1, z)[0] : side(y, z, 1); return [x + dx, y, z + swp(x, z) + vp(y, z)]; };
   const flare = (prof, m, a0 = 0.42) => { for (const w of [B.wf, B.wr]) { const a1 = Math.min(a0, Math.asin(cl((B.r - B.sill) / AR)) + 0.12); grid(seq(-a1, Math.PI + a1, n_(44, 8)).map((a) => prof.map(([r, d]) => archPt(w, a, AR + r, d))), m); } };
   const bolts = (r, d, n, m = M.RIM) => { if (hi) for (const w of [B.wf, B.wr]) for (let i = 0; i < n; i++) { const p = archPt(w, mix(0.12, Math.PI - 0.12, i / (n - 1)), AR + r, d); S.box(p[0], p[1], p[2], 0.004, 0.007, 0.007, m, { mirror: true }); } };
   /** 側裙：沿車身下緣的翼板與底部燈條 */
@@ -86,7 +89,13 @@ export function kit(S, hi, M, B) {
     return C; };
   /** 擴散器：往上揚的底板加導流鰭 */
   const diffuser = (w, y1, fins, m = M.CARBON, fm = m, z0 = B.z0 + 0.42) => { const b = B.bot ?? 0.15; grid(seq(0, 1, n_(8, 2)).map((u) => seq(0, w, n_(8, 2)).map((x) => [x, b + (y1 - b) * u ** 1.5, mix(z0, rz(x) - 0.03, u)])), m); face(-1, 0, w, y1 - 0.02, y1 + 0.004, 0.03, m, 14); for (const x of fins) both((s) => { if (hi) ext(S, [[z0 - 0.06, b], [z0 - 0.18, b - 0.03], [B.z0 - 0.02, b - 0.035], [rz(x) - 0.06, b + 0.05], [rz(x) - 0.05, y1 - 0.01], [B.z0 + 0.1, y1 - 0.08]], 0.005, 0.002, fm, s * x); else S.box(s * x, (b + y1) / 2, B.z0 + 0.12, 0.01, (y1 - b) / 2, 0.15, fm); }); };
-  return { ...T, ext: (p, hw, b, m, x) => ext(S, p, hw, b, m, x), skin, hull, cap, face, plate, loop, disc, pipe, lip, flare, bolts, skirt, mirror, handle, foil, cabin, diffuser, archPt, n_, Z };
+  /** 往外鼓的端面 */
+  const dome = (e, y, d, m = M.PAINT) => cap(e, y, hi ? [[1, 0], [0.985, d * 0.25], [0.95, d * 0.5], [0.88, d * 0.74], [0.75, d * 0.9], [0.45, d], [0, d]] : [[1, 0], [0.88, d * 0.74], [0, d]], hi ? Array(6).fill(m) : [m, m]);
+  /** 車身側面的板件接縫 */
+  const seamLine = (z, t0, t1, m = M.BLACK, w = 0.003) => { if (!hi) return; const keep = S.pt; S.pt = 0; const L = seq(t0, t1, 14), f = fn(z); both((s) => { for (let i = 0; i < 14; i++) { const q = [[L[i], -1], [L[i], 1], [L[i + 1], 1], [L[i + 1], -1]].map(([t, k]) => mx(off(t, f(t) + k * w, 0.002), s)); S.quad(...(s < 0 ? q.reverse() : q), m); } }); S.pt = keep; };
+  /** 牌照：跟著端面的斜度貼，外面一圈黑框 */
+  const tag = (e, y, d, w = 0.2) => { plate(e, 0, w + 0.008, y - 0.058, y + 0.058, d + 0.004, 0.03, M.BLACK, 1, 0.003); plate(e, 0, w, y - 0.05, y + 0.05, d + 0.009, 0.02, M.PLATE, 1, 0.002); };
+  return { ...T, ext: (p, hw, b, m, x) => ext(S, p, hw, b, m, x), skin, hull, cap, face, plate, loop, disc, pipe, lip, flare, bolts, skirt, mirror, handle, foil, cabin, diffuser, archPt, n_, Z, dome, seamLine, tag };
 }
 
 /** 高模輪子：三道溝槽的輪胎、內凹輪輻、中央鎖、打孔碟盤與卡鉗（卡鉗在著色器裡不跟著轉）。只做外側；左邊的輪子由 main.js 轉半圈。以半徑 0.37、半寬 0.15 建模再縮放 */

@@ -8,6 +8,8 @@ import { liftBuilders } from './lifts.js';
 import { wingBuilders } from './wing.js';
 import { motoBuilders, MOTO_TYPE } from './moto.js';
 import { newBuilders, NEW_TYPES } from './newcars.js';
+import { builders1, TYPES1 } from './future1.js';
+import { builders2, TYPES2 } from './future2.js';
 import { heroBuilder } from './hero.js';
 import { rigBuilder } from './rig.js';
 import { buildWheel } from './shell.js';
@@ -80,7 +82,7 @@ const builders = {
     S.box(0, 1.75, 0, 1.45, 1.55, 9.6, M.RIM); S.box(0, 3.4, 0, 1.2, 0.12, 9.3, M.BLACK); S.box(1.455, 2.15, 0, 0.01, 0.55, 9.0, M.CABIN, { mirror: true }); S.box(1.455, 1.15, 0, 0.01, 0.05, 9.4, M.GLOW, { mirror: true }); for (let z = -8; z <= 8; z += 4) S.box(1.465, 2.15, z, 0.012, 0.6, 0.12, M.BLACK, { mirror: true }); S.box(0, 0.12, 0, 1.1, 0.12, 9.2, M.BLACK); S.box(0, 1.3, 9.61, 1.1, 0.06, 0.03, M.HEAD); S.box(0, 2.4, 9.61, 1.2, 0.5, 0.02, M.GLASS); S.box(0, 1.3, -9.61, 1.1, 0.06, 0.03, M.TAIL);
   },
 };
-Object.assign(builders, garageBuilders({ key, inner, M }), fleetBuilders({ key, inner, M }), heliBuilders({ key, M }), liftBuilders({ M }), wingBuilders({ M }), motoBuilders({ key, M }), newBuilders({ key, inner, M }), {
+Object.assign(builders, garageBuilders({ key, inner, M }), fleetBuilders({ key, inner, M }), heliBuilders({ key, M }), liftBuilders({ M }), wingBuilders({ M }), motoBuilders({ key, M }), newBuilders({ key, inner, M }), builders1({ key, inner, M }), builders2({ key, inner, M }), {
   rig: rigBuilder({ M }), // 15：步行任務的機具
   // 12：車頂砲塔，原點在車頂；雙管、散熱套、彈箱與瞄具
   turret(S, hi) {
@@ -92,13 +94,13 @@ Object.assign(builders, garageBuilders({ key, inner, M }), fleetBuilders({ key, 
   },
 });
 export const TYPES = [
-  { name: 'hero', rim: 'y', wf: 1.42, wr: -1.38, tx: 0.86, r: 0.37, tw: 0.15, jet: [0.27, 0.5, -2.42], eye: [1.06, 0.62] }, { name: 'sedan', rim: 'five', dish: 0.03, wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12, jet: [0.5, 0.32, -2.3], eye: [1.2, 0.6] }, { name: 'van', rim: 'eight', dish: 0.03, wf: 1.75, wr: -2.1, tx: 0.86, r: 0.42, tw: 0.15, jet: [0.6, 0.35, -3], eye: [1.75, 1.5] }, { name: 'av' }, { name: 'train' },
-  { name: 'police', rim: 'five', dish: 0.03, wf: 1.38, wr: -1.34, tx: 0.78, r: 0.35, tw: 0.12 }, { name: 'truck', rim: 'eight', dish: 0.04, wf: 2.65, wr: -2.05, ax: [-3.1], tx: 1.0, r: 0.5, tw: 0.17 },
+  { name: 'hero', rim: 'y', wf: 1.42, wr: -1.38, tx: 0.86, r: 0.37, tw: 0.15, jet: [0.27, 0.5, -2.42], eye: [1.06, 0.62] }, { name: 'sedan', rim: 'five', dish: 0.03, wf: 1.42, wr: -1.36, tx: 0.785, r: 0.34, tw: 0.12, jet: [0.46, 0.32, -2.38], eye: [1.29, 0.65] }, { name: 'van', rim: 'eight', dish: 0.03, wf: 1.95, wr: -1.75, tx: 0.88, r: 0.37, tw: 0.14, jet: [0.6, 0.35, -3.1], eye: [1.72, 1.6] }, { name: 'av' }, { name: 'train' },
+  { name: 'police', rim: 'five', dish: 0.03, wf: 1.42, wr: -1.36, tx: 0.785, r: 0.34, tw: 0.12, eye: [1.29, 0.65] }, { name: 'truck', rim: 'eight', dish: 0.04, wf: 2.65, wr: -2.05, ax: [-3.1], tx: 1.0, r: 0.5, tw: 0.17 },
   ...GARAGE_TYPES, // 7–11：車庫車款
   { name: 'turret' }, // 12：車頂砲塔，跟車一樣用實例畫，倒影裡也看得到
   ...FLEET_TYPES, // 13 無人計程車、14 公車
   { name: 'rig' }, // 15：無人機、終端、貨箱…（rig.js）
-  { name: 'heli', nose: [1.15, 3.0], eye: [1.75, 1.5] }, { name: 'rotor' }, { name: 'lift' }, { name: 'wing' }, MOTO_TYPE, { name: 'rider', lod: true }, { name: 'doll', lod: true }, ...NEW_TYPES /* 23～25（newcars.js） */, /* 20～22：機車、騎士、摔車的騎士（moto.js） */ // 16、17：直升機與旋翼（heli.js）
+  { name: 'heli', nose: [1.15, 3.0], eye: [1.75, 1.5] }, { name: 'rotor' }, { name: 'lift' }, { name: 'wing' }, MOTO_TYPE, { name: 'rider', lod: true }, { name: 'doll', lod: true }, ...NEW_TYPES /* 23～25（newcars.js） */, ...TYPES1, ...TYPES2 /* 26～29（future1.js、future2.js） */, /* 20～22：機車、騎士、摔車的騎士（moto.js） */ // 16、17：直升機與旋翼（heli.js）
 ];
 
 function smoothNormals(p, crease = 0.82) { // 位置相同的頂點共用法線；用整數編號代替字串，省下一半以上的時間

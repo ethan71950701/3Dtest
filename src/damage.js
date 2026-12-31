@@ -5,9 +5,11 @@ import { GARAGE_TYPES } from './carmodels.js';
 import { FLEET_TYPES } from './fleet.js';
 import { MOTO_TYPE } from './moto.js';
 import { NEW_TYPES } from './newcars.js';
+import { TYPES1 } from './future1.js';
+import { TYPES2 } from './future2.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a);
 // 半寬、半長（與著色器 CHS 相同）
-export const HS = [[0.97, 2.35], [0.92, 2.22], [1.05, 2.9], [1.5, 3.4], [1.45, 9.6], [0.92, 2.22], [1.2, 3.57], ...GARAGE_TYPES.map((t) => t.hs), [1, 1] /* 砲塔 */, ...FLEET_TYPES.map((t) => t.hs), [0.8, 0.7] /* 步行任務機具 */, [1.05, 2.6] /* 直升機 */, [1, 1], [1, 1], [1, 1], MOTO_TYPE.hs, [0.4, 0.6] /* 騎士 */, [0.4, 0.6] /* 摔車的騎士 */, ...NEW_TYPES.map((t) => t.hs)];
+export const HS = [[0.97, 2.35], [0.92, 2.22], [1.05, 2.9], [1.5, 3.4], [1.45, 9.6], [0.92, 2.22], [1.2, 3.57], ...GARAGE_TYPES.map((t) => t.hs), [1, 1] /* 砲塔 */, ...FLEET_TYPES.map((t) => t.hs), [0.8, 0.7] /* 步行任務機具 */, [1.05, 2.6] /* 直升機 */, [1, 1], [1, 1], [1, 1], MOTO_TYPE.hs, [0.4, 0.6] /* 騎士 */, [0.4, 0.6] /* 摔車的騎士 */, ...[...NEW_TYPES, ...TYPES1, ...TYPES2].map((t) => t.hs)];
 const ZC = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]]; // 方位 0 = 正前，順著 +x（左側）繞一圈
 export const PART = { FB: 1, RB: 2, HOOD: 3, WING: 4, DL: 5, DR: 6, ML: 7, MR: 8, SL: 9, SR: 10, BAR: 11, WHEEL: 0 };
 const NAME = { 1: '前保險桿', 2: '後保險桿', 3: '引擎蓋', 4: '尾翼', 5: '左車門', 6: '右車門' };
