@@ -70,8 +70,9 @@ export class Crash {
   }
   explode(c) {
     const me = c === this.pl, t = c.kind, d = this.dmg(c, t), q = this.pose(c), T = this.E.types[t]; if (!me && c.wreck) return; for (let i = 0; i < 8; i++) d.z[i] = Math.max(d.z[i], rnd(0.3, 0.7)); d.sum = 5; d.burn = 1; d.glass = 3; d.loose = 0;
-    for (const id of Object.keys(d.parts).map(Number)) if (!d.gone(id)) { d.off |= 1 << id; if (id < 7 || Math.random() < 0.5) this.drop(c, d, id, rnd(4, 8)); }
+    for (const id of Object.keys(d.parts).map(Number)) if (!d.gone(id) && (id === 1 || id >= 7 || Math.random() < 0.55)) { /* 不要全部飛光，留幾片燒焦的在車上才看得出是原來那台 */ d.off |= 1 << id; if (id < 7 || Math.random() < 0.5) this.drop(c, d, id, rnd(4, 8)); }
     if (T.r) for (const i of [Math.floor(rnd(0, 2)), Math.floor(rnd(2, 4))]) { if (d.wheels & (1 << i)) continue; d.wheels |= 1 << i; this.drop(c, d, 0, rnd(4, 7), [(i & 1 ? 1 : -1) * T.tx, T.r, i < 2 ? T.wf : T.wr]); }
+    d.burn = 0.4; /* 飛出去的零件是全黑的；車身從這裡慢慢燒到全焦（update），著色器在燒的期間畫餘燼 */
     const pd = Math.hypot(q.x - this.pl.x, q.z - this.pl.z); this.boom(q, t, pd); if (!me) this.onWreck?.(c);
     if (!me) { c.wreck = this.time || 1e-3; c.siren = c.chasing = false; c.brake = -0.2; c.v = 0; c.vox = (c.vox || 0) * 0.6; c.voz = (c.voz || 0) * 0.6; c.voy = rnd(-1, 1); c.hv = 4.6; c.hy = 0; if (this.game?.cops.includes(c) && !c.repo) this.game.crime(0.4, '炸掉警車'); if (pd < 8) { const p = this.pl, k = 5 * (1 - pd / 9); p.vx += (p.x - q.x) / Math.max(pd, 1) * k; p.vz += (p.z - q.z) / Math.max(pd, 1) * k; p.hit = Math.max(p.hit, 0.6); this.game?.bump(0.55, null); } }
     this.blasts.push({ x: q.x, z: q.z, at: this.time + 0.16, src: c }); // 波及旁邊的車，稍微延後才有連鎖感
@@ -90,7 +91,7 @@ export class Crash {
     for (const b of this.blasts.splice(0)) { if (time < b.at) { this.blasts.push(b); continue; } for (const c of [...this.tr.cars, ...this.tr.parked, ...(this.tr.loose || []), ...(G?.cops || [])]) { if (c === b.src || c.wreck) continue; const x = c.x + (c.ox || 0), z = c.z + (c.oz || 0), dx = b.x - x, dz = b.z - z, d = Math.hypot(dx, dz); if (d > 6.5) continue; const s = Math.sin(c.yaw), q = Math.cos(c.yaw), k = 1 - d / 8; c.vox = (c.vox || 0) - dx / d * 4 * k; c.voz = (c.voz || 0) - dz / d * 4 * k; this.hurtCar(c, 0.35 + 0.65 * k, dx * q - dz * s, dx * s + dz * q); } }
     // 冒煙與起火：玩家看車況，其他車看耐久；殘骸燒一陣子後熄滅
     for (const c of this.hurt) {
-      if (!c.dmg) { this.hurt.delete(c); continue; } const me = c === p; if (c.hv !== undefined) { c.hv -= 13 * dt; c.hy += c.hv * dt; if (c.hy <= 0) { c.hy = 0; c.hv = c.hv < -2 ? -c.hv * 0.25 : undefined; } }
+      if (!c.dmg) { this.hurt.delete(c); continue; } const me = c === p; if (c.dmg.burn >= 0.4 && c.dmg.burn < 1) c.dmg.burn = Math.min(1, c.dmg.burn + dt * 0.04); if (c.hv !== undefined) { c.hv -= 13 * dt; c.hy += c.hv * dt; if (c.hy <= 0) { c.hy = 0; c.hv = c.hv < -2 ? -c.hv * 0.25 : undefined; } }
       const dx = c.x - p.x, dz = c.z - p.z; if (!me && dx * dx + dz * dz > 14000) continue; const age = c.wreck ? time - c.wreck : 0, h = me ? (G?.dead > 0 ? 0 : G?.health ?? 1) : c.wreck ? 0 : (c.hp ?? 1) / (HP[c.kind] || 1);
       const lv = c.wreck && age > 26 ? 0 : c.wreck && age > 15 ? 2 : h <= 0.14 ? 3 : h < 0.34 ? 2 : h < 0.58 ? 1 : 0; if (lv) { const f = E_FRONT[c.kind] ?? 1.4, [x, y, z] = this.world(c, 0, 0.78 + (c.hy || 0), f), q = this.pose(c); fx.burn(c.fid ||= 'b' + (this.dk = (this.dk || 0) + 1), x, y, z, lv, dt, time, q.vx, q.vz, me && !(G?.dead > 0) ? 0.42 : 1); /* 自己的煙淡一點，才看得到路 */ if (lv === 3 && (!this.fire || !me)) this.fire = { x, y: y + 0.9, z, at: time }; }
       if (me && Math.abs(p.speed) > 7 && (c.dmg.loose & (4096 | 16384))) { const fr = c.dmg.loose & 4096, w = this.world(p, fr ? -0.75 : 0.75, 0.05, fr ? 2.2 : -2.2); fx.drag(...w, p.vx, p.vz, dt, time); } // 鬆脫的保險桿刮地
