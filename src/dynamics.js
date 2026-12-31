@@ -53,6 +53,18 @@ export const SPEC = {
   // 25 四驅 V12 長轎車
   limo: car({ m: 2450, wb: 3.2, front: 0.52, half: 0.82, h: 0.53, R: 0.375, freq: [1.3, 1.4], travel: 0.1, mu: [1.05, 1.07], drag: 0.5, drive: 0.35, base: [1.0, 1.05, 0.93],
     torque: [[800, 480], [1700, 850], [4500, 850], [5500, 740], [6200, 620]], gears: [5.0, 3.2, 2.14, 1.72, 1.31, 1.0, 0.82, 0.64], final: 3.0, red: 6200, idle: 650, launch: 2600 }),
+  // 26 三馬達折面電動皮卡：很重，但起步極快
+  eptruck: car({ m: 3050, wb: 3.5, front: 0.49, half: 0.88, h: 0.62, R: 0.43, freq: [1.5, 1.65], travel: 0.16, mu: [1.0, 1.02], alpha: [0.14, 0.13], drag: 0.72, drive: 0.42, vmax: 55, Iw: 3, J: 0.06, base: [1.08, 0.92, 0.93],
+    torque: [[0, 1100], [5000, 1100], [9000, 640], [14000, 380]], gears: [1], final: 9.6, red: 14000, idle: 0, launch: 0 }),
+  // 27 自動駕駛客艙車
+  epod: car({ m: 2700, wb: 3.5, front: 0.5, half: 0.88, h: 0.6, R: 0.38, freq: [1.3, 1.4], mu: [0.96, 0.98], drag: 0.6, drive: 0.5, vmax: 48, J: 0.05, base: [0.94, 0.86, 0.9],
+    torque: [[0, 760], [4000, 760], [8000, 380], [13000, 230]], gears: [1], final: 9.4, red: 13500, idle: 0, launch: 0 }),
+  // 28 四馬達電動超級轎跑
+  ehyper: car({ m: 1980, wb: 2.95, front: 0.47, half: 0.84, h: 0.38, R: 0.38, freq: [2.1, 2.3], travel: 0.075, mu: [1.24, 1.32], alpha: [0.122, 0.11], down: 0.6, drag: 0.4, drive: 0.35, J: 0.06, base: [1.16, 1.06, 1.02],
+    torque: [[0, 1250], [6500, 1250], [11000, 820], [17000, 470]], gears: [1], final: 7.6, red: 17500, idle: 0, launch: 0 }),
+  // 29 雙座無人計程車
+  duo: car({ m: 1350, wb: 2.6, front: 0.5, half: 0.79, h: 0.42, R: 0.36, freq: [1.6, 1.7], mu: [1.0, 1.02], drag: 0.36, drive: 0.4, vmax: 56, J: 0.05, base: [0.98, 0.92, 1.08],
+    torque: [[0, 420], [4500, 420], [9000, 220], [14000, 130]], gears: [1], final: 9.2, red: 14000, idle: 0, launch: 0 }),
   // 6 貨櫃卡車
   truck: car({ m: 18000, wb: 4.7, front: 0.42, half: 1.0, h: 1.6, R: 0.5, freq: [1.6, 2.0], travel: 0.11, mu: [0.66, 0.69] /* 卡車輪胎抓地本來就低 */, alpha: [0.15, 0.14], drag: 3.2, vmax: 25, Iw: 16, J: 1.8, brakeFront: 0.42,
     torque: [[600, 1700], [1000, 2500], [1400, 2500], [1800, 2000], [2100, 1500]], gears: [11.7, 7.9, 5.6, 4.0, 2.8, 2.0, 1.4, 1.0], final: 2.8, red: 2100, idle: 600, launch: 1000 }),
@@ -60,7 +72,7 @@ export const SPEC = {
   bus: car({ m: 12500, wb: 6.35, front: 0.37, half: 1.06, h: 1.2, R: 0.48, freq: [1.3, 1.5], travel: 0.11, mu: [0.8, 0.82], alpha: [0.15, 0.14], drag: 2.4, vmax: 23.6, Iw: 14, J: 1.4, brakeFront: 0.45,
     torque: [[600, 900], [1100, 1400], [1600, 1400], [2200, 1100], [2500, 850]], gears: [5.6, 4.2, 2.7, 1.8, 1.3, 1.0], final: 4.3, red: 2400, idle: 600, launch: 1100 }),
 };
-const BY_KIND = { 0: 'sport', 1: 'sedan', 2: 'van', 5: 'police', 6: 'truck', 7: 'muscle', 8: 'gt', 9: 'offroad', 10: 'classic', 11: 'proto', 13: 'cab', 14: 'bus', 23: 'hot', 24: 'pickup', 25: 'limo' };
+const BY_KIND = { 0: 'sport', 1: 'sedan', 2: 'van', 5: 'police', 6: 'truck', 7: 'muscle', 8: 'gt', 9: 'offroad', 10: 'classic', 11: 'proto', 13: 'cab', 14: 'bus', 23: 'hot', 24: 'pickup', 25: 'limo', 26: 'eptruck', 27: 'epod', 28: 'ehyper', 29: 'duo' };
 export const specOf = (kind) => SPEC[BY_KIND[kind] || 'sedan'];
 export const torqueAt = (C, rpm) => { const T = C.torque; if (rpm <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (rpm <= T[i][0]) { const [a, p] = T[i - 1], [b, q] = T[i]; return p + (q - p) * (rpm - a) / (b - a); } return T[T.length - 1][1]; };
 /** 抓地曲線（魔術公式）：s＝1 抓地最大，再滑下去慢慢掉。C 越大掉得越多 */

@@ -8,6 +8,7 @@ import { Wing } from './wing.js';
 import { ride, rails, groundY, pose, MOTO, FELL } from './vehicles.js';
 import { surface, probe, at, cutAt, BY } from './ways.js';
 import { HS } from './damage.js';
+import { unweld } from './carmesh.js';
 import { Driver } from './game.js';
 import { CARS } from './garage.js';
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -186,7 +187,7 @@ export class Foot {
   stop(b) { const p = this.pl; p.x += b.nx * b.d; p.z += b.nz * b.d; const v = p.vx * b.nx + p.vz * b.nz; if (v < 0) { p.vx -= b.nx * v; p.vz -= b.nz * v; } }
   /** 車身表面的高度：第一次用到才從模型算出每 20 公分一格的高度圖，引擎蓋、車頂、後車廂都能站 */
   skin(kind) {
-    return (this.skins ||= {})[kind] ||= (() => { const S = 0.2, [hw, hl] = HS[kind], W = Math.ceil((hw + 0.3) / S) * 2 + 1, L = Math.ceil((hl + 0.3) / S) * 2 + 1, G = new Float32Array(W * L), cx = W >> 1, cz = L >> 1, P = this.E.cars.raster[kind].pos, put = (x, y, z) => { const i = Math.round(x / S) + cx, j = Math.round(z / S) + cz; if (i >= 0 && j >= 0 && i < W && j < L && y > G[j * W + i]) G[j * W + i] = y; };
+    return (this.skins ||= {})[kind] ||= (() => { const S = 0.2, [hw, hl] = HS[kind], W = Math.ceil((hw + 0.3) / S) * 2 + 1, L = Math.ceil((hl + 0.3) / S) * 2 + 1, G = new Float32Array(W * L), cx = W >> 1, cz = L >> 1, P = unweld(this.E.cars.raster[kind]).pos, put = (x, y, z) => { const i = Math.round(x / S) + cx, j = Math.round(z / S) + cz; if (i >= 0 && j >= 0 && i < W && j < L && y > G[j * W + i]) G[j * W + i] = y; };
       for (let t = 0; t < P.length; t += 9) { const e = Math.max(Math.abs(P[t] - P[t + 3]), Math.abs(P[t + 2] - P[t + 5]), Math.abs(P[t] - P[t + 6]), Math.abs(P[t + 2] - P[t + 8]), Math.abs(P[t + 3] - P[t + 6]), Math.abs(P[t + 5] - P[t + 8])), n = Math.min(24, Math.max(1, Math.ceil(e / S * 1.5))); for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const u = i / n, v = j / n, w = 1 - u - v; put(P[t] * w + P[t + 3] * u + P[t + 6] * v, P[t + 1] * w + P[t + 4] * u + P[t + 7] * v, P[t + 2] * w + P[t + 5] * u + P[t + 8] * v); } }
       return (a, b) => { const x = Math.max(0, Math.min(W - 1.001, a / S + cx)), z = Math.max(0, Math.min(L - 1.001, b / S + cz)), i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, o = j * W + i; return (G[o] * (1 - u) + G[o + 1] * u) * (1 - v) + (G[o + W] * (1 - u) + G[o + W + 1] * u) * v; }; })();
   }

@@ -4,16 +4,7 @@ import { RIM, WATER_Z } from './city.js';
 import { surface } from './ways.js';
 export const WING = 19; // TYPES 裡的索引
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-export const wingBuilders = ({ M }) => ({
-  /** 三角翼，原點在握把；機頭朝 +z */
-  wing(S, hi) {
-    const N = [0, 1.24, 1.3], K = [0, 1.36, -0.75], L = (s) => [s * 2.55, 1.02, -1.05], V = (s, u) => { const a = L(s); return [a[0] * u, K[1] + (a[1] - K[1]) * u + 0.1 * Math.sin(u * 3.14), K[2] + (a[2] - K[2]) * u - 0.22 * Math.sin(u * 3.14)]; }, F = (s, u) => { const a = L(s); return [N[0] + a[0] * u, N[1] + (a[1] - N[1]) * u + 0.12 * Math.sin(u * 3.14), N[2] + (a[2] - N[2]) * u]; }, n = hi ? 8 : 3;
-    for (const s of [1, -1]) for (let i = 0; i < n; i++) { const a = F(s, i / n), b = F(s, (i + 1) / n), c = V(s, (i + 1) / n), d = V(s, i / n), m = i > n * 0.62 ? M.PAINT : M.BLACK, dn = (p) => [p[0], p[1] - 0.015, p[2]]; for (const [q, o] of [[[a, b, c, d], s < 0], [[a, b, c, d].map(dn), s > 0]]) S.quad(...(o ? q : q.reverse()), m); if (hi) { const e = 0.022, g = [[a[0], a[1] - 0.02, a[2]], [b[0], b[1] - 0.02, b[2]], [b[0], b[1] - 0.02 - e, b[2] - e], [a[0], a[1] - 0.02 - e, a[2] - e]]; S.quad(...g, M.GLOW); S.quad(...g.slice().reverse(), M.GLOW); } }
-    const bar = (a, b, r, m) => { const k = hi ? 6 : 2; for (let i = 0; i <= k; i++) { const t = i / k; S.box(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, r + Math.abs(b[0] - a[0]) / k / 2, r + Math.abs(b[1] - a[1]) / k / 2, r + Math.abs(b[2] - a[2]) / k / 2, m); } };
-    bar([0, 1.22, 1.25], [0, 1.33, -0.7], 0.016, M.RIM); S.box(0, 0, 0.12, 0.42, 0.018, 0.018, M.RIM); S.box(0.36, 0, 0.12, 0.07, 0.027, 0.027, M.BLACK, { mirror: true }); for (const s of [1, -1]) bar([s * 0.42, 0, 0.12], [0, 1.27, 0.3], 0.006, M.RIM);
-    S.box(0, 1.22, 1.3, 0.05, 0.02, 0.04, M.GLOW); for (const s of [1, -1]) S.box(s * 2.5, 1.02, -0.98, 0.05, 0.02, 0.1, s > 0 ? M.BARR : M.BARB);
-  },
-});
+export { wingBuilders } from './craft.js';
 export class Wing {
   /** foot：Foot；clear(foot) 為腳下淨空 */
   constructor(foot) { this.f = foot; const p = foot.pl; this.a = Math.hypot(p.vx, p.vz) > 2 ? Math.atan2(p.vx, p.vz) : p.yaw; this.v = clamp(Math.hypot(p.vx, p.vz), 7, 20); this.sink = Math.min(2, -foot.vh); this.fall = -foot.vh; this.roll = 0; this.t = 0; this.dash = 0; this.cd = 0; foot.audio.sfx('leap'); }

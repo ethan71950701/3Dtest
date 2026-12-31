@@ -8,7 +8,8 @@ const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap =
 export const PADS = [[-218, 40, 0], [-438, 210, 0], [78, 20, 0], [24, 176, 0], [376, 374, 0], [502, 260, 0], [194, -456, 0], [498, -50, 0], [378, -632, 0], [-262, -568, 0], [-812, -616, 0], [-582, 262, 0]];
 export const isPad = (x, z, r = 7) => PADS.find((p) => hyp(p[0] - x, p[1] - z) < r);
 const COLS = [[0.42, 0.035, 0.03], [0.04, 0.05, 0.07], [0.4, 0.3, 0.02], [0.02, 0.1, 0.12]], TOP = 285, CELL = 24;
-export const MAST = [0, 2.98, -0.1], TAIL = [0.3, 2.05, -6.05]; // 主旋翼與尾旋翼的位置
+export { MAST, TAIL, heliBuilders } from './craft.js'; // 造型在 craft.js
+import { MAST, TAIL } from './craft.js';
 
 /** 停機坪的標線與燈：圓圈、H、四角的綠燈 */
 export function drawPads({ add, light, MAT, NEON }) {
@@ -18,33 +19,6 @@ export function drawPads({ add, light, MAT, NEON }) {
     S(-0.95, 0, 0.17, 1.5); S(0.95, 0, 0.17, 1.5); S(0, 0, 0.8, 0.17); for (const a of [-1, 1]) for (const b of [-1, 1]) { const c = NEON.green || NEON.cyan; add(x + a * 3.7, 0.28, z + b * 3.7, 0.1, 0.09, 0.1, MAT.LAMP, { ...o, col: c, em: 16, prm: 1 }); } light([x, 0.35, z], [0, 0, 1.6], [1.6, 0, 0], y.map((v) => v * 0.9), { fog: 0.3 });
   }
 }
-
-export const heliBuilders = ({ key, M }) => ({
-  heli(S, hi) {
-    const mir = { mirror: true }, n = hi ? 46 : 14, rows = [], W = key([[-2.3, 0.3], [-1.6, 0.72], [-0.7, 0.98], [0.6, 1.04], [1.7, 0.9], [2.5, 0.52], [2.85, 0.12]]), T = key([[-2.3, 2.12], [-1.4, 2.4], [-0.3, 2.5], [0.7, 2.44], [1.5, 2.12], [2.2, 1.55], [2.85, 1.0]]), B = key([[-2.3, 1.62], [-1.5, 0.95], [-0.6, 0.6], [1.4, 0.56], [2.3, 0.7], [2.85, 0.88]]);
-    for (let i = 0; i <= n; i++) { const z = -2.3 + 5.15 * i / n, w = W(z), t = T(z), b = B(z), h = t - b; rows.push({ z, pts: [[0, t], [w * 0.45, t - h * 0.03], [w * 0.8, t - h * 0.16], [w * 0.97, t - h * 0.42], [w, b + h * 0.42], [w * 0.93, b + h * 0.2], [w * 0.6, b + h * 0.03], [0, b]] }); }
-    S.loft(rows, (k, z) => (z > 0.78 && z < 2.55 && k < 3 || z > 1.5 && k === 3 || z < 0.66 && z > -0.55 && k > 0 && k < 3 ? (z > 1.72 && z < 1.8 && k < 3 ? M.BLACK : M.GLASS) : k === 4 && z < 2.2 && z > -1.7 ? M.BLACK : k > 5 ? M.BLACK : M.PAINT), M.PAINT, M.PAINT);
-    // 尾桁、垂直尾翼、水平尾翼
-    const tail = []; for (let i = 0; i <= (hi ? 18 : 5); i++) { const u = i / (hi ? 18 : 5), z = -6.1 + 4.3 * u, r = 0.13 + 0.2 * u * u, y = 2.02 - 0.12 * u; tail.push({ z, pts: [[0, y + r], [r * 0.7, y + r * 0.7], [r, y], [r * 0.7, y - r * 0.7], [0, y - r]] }); } S.loft(tail, (k, z) => (z < -5.2 && z > -5.45 ? M.WHITE : M.PAINT), M.PAINT, M.PAINT);
-    S.box(0, 2.62, -6.12, 0.05, 0.72, 0.34, M.PAINT, { rx: -0.32, taper: 0.7 }); S.box(0, 1.62, -5.95, 0.04, 0.42, 0.24, M.PAINT, { rx: 0.35, taper: 0.8 }); S.box(0.62, 2.06, -4.75, 0.58, 0.03, 0.22, M.PAINT, mir); S.box(1.21, 2.06, -4.75, 0.02, 0.2, 0.26, M.BLACK, mir); S.box(0.16, 2.05, -6.05, 0.13, 0.05, 0.05, M.RIM);
-    // 引擎罩、進氣口、排氣、旋翼軸
-    S.box(0, 2.56, -0.55, 0.52, 0.2, 1.05, M.BLACK, { taper: 0.82 }); S.box(0.33, 2.58, 0.42, 0.15, 0.11, 0.1, M.MESH, mir); S.cylZ(0.34, 2.52, -1.66, 0.12, 0.2, hi ? 18 : 8, M.RIM, M.BLACK); S.cylZ(-0.34, 2.52, -1.66, 0.12, 0.2, hi ? 18 : 8, M.RIM, M.BLACK); S.cylY(0, 2.83, -0.1, 0.075, 0.18, hi ? 14 : 6, M.RIM);
-    // 滑橇
-    for (const s of [-1, 1]) { S.cylZ(s * 1.02, 0.07, 0.1, 0.055, 1.75, hi ? 12 : 6, M.BLACK); S.box(s * 1.02, 0.17, 2.0, 0.05, 0.05, 0.2, M.BLACK, { rx: -0.6 }); for (const z of [1.05, -0.95]) S.tri([s * 0.62, 0.72, z - 0.05], [s * 1.02, 0.07, z], [s * 0.62, 0.72, z + 0.05], M.BLACK), S.tri([s * 0.62, 0.72, z + 0.05], [s * 1.02, 0.07, z], [s * 0.62, 0.72, z - 0.05], M.BLACK); }
-    // 燈：機鼻探照燈、側面光條、航行燈、尾燈
-    S.box(0, 0.68, 2.42, 0.3, 0.05, 0.1, M.HEAD); S.box(1.045, 1.12, 0.1, 0.012, 0.022, 1.35, M.GLOW, mir); S.box(0, 2.05, -6.44, 0.03, 0.07, 0.02, M.TAIL); S.box(1.23, 2.06, -4.75, 0.012, 0.05, 0.1, M.BARR); S.box(-1.23, 2.06, -4.75, 0.012, 0.05, 0.1, M.BARB); S.box(0, 0.56, 0, 0.4, 0.015, 0.8, M.GLOW);
-    if (hi) { // 門縫、把手、腳踏、天線、機鼻感測器、旋翼連桿
-      for (const z of [0.72, -0.62]) { const w = W(z) + 0.004, t = T(z), b = B(z), h = t - b, P = [[w * 0.8, t - h * 0.16], [w * 0.97, t - h * 0.42], [w, b + h * 0.42], [w * 0.93, b + h * 0.2]]; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const a = P[i], c = P[i + 1], q = [[a[0] * s, a[1], z - 0.012], [c[0] * s, c[1], z - 0.012], [c[0] * s, c[1], z + 0.012], [a[0] * s, a[1], z + 0.012]]; S.quad(...(s > 0 ? q : q.reverse()), M.BLACK); } }
-      S.box(1.045, 1.42, 0.45, 0.02, 0.018, 0.09, M.RIM, mir); S.box(0.98, 0.42, 0.2, 0.09, 0.012, 0.35, M.MESH, mir); S.cylY(0, 0.44, 2.05, 0.17, 0.11, 18, M.BLACK); S.cylZ(0, 0.44, 2.2, 0.085, 0.05, 16, M.RIM, M.GLASS); S.cylY(0.0, 2.75, -2.2, 0.012, 0.32, 6, M.BLACK); S.box(0, 0.5, -1.0, 0.03, 0.14, 0.16, M.BLACK);
-      for (let i = 0; i < 5; i++) S.box(0.525 - i * 0.004, 2.5 + i * 0.045, -0.5, 0.008, 0.009, 0.5, M.RIM, mir); for (const a of [0, 1.57, 3.14, 4.71]) S.box(Math.cos(a) * 0.1, 2.86, -0.1 + Math.sin(a) * 0.1, 0.012, 0.1, 0.012, M.SPOKE);
-    }
-  },
-  /** 四葉旋翼，原點在軸心、繞 y 轉；尾旋翼用同一個縮小側放 */
-  rotor(S, hi) {
-    S.cylY(0, 0, 0, 0.16, 0.07, hi ? 20 : 8, M.RIM); S.cylY(0, 0.1, 0, 0.09, 0.05, hi ? 16 : 6, M.BLACK);
-    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, c = Math.cos(a), s = Math.sin(a), k = hi ? 7 : 2, P = (r, w, y) => [c * r - s * w, y - 0.0045 * r * r, s * r + c * w]; for (let j = 0; j < k; j++) { const r0 = 0.12 + 4.88 * j / k, r1 = 0.12 + 4.88 * (j + 1) / k, w0 = r0 < 0.6 ? 0.07 : 0.19, w1 = r1 < 0.6 ? 0.07 : 0.19, m = j === k - 1 ? M.AMBER : M.BLACK, t = 0.018; S.quad(P(r0, -w0, t), P(r0, w0, -t + 0.02), P(r1, w1, -t + 0.02), P(r1, -w1, t), m); S.quad(P(r1, -w1, t - 0.02), P(r1, w1, -t), P(r0, w0, -t), P(r0, -w0, t - 0.02), m); } }
-  },
-});
 
 /** 旋翼的 3×3 旋轉矩陣（列優先）；m 是機身姿態 */
 export function rotors(m, a, out = []) {

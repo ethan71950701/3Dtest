@@ -2,13 +2,7 @@
 import { groundY } from './vehicles.js';
 export const LIFT = 18; // TYPES 裡的索引
 const hyp = Math.hypot, KEY = 'nh-tops', PAY = 150, FULL = 5000;
-export const liftBuilders = ({ M }) => ({
-  /** 開放式的車廂：踏板、四角立柱、兩側扶手、頂框 */
-  lift(S, hi) {
-    S.box(0, -0.05, 0, 1.36, 0.05, 1.36, M.BLACK); for (const a of [-1, 1]) for (const b of [-1, 1]) S.box(a * 1.32, 1.25, b * 1.32, 0.035, 1.25, 0.035, M.RIM); for (const a of [-1, 1]) { S.box(a * 1.32, 2.5, 0, 0.05, 0.05, 1.36, M.BLACK); S.box(0, 2.5, a * 1.32, 1.36, 0.05, 0.05, M.BLACK); S.box(a * 1.3, 0.01, 0, 0.03, 0.012, 1.3, M.GLOW); S.box(0, 0.01, a * 1.3, 1.3, 0.012, 0.03, M.GLOW); }
-    if (hi) for (const a of [-1, 1]) { S.box(a * 1.32, 1.0, 0, 0.025, 0.025, 1.3, M.RIM); S.box(a * 1.32, 0.55, 0, 0.012, 0.012, 1.3, M.RIM); } S.box(1.26, 1.25, 1.12, 0.02, 0.2, 0.1, M.GLOW);
-  },
-});
+export { liftBuilders } from './craft.js';
 export class Lifts {
   /** o：game pl foot audio E store toast */
   constructor(o) {

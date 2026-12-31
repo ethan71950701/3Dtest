@@ -3,10 +3,7 @@ import { ext } from './extrude.js';
 import { buildBVH } from './bvh.js';
 import { garageBuilders, GARAGE_TYPES } from './carmodels.js';
 import { fleetBuilders, FLEET_TYPES } from './fleet.js';
-import { heliBuilders } from './heli.js';
-import { liftBuilders } from './lifts.js';
-import { wingBuilders } from './wing.js';
-import { motoBuilders, MOTO_TYPE } from './moto.js';
+import { heliBuilders, liftBuilders, wingBuilders, motoBuilders, MOTO_TYPE } from './craft.js';
 import { newBuilders, NEW_TYPES } from './newcars.js';
 import { builders1, TYPES1 } from './future1.js';
 import { builders2, TYPES2 } from './future2.js';
@@ -112,6 +109,17 @@ function smoothNormals(p, crease = 0.82) { // 位置相同的頂點共用法線�
 }
 export const pack = (S) => { const pos = new Float32Array(S.p), normal = smoothNormals(pos), mat = new Float32Array(S.m.length * 3); S.m.forEach((m, i) => mat.fill(m, i * 3, i * 3 + 3)); return { pos, normal, mat }; };
 
+/** 合併位置、法線、材質都相同的頂點，改用索引：記憶體少一大半，顯示卡要算的頂點也少 */
+export function weld(g) {
+  if (!g || g.index) return g; const n = g.mat.length, index = new Uint32Array(n), P = new Uint32Array(g.pos.buffer, g.pos.byteOffset, n * 3), N = g.normal; let size = 1; while (size < n * 2) size <<= 1; const T = new Int32Array(size).fill(-1), keep = new Uint32Array(n); let k = 0;
+  const q = new Int32Array(n); for (let i = 0; i < n; i++) q[i] = (Math.round(N[i * 3] * 511) + 512) << 20 | (Math.round(N[i * 3 + 1] * 511) + 512) << 10 | (Math.round(N[i * 3 + 2] * 511) + 512);
+  for (let i = 0; i < n; i++) { const o = i * 3; let h = (Math.imul(P[o], 73856093) ^ Math.imul(P[o + 1], 19349663) ^ Math.imul(P[o + 2], 83492791) ^ Math.imul(q[i], 2654435761 | 0) ^ g.mat[i] * 7919) >>> 0; h = (h ^ h >>> 15) & size - 1; for (;;) { const j = T[h]; if (j < 0) { T[h] = k; keep[k] = i; index[i] = k++; break; } const m = keep[j], e = m * 3; if (P[e] === P[o] && P[e + 1] === P[o + 1] && P[e + 2] === P[o + 2] && q[m] === q[i] && g.mat[m] === g.mat[i]) { index[i] = j; break; } h = h + 1 & size - 1; } }
+  const pos = new Float32Array(k * 3), normal = new Float32Array(k * 3), mat = new Float32Array(k); for (let j = 0; j < k; j++) { const o = keep[j] * 3; for (let a = 0; a < 3; a++) { pos[j * 3 + a] = g.pos[o + a]; normal[j * 3 + a] = N[o + a]; } mat[j] = g.mat[keep[j]]; }
+  const { pos: _p, normal: _n, mat: _m, ...rest } = g; return { ...rest, pos, normal, mat, index: k < 65536 ? Uint16Array.from(index) : index };
+}
+/** 還原成每三個頂點一個三角形（座艙、踩車頂要逐面看） */
+export function unweld(g) { const I = g.index; if (!I) return g; const n = I.length, pos = new Float32Array(n * 3), normal = new Float32Array(n * 3), mat = new Float32Array(n); for (let i = 0; i < n; i++) { const o = I[i] * 3; for (let a = 0; a < 3; a++) { pos[i * 3 + a] = g.pos[o + a]; normal[i * 3 + a] = g.normal[o + a]; } mat[i] = g.mat[I[i]]; } return { pos, normal, mat }; }
+
 /** 從完整車身挑出單一零件（沿用車身座標）；脫落後當成獨立剛體畫 */
 function split(g) {
   const out = {}; for (let t = 0; t < g.mat.length; t += 3) { const id = Math.floor(g.mat[t] / 100); if (id) (out[id] ||= []).push(t); }
@@ -136,5 +144,5 @@ export function buildCars() {
   for (let i = 0; i < n; i++) { const a = i / n * 6.28319, b = (i + 1) / n * 6.28319; for (let k = 0; k < prof.length - 1; k++) { const v = (q, t) => [prof[q][0] * 0.15, Math.sin(t) * prof[q][1] * 0.37, Math.cos(t) * prof[q][1] * 0.37]; W.quad(v(k, a), v(k + 1, a), v(k + 1, b), v(k, b), M.RUBBER); } }
   for (const s of [-1, 1]) { for (let i = 0; i < n; i++) { const a = i / n * 6.28319, b = (i + 1) / n * 6.28319, v = (x, r, t) => [x, Math.sin(t) * r, Math.cos(t) * r]; W.quad(v(s * 0.148, 0.268, a), v(s * 0.148, 0.268, b), v(s * 0.13, 0.245, b), v(s * 0.13, 0.245, a), M.RIM); W.tri([s * 0.06, 0, 0], v(s * 0.06, 0.25, a), v(s * 0.06, 0.25, b), M.BLACK); W.quad(v(s * 0.13, 0.245, a), v(s * 0.13, 0.245, b), v(s * 0.06, 0.25, b), v(s * 0.06, 0.25, a), M.BLACK); }
     for (let i = 0; i < 5; i++) for (const e of [-0.13, 0.13]) { const a = i / 5 * 6.28319 + e, c = Math.cos(a), q = Math.sin(a), p = [-q, c], w = 0.017, P = (r, k, x) => [x, q * r + p[1] * k * w, c * r + p[0] * k * w]; W.quad(P(0.03, -1, s * 0.125), P(0.03, 1, s * 0.125), P(0.255, 1, s * 0.142), P(0.255, -1, s * 0.142), M.RIM); W.quad(P(0.03, 1, s * 0.125), P(0.03, 1, s * 0.08), P(0.255, 1, s * 0.1), P(0.255, 1, s * 0.142), M.RIM); W.quad(P(0.03, -1, s * 0.125), P(0.03, -1, s * 0.08), P(0.255, -1, s * 0.1), P(0.255, -1, s * 0.142), M.RIM); } W.cylX(s * 0.11, 0, 0, 0.045, 0.025, 10, M.BLACK); }
-  const wheels = {}; TYPES.forEach((T, t) => { if (T.rim) { const Q = new Soup(); buildWheel(Q, M, { style: T.rim, dish: T.dish, r: T.r, tw: T.tw }); if (T.bike) { const n = Q.p.length; for (let i = 0; i < n; i += 9) { const p = Q.p.slice(i, i + 9), k = Q.m[i / 9]; if (k === M.RUBBER || k === M.TREAD) continue; Q.tri([-p[0], p[1], p[2]], [-p[6], p[7], p[8]], [-p[3], p[4], p[5]], k); } const at = (x, r, i) => { const t = i / 48 * 6.28319; return [x, Math.sin(t) * r, Math.cos(t) * r]; }; for (const x of [0.077, -0.077]) for (let i = 0; i < 48; i++) Q.quad(at(x, 0.234, i), at(x, 0.24, i), at(x, 0.24, i + 1), at(x, 0.234, i + 1), M.GLOW); } /* 機車的輪子兩面都看得到，輪框一圈燈 */ wheels[t] = pack(Q); } }); return { raster, far, parts, wheel: pack(W), wheels, nodes: cat(nodes), tris: cat(tris), meta, quant };
+  const wheels = {}; TYPES.forEach((T, t) => { if (T.rim) { const Q = new Soup(); buildWheel(Q, M, { style: T.rim, dish: T.dish, r: T.r, tw: T.tw }); if (T.bike) { const n = Q.p.length; for (let i = 0; i < n; i += 9) { const p = Q.p.slice(i, i + 9), k = Q.m[i / 9]; if (k === M.RUBBER || k === M.TREAD) continue; Q.tri([-p[0], p[1], p[2]], [-p[6], p[7], p[8]], [-p[3], p[4], p[5]], k); } const at = (x, r, i) => { const t = i / 48 * 6.28319; return [x, Math.sin(t) * r, Math.cos(t) * r]; }; for (const x of [0.077, -0.077]) for (let i = 0; i < 48; i++) Q.quad(at(x, 0.234, i), at(x, 0.24, i), at(x, 0.24, i + 1), at(x, 0.234, i + 1), M.GLOW); } /* 機車的輪子兩面都看得到，輪框一圈燈 */ wheels[t] = pack(Q); } }); for (const k in wheels) wheels[k] = weld(wheels[k]); return { raster: raster.map(weld), far: far.map(weld), parts: parts.map((q) => Object.fromEntries(Object.entries(q).map(([k, g]) => [k, weld(g)]))), wheel: weld(pack(W)), wheels, nodes: cat(nodes), tris: cat(tris), meta, quant };
 }
