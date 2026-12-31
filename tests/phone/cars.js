@@ -1,0 +1,13 @@
+// 真機看車：載入時間、每台車各 4 個角度拼成一張大圖蓋在畫面上（再由外面截圖）、最後量開車幀數。window.QA_CARS 可指定種類
+while (!(window.__nh?.ui?.mode === 'drive')) await QA.wait(300);
+const { E, ui, pl, api, tr, game: G } = __nh, L = window.QA_CARS || [0, 7, 8, 9, 10, 11, 23, 24, 25, 26, 27, 28, 29, 1, 5, 2, 13, 14, 6], A = 4, w = 270, h = 152;
+G.story.wait = 1e9; G.story.clear?.(); const opt = (k, i) => ui.h.opts.find((o) => o.k === k)?.set(i);
+const base = JSON.parse(document.querySelector('script[type=importmap]').textContent).imports, W = await import(new URL(base['./src/carwork.js'], document.baseURI).href);
+await QA.send({ part: '載入', how: W.buildCarsAsync.how, log: NHLOG.text().slice(0, 1500) });
+opt('q', window.QA_Q ?? 3); await QA.wait(4000); tr.setTraffic(false, pl); api.set({ tod: window.QA_TOD ?? 4, wx: 1 });
+const was = { kind: pl.kind, x: pl.x, z: pl.z, yaw: pl.yaw }, c = Object.assign(document.createElement('canvas'), { width: w * A * 2, height: h * Math.ceil(L.length / 2) }), g = c.getContext('2d'), gl = document.getElementById('gl');
+for (const [n, K] of L.entries()) { pl.kind = K; Object.assign(pl, { x: -243, z: -112, y: 0, yaw: 0.35, on: null, vx: 0, vz: 0 }); api.manual = true; for (let i = 0; i < 10; i++) api.step(1 / 60, 1);
+  for (let a = 0; a < A; a++) { const R = E.cars.meta[K][2], r = R * 2.2 + 0.5, t = (a + 0.5) / A * 6.28319 + pl.yaw; api.freeCam([pl.x + Math.sin(t) * r, pl.y + R * 0.5 + 0.35, pl.z + Math.cos(t) * r], [pl.x, pl.y + 0.62 + (R > 3 ? 0.25 * (R - 3) : 0), pl.z], 34); E.dyn = 1; for (let i = 0; i < 14; i++) { api.draw(1 / 60); await new Promise((ok) => requestAnimationFrame(ok)); } api.draw(1 / 60); const s = Math.max(w / gl.width, h / gl.height), W2 = gl.width * s, H2 = gl.height * s, X = ((n % 2) * A + a) * w, Y = (n >> 1) * h; g.save(); g.beginPath(); g.rect(X, Y, w, h); g.clip(); g.drawImage(gl, X + (w - W2) / 2, Y + (h - H2) / 2, W2, H2); g.restore(); } }
+Object.assign(pl, was, { vx: 0, vz: 0 }); api.freeCam(null); api.manual = false; const o = document.createElement('div'); o.id = 'qa-sheet'; o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000;display:grid;place-items:center'; c.style.cssText = 'max-width:100vw;max-height:100vh'; o.append(c); o.onclick = () => o.remove(); document.body.append(o);
+await QA.send({ part: '拼圖好了', size: [c.width, c.height] }); await QA.wait(window.QA_HOLD ?? 25000); o.remove(); tr.setTraffic(true, pl);
+const R = {}; opt('i', 99); for (const [i, n] of [[1, '低'], [2, '中'], [3, '高']]) { opt('q', i); await QA.wait(3500); api.setAuto(true); await QA.wait(2000); const f = await QA.frames(8); R[n] = { ...f, dyn: +E.dyn.toFixed(2) }; } api.setAuto(false); return { R, errs: QA.errs };
