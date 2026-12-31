@@ -7,7 +7,7 @@
 ## 進行中
 | 誰 | 分支 | 在做什麼 |
 |---|---|---|
-| Claude | `claude/awesome-pasteur-di4dwr` | 主線台詞重寫：第 1～4 段已改（還沒上線），第 5 段以後與支線等擁有者看過再改 |
+| Claude | `claude/awesome-pasteur-di4dwr` | 主線台詞重寫：第 1～4 段已改（還沒上線），第 5 段以後與支線等擁有者看過再改。交接見 [docs/story-rewrite.md](docs/story-rewrite.md) |
 
 開工時先在這裡加一行，做完刪掉，避免兩個人改同一塊。
 
