@@ -401,17 +401,26 @@ vec4 lens(vec2 uv){ // xy 位移、z 遮罩、w 雨刷
   { vec3 k=drop(vec2(g.x+.004*sin(g.y*40.),g.y-fl)*vec2(1.,.34),.04,.2+.25*uLens2.y+wet*.4,gr,1.,3.); if(k.z>s.z) s=k; } // 被風往上推（停車時往下流）的水痕
   return vec4(-s.xy*.05+vec2(sin(g.x*30.+uTime*9.),cos(g.y*26.-uTime*11.))*.012*wet,s.z*A,arm*min(1.,A*4.+step(.03,fract(uLens.w)))); }
 vec3 aces(vec3 c){ c=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*c; c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081); return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c,0.,1.); }
-void main(){ vec2 d=vUv-.5; float r2=dot(d,d); vec2 ca=d*r2*(.0012+.05*uHit),uv=vUv; vec4 Ln=vec4(0.); if(uView==0&&uLens.x>0.){ Ln=lens(vUv); uv+=Ln.xy*step(.01,Ln.z); } float gl=max(uHurt.x,uGl); // 中彈：畫面水平撕裂加色散
-  if(gl>.01){ float t=floor(uTime*22.),b=floor(uv.y*26.+h(vec2(t,2.))*3.); uv.x+=(h(vec2(b,t))-.5)*.085*gl*step(.74,h(vec2(b*1.7,t+3.))); ca+=vec2(.0075*gl,0.)+d*.012*gl; }
-  vec3 c=vec3(texture(tC,uv-ca).r,texture(tC,uv).g,texture(tC,uv+ca).b);
+// ---- 全像電梯（lifts.js）：往上或往下衝。x 強度、y 畫面捲動量、z 正往上負往下，1 只做淡出 ----
+uniform vec3 uWarp;
+float wpY(float y){ return 1.-abs(1.-mod(y,2.)); } // 超出畫面就鏡射，不會露邊
+vec3 wpImg(vec2 u){ float w=uWarp.x,L=.42*w*w; vec3 s=vec3(0.); float j=h(gl_FragCoord.xy+fract(uTime)*91.); for(int i=0;i<14;i++){ float k=(float(i)+j)/14.-.5; s+=min(texture(tC,vec2(u.x,wpY(u.y+uWarp.y+k*L))).rgb,vec3(24.)); } return s/14.; }
+vec3 wpCol(vec3 c){ float w=uWarp.x,dir=uWarp.z<0.?-1.:1.,ax=abs(vUv.x-.5)*2.; c*=1.-w*.55*smoothstep(.25,1.,ax); c=mix(c,vec3(.004,.016,.024)+c*.10,smoothstep(.45,1.,w)); // 邊緣先暗，最快的時候整個沉下來
+  float a=uOut.x/uOut.y; vec3 g=vec3(0.); for(int i=0;i<3;i++){ float fi=float(i),n=(26.+fi*22.)*a,x=vUv.x*n+fi*3.7,id=floor(x),r=h(vec2(id,fi*9.+4.)),r1=h(vec2(id*1.7,fi+31.)); if(r>.34) continue; float len=.25+.5*r1,y=fract(vUv.y*(.55+.25*fi)+dir*uTime*(1.7+1.5*r1)+r*17.),t=dir>0.?y:1.-y; // 光線往下飛掠（往上衝時）
+    float tail=smoothstep(len,0.,t)*smoothstep(0.,.012,t),wd=exp(-pow((fract(x)-.5)*(5.+3.*fi),2.)); g+=mix(vec3(.10,.72,.95),r1>.86?vec3(1.,.82,.12):vec3(.75,.97,1.),tail*tail)*tail*wd*(.35+.65*smoothstep(0.,.7,ax))*(1.-.22*fi); }
+  float base=dir>0.?vUv.y:1.-vUv.y; return c+g*w*w*.95+vec3(.02,.20,.27)*w*exp(-base*4.5)*.8; }
+void main(){ vec2 d=vUv-.5; float r2=dot(d,d); vec2 ca=d*r2*(.0012+.05*uHit),uv=vUv; bool wp=uWarp.x>.001&&uWarp.z<.5; vec4 Ln=vec4(0.); if(uView==0&&uLens.x>0.&&!wp){ Ln=lens(vUv); uv+=Ln.xy*step(.01,Ln.z); } float gl=max(uHurt.x,uGl); // 中彈：畫面水平撕裂加色散
+  if(gl>.01&&!wp){ float t=floor(uTime*22.),b=floor(uv.y*26.+h(vec2(t,2.))*3.); uv.x+=(h(vec2(b,t))-.5)*.085*gl*step(.74,h(vec2(b*1.7,t+3.))); ca+=vec2(.0075*gl,0.)+d*.012*gl; }
+  vec3 c=wp?wpImg(uv):vec3(texture(tC,uv-ca).r,texture(tC,uv).g,texture(tC,uv+ca).b);
   float gm=1., pk=max(uPeak,1.), pg=pow(pk,1./2.2); // HDR：原始亮度越高的燈與招牌拉得越亮。先降下來再套電影色調、最後乘回去，燈的顏色才不會洗成白的（和介紹影片同一條曲線）。除掉峰值存進 8 位元畫布，HDR 那邊再乘回來
-  if(uView==0){ vec2 e=1./uOut; if(Ln.z<.01){ vec3 N1=texture(tC,vUv+vec2(e.x,0.)).rgb,N2=texture(tC,vUv-vec2(e.x,0.)).rgb,N3=texture(tC,vUv+vec2(0.,e.y)).rgb,N4=texture(tC,vUv-vec2(0.,e.y)).rgb; // 對比自適應銳化，結果夾在鄰域範圍內避免白邊
+  if(uView==0){ vec2 e=1./uOut; if(wp) {} else if(Ln.z<.01){ vec3 N1=texture(tC,vUv+vec2(e.x,0.)).rgb,N2=texture(tC,vUv-vec2(e.x,0.)).rgb,N3=texture(tC,vUv+vec2(0.,e.y)).rgb,N4=texture(tC,vUv-vec2(0.,e.y)).rgb; // 對比自適應銳化，結果夾在鄰域範圍內避免白邊
     vec3 lo=min(c,min(min(N1,N2),min(N3,N4))),hi=max(c,max(max(N1,N2),max(N3,N4))); c=clamp(c+(c-(N1+N2+N3+N4)*.25)*.85,lo*.8,hi*1.12); } else c=mix(texture(tC,vUv).rgb,c*1.12+.004,Ln.z); c*=1.-.93*Ln.w;
-    vec3 b=texture(tB,vUv).rgb; c+=b*.24+b*b/(b+1.)*.2; c*=uExp*(1.-r2*.7); if(pk>1.001){ float y=max(c.r,max(c.g,c.b)),g=pow(1.+y*y/.3025,.31)-1.; gm=1.+g/(1.+g/(pk-1.)); } c=aces(c/gm); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.2); // 霓虹光暈
+    vec3 b=texture(tB,vUv).rgb*(1.-uWarp.x); c+=b*.24+b*b/(b+1.)*.2; c*=uExp*(1.-r2*.7); if(pk>1.001){ float y=max(c.r,max(c.g,c.b)),g=pow(1.+y*y/.3025,.31)-1.; gm=1.+g/(1.+g/(pk-1.)); } c=aces(c/gm); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.2); // 霓虹光暈
     if(uGr>0.) c=mix(c,vec3(l),uGr*(.16+.3*smoothstep(.12,.55,l))); // 白天亮處稍微褪色：日曬與粉塵感，牆面不會像玩具
     c*=mix(mix(vec3(.80,1.01,1.13),vec3(.94,1.,1.06),uGr),mix(vec3(1.05,1.,.95),vec3(1.05,1.,.90),uGr),smoothstep(.0,.42,l)); c=max(c-.0014,0.); c=sqrt(c); c=mix(c,c*c*(3.-2.*c),.3-.2*uGr); c*=c; } // 暗部偏青、亮部偏暖，黑的更黑
   else if(uView==4||uView==3) c=c; else c=aces(c*uExp);
   { float ed=smoothstep(.08,.52,r2),k=ed*clamp(uHurt.x*.8+uHurt.y*(.5+.12*sin(uTime*5.5)),0.,.9); c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.5,.12,.17)+vec3(.09,0.,.008),k); c*=1.-.22*gl*step(.5,fract(gl_FragCoord.y*.25)); }
+  if(wp) c=wpCol(c); else c*=1.-uWarp.x*uWarp.z;
   c=pow(max(c*gm/pk,0.),vec3(1./2.2)); float gr=mix(.006,.022,smoothstep(.05,.45,max(c.r,max(c.g,c.b))*pg)); /* 底片顆粒：暗部少一點，不然黑色的地方像雜訊；不能低於一階，否則夜空和霧會有色帶 */ c+=(h(gl_FragCoord.xy+fract(uTime)*311.)-.5)*max(gr/pg,.0043); o=vec4(c,1.); }`;
 
 /** 手機用半精度版本：只用在輸入本來就是半精度貼圖、沒有世界座標的濾鏡；貼圖座標仍為全精度 */
