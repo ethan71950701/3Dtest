@@ -6,7 +6,7 @@ import { tools, mix, sm, seq, bell } from './shell.js';
 
 export const FOLD = 26, POD = 27; // TYPES 裡的索引
 export const TYPES1 = [
-  { name: 'fold', rim: 'turbine', dish: 0.03, wf: 1.75, wr: -1.75, tx: 0.865, r: 0.48, tw: 0.17, hs: [1.03, 2.82], half: 2.85, dent: true, jet: [0.55, 0.5, -2.82], eye: [1.56, 0.62], hl: 2.8 },
+  { name: 'fold', rim: 'turbine', dish: 0.03, wf: 1.75, wr: -1.75, tx: 0.865, r: 0.48, tw: 0.17, hs: [1.03, 2.82], half: 2.85, dent: true, jet: [0.55, 0.5, -2.82], eye: [1.55, 0.95], hl: 2.8 },
   { name: 'pod', rim: 'aero', dish: 0.02, wf: 1.6, wr: -1.6, tx: 0.75, r: 0.38, tw: 0.13, hs: [1.03, 2.62], half: 2.65, dent: true, jet: [0.5, 0.36, -2.6], eye: [1.62, 1.35], hl: 2.6 },
 ];
 
