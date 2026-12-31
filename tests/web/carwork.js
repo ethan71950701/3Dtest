@@ -1,0 +1,4 @@
+// 車輛模型在背景執行緒組裝：有真的用到、結果和原地組裝一樣；背景開不了時也要能玩
+const {boot,ok}=require('./h');(async()=>{const t=await boot({w:480,h:270,q:'low'}),{ev,errs}=t;
+const r=await ev(async()=>{const I=JSON.parse(document.querySelector('script[type=importmap]').textContent).imports,U=k=>new URL(I['./src/'+k],document.baseURI).href;const W=await import(U('carwork.js')),M=await import(U('carmesh.js'));const a=__nh.E.cars,b=M.buildCars();let bad=[];for(let i=0;i<M.TYPES.length;i++){const p=a.raster[i],q=b.raster[i];if(p.pos.length!==q.pos.length||p.index.length!==q.index.length||p.pos.some((v,k)=>v!==q.pos[k]))bad.push(M.TYPES[i].name)}return{how:W.buildCarsAsync.how,n:M.TYPES.length,bad,tris:a.tris.length===b.tris.length}});
+ok('背景組裝，結果一致',r.how==='背景'&&!r.bad.length&&r.tris,r);ok('沒有錯誤',!errs.length,errs.slice(0,3));await t.end()})().catch(e=>{console.log('CRASH',e.message.slice(0,300));process.exit(1)});
