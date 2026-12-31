@@ -24,7 +24,7 @@ const ERRANDS = [
     pick: (g) => near(g.lifts?.list.filter((l) => plain(g, l) && ZIPS.some((q) => hooked(q, l))), g), ok: (g) => !!g.zips?.ride, text: (g, d, far) => up(g, d) ? '找到發青光的柱子，抓住滑索' : climb(g, far) },
   { id: 'ware', at: 14, name: '預防醫學', say: ['ke:我是柯醫師。你最近受的傷，我這裡都有紀錄。', 'ke:你來診所裝個義體，這次我補貼你兩千五百塊。這叫預防醫學，我可沒有在推銷。'], done: ['ke:零件有保固，你沒有。開車小心點。'], bye: ['ke:不急，補貼我幫你留著。反正你還會再受傷。'],
     pick: (g) => (g.ware && !g.ware.own.size ? near(g.ware.E?.city.rooms.filter((r) => r.type === 'clinic').map((r) => r.door), g) : null), ok: (g) => g.ware.own.size > 0, text: (g, d, far) => g.ware.here ? '走到櫃台打開義體清單，選一個安裝' : far ? '開到診所' : g.pl.foot ? '走進診所' : '下車，走進診所' },
-  { id: 'heli', at: 16, name: '借來的天空', say: ['mai:分局今天丟臉丟大了，馬路上會很擠。', 'mai:停機坪那台直升機，我跟看門的講好了。飛一圈，先認認路。'], done: ['mai:看門的問你有沒有駕照。我說有，他沒問是哪一種。'], bye: ['mai:那就先開車。直升機我叫他繼續幫你留著。'],
+  { id: 'heli', at: 16, name: '借來的天空', say: ['mai:警察這次丟臉丟大了，接下來路上會很擠。', 'mai:停機坪有一架直升機，我跟看門的講好了。你去飛一圈，先認認路。'], done: ['mai:看門的問你有沒有駕照。我說有，他沒問是哪一種。'], bye: ['mai:那你先開車吧，我叫他把直升機留著。'],
     pick: (g) => (g.sky ? near(PADS.map(([x, z]) => ({ x, z })), g) : null), ok: (g) => g.sky.up && g.sky.alt > 25, text: (g, d, far) => g.sky.on ? '升到半空中' : far ? '開到停機坪' : g.pl.foot ? '走到直升機旁登機' : '下車，走到直升機旁登機' },
 ];
 const near = (L, g) => (L || []).slice().sort((a, b) => hyp(a.x - g.pl.x, a.z - g.pl.z) - hyp(b.x - g.pl.x, b.z - g.pl.z))[0] || null, feet = (g) => g.pl.y + (g.pl.foot?.h || 0);
