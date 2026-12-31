@@ -70,6 +70,7 @@ ROOT=/路徑/遊戲 OUT=前綴 node ending.js free   # 結局演出：free、bac
 ROOT=/路徑/遊戲 OUT=前綴 HOUR=6 RAIN=0 node cam.js '[[x,y,z,tx,ty,tz,fov]]'   # 找演出的機位
 ROOT=/路徑/遊戲 OUT=前綴 node tape.js   # 第 7 段監視器回憶；logic/keep.mjs 試音失敗後接著走
 ROOT=/路徑/遊戲 OUT=前綴 node scenes3.js gang   # 演出：gang 第 9 段、keys 第 12 段、holt 第 15 段
+ROOT=/路徑/遊戲 node calfps.js   # 手機測速不誤降 30 幀、蹲下提示不重疊
 ROOT=/路徑/遊戲 node five.js   # 叫車停點、證人跟車、停車塔出口、電梯口
 ROOT=/路徑/遊戲 OUT=前綴 node turf.js      # 占地盤
 ROOT=/路徑/遊戲 OUT=前綴 node lk.js walk alley roof  # 手電筒開關對比與檢查
