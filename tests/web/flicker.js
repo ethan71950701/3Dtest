@@ -1,0 +1,16 @@
+// 閃爍量測。[FIX=x,y,z,s] node flicker.js steam｜line：steam＝路邊蒸氣 26 秒的亮度起伏；line＝鏡頭不動時每個像素來回跳動的量
+const {boot,ok}=require('./h'),fs=require('fs');(async()=>{const M=process.argv[2],t=await boot({w:624,h:288,q:M==='steam'?'low':'medium',ls:{'nh-split':'1'}}),{ev,errs,p}=t;
+await ev(([M,K,X])=>{const{api,pl,E,tr,people,game:G}=__nh;G.story.clear?.();G.story.wait=1e9;api.set({wx:1,tod:4});tr.cars.length=0;for(const k of['hud','toast'])document.getElementById(k).style.display='none';
+const s=E.city.steam.filter(s=>s[1]<.2&&s[3]<2&&s[1]<.2&&s[0]===s[0]).map(s=>[s,Math.hypot(s[0]+243,s[2]+112)]).sort((a,b)=>a[1]-b[1])[+K][0];window.ST=s;Object.assign(pl,{x:-243,z:-112,y:0,yaw:.35,on:null,vx:0,vz:0});for(let i=0;i<4;i++)api.step(1/60,1);
+if(M==='steam')api.freeCam([s[0]+4,2,s[2]+6],[s[0],1.6,s[2]],55);else api.freeCam([-240,2.6,-130],[-240,14,200],50);E.dyn=1;const r=E.render;window.OFF=600;window.FIX=X;window.CUT=M==='steam';E.render=function(st){if(CUT)E.frame=640;return r.call(this,{...st,time:OFF,cut:CUT||st.cut})}},[M,process.env.K||0,process.env.FIX||'']);
+const S=[];const grab=async()=>(await p.screenshot({type:'png'}));const N=M==='steam'?34:26;fs.mkdirSync(process.env.OUT,{recursive:true});if(M==='line')await ev(()=>{for(let i=0;i<20;i++){OFF+=1/60;__nh.api.draw(1/60)}});
+const grabTo=async n=>fs.writeFileSync(`${process.env.OUT}/${n}.png`,await grab());
+if(M==='steam'){ // 找最亮的一處蒸氣，再量 26 秒：同一幀「有蒸氣」減「沒蒸氣」
+const L=await ev(async()=>{const{api,E}=__nh,W=__nh.mesh;const cv=document.querySelector('canvas'),c2=Object.assign(document.createElement('canvas'),{width:78,height:36}),g=c2.getContext('2d',{willReadFrequently:true});
+const all=[];E.scene;const vis=v=>{for(const m of all)m.visible=v};const walk=o=>{o?.traverse?.(m=>{if(m.isMesh&&m.geometry?.attributes?.iR&&m.geometry.attributes.iS)all.push(m)})};for(const k in E)if(E[k]?.isScene)walk(E[k]);
+const read=()=>{api.draw(1/60);g.drawImage(cv,0,0,78,36);return g.getImageData(0,0,78,36).data};const dif=()=>{vis(true);const a=read();vis(false);const b=read();const o=[];for(let i=0;i<a.length;i+=4)o.push((a[i]+a[i+1]+a[i+2]-b[i]-b[i+1]-b[i+2])/3);return o};
+const sum=o=>o.reduce((x,y)=>x+Math.abs(y),0)/o.length;const em=E.city.steam.filter(s=>s[1]<.2&&s[3]<2).map(s=>[s,Math.hypot(s[0]+243,s[2]+112)]).sort((a,b)=>a[1]-b[1]).slice(0,10).map(q=>q[0]);let best=[0,em[0]];if(FIX){em.length=0;best=[1,[...FIX.split(',').map(Number)]]}const see=s=>api.freeCam([s[0]+3.4,2,s[2]+5],[s[0],1.4,s[2]],55);
+for(const s of em){see(s);const v=sum(dif());if(v>best[0])best=[v,s]}see(best[1]);const T=[];for(let i=0;i<40;i++){OFF+=.65;const o=dif();const r=[];for(let y=16;y<28;y++)for(let x=30;x<48;x++)r.push(o[y*78+x]);T.push(+(r.reduce((a,b)=>a+b,0)/r.length).toFixed(2))}vis(true);api.draw(1/60);return{mesh:all.length,best,T}});
+const m=L.T.reduce((a,b)=>a+b,0)/L.T.length,sd=Math.sqrt(L.T.reduce((a,b)=>a+(b-m)**2,0)/L.T.length);console.log(JSON.stringify(L));console.log('蒸氣亮度 平均',m.toFixed(2),'最小',Math.min(...L.T),'最大',Math.max(...L.T),'起伏',(sd/Math.abs(m)*100).toFixed(0)+'%');await grabTo('00')}
+else for(let i=0;i<N;i++){await ev(()=>{OFF+=1/60;__nh.api.draw(1/60)});await grabTo(String(i).padStart(2,'0'))}
+ok('沒有錯誤',!errs.length,errs.slice(0,3));await t.end()})().catch(e=>{console.log('CRASH',e.message.slice(0,300));process.exit(1)});
