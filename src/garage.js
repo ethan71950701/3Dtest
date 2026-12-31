@@ -15,7 +15,7 @@ export const CARS = [
   { kind: 24, name: 'BASALT 6', cls: '皮卡', desc: '後面拖著一斗貨，慢熱但很難撞壞', mul: { engine: 1.0, top: 0.91, grip: 0.92, nitro: 1.08, armor: 0.52 } },
   { kind: 25, name: 'ARGENT L', cls: '豪華長轎車', desc: '車身很長，直線穩、極速高，急彎要早點轉', mul: { engine: 1.0, top: 1.05, grip: 0.93, nitro: 0.96, armor: 0.8 } },
   { kind: 26, name: 'ORIGA 26', cls: '折面電動皮卡', desc: '像一張鋼紙折出來的，起步很猛又耐撞，但車身重', mul: { engine: 1.12, top: 0.93, grip: 0.92, nitro: 1.0, armor: 0.5 } },
-  { kind: 27, name: 'NACRE 9', cls: '自動客艙車', desc: '光帶繞車一圈的流線膠囊，慢慢開最舒服', mul: { engine: 0.95, top: 0.88, grip: 0.91, nitro: 0.95, armor: 0.7 } },
+  { kind: 27, name: 'HYALO 1', cls: '玻璃超跑', desc: '上半身整片玻璃、車側挖空貼地飛行，極速最高，但很脆', mul: { engine: 1.13, top: 1.08, grip: 1.05, nitro: 1.04, armor: 1.4 } },
   { kind: 28, name: 'ORISON 9', cls: '電動超跑', desc: '一整片玻璃到車尾，風從車側鑽進去；安靜但非常快', mul: { engine: 1.16, top: 1.05, grip: 1.03, nitro: 0.95, armor: 1.2 } },
   { kind: 29, name: 'MURMUR 2', cls: '雙座無人車', desc: '沒有後窗的小水滴，輕巧好鑽，極速普通', mul: { engine: 0.99, top: 0.91, grip: 1.1, nitro: 1.0, armor: 1.15 } },
 ];

@@ -56,9 +56,9 @@ export const SPEC = {
   // 26 三馬達折面電動皮卡：很重，但起步極快
   eptruck: car({ m: 3050, wb: 3.5, front: 0.49, half: 0.88, h: 0.62, R: 0.48, freq: [1.5, 1.65], travel: 0.16, mu: [1.06, 1.08], alpha: [0.14, 0.13], drag: 0.72, drive: 0.42, vmax: 55, Iw: 3, J: 0.06, base: [1.08, 0.92, 0.93],
     torque: [[0, 1750], [4200, 1750], [8000, 900], [14000, 460]], gears: [1], final: 9.6, red: 14000, idle: 0, launch: 0 }),
-  // 27 自動駕駛客艙車
-  epod: car({ m: 2700, wb: 3.2, front: 0.5, half: 0.88, h: 0.6, R: 0.38, freq: [1.3, 1.4], mu: [0.96, 0.98], drag: 0.6, drive: 0.5, vmax: 48, J: 0.05, base: [0.94, 0.86, 0.9],
-    torque: [[0, 760], [4000, 760], [8000, 380], [13000, 230]], gears: [1], final: 9.4, red: 13500, idle: 0, launch: 0 }),
+  // 27 玻璃超跑：油電混合、低重心、下壓力大
+  glass: car({ m: 1580, wb: 3.02, front: 0.44, half: 0.85, h: 0.36, R: 0.395, freq: [2.5, 2.8], travel: 0.065, mu: [1.36, 1.46], alpha: [0.12, 0.106], down: 1.3, drag: 0.46, brakeFront: 0.6, drive: 0.25, J: 0.08, base: [1.13, 1.08, 1.05],
+    torque: [[900, 700], [2500, 980], [6000, 960], [8000, 860], [9500, 700]], gears: [3.13, 2.19, 1.71, 1.36, 1.1, 0.9, 0.73], final: 4.3, red: 9500, idle: 1000, launch: 4200 }),
   // 28 四馬達電動超級轎跑
   ehyper: car({ m: 1980, wb: 2.95, front: 0.47, half: 0.84, h: 0.38, R: 0.38, freq: [2.1, 2.3], travel: 0.075, mu: [1.24, 1.32], alpha: [0.122, 0.11], down: 0.6, drag: 0.4, drive: 0.35, J: 0.06, base: [1.16, 1.06, 1.02],
     torque: [[0, 1250], [6500, 1250], [11000, 820], [17000, 470]], gears: [1], final: 7.6, red: 17500, idle: 0, launch: 0 }),
@@ -72,7 +72,7 @@ export const SPEC = {
   bus: car({ m: 12500, wb: 6.35, front: 0.37, half: 1.06, h: 1.2, R: 0.48, freq: [1.3, 1.5], travel: 0.11, mu: [0.8, 0.82], alpha: [0.15, 0.14], drag: 2.4, vmax: 23.6, Iw: 14, J: 1.4, brakeFront: 0.45,
     torque: [[600, 900], [1100, 1400], [1600, 1400], [2200, 1100], [2500, 850]], gears: [5.6, 4.2, 2.7, 1.8, 1.3, 1.0], final: 4.3, red: 2400, idle: 600, launch: 1100 }),
 };
-const BY_KIND = { 0: 'sport', 1: 'sedan', 2: 'van', 5: 'police', 6: 'truck', 7: 'muscle', 8: 'gt', 9: 'offroad', 10: 'classic', 11: 'proto', 13: 'cab', 14: 'bus', 23: 'hot', 24: 'pickup', 25: 'limo', 26: 'eptruck', 27: 'epod', 28: 'ehyper', 29: 'duo' };
+const BY_KIND = { 0: 'sport', 1: 'sedan', 2: 'van', 5: 'police', 6: 'truck', 7: 'muscle', 8: 'gt', 9: 'offroad', 10: 'classic', 11: 'proto', 13: 'cab', 14: 'bus', 23: 'hot', 24: 'pickup', 25: 'limo', 26: 'eptruck', 27: 'glass', 28: 'ehyper', 29: 'duo' };
 export const specOf = (kind) => SPEC[BY_KIND[kind] || 'sedan'];
 export const torqueAt = (C, rpm) => { const T = C.torque; if (rpm <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (rpm <= T[i][0]) { const [a, p] = T[i - 1], [b, q] = T[i]; return p + (q - p) * (rpm - a) / (b - a); } return T[T.length - 1][1]; };
 /** 抓地曲線（魔術公式）：s＝1 抓地最大，再滑下去慢慢掉。C 越大掉得越多 */

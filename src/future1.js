@@ -1,5 +1,6 @@
-// 未來感車款之一（原創造型）：折面電動皮卡 ORIGA 26、自動駕駛客艙車 NACRE 9。介面同 newcars.js
+// 未來感車款之一（原創造型）：折面電動皮卡；玻璃超跑在 future3.js。介面同 newcars.js
 // 折面車不用 makeShell：車身是一張由平面多邊形拼成的「紙」，folds() 把每條折線倒角、把門縫挖溝、把指定的折線換成發光縫。客艙車是一條沿平面輪廓繞一圈的曲面，所以所有水平線條都能從車頭一路繞到車尾。
+import { hyaloBuilder, HYALO_TYPE } from './future3.js';
 import { ShapeUtils, Vector2 } from 'three';
 import { ext, sub, cross, dot, unit } from './extrude.js';
 import { tools, mix, sm, seq, bell } from './shell.js';
@@ -7,7 +8,7 @@ import { tools, mix, sm, seq, bell } from './shell.js';
 export const FOLD = 26, POD = 27; // TYPES 裡的索引
 export const TYPES1 = [
   { name: 'fold', rim: 'turbine', dish: 0.03, wf: 1.75, wr: -1.75, tx: 0.865, r: 0.48, tw: 0.17, hs: [1.03, 2.82], half: 2.85, dent: true, jet: [0.55, 0.5, -2.82], eye: [1.55, 0.95], hl: 2.8 },
-  { name: 'pod', rim: 'aero', dish: 0.02, wf: 1.6, wr: -1.6, tx: 0.75, r: 0.38, tw: 0.13, hs: [1.03, 2.62], half: 2.65, dent: true, jet: [0.5, 0.36, -2.6], eye: [1.62, 1.35], hl: 2.6 },
+  HYALO_TYPE, // 27：future3.js
 ];
 
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], len = (a) => Math.hypot(...a), Q3 = (p) => p.map((v) => Math.round(v * 1000)).join();
@@ -98,52 +99,5 @@ export const builders1 = ({ key, inner, M }) => {
     S.pt = 0; if (hi) { const sp = pl(D, p1, V1, 0), hex = (r, m, d) => patch(seq(0, 5, 5).map((i) => sp(1.155 + Math.sin(i * 1.0472) * r, -1.62 + Math.cos(i * 1.0472) * r * 1.25)), m, d, [1, 0, 0], 1); hex(0.05, B, 0.0015); hex(0.044, P, 0.003); patch([sp(1.152, -1.585), sp(1.158, -1.585), sp(1.158, -1.655), sp(1.152, -1.655)], M.GLOW, 0.0045, [1, 0, 0], 1); const fr = pl(N2, a1, a0, 0); patch([fr(0.93, 2.36), fr(0.93, 2.325), fr(0.8, 2.36), fr(0.8, 2.39)], M.AMBER, 0.004, [1, 0, 0]); const rr = pl(U2, p2, p3, 0); patch([rr(0.93, -2.36), rr(0.93, -2.325), rr(0.8, -2.36), rr(0.8, -2.39)], M.TAIL, 0.004, [1, 0, 0]); }
     inner(S, 2.4, -2.4, [1.5, 2.4, 1.02], [-0.1, 0.9], 0.88, 0.12, 0.12); S.pt = 0; S.box(0, 1.04, 1.12, 0.86, 0.15, 0.015, B); // 引擎蓋掉了才看得到的防火牆
   }
-  // ---------- NACRE 9 自動駕駛客艙車：一顆膠囊。曲面以「高度層 s、繞車一圈的位置 c」定義，流線型火車頭的水平線條、光帶、黑玻璃都能一路從車頭繞到車尾 ----------
-  // c：0 車頭正中 → 1 側面開始 → 2 側面結束 → 3 車尾正中；s：0 裙板下緣 → 3 腰線 → 9 車頂脊線
-  const Y = key([[0, 0.2], [1, 0.42], [2, 0.72], [3, 1.02], [4, 1.35], [5, 1.68], [6, 1.94], [7, 2.095], [8, 2.165], [9, 2.19]]), WD = key([[0, 0.965], [1, 1.01], [2, 1.025], [3, 1.015], [4, 0.985], [5, 0.915], [6, 0.79], [7, 0.585], [8, 0.32], [9, 0]]), ZM = 0.95;
-  const ZF = key([[0, 2.42], [1, 2.54], [2, 2.6], [3, 2.56], [4, 2.4], [5, 2.13], [6, 1.8], [7, 1.48], [8, 1.2], [9, 1.02]]), ZR = key([[0, 2.44], [1, 2.56], [2, 2.6], [3, 2.52], [4, 2.23], [5, 1.82], [6, 1.42], [7, 1.17], [8, 1.03], [9, 0.96]]);
-  const ease = (t) => { const a = t ** 1.5, b = (1 - t) ** 1.5; return a / (a + b) * Math.PI / 2; };
-  const at = (s, c) => { const w = WD(s), y = Y(s), n = mix(3.1, 2.3, sm(1, 6, s)); if (c >= 1 && c <= 2) return [w, y, ZM * (3 - 2 * c)]; const f = c < 1, a = ease(f ? c : 3 - c), L = (f ? ZF : ZR)(s) - ZM; return [w * Math.sin(a) ** (2 / n), y, (f ? 1 : -1) * (ZM + L * Math.max(0, Math.cos(a)) ** (2 / n))]; };
-  const nrm = (s, c) => { const h = 0.01, a = at(Math.max(0, s - h), c), b = at(Math.min(9, s + h), c), d = at(s, Math.max(0, c - h)), e = at(s, Math.min(3, c + h)), n = unit(cross(sub(e, d), sub(b, a))), p = at(s, c); return dot(n, [p[0], (p[1] - 1.1) * 0.6, p[2] * 0.4]) < 0 ? n.map((v) => -v) : n; };
-  const zc = (z) => (3 - z / ZM) / 2, sAt = (y) => { let a = 0, b = 3; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (Y(m) < y) a = m; else b = m; } return a; };
-  const archY = (z) => { let y = 0.2; for (const w of [1.6, -1.6]) { const u = Math.abs(z - w) / 0.48; if (u < 1) y = Math.max(y, 0.2 + 0.33 * (1 - u ** 2.4) ** (1 / 2)); } return y; }; // 裙板切口：只露出下半個輪子
-  const gl = (c) => 3.62 - 0.5 * sm(0.75, 0, c) + 0.12 * sm(2.2, 3, c), gu = (c) => 5.5 + 0.95 * sm(0.8, 0.1, c) - 0.2 * sm(2.2, 3, c), wl = (c) => 3.22 - 0.72 * sm(1.0, 0.05, c) - 0.5 * sm(1.9, 2.95, c); // 玻璃下緣、玻璃上緣、腰線光帶：都是往車頭車尾流下去的曲線
-  function pod(S, hi) {
-    const { both, grid, tube, blob } = tools(S, hi), P = M.PAINT, B = M.BLACK, n_ = (a, b) => (hi ? a : b);
-    let cs, R, V; const up = (s, c, d) => { if (hi) return add(at(s, c), nrm(s, c), d); let i = 0; while (i < cs.length - 2 && cs[i + 1] < c) i++; const f = (c - cs[i]) / (cs[i + 1] - cs[i]), q = (n) => { let k = 0; while (k < R[n].length - 2 && R[n][k + 1] < s) k++; const t = (s - R[n][k]) / (R[n][k + 1] - R[n][k]); return mix3(V[n][k], V[n][k + 1], Math.max(0, t)); }; return add(mix3(q(i), q(i + 1), f), nrm(s, c), d + 0.006); }; // 低模的飾條貼在低模的面上，不會陷進去
-    /** 沿車身繞的飾條：prof [[s 位移, 外凸]...]，兩端可收尖 */
-    const band = (sf, c0, c1, prof, m, n, tip = 0) => { const f = typeof sf === 'function' ? sf : () => sf; const a = Math.min(c0, c1), b = Math.max(c0, c1), us = hi ? seq(0, 1, n) : [a, ...cs.filter((c) => c > a + 1e-4 && c < b - 1e-4), b].map((c) => (c - c0) / (c1 - c0)).sort((x, y) => x - y); grid(us.map((u) => { const c = mix(c0, c1, u), k = tip ? Math.min(1, (1 - u) / tip + 0.12) : 1; return (c1 > c0 ? prof : [...prof].reverse()).map(([ds, d]) => up(f(c) + ds * k, c, d * k)); }), m); };
-    const rib = (w, d) => (hi ? [[-w, -0.004], [-w * 0.8, d * 0.75], [-w * 0.3, d], [w * 0.3, d], [w * 0.8, d * 0.75], [w, -0.004]] : [[-w, 0], [0, d], [w, 0]]), flat = (w, d) => [[-w, d], [w, d]];
-    // 外殼。直的列在門縫處多插兩排；橫的行跟著玻璃邊緣走，黑玻璃的邊才會是乾淨的弧線
-    const DZ = [0.84, 0.0, -0.84].map(zc), g = 0.0021; cs = [...seq(0, 1, n_(38, 11)), ...seq(1, 2, n_(16, 2)), ...seq(2, 3, n_(38, 11)), ...(hi ? DZ.flatMap((c) => [c - g, c + g]) : [DZ[0], DZ[2]])].sort((a, b) => a - b).filter((v, i, l) => !i || v - l[i - 1] > 1e-6);
-    if (hi) for (const w of [1.6, -1.6]) for (const u of [-0.4795, -0.47, -0.44, 0.44, 0.47, 0.4795]) { let a = w > 0 ? 0 : 1.9, b = w > 0 ? 1.1 : 3; for (let i = 0; i < 26; i++) { const m = (a + b) / 2; if (at(0.6, m)[2] > w + u) a = m; else b = m; } cs.push(a); } cs.sort((a, b) => a - b);
-    const na = n_(15, 4), nb = n_(12, 4), nd = n_(14, 4), rows = (c) => { const s0 = sAt(archY(at(0.6, c)[2])), a = gl(c), b = gu(c); return [...seq(0, 1, na).map((t) => mix(s0, a, t)), ...seq(a, b, nb).slice(1), ...seq(b, 9, nd).slice(1)]; };
-    R = cs.map(rows); V = cs.map((c, i) => R[i].map((s) => at(s, c))); const dIn = (c) => c > DZ[0] && c < DZ[2];
-    for (let i = 0; i < cs.length - 1; i++) for (let k = 0; k < V[0].length - 1; k++) { const c = (cs[i] + cs[i + 1]) / 2, s = (R[i][k] + R[i + 1][k]) / 2, u = s - gu(c), seam = hi && (DZ.some((d) => Math.abs(c - d) < g) && u < 0.01), m = seam ? B : k < na ? P : k < na + nb ? M.GLASS : P; S.pt = k < na ? (c < 0.62 ? 1 : c > 2.38 ? 2 : dIn(c) ? [5, 6] : 0) : 0;
-      both((q) => { S.side(q); const Q = [V[i][k], V[i + 1][k], V[i + 1][k + 1], V[i][k + 1]].map((p) => [p[0] * q, p[1], p[2]]); if (q < 0) Q.reverse(); S.quad(...Q, m); }); }
-    // 低地板底盤與輪艙
-    S.pt = 0; grid(cs.map((c, i) => { const p = V[i][0], z = p[2], w = z > 0 ? 1.6 : -1.6, u = Math.abs(z - w) / 0.48, x1 = Math.max(0, p[0] - 0.035), x2 = Math.min(x1, 0.44), y = u < 1 ? Math.max(p[1], 0.36 + 0.48 * Math.sqrt(1 - u * u)) : p[1]; return [p, [x1, p[1], z * 0.995], [x1, y, z * 0.995], [x2, y, z * 0.99], [x2, 0.19, z * 0.99], [0, 0.19, z * 0.99]]; }), M.RUBBER);
-    // 光帶：車頭白、側面跟著副色、車尾紅；上面壓一條細鍍鉻線
-    const glow = (c0, c1, m, n) => { if (hi) band(wl, c0, c1, flat(0.1, 0.003), B, n); band(wl, c0, c1, rib(0.052, 0.011), m, n); }; S.pt = 1; glow(0, 0.62, M.HEAD, 26); S.pt = 0; glow(0.62, DZ[0] - 0.004, M.GLOW, 12); S.pt = [5, 6]; glow(DZ[0] + 0.004, DZ[1] - 0.004, M.GLOW, 8); glow(DZ[1] + 0.004, DZ[2] - 0.004, M.GLOW, 8); S.pt = 0; glow(DZ[2] + 0.004, 2.38, M.GLOW, 12); S.pt = 2; glow(2.38, 3, M.TAIL, 26);
-    S.pt = 0; if (hi) band((c) => gu(c) + 0.8, 0, 3, flat(0.13, 0.003), B, 96); band((c) => gu(c) + 0.8, 0, 3, rib(0.06, 0.01), M.GLOW, 96); band((c) => gu(c) + 0.06, 0, 3, rib(0.045, 0.014), M.RIM, 96); band((c) => gl(c) - 0.05, 0, 3, rib(0.035, 0.01), M.RIM, 96);
-    // 流線型火車頭的鍍鉻橫條：從鼻尖往後掃，越下面越短；車尾是反過來的百葉
-    for (let i = 0; i < n_(5, 3); i++) { const q = hi ? i : i * 2; S.pt = 1; band((c) => mix(wl(c) - 0.3 - q * 0.2, 2.62 - q * 0.17, sm(0.1, 0.95, c)), 0, 0.62, rib(0.042, 0.016), M.RIM, 26); S.pt = 0; band((c) => mix(wl(c) - 0.3 - q * 0.2, 2.62 - q * 0.17, sm(0.1, 0.95, c)), 0.62, 0.98 - q * 0.05, rib(0.042, 0.016), M.RIM, 12, 0.35); S.pt = 2; band((c) => mix(wl(c) - 0.3 - q * 0.2, 2.62 - q * 0.17, sm(2.9, 2.05, c)), 3, 2.38, rib(0.042, 0.016), M.RIM, 26); S.pt = 0; band((c) => mix(wl(c) - 0.3 - q * 0.2, 2.62 - q * 0.17, sm(2.9, 2.05, c)), 2.38, 2.02 + q * 0.05, rib(0.042, 0.016), M.RIM, 12, 0.35); }
-    // 鼻樑：一條鍍鉻中脊從保桿爬上擋風玻璃，中間是單顆圓形大燈，光帶從兩邊流進燈裡
-    const mid = (z) => (z > 0 ? 0 : 3), spine = (e, s0, s1, w, d, m, n) => grid(seq(s0, s1, n_(n, 3)).map((q) => { const k = Math.min(1, sm(s0, s0 + 0.35, q) + 0.15, sm(s1, s1 - 0.5, q) + 0.15), p = at(q, mid(e)), nn = nrm(q, mid(e)); nn[0] = 0; const b = (x, h) => { const v = add(p, unit(nn), h); return [x * k, v[1], v[2]]; }; const l = [b(w, -0.012), b(w * 0.75, d * k * 0.7), b(0, d * k)]; return e > 0 ? l : l.reverse(); }), m);
-    S.pt = 1; spine(1, 0.5, gl(0), 0.034, 0.03, M.RIM, 18); S.pt = 0; spine(1, gl(0), gu(0) + 1.5, 0.014, 0.016, M.RIM, 20);
-    { S.pt = 1; const s0 = wl(0) + 0.02, p0 = at(s0, 0), nn = unit([0, 0.12, 1]), t1 = [0, nn[2], -nn[1]], ring = (r, d) => seq(Math.PI / 2, -Math.PI / 2, n_(22, 6)).map((a) => [Math.cos(a) * r, ...[1, 2].map((k) => p0[k] + t1[k] * Math.sin(a) * r + nn[k] * d)]); grid([ring(0.165, -0.05), ring(0.165, 0.03), ring(0.15, 0.042), ring(0.128, 0.04)], M.RIM); grid([ring(0.128, 0.04), ring(0.122, 0.022), ring(0.098, 0.022)], B); grid([ring(0.098, 0.022), ring(0.09, 0.032), ring(0.05, 0.042), ring(0, 0.044)], M.HEAD); if (hi) { grid([ring(0.062, 0.043), ring(0.062, 0.049), ring(0.052, 0.049), ring(0.052, 0.043)], M.RIM); grid([ring(0.116, 0.024), ring(0.108, 0.024)], M.GLOW); } }
-    // 車頭下方：黑色進氣口與橫條；車尾下方：黑色飾板、牌照、倒車燈
-    for (const [e, c0, pt] of [[1, 0, 1], [-1, 3, 2]]) { const C = (t) => (e > 0 ? t : 3 - t), pad = (a, b, t0, t1, d, m, n = 12) => grid((hi ? seq(t0, t1, n) : [t0, ...cs.filter((c) => c > t0 + 1e-4 && c < t1 - 1e-4), t1]).map((t) => seq(a, b, n_(5, 2)).map((q) => up(q, C(t), d))).map((r) => (e > 0 ? r : r.reverse())), m); S.pt = pt; pad(0.42, 1.22, 0, 0.5, 0.004, B, 18); if (hi) for (const q of [0.56, 0.78, 1.0]) pad(q, q + 0.09, 0, 0.46, 0.012, M.SPOKE, 16); pad(0.66, 1.0, 0.515, 0.545, 0.006, e > 0 ? M.AMBER : M.TAIL, 4); if (e < 0) { const z = at(1.35, 3)[2] - 0.016; S.box(0, 0.5, z, 0.21, 0.058, 0.012, B); S.box(0, 0.5, z - 0.01, 0.2, 0.05, 0.006, M.PLATE); } }
-    // 車尾：中脊往上長成一片背鰭，頂端一條煞車燈
-    S.pt = 2; spine(-1, 1.45, gl(3), 0.034, 0.03, M.RIM, 14); S.pt = 4; { const pr = [[4.6, 0.0], [5.4, 0.1], [6.2, 0.15], [7.2, 0.165]].map(([q, h]) => { const p = at(q, 3); return [p[2] - h * 0.55, p[1] + h * 0.8]; }), low = [[7.2, 3], [6.2, 3], [5.4, 3]].map(([q, c]) => { const p = at(q, c); return [p[2] + 0.04, p[1] - 0.03]; }), rt = [[-0.55, 2.215], [0.2, 2.185]]; ext(S, [...pr, ...rt, [0.2, 2.16], [-0.8, 2.15], ...low], 0.017, 0.007, P); grid([pr[0], pr[1], pr[2], pr[3]].map(([z, y]) => [[0, y + 0.007, z - 0.007], [0.009, y + 0.006, z - 0.006], [0.009, y - 0.004, z + 0.004]]).map((r) => r.reverse()), M.TAIL); }
-    // 對開門：門楣、門檻的迎賓燈、玻璃上的感應圈
-    S.pt = 0; band((c) => gu(c) + 0.42, DZ[0], DZ[2], flat(0.014, 0.002), B, 16); if (hi) for (const z of [0.84, -0.84]) { const c = zc(z), w = 0.0035; grid(seq(gu(c), gu(c) + 0.43, 4).map((q) => [up(q, zc(z + w), 0.002), up(q, zc(z - w), 0.002)]).reverse(), B); }
-    S.pt = [9, 10]; grid(seq(1.06, -1.06, n_(16, 1)).map((z) => { const x = WD(0); return [[x - 0.004, 0.245, z], [x + 0.022, 0.235, z], [x + 0.024, 0.2, z], [x - 0.01, 0.172, z], [x - 0.12, 0.172, z]]; }), M.CARBON); S.box(WD(0) + 0.0235, 0.217, 0, 0.002, 0.005, 1.0, M.GLOW, mir); S.box(WD(0) - 0.05, 0.168, 0, 0.02, 0.004, 0.95, M.GLOW, mir);
-    if (hi) { S.pt = 0; for (const z of [0.13, -0.13]) { const o = at(4.15, zc(z)), nn = nrm(4.15, zc(z)), v = unit(cross([0, 0, 1], nn)), rg = (r, d) => seq(0, 2 * Math.PI, 26).map((a) => add(add(add(o, nn, d), v, Math.sin(a) * r), [0, 0, 1], Math.cos(a) * r)); grid([rg(0.036, 0.003), rg(0.041, 0.003)], M.GLOW); } }
-    // 側視攝影機與車頂感測器
-    S.pt = [7, 8]; { const o = at(3.45, 0.86); blob([o[0] + 0.075, o[1] + 0.02, o[2]], [0.042, 0.03, 0.1], M.RIM, n_(16, 5), n_(10, 4), 1); tube([[o[0] - 0.01, o[1], o[2]], [o[0] + 0.05, o[1] + 0.012, o[2]]], 0.014, B, n_(8, 4)); if (hi) blob([o[0] + 0.075, o[1] + 0.02, o[2] - 0.075], [0.03, 0.021, 0.04], B, 12, 8, 1); }
-    S.pt = 11; S.cylY(0, 2.19, 0.62, 0.13, 0.016, n_(30, 8), M.RIM, B); if (hi) { S.cylY(0, 2.213, 0.62, 0.112, 0.012, 30, B); S.cylY(0, 2.23, 0.62, 0.116, 0.005, 30, M.RIM); S.cylY(0, 2.213, 0.62, 0.1135, 0.003, 30, M.GLOW); }
-    inner(S, 2.2, -2.15, [1.5, 2.1, 0.8], [-0.78, 0.78], 0.9); S.pt = 0; for (const z of [1.02, -1.02]) S.box(0, 0.85, z, 0.92, 0.3, 0.012, B); if (hi) both((q) => { S.side(q); for (const z of [0.5, -0.5]) S.box(q * 0.45, 0.72, z, 0.28, 0.06, 0.2, M.SPOKE); });
-  }
-  return { fold, pod };
+  return { fold, hyalo: hyaloBuilder({ key, inner, M }) };
 };

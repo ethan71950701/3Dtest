@@ -19,7 +19,7 @@ const RULES = [
   [1, (z) => m3(z, 0, 1, 7), 0.42, 0.22, 12], [3, (z) => m3(z, 0, 1, 7), 0.7, 0.46, 13], [2, (z) => m3(z, 4, 3, 5), 0.42, 0.22, 14], [4, (z) => m3(z, 4, 3, 5), 0.62],
   [5, (z) => z[2], 0.62], [6, (z) => z[6], 0.62], [7, (z) => Math.max(z[2], z[1]), 0.17], [8, (z) => Math.max(z[6], z[7]), 0.17],
   [9, (z) => Math.max(z[2], z[1], z[3]), 0.34], [10, (z) => Math.max(z[6], z[5], z[7]), 0.34], [11, (z) => z.reduce((s, v) => s + v, 0), 2.4]];
-const HP = { 0: 1, 1: 1, 2: 1.3, 5: 1.3, 6: 2.6, 14: 3.2, 20: 0.6, 24: 1.4, 26: 1.5, 27: 1.3 };
+const HP = { 0: 1, 1: 1, 2: 1.3, 5: 1.3, 6: 2.6, 14: 3.2, 20: 0.6, 24: 1.4, 26: 1.5 };
 
 export class Damage {
   constructor(type, parts) { this.t = type; this.parts = parts; this.z = new Float32Array(8); this.off = 0; this.loose = 0; this.glass = 0; this.burn = 0; this.wheels = 0; this.sum = 0; }
@@ -120,7 +120,7 @@ export class Crash {
   /** 爆炸閃光或火光：回傳 [x, y, z, 強度] */
   light() { if (this.flash) { const f = this.flash, k = Math.exp(-f.t * 5); return [f.x, f.y, f.z, 20 + 420 * k]; } const f = this.fire; return f ? [f.x, f.y, f.z, 24 * (0.94 + 0.06 * Math.sin(this.time * 7))] : null; }
 }
-const E_FRONT = { 0: 1.35, 1: 1.4, 2: 2.0, 5: 1.4, 6: 2.8, 23: 1.15, 24: 1.7, 25: 1.8, 26: 1.8, 27: 1.9, 29: 1.2 };
+const E_FRONT = { 0: 1.35, 1: 1.4, 2: 2.0, 5: 1.4, 6: 2.8, 23: 1.15, 24: 1.7, 25: 1.8, 26: 1.8, 27: 1.6, 29: 1.2 };
 function ortho(R) { // 以欄向量做正交化，避免累積誤差把零件拉扁
   let l = Math.hypot(R[0], R[3], R[6]) || 1; R[0] /= l; R[3] /= l; R[6] /= l; const d = R[0] * R[1] + R[3] * R[4] + R[6] * R[7]; R[1] -= d * R[0]; R[4] -= d * R[3]; R[7] -= d * R[6]; l = Math.hypot(R[1], R[4], R[7]) || 1; R[1] /= l; R[4] /= l; R[7] /= l;
   R[2] = R[3] * R[7] - R[6] * R[4]; R[5] = R[6] * R[1] - R[0] * R[7]; R[8] = R[0] * R[4] - R[3] * R[1];
