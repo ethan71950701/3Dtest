@@ -1,7 +1,7 @@
 // HYALO 1 玻璃超跑（原創造型）：上半部從車頭到車尾是一整片鍍膜玻璃，下半部烤漆與副色；車側挖空成深溝，貼地飾板浮在外側。
 import { makeShell, kit, mix, sm, seq, bell } from './shell.js';
 
-export const HYALO_TYPE = { name: 'hyalo', rim: 'blade', dish: 0.03, wf: 1.52, wr: -1.5, tx: 0.835, r: 0.395, tw: 0.15, hs: [1.0, 2.5], half: 2.55, dent: true, jet: [0.16, 0.5, -2.5], eye: [0.99, 0.62], hl: 2.5 };
+export const HYALO_TYPE = { name: 'hyalo', rim: 'blade', dish: 0.03, wf: 1.52, wr: -1.5, tx: 0.835, r: 0.395, tw: 0.15, hs: [1.0, 2.5], half: 2.55, dent: true, glass: true, jet: [0.16, 0.5, -2.5], eye: [0.99, 0.62], hl: 2.5 };
 
 export const hyaloBuilder = ({ key, inner, M }) => {
   const RED = M.CALIPER; // 卡鉗的材質就是「玩家的副色烤漆」

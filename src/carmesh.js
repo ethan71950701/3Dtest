@@ -55,9 +55,11 @@ function body(S, o, hi) {
 // 零件拆掉後才看得到的內部：防撞梁、水箱、動力單元、車室
 function inner(S, f, b, hood, door, w, dy = 0, df = dy) {
   S.pt = 0; const [h0, h1, hy] = hood, hc = (h0 + h1) / 2, hl = (h1 - h0) / 2;
+  if (!S.core) { // 有骨架（shell.js 的 core）的車不用這幾塊方盒
   S.box(0, 0.42 + df, f - 0.03, w * 0.74, 0.2, 0.012, M.BLACK); S.box(0, 0.46 + df, f + 0.02, w * 0.72, 0.05, 0.03, M.RIM); S.box(0.5, 0.4 + df, f + 0.01, 0.03, 0.14, 0.04, M.RIM, { mirror: true });
   S.box(0, 0.5 + dy, b + 0.03, w * 0.76, 0.24, 0.012, M.BLACK); S.box(0, 0.48 + dy, b - 0.02, w * 0.72, 0.05, 0.03, M.RIM);
   S.box(0, hy - 0.2, hc, 0.46, 0.06, hl * 0.86, M.BLACK); S.box(0.17, hy - 0.115, hc - hl * 0.15, 0.1, 0.035, hl * 0.6, M.RIM, { mirror: true }); S.box(0, hy - 0.1, hc - hl * 0.15, 0.025, 0.012, hl * 0.6, M.GLOW); S.box(0, hy - 0.11, h1 - 0.16, 0.38, 0.025, 0.05, M.RIM);
+  }
   S.box(0, 0.45 + dy, (door[0] + door[1]) / 2, w * 0.7, 0.22, (door[1] - door[0]) / 2 + 0.05, M.BLACK); S.box(0.36, 0.7 + dy, door[0] + 0.16, 0.2, 0.2, 0.07, M.BLACK, { mirror: true, rx: 0.2 });
 }
 function canopy(S, o, hi) { const n = hi ? 34 : 12, rows = [], Y = key(o.y), Wt = key(o.wt), Wb = key(o.wb), B = key(o.base); for (let i = 0; i <= n; i++) { const z = o.z0 + (o.z1 - o.z0) * i / n, y = Y(z), b = B(z); const t = Math.max(y, b + 0.005); rows.push({ z, pts: [[0, t], [Wt(z) * 0.6, t - 0.012], [Wt(z), t - 0.06 * Math.min(1, (t - b) * 4)], [Wb(z), b]] }); } S.loft(rows, o.mat, null, o.capB ?? null); }
