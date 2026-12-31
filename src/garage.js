@@ -16,6 +16,8 @@ export const CARS = [
   { kind: 25, name: 'ARGENT L', cls: '豪華長轎車', desc: '車身很長，直線穩、極速高，急彎要早點轉', mul: { engine: 1.0, top: 1.05, grip: 0.93, nitro: 0.96, armor: 0.8 } },
   { kind: 26, name: 'ORIGA 26', cls: '折面電動皮卡', desc: '像一張鋼紙折出來的，起步很猛又耐撞，但車身重', mul: { engine: 1.12, top: 0.93, grip: 0.92, nitro: 1.0, armor: 0.5 } },
   { kind: 27, name: 'NACRE 9', cls: '自動客艙車', desc: '光帶繞車一圈的流線膠囊，慢慢開最舒服', mul: { engine: 0.95, top: 0.88, grip: 0.91, nitro: 0.95, armor: 0.7 } },
+  { kind: 28, name: 'ORISON 9', cls: '電動超跑', desc: '一整片玻璃到車尾，風從車側鑽進去；安靜但非常快', mul: { engine: 1.16, top: 1.05, grip: 1.03, nitro: 0.95, armor: 1.2 } },
+  { kind: 29, name: 'MURMUR 2', cls: '雙座無人車', desc: '沒有後窗的小水滴，輕巧好鑽，極速普通', mul: { engine: 0.99, top: 0.91, grip: 1.1, nitro: 1.0, armor: 1.15 } },
 ];
 export const STATS = [['加速', (m) => (m.engine - 0.8) / 0.4], ['極速', (m) => (m.top - 0.8) / 0.32], ['操控', (m) => (m.grip - 0.75) / 0.45], ['氮氣', (m) => (m.nitro - 0.75) / 0.45], ['耐撞', (m) => (1.55 - m.armor) / 1.05]];
 export const COLORS = [['警示黃', 0xffbb00], ['熔岩橙', 0xff5a0a], ['緋紅', 0xc8102e], ['霓虹粉', 0xff2a8a], ['毒藤紫', 0x6a1fd0], ['午夜藍', 0x10245e], ['電光藍', 0x0a6cff], ['冰河青', 0x12c8d8], ['翡翠綠', 0x0a7a4a], ['酸液綠', 0x9be600], ['沙漠褐', 0x9a7446], ['香檳金', 0xc9a25a], ['珍珠白', 0xe4e4ea], ['鈦灰', 0x7c838c], ['石墨', 0x2c3036], ['曜石黑', 0x0c0c10]].map(([n, h]) => ({ n, css: '#' + h.toString(16).padStart(6, '0'), c: lin(h) }));
