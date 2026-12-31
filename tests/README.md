@@ -164,3 +164,12 @@ node perf.cjs /路徑/遊戲 load          # 只量載入；也可以 limit、be
 腳本在雲端只用軟體算圖檢查過載入與效能檢測能跑完；極限測試那段還沒有跑過。
 
 `logic/roofs.mjs`：斜著蓋的樓不能只剩屋頂飄在天上（`node --import ./hook.mjs roofs.mjs 遊戲路徑`）。
+
+## 真手機測試 `phone/`
+`serve.sh` 用 Android 內建的 `toybox nc` 在手機上開一個只有本機連得到的網站，不用安裝東西；網址和正式版不同，存檔、雲端、排行榜都不受影響。`qa.js` 會執行放在 `cmd.js` 的測試並把結果寫進 `log.txt`。用 adb 的 shell：
+```
+mkdir -p /data/local/tmp/nh-qa/www; cd /data/local/tmp/nh-qa
+curl -sfO <這個資料夾的 raw 網址>/serve.sh; curl -sf -o www/qa.js <raw 網址>/qa.js
+nohup toybox nc -s 127.0.0.1 -p 8099 -L sh /data/local/tmp/nh-qa/serve.sh >/dev/null 2>&1 &
+```
+手機瀏覽器開 http://127.0.0.1:8099/ 。測完刪掉 `/data/local/tmp/nh-qa` 並關掉 nc。
