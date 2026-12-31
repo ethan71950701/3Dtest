@@ -166,7 +166,7 @@ node perf.cjs /路徑/遊戲 load          # 只量載入；也可以 limit、be
 `logic/roofs.mjs`：斜著蓋的樓不能只剩屋頂飄在天上（`node --import ./hook.mjs roofs.mjs 遊戲路徑`）。
 
 ## 真手機測試 `phone/`
-`serve.sh` 用 Android 內建的 `toybox nc` 在手機上開一個只有本機連得到的網站，不用安裝東西；網址和正式版不同，存檔、雲端、排行榜都不受影響。`qa.js` 會執行放在 `cmd.js` 的測試並把結果寫進 `log.txt`。用 adb 的 shell：
+`serve.sh` 用 Android 內建的 `toybox nc` 在手機上開一個只有本機連得到的網站，不用安裝東西；網址和正式版不同，存檔、雲端、排行榜都不受影響。`qa.js` 會執行放在 `cmd.js` 的測試（`suite.js` 是整套，約六分鐘）並把結果寫進 `log.txt`。用 adb 的 shell：
 ```
 mkdir -p /data/local/tmp/nh-qa/www; cd /data/local/tmp/nh-qa
 curl -sfO <這個資料夾的 raw 網址>/serve.sh; curl -sf -o www/qa.js <raw 網址>/qa.js
