@@ -14,8 +14,8 @@
 | 主線第 15～20 段（含任務簡介）、四個結局（演出與結局文字）、第 17 與 18 段前的見面、借線的台詞、順路小事 `heli` | 擁有者看過稿子說可以，已放進程式並推到分支 |
 | `news.js` 新聞快報 59 則 | 擁有者看過稿子說可以，已放進程式並推到分支 |
 | 支線委託 32 個（`side.js`、`gigdata.js` 的對話、`meet.js` 的 `SIDES`） | 擁有者看過稿子說可以，已放進程式並推到分支 |
-| 朋友閒聊、路人、店家、記憶碎片、幫派與守衛（`homes`、`chat`、`inside`、`shards`、`boss`、`turf`、`street`、`thugs`、`ambush`） | 稿子寫好了，等擁有者看，**沒放進程式** |
-| 說明文字（`game`、`rep`、`ware`、`garage`、`dispatch`，以及 `gigdata`、`boss`、`inside` 的簡介） | 還沒寫；擁有者已同意一起改 |
+| 朋友閒聊、路人、店家、記憶碎片、幫派與守衛（`homes`、`chat`、`inside`、`shards`、`boss`、`turf`、`street`、`thugs`、`ambush`） | 已放進分支（3c7cd9c），邏輯測試全過，瀏覽器測試沒跑 |
+| 說明文字 99 句（`game`、`rep`、`ware`、`garage`、`dispatch`、`dens`、`beats`，以及 `gigdata`、`boss`、`inside` 的簡介） | 稿子寫好了，等擁有者看，**沒放進程式**。按鍵提示、任務目標和 `ui.js` 不改 |
 
 順序是先給擁有者看稿，說可以，才放進程式。
 
