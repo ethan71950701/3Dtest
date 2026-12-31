@@ -1,0 +1,5 @@
+// 爆炸到燒完：OUT=前綴 [HOUR=4] node burnt.js 種類；拍 0.12、1、5、16 秒
+const {boot,ok}=require('./h');(async()=>{const K=+(process.argv[2]||1),t=await boot({w:640,h:360,q:'medium',ls:{'nh-split':'1'}}),{ev,errs}=t;
+await ev(([K,H])=>{const{api,pl,crash,E,tr,game:G}=__nh;G.story.clear?.();G.story.wait=1e9;crash.on=true;api.set({wx:1,tod:H});Object.assign(pl,{x:-243,z:-112,y:0,yaw:.35,on:null,vx:0,vz:0});for(let i=0;i<8;i++)api.step(1/60,1);const c=window.CAR=tr.parked[0];tr.cars.length=0;Object.assign(c,{x:-243,z:-99,y:undefined,yaw:1.1,kind:K,col:[.02,.2,.7],dmg:null,wreck:0,ox:0,oz:0,oy:0});tr.parked.length=1;pl.x=-250;for(const k of['hud','toast'])document.getElementById(k).style.display='none';api.freeCam([-238.6,1.9,-94.6],[c.x,.7,c.z],40);E.dyn=1;crash.explode(c)},[K,+(process.env.HOUR||4)]);
+let T=0;for(const s of[.12,1,5,16]){const b=await ev(d=>{const{api}=__nh;for(let i=0;i<Math.round(d*60);i++){api.step(1/60,1);if(i>d*60-9)api.draw(1/60)}return+CAR.dmg.burn.toFixed(2)},s-T);T=s;console.log(s,b);await t.shot(process.env.OUT+s+'.png')}
+ok('沒有錯誤',!errs.length,errs.slice(0,3));await t.end()})().catch(e=>{console.log('CRASH',e.message.slice(0,300));process.exit(1)});

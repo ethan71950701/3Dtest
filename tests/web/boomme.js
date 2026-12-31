@@ -1,0 +1,4 @@
+// 自己的車炸掉 → 拖吊 → 換回完好的車，原地不留黑車
+const {boot,ok}=require('./h');(async()=>{const t=await boot({w:480,h:270,q:'low',ls:{'nh-dmg':'1'}}),{ev,errs}=t;
+const r=await ev(()=>{const{api,pl,crash,E,tr,game:G}=__nh;G.story.clear?.();G.story.wait=1e9;crash.on=true;G.safe=false;Object.assign(pl,{x:-243,z:-112,y:0,yaw:.35,on:null,vx:0,vz:0});for(let i=0;i<20;i++)api.step(1/60,1);G.health=0;const L=[];for(let i=0;i<900;i++){api.step(1/60,1);if(i%60===0)L.push([+(pl.dmg?.burn??-1).toFixed(2),+(G.dead||0).toFixed(1)])}api.draw(1/60);return{L,dead:G.dead,burn:pl.dmg?.burn??0,hp:G.health,wreck:[...tr.cars,...tr.parked,...tr.loose].filter(c=>c.wreck).length}});
+ok('自己爆炸有燒的過程',r.L.some(q=>q[0]>=.4&&q[0]<1),r);ok('拖吊後完好、原地沒有黑車',!(r.dead>0)&&!(r.burn>0)&&r.wreck===0,{dead:r.dead,burn:r.burn,wreck:r.wreck});ok('沒有錯誤',!errs.length,errs.slice(0,3));await t.end()})().catch(e=>{console.log('CRASH',e.message.slice(0,300));process.exit(1)});
