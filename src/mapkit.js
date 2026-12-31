@@ -45,7 +45,7 @@ export class MapKit {
     for (const q of G.meet?.homes || []) add('who', 'hm' + q.id, q.x, q.z, 'who', q.name, '平常待在這個轉角，走過去可以聊天。');
     for (const q of G.stunts?.list || []) add('stunt', '', q.x, q.z, 'stunt', q.name, '', { id: '*' + q.id, src: q, stars: q.stars });
     PADS.forEach((q, i) => add('heli', 'pd' + i, q[0], q[1], 'heli', '停機坪', '走到直升機旁邊就能登機，免費。'));
-    for (const d of G.dens?.list || []) { const s = G.dens.cleared(d), T = G.turf, hit = T?.hit(d); add('den', 'dn' + d.id, d.x, d.z, 'den', s ? '你的地盤' : `${d.gang[0]}的據點`, hit ? `${d.gang[0]}要來搶，趕到頂樓就能打退他們。` : s ? `${T?.name(d) ?? d.l.name}。目前累積 $${T?.pot(d) ?? 0}，上頂樓就能領，最多存到 $600。${T?.tip(d) || ''}` : `在 ${Math.round(d.y)} 公尺高的頂樓，難度 ${'★'.repeat(d.lvl)}。搭電梯、開直升機或滑翔過去都可以。${T?.tip(d) || ''}`, s ? { col: hit && performance.now() % 700 < 350 ? '#ff3350' : MINE } : {}); }
+    for (const d of G.dens?.list || []) { const s = G.dens.cleared(d), T = G.turf, hit = T?.hit(d); add('den', 'dn' + d.id, d.x, d.z, 'den', s ? '你的地盤' : `${d.gang[0]}的據點`, hit ? `${d.gang[0]}要來搶，趕到頂樓就能打退他們。` : s ? `${T?.name(d) ?? d.l.name}，沒有守衛。目前累積 $${T?.pot(d) ?? 0}，上頂樓就能領，最多存到 $600。${T?.tip(d) || ''}` : `在 ${Math.round(d.y)} 公尺高的頂樓，難度 ${'★'.repeat(d.lvl)}。搭電梯、開直升機或滑翔過去都可以。${T?.tip(d) || ''}`, s ? { col: hit && performance.now() % 700 < 350 ? '#ff3350' : MINE } : {}); }
     for (const m of G.missions || []) { const st = !!m.story; if (!st && !all && !this.peek.job && !this.gate(m.type) && m.id !== G.book && m !== G.cur?.m) continue; add(st ? 'story' : 'job', '', m.x, m.z, st ? 'story' : m.boss ? 'den' : m.type, m.name, m.desc, { id: m.id, src: m, ...(m.boss ? { col: '#ff3350' } : {}), dim: !!ui.locked(m), lock: !!ui.locked(m) }); }
     return L; }
   /** 一個圖示：深色底、有色外框、白話的圖形 */

@@ -84,7 +84,9 @@ export class Arms {
     if (c.foe) this.game.gigs.hit(c, k / c.armor); else this.crash.shoot(c, k, x, z); const dead = !!c.wreck; this.hm = dead ? 0.55 : 0.22; this.hk = dead; this.hc = crit; this.audio.sfx(dead ? 'kill' : crit ? 'crit' : 'tick'); const n = this.nums.reduce((a, b) => (b.t > a.t ? b : a)); Object.assign(n, { t: 0, p: at || [x, this.y(c) + 1, z], j: rnd(-26, 26) }); n.e.textContent = dead ? (c.man ? '擊倒' : '擊毀') : Math.round(k * 1000 * rnd(0.93, 1.07)); n.e.className = dead ? 'dead' : crit ? 'crit' : '';
   }
   /** 自己中彈：方向指示、畫面故障、震動 */
-  struck(c) { const m = this.marks.find((q) => q.c === c && q.t < 1.2) || this.marks.reduce((a, b) => (b.t > a.t ? b : a)); m.c = c; m.t = 0; if (this.time - (this.ht ?? -9) > 1.3) { this.ht = this.time; this.hurt = 0.85; } else this.hurt = Math.max(this.hurt, 0.16); /* 連續中彈只有第一發強烈故障，避免一直閃 */ this.punch = Math.max(this.punch, 0.45); this.audio.sfx('hurt'); }
+  /** 這一槍是誰打的 */
+  who(c) { const g = c.den?.gang?.[0]; return c.man ? (c.street ? g || '路人' : `${g || ''}守衛`) : c.foe ? (c.piece === 'SENTRY' ? '哨戒砲' : '無人機') : this.game.cops.includes(c) && !c.repo ? '警察' : '敵方車輛'; }
+  struck(c) { this.by = c; this.byT = 0; const m = this.marks.find((q) => q.c === c && q.t < 1.2) || this.marks.reduce((a, b) => (b.t > a.t ? b : a)); m.c = c; m.t = 0; if (this.time - (this.ht ?? -9) > 1.3) { this.ht = this.time; this.hurt = 0.85; } else this.hurt = Math.max(this.hurt, 0.16); /* 連續中彈只有第一發強烈故障，避免一直閃 */ this.punch = Math.max(this.punch, 0.45); this.audio.sfx('hurt'); }
   /** 聲音左右位置 */
   side(c, o) { const e = this.E.cam.matrixWorld.elements, p = this.E.cam.position, dx = c.x - p.x, dz = c.z - p.z; return { ...o, pan: clamp((dx * e[0] + dz * e[2]) / Math.max(hyp(dx, dz), 5), -1, 1) * 0.8 }; }
   /** 開車時想打的那一點。有滑鼠：游標指到哪；手機與手把：鏡頭朝的方向，高度自動放在車身上。不鎖定任何人 */
@@ -129,7 +131,7 @@ export class Arms {
     this.yaw = on ? p.yaw : wrap(this.yaw + clamp(wrap(want - this.yaw), -dt * 14, dt * 14)); this.pit += (wp - this.pit) * Math.min(1, dt * 18);
     const aimed = on || Math.abs(wrap(want - this.yaw)) < 0.22, fire = i.fire, able = aimed && !p.hold && this.cd <= 0 && !(this.game.dead > 0) && !this.foot.busy && (on ? free : !this.jam);
     if (fire && on) this.shown = Math.max(this.shown, 6); if (fire && able) { if (!on) this.shoot(); else if (w.melee) { /* 出拳在 fists.js */ } else if (this.next < 0 && this.out >= 1 && !this.fist.mv) { if (this.ammo[this.fi] <= 0) { if (!this.held) this.audio.sfx('dry'); this.reload(); } else if (this.rl <= 0 && (!w.hold || !this.held || this.last > w.hold)) this.shoot(); } } this.held = !!fire;
-    this.fist.step(dt, free, i); this.missiles(dt); this.police(dt); for (const m of this.marks) m.t += dt; for (const n of this.nums) n.t += dt;
+    this.fist.step(dt, free, i); this.missiles(dt); this.police(dt); for (const m of this.marks) m.t += dt; this.byT = (this.byT ?? 9) + dt; for (const n of this.nums) n.t += dt;
     const hp = on ? this.foot.hp : this.game.health; this.low = clamp((0.36 - hp) / 0.3, 0, 1); if (this.low > 0 && !(this.game.dead > 0) && (this.beat -= dt) <= 0) { this.beat = 1.05 - 0.35 * this.low; this.audio.sfx('heart'); } this.E.U.uHurt.value.set(this.hurt, this.game.dead > 0 ? 0.6 : this.low);
   }
   /** 鏡頭後座力與震動：在攝影機擺好之後疊上去 */
@@ -166,6 +168,7 @@ export class Arms {
       if (at) { const s = clamp(1.4 * H / (2 * Math.tan(cam.fov * Math.PI / 360) * at[2]), 26, 72); k.style.transform = `translate(${Math.round(at[0] - s / 2)}px,${Math.round(at[1] - s / 2)}px)`; k.style.width = k.style.height = Math.round(s) + 'px'; k.classList.toggle('on', !!foe); $('lh').style.width = foe ? this.crash.life(foe) * 100 + '%' : '0'; } } set(k, !at);
     const h = $('hm'); set(h, this.hm <= 0); if (this.hm > 0) { const q = on ? [W / 2, H / 2] : at || this.ha || [W / 2, H / 2]; if (at) this.ha = at; h.style.transform = `translate(${Math.round(q[0])}px,${Math.round(q[1])}px) scale(${(this.hk ? 1.5 : 1) * (1 + this.hm * 1.4)})`; h.className = this.hk ? 'dead' : this.hc ? 'crit' : ''; }
     for (const n of this.nums) { const q = n.t < 0.85 ? proj(...n.p) : null; if (!q) { if (n.on) { n.on = false; n.e.style.opacity = 0; } continue; } n.on = true; const u = n.t / 0.85; n.e.style.opacity = u < 0.6 ? 1 : (1 - u) / 0.4; n.e.style.transform = `translate(${Math.round(q[0] + n.j + 22)}px,${Math.round(q[1] - 18 - 46 * (1 - (1 - u) ** 3))}px) scale(${1 + Math.max(0, 0.12 - n.t) * 5})`; }
-    const f = this.f.set(0, 0, -1).applyQuaternion(cam.quaternion), y = Math.atan2(f.x, f.z); for (const m of this.marks) { const o = m.c && m.t < 1.6 ? Math.min(1, (1.6 - m.t) / 0.6) : 0; if (o || m.on) { m.e.style.opacity = o; m.on = o > 0; if (o) m.e.style.transform = `rotate(${(-wrap(Math.atan2(m.c.x - p.x, m.c.z - p.z) - y) * 57.296).toFixed(1)}deg)`; } }
+    const f = this.f.set(0, 0, -1).applyQuaternion(cam.quaternion), y = Math.atan2(f.x, f.z); { /* 誰打的、在哪個方向、多遠 */ const c = this.by, o = c && this.byT < 2.4 && !this.foot.film ? Math.min(1, (2.4 - this.byT) / 0.5) : 0, e = $('hby'); if (o || this.byOn) { this.byOn = o > 0; e.style.opacity = o; if (o) { const dx = c.x - p.x, dz = c.z - p.z, a = -wrap(Math.atan2(dx, dz) - y) / Math.PI * 4, s = `${this.who(c)}　${['前方', '右前方', '右邊', '右後方', '後方', '左後方', '左邊', '左前方'][(Math.round(a) + 8) % 8]} ${Math.round(hyp(dx, dz))} 公尺${c.wreck ? '（已解決）' : ''}`; if (e.textContent !== s) e.textContent = s; } } }
+    for (const m of this.marks) { const o = m.c && m.t < 1.6 ? Math.min(1, (1.6 - m.t) / 0.6) : 0; if (o || m.on) { m.e.style.opacity = o; m.on = o > 0; if (o) m.e.style.transform = `rotate(${(-wrap(Math.atan2(m.c.x - p.x, m.c.z - p.z) - y) * 57.296).toFixed(1)}deg)`; } }
   }
 }

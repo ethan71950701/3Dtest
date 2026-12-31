@@ -94,7 +94,7 @@ export class Turf {
   }
   /** 手上沒事才會來電 */
   quiet() { const G = this.game, S = G.story; return !G.cur && !G.book && !S.busy && !S.calling && !S.re && G.heatP < 1 && !(G.dead > 0) && !G.school.now && !G.dispatch.car && !G.stunts.live && !this.dens.cur && !G.lifts?.ride && !G.zips?.ride && !G.pl.foot?.wing && !G.meet?.talk && !G.sky?.on; }
-  collect(own) { const d = own.find((q) => this.up(q)); if (!d) { this.took = null; return; } if (this.took === d) return; this.took = d; const n = this.pot(d); if (n < 20) return; this.data.pot[d.l.key] = 0; this.game.pay(n, '地盤收入'); this.toast(`收到地盤的錢 $${n}`, 3000); this.save(); }
+  collect(own) { const d = own.find((q) => this.up(q)); if (!d) { this.took = null; return; } if (this.took === d) return; this.took = d; const n = this.pot(d); if (n < 20) { this.toast('這棟是你的，沒有守衛', 2600); return; } this.data.pot[d.l.key] = 0; this.game.pay(n, '地盤收入'); this.toast(`收到地盤的錢 $${n}`, 3000); this.save(); }
   /** 來電：挑離玩家近一點的，趕得回去 */
   call(own) {
     own = own.filter((d) => this.data.boss[d.kind] !== 2 || Math.random() < 0.5); if (!own.length) { this.still = 0; this.next(); return; } /* 打贏過幫主的，少來一半 */ const G = this.game, p = G.pl, d = own.slice().sort((a, b) => hyp(a.x - p.x, a.z - p.z) - hyp(b.x - p.x, b.z - p.z))[Math.floor(Math.random() * Math.min(3, own.length))], g = d.gang[0], S = G.story; this.still = 0; delete S.s.f.turf; this.raid = { d, t: COME, st: 'call', n: 0 }; this.audio?.sfx('heat');
