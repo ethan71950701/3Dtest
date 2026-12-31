@@ -1,0 +1,7 @@
+// 新車款：街機與擬真的加速、極速、煞車、轉彎，全部車款一起比。node --import ./hook.mjs newcars.mjs 遊戲資料夾
+import {V} from './base.mjs';
+const R=process.argv[2],D=await import(R+'/src/dynamics.js'),{CARS}=await import(R+'/src/garage.js');let bad=0;const DT=1/60,sp=p=>Math.hypot(p.vx,p.vz);
+const mk=(c,sim,v0=0)=>{const p=new V.Player({push:()=>null});p.sim=sim;p.kind=c.kind;p.x=-240;p.z=-100;p.yaw=0;p.vz=v0;p.boost=0;p.assist=true;const m=c.mul;p.base=m;for(const k of['engine','top','grip'])if(p.mul&&k in p.mul)p.mul[k]=m[k];if(p.tune)Object.assign(p.tune,m);return p};
+const run=(p,t,inp,f)=>{for(let i=0;i<t*60;i++){p.x=-240;p.z=-100;if(p.rig){p.rig.x=p.x;p.rig.zz=p.z}p.boost=0;p.step(DT,{steer:0,throttle:0,hand:false,boost:false,wet:0,...inp});if(![p.vx,p.vz,p.yaw,p.y].every(Number.isFinite)){bad++;return}if(f?.(i/60)===false)return}};
+for(const sim of [false,true]){console.log(sim?'擬真':'街機（沒有套用各車倍率，只確認不會壞）');for(const c of CARS){let p=mk(c,sim),t100=0;run(p,45,{throttle:1},t=>{if(!t100&&sp(p)>=100/3.6)t100=t});const top=sp(p)*3.6;p=mk(c,sim,100/3.6);run(p,.3,{});let d=0;run(p,12,{throttle:-1},()=>{d+=sp(p)*DT;return sp(p)>.4});p=mk(c,sim,50/3.6);let y=0;run(p,.2,{throttle:.4});const y0=p.yaw;run(p,1.5,{throttle:.4,steer:1});y=Math.abs(p.yaw-y0)*57.3;const good=t100>0&&t100<20&&top>120&&d>(sim&&c.kind!==20?15:4)&&d<90&&y>20;if(!good)bad++;console.log(good?'OK  ':'FAIL',c.name.padEnd(11),'0-100',t100.toFixed(1)+'s','極速',top.toFixed(0),'煞停',d.toFixed(0)+'m','1.5秒轉',y.toFixed(0)+'°')}}
+console.log('失敗',bad);
