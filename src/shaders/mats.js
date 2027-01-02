@@ -26,7 +26,17 @@ export function bakeMats(r, aniso, pre) {
   const rt = new THREE.WebGLArrayRenderTarget(SIZE, SIZE, 4, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, format: THREE.RGBAFormat, type: THREE.UnsignedByteType, anisotropy: Math.min(aniso, r.capabilities.getMaxAnisotropy()) });
   const { g, m, s, c } = pre || bakeScene();
   for (let k = 0; k < 4; k++) { rt.texture.generateMipmaps = k === 3; /* 畫完最後一層才產生縮圖 */ m.uniforms.uK.value = k; m.uniformsNeedUpdate = true; r.setRenderTarget(rt, k); r.render(s, c); }
-  r.setRenderTarget(null); g.dispose(); m.dispose(); return rt.texture;
+  r.setRenderTarget(null); g.dispose(); m.dispose(); rt.texture.userData.rt = rt; return rt.texture;
+}
+
+/** 把實拍貼圖（assets/tex，CC0）蓋到第 0、2 層；沒載到就維持程式算出來的花紋 */
+export async function photoMats(r, tex) {
+  const rt = tex.userData.rt, base = new URL('../../assets/tex/', import.meta.url).href, list = [[0, 'grit'], [2, 'wall']];
+  const imgs = await Promise.all(list.map(async ([, n]) => { const res = await fetch(base + n + '.webp'); if (!res.ok) throw new Error(n); const t = new THREE.Texture(await createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: 'precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D t; void main(){ o=texture(t,vUv); }', uniforms: { t: { value: null } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending }), q = new THREE.Mesh(g, m), s = new THREE.Scene(), c = new THREE.Camera(); q.frustumCulled = false; s.add(q);
+  list.forEach(([k], i) => { rt.texture.generateMipmaps = i === list.length - 1; m.uniforms.t.value = imgs[i]; m.uniformsNeedUpdate = true; r.setRenderTarget(rt, k); r.render(s, c); });
+  r.setRenderTarget(null); g.dispose(); m.dispose(); for (const t of imgs) { t.image.close?.(); t.dispose(); }
 }
 
 /** 取樣函式：放在 COMMON 之前，只有光柵化的著色器會加上 */

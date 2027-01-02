@@ -310,7 +310,7 @@ void wear(inout Surf s,int m,vec3 p,vec4 e,float W){ int b=int(e.y+.5); float bu
       float ln=smoothstep(.07,.01,d2-d1)*(gl==1?smoothstep(.5,.62,vn(q*.35+3.)):1.); if(gl==3&&vn(q*.55+9.)>.36){ s.alb=vec3(.004); s.rough=.95; s.metal=0.; } else { s.alb=mix(s.alb,vec3(.26,.28,.3),ln*.7); s.rough=mix(s.rough,.5,ln); } } }
   else if(m==35){ float q=max(zone(e,p.x>0.?2:6),max(zone(e,p.x>0.?1:7),zone(e,p.x>0.?3:5))); s.emi*=step(q*.8,h11(floor(p.y*9.)+floor(p.z*1.7)*7.)); }
   else if(W>.015&&m!=23&&m!=27){ vec2 q=vec2(p.x*5.+p.z*4.,p.y*9.+p.x*2.); float n=vn(q*1.9),n2=vn(q*6.+5.); vec2 g=vec2(vn(q*1.9+vec2(.3,0.))-n,vn(q*1.9+vec2(0.,.3))-n)/.3; s.n=normalize(s.n+vec3(g.x*.7,g.y,-g.x*.7)*min(W*1.3,.8));
-    if(m==20||m==32){ float st=vn(vec2(p.y*42.,p.z*2.6+p.x*3.)), k=smoothstep(.60,.70,n*.42+st*.38+W*.5)*smoothstep(.015,.08,W); s.alb=mix(s.alb,vec3(.115,.11,.105)*(.55+.9*n2),k); s.rough=mix(max(s.rough,.05+.22*W),.4,k); s.metal=mix(s.metal,.7,k); } }
+    if(m==20||m==32){ float st=vn(vec2(p.y*42.,p.z*2.6+p.x*3.)), k=smoothstep(.60,.70,n*.42+st*.38+W*.5)*smoothstep(.015,.08,W); vec3 under=vec3(.115,.11,.105)*(.55+.9*n2); if(((b>>21)&1)==1){ k*=.55*smoothstep(.52,.72,vn(p.zy*vec2(2.2,3.4)+p.x)); under=mix(s.alb*.4,vec3(.07,.032,.014),.45+.4*n2); } s.alb=mix(s.alb,under,k); s.rough=mix(max(s.rough,.05+.22*W),.4,k); s.metal=mix(s.metal,.7,k*(((b>>21)&1)==1?0.:1.)); } }
   if(burn>0.){ float k=clamp(burn*1.7-.7*vn(p.xz*5.+p.y*4.),0.,1.); s.alb=mix(s.alb,vec3(.013,.012,.011),k); s.rough=mix(s.rough,.8,k); s.metal*=1.-k; s.emi*=1.-min(1.,burn*1.4); } }
 // ---------- 玩家塗裝 ----------
 // uLivA：副色 rgb、w 圖案；uLivF：質感（0 亮面、1 金屬漆、2 消光、3 鏡面鉻）。p 是未變形的車身座標（公尺）

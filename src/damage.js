@@ -24,7 +24,7 @@ const HP = { 0: 1, 1: 1, 2: 1.3, 5: 1.3, 6: 2.6, 14: 3.2, 20: 0.6, 24: 1.4, 26: 
 export class Damage {
   constructor(type, parts) { this.t = type; this.parts = parts; this.z = new Float32Array(8); this.off = 0; this.loose = 0; this.glass = 0; this.burn = 0; this.wheels = 0; this.sum = 0; }
   /** 旗標與凹陷量打包成 3 個浮點數，給實例貼圖用 */
-  get ex() { return this.off + this.loose + Math.round(this.burn * 15) * 32768 + this.glass * 524288; }
+  get ex() { return (this.old ? 2097152 : 0) /* 舊傷：刮痕淡很多 */ + this.off + this.loose + Math.round(this.burn * 15) * 32768 + this.glass * 524288; }
   pack(k) { let v = 0; for (let i = 3; i >= 0; i--) v = v * 32 + Math.round(this.z[k + i] * 31); return v; }
   gone(id) { return !!(this.off & (1 << id)); }
   /** (x, z) 為車身座標的撞擊點；k 為凹陷增量。回傳這次掉下來的零件 */
@@ -39,11 +39,16 @@ export class Damage {
   get lamps() { const q = (i) => clamp((Math.max(this.z[i], this.z[0] - 0.3) - 0.26) / 0.1, 0, 1); return this.gone(1) ? 1 : (q(1) + q(7)) / 2; }
 }
 
+/** 路上舊車本來就有的凹痕：大約四成的車有一兩處，深淺不一。只是外觀，不扣耐久 */
+export function worn(c) {
+  if (c.wear === undefined) { c.wear = null; if (Math.random() < 0.4) { const d = new Damage(c.kind, {}); d.old = true; for (let n = Math.random() < 0.65 ? 1 : 2; n-- > 0;) d.z[Math.floor(Math.random() * 8)] = 0.09 + Math.random() * 0.14; c.wear = d; } }
+  return c.wear;
+}
 const MAXD = 44; // 地上最多同時留幾塊殘骸
 export class Crash {
   constructor({ E, pl, tr, solids, game, audio }) { Object.assign(this, { E, pl, tr, S: solids, game, audio }); this.on = true; this.debris = []; this.hurt = new Set(); this.flash = null; this.time = 0; this.blasts = []; }
   get fx() { return this.E.fx; }
-  dmg(c, t = c.kind) { this.hurt.add(c); return c.dmg ||= new Damage(t, this.E.types[t].bike ? {} /* 機車沒有會掉的零件 */ : this.E.cars.parts[t]); }
+  dmg(c, t = c.kind) { this.hurt.add(c); if (!c.dmg) { c.dmg = new Damage(t, this.E.types[t].bike ? {} /* 機車沒有會掉的零件 */ : this.E.cars.parts[t]); if (c.wear) c.dmg.z.set(c.wear.z); /* 舊傷留著 */ } return c.dmg; }
   /** 玩家撞擊：imp 0..1，(x,z) 自己車上的位置；car 是對方（可無），(cx,cz) 對方車上的位置 */
   bump(imp, car, x, z, cx, cz) {
     if (!this.on || !this.E.cars) return; const p = this.pl, now = this.time; if (now - (this.lt ?? -9) < 0.1 && imp < (this.lk || 0) * 1.1) return; this.lt = now; this.lk = imp;

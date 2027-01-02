@@ -3,7 +3,7 @@ import { dancerMesh, blobs, HOLO_S } from './holo.js';
 import { buildGun } from './guns.js';
 import { buildCabin } from './cabin.js';
 import * as THREE from 'three';
-import { bakeMats, bakeScene } from './shaders/mats.js';
+import { bakeMats, bakeScene, photoMats } from './shaders/mats.js';
 import * as S from './shaders/passes.js';
 import { HOLES } from './ways.js';
 import { makeAtlas } from './atlas.js';
@@ -89,7 +89,7 @@ export class Engine {
     const need = (src) => Object.fromEntries(Object.entries(U).filter(([k]) => new RegExp(`\\b${k}\\b`).test(src)));
     const mat = (vs, fs, o = {}, extra = {}) => { fs = S.slim(fs); return new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vs, fragmentShader: fs, uniforms: { ...need(vs + fs), ...extra }, ...o }); };
     this.mk = mat; const fs = (f, o = {}, e) => mat(S.FS_VERT, f, { depthTest: false, depthWrite: false, ...o }, e);
-    loadShops(this.q.flex ? 768 : 1024).then((t) => { U.tShop.value.dispose(); U.tShop.value = t; U.uShop.value = 1; }).catch((e) => { console.warn('店內貼圖載入失敗', e); window.NHLOG?.log('警告', '店內貼圖載入失敗 ' + e); }); await say(0.66, '烘焙路面與牆面材質'); if (this.baker) await this.built(this.baker.m); U.tMat.value = bakeMats(this.r, this.q.flex ? 2 : 4, this.baker); this.baker = null; await say(0.7, '組裝幾何'); this.buildScene(mat);
+    loadShops(this.q.flex ? 768 : 1024).then((t) => { U.tShop.value.dispose(); U.tShop.value = t; U.uShop.value = 1; }).catch((e) => { console.warn('店內貼圖載入失敗', e); window.NHLOG?.log('警告', '店內貼圖載入失敗 ' + e); }); await say(0.66, '烘焙路面與牆面材質'); if (this.baker) await this.built(this.baker.m); U.tMat.value = bakeMats(this.r, this.q.flex ? 2 : 4, this.baker); photoMats(this.r, U.tMat.value).catch((e) => console.warn('實拍貼圖載入失敗', e)); this.baker = null; await say(0.7, '組裝幾何'); this.buildScene(mat);
     const dbg = this.gl.getExtension('WEBGL_debug_renderer_info'), d3d = /Direct3D|D3D/i.test((dbg && this.gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || '') || /Windows/.test(navigator.userAgent), mob = /Adreno|Mali|Immortalis|Xclipse|PowerVR|Maleoon/i.test(this.gpu.name), lite = (f) => fs(mob ? S.half(f) : f);
     this.M = { sky: fs(S.SKY_FRAG), fog: fs(S.FOG_FRAG), copy: lite(S.COPY_FRAG), sunh: fs(S.SUNH_FRAG), acc: fs(S.ACC_FRAG), pick: fs(S.PICK_FRAG), temporal: fs(S.TEMPORAL_FRAG), atrous: lite(S.ATROUS_FRAG), comp: fs(S.COMPOSITE_FRAG), taa: fs(S.TAA_FRAG), mbv: fs(S.MBV_FRAG), mbt: fs(S.MBT_FRAG), mbn: fs(S.MBN_FRAG), mb: fs(S.MB_FRAG), down: lite(S.DOWN_FRAG), up: lite(S.UP_FRAG), final: fs(S.FINAL_FRAG) };
     this.rtMats = { one: () => ({ rt: fs(S.RT_FRAG) }), split: () => ({ rt1: fs(S.RT1_FRAG), rt2g: fs(S.RT2G_FRAG), rt3g: fs(S.RT3G_FRAG), rt3p: fs(S.RT3GP_FRAG), rt2s: fs(S.RT2S_FRAG), rt3: fs(S.RT3_FRAG), rt3w: fs(S.RT3W_FRAG), rt3x: fs(S.RT3X_FRAG), rt3d: fs(S.RT3D_FRAG) }) }; this.split ??= mob || d3d; /* Windows 的 D3D 編譯器遇到整支光追程式要編兩分多鐘，拆開只要十幾秒，跑起來也較快 */ Object.assign(this.M, this.rtMats[this.split ? 'split' : 'one']());
