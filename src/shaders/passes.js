@@ -86,7 +86,7 @@ Surf gunS(int m,vec3 n){ Surf s; s.n=n; s.emi=vec3(0.); s.metal=0.; vec3 c=vCol.
 vec3 volC(vec3 p){ if(vWp.y>-.3) p.y=max(p.y,.25); return volN(p); } // 車在地面上時不取到地底隧道的固定燈光（會在車門切出一塊硬邊的黃色）
 void main(){ bool ghost=vEx.x<-5.; if(ghost&&(vEx.x<-11.?fract(gl_FragCoord.y/6.)<.5 /* 世界紀錄：橫紋 */:fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<.55)) discard; /* 幽靈車：挖掉一半像素，看得穿後面 */ vec3 n=normalize(vN); if(dot(n,uCam-vWp)<0.) n=-n; if(vMat>39.5&&vMat<47.5){ Surf s=gunS(int(vMat+.5),n); put(s,s.n,1.); return; } if(vMat>35.5&&vMat<39.5){ Surf s=cabin(int(vMat+.5),n); put(s,s.n,1.); return; } if(vDm>.02){ vec3 f=normalize(cross(dFdx(vWp),dFdy(vWp))); if(dot(f,n)<0.) f=-f; n=normalize(mix(n,f,min(vDm*1.5,.85))); } int m=int(vMat+.5); if(m==28) gVl=vVl; Surf s=surfCar(m,vCol.rgb,n,vPl,vEx.x,vEx.y,length(fwidth(vPl)));
   if(!ghost&&(int(vEx.y+.5)&1)==0&&(m==20||m==32||m==21)){ // 路上的車不會是剛出廠的：下半部濺泥、車頂落灰，每台髒的程度不同（自己的車不加）
-    float k=h11(dot(vCol.rgb,vec3(17.3,41.9,7.7))+vCol.w*3.1+vEx.z*.013+vEx.w*.029), amt=.2+.8*k*k;
+    float k=h11(dot(vCol.rgb,vec3(17.3,41.9,7.7))+vCol.w*3.1), amt=.2+.8*k*k;
     float n1=vn(vPl.zy*3.1+k*19.), n2=vn(vPl.xz*23.+vPl.y*17.);
     float low=smoothstep(.95,.25,vPl.y+.28*(n1-.5))*(.55+.75*n2), top=smoothstep(.9,1.,n.y)*smoothstep(.45,.75,vn(vPl.xz*2.3+k*7.))*.35, run=smoothstep(.72,.92,vn(vec2(vPl.z*11.+k*31.,vPl.y*1.3)))*.4;
     float d=clamp((low*1.25+top+run*1.4)*amt,0.,.9)*(m==21?.45:1.); s.alb=mix(s.alb,vec3(.060,.049,.036)*(.6+.8*n2),d); s.rough=mix(s.rough,.62,d); s.metal*=1.-d; } if(vEx.y>1.5||vDm>0.) wear(s,m,vPl,vEx,vDm); float bn=float((int(vEx.y+.5)>>15)&15)/15.; if(bn>0.){ // 燒過的車殼：不是純黑，有鏽、灰燼與露出的鋼板；還在燒的時候（bn 未滿）裂縫發紅

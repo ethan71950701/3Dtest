@@ -183,16 +183,5 @@ export function dressStreets({ prims, solids, cables, steam, add, light, MAT, NE
     if (!corp && Q.chance(0.65 * m) && seek(s, 1.4, 0.25, 1.1, 1.3, 14, 1)) { trash(); glow(Q.range(-0.6, 0.6), 0.55); } if (wide && Q.chance(0.5) && seek(s, 0.3, 3.35, 3.9, 1.6)) meter(); if (wide && m === 1 && Q.chance(corp ? 0.4 : 0.14) && seek(s, 1.8, 3.1, 3.95, 1.8)) charger();
     if (!corp && !port && Q.chance(0.3) && seek(s, 1.75, 0.25, 1.75, 2.6, 12, 0.8)) cart(); if (Q.chance(0.08) && seek(s, 2.7, 0.2, 1.8, 3.5, 12, 1.4)) vending(3);
   }
-  // ==== 樣品：一個街角的牆面細節（冷氣室外機、電線管、電箱、海報、牆腳污漬） ====
-  const R2 = rng(5150), flatBox = (u, y, d, hu, hy, hd, mat, col, o) => B(u, y, d, hu, hy, hd, mat, { col, ...o });
-  const aircon = (y, d) => { flatBox(0, y, d + 0.2, 0.46, 0.3, 0.17, MAT.METAL, [0.22, 0.225, 0.22], { rt: true }); for (let i = 0; i < 5; i++) flatBox(-0.08, y - 0.18 + i * 0.09, d + 0.375, 0.3, 0.012, 0.006, MAT.DARK, [0.03, 0.03, 0.032]); flatBox(0.33, y, d + 0.376, 0.07, 0.2, 0.004, MAT.DARK, [0.08, 0.085, 0.085]); for (const q of [-0.3, 0.3]) flatBox(q, y - 0.34, d + 0.18, 0.02, 0.04, 0.18, MAT.DARK, ST); flatBox(0.4, y - 0.75, d + 0.06, 0.012, 0.45, 0.012, MAT.DARK, [0.25, 0.23, 0.19]); flatBox(-0.1, y - 0.55, d + 0.01, 0.16, 0.26, 0.004, MAT.CONCRETE, [0.025, 0.022, 0.018]); /* 水漬 */ };
-  const poster = (y, d) => { const n = R2.int(3, 6); for (let i = 0; i < n; i++) { const w = R2.range(0.18, 0.3), h = R2.range(0.24, 0.4), u = R2.range(-0.55, 0.55), v = y + R2.range(-0.3, 0.35), c = R2.pick([[0.42, 0.4, 0.33], [0.45, 0.3, 0.02], [0.32, 0.03, 0.03], [0.03, 0.16, 0.2], [0.14, 0.12, 0.09], [0.36, 0.34, 0.31]]), dd = d + 0.012 + i * 0.004; flatBox(u, v, dd, w, h, 0.002, MAT.CLOTH, c); flatBox(u, v + h * 0.45, dd + 0.004, w * 0.75, h * 0.16, 0.001, MAT.CLOTH, [0.025, 0.022, 0.025]); for (let k = 0; k < 4; k++) flatBox(u - w * 0.1, v - k * h * 0.17, dd + 0.004, w * R2.range(0.4, 0.7), h * 0.028, 0.001, MAT.CLOTH, [0.05, 0.045, 0.045]); } };
-  const ebox = (y, d) => { flatBox(0, y, d + 0.07, 0.2, 0.28, 0.07, MAT.METAL, [0.11, 0.115, 0.1], { rt: true }); flatBox(0, y + 0.05, d + 0.145, 0.16, 0.2, 0.004, MAT.METAL, [0.16, 0.17, 0.15]); flatBox(0.11, y, d + 0.152, 0.012, 0.05, 0.004, MAT.DARK, INK); flatBox(-0.06, y + 0.17, d + 0.152, 0.05, 0.035, 0.002, MAT.CLOTH, [0.45, 0.3, 0.01]); for (const q of [-0.1, 0.02, 0.12]) flatBox(q, y + 1.1, d + 0.035, 0.014, 0.85, 0.014, MAT.DARK, q > 0 ? ST : [0.02, 0.02, 0.02]); };
-  for (const s of segs) { const m = s.at(s.mid, 0); if (hypot(m[0] + 236, m[1] + 112) > 75) continue; S = s;
-    for (let u = s.u0 - 6; u < s.u1 + 6; u += 1.1) { U = u; const p = s.at(u, 0); if (hypot(p[0] + 236, p[1] + 112) > 55) continue;
-      for (const y of [3.45, 3.62]) { const w = s.wall(u, y); if (w !== null && w > -1) flatBox(0, y, w + 0.05 + (y - 3.45) * 0.1, 0.56, 0.022, 0.022, MAT.DARK, y > 3.5 ? [0.2, 0.17, 0.1] : [0.015, 0.015, 0.017]); }
-      const low = s.wall(u, 1.5), open = !s.dull(u, 0.6); if (low !== null && low > -1 && !open) { flatBox(0, 0.13, low + 0.012, 0.56, R2.range(0.08, 0.2), 0.006, MAT.CONCRETE, [0.018, 0.016, 0.014]); const t = R2(); if (t < 0.22) poster(1.55, low); else if (t < 0.34) ebox(1.35, low); }
-      if (R2() < 0.3) { const y = R2.pick([4.5, 5.6, 7.9, 9.1]), w = s.wall(u, y); if (w !== null && w > -1) aircon(y, w); } }
-  }
   return scenes;
 }

@@ -97,7 +97,7 @@ export class Crash {
     // 冒煙與起火：玩家看車況，其他車看耐久；殘骸燒一陣子後熄滅
     for (const c of this.hurt) {
       if (!c.dmg) { this.hurt.delete(c); continue; } const me = c === p; if (c.dmg.burn >= 0.4 && c.dmg.burn < 1) c.dmg.burn = Math.min(1, c.dmg.burn + dt * 0.04); if (c.hv !== undefined) { c.hv -= 13 * dt; c.hy += c.hv * dt; if (c.hy <= 0) { c.hy = 0; c.hv = c.hv < -2 ? -c.hv * 0.25 : undefined; } }
-      const dx = c.x - p.x, dz = c.z - p.z; if (!me && dx * dx + dz * dz > 14000) continue; const age = c.wreck ? time - c.wreck : 0, h = me ? (G?.dead > 0 ? 0 : G?.health ?? 1) : c.wreck ? 0 : (c.hp ?? 1) / (HP[c.kind] || 1);
+      const dx = c.x - p.x, dz = c.z - p.z; if (!me && dx * dx + dz * dz > 14000) continue; const age = c.wreck ? time - c.wreck : 0, h = me ? (G?.dead > 0 ? 0 : G?.health ?? 1) : c.wreck ? 0 : c.hp === undefined ? 1 /* 沒受過耐久傷害＝全滿；以前耐久大的車只要有凹痕就會冒煙 */ : c.hp / (HP[c.kind] || 1);
       const lv = c.wreck && age > 26 ? 0 : c.wreck && age > 15 ? 2 : h <= 0.14 ? 3 : h < 0.34 ? 2 : h < 0.58 ? 1 : 0; if (lv) { const f = E_FRONT[c.kind] ?? 1.4, [x, y, z] = this.world(c, 0, 0.78 + (c.hy || 0), f), q = this.pose(c); fx.burn(c.fid ||= 'b' + (this.dk = (this.dk || 0) + 1), x, y, z, lv, dt, time, q.vx, q.vz, me && !(G?.dead > 0) ? 0.42 : 1); /* 自己的煙淡一點，才看得到路 */ if (lv === 3 && (!this.fire || !me)) this.fire = { x, y: y + 0.9, z, at: time }; }
       if (me && Math.abs(p.speed) > 7 && (c.dmg.loose & (4096 | 16384))) { const fr = c.dmg.loose & 4096, w = this.world(p, fr ? -0.75 : 0.75, 0.05, fr ? 2.2 : -2.2); fx.drag(...w, p.vx, p.vz, dt, time); } // 鬆脫的保險桿刮地
     }
