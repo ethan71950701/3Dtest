@@ -145,9 +145,9 @@ export class Beats {
   // ---------- 照她說的樣子找路 ----------
   find(c, b, dt) {
     const G = this.g, p = G.pl, S = G.story, d = hyp(b.to[0] - p.x, b.to[1] - p.z); if (d < b.r && p.y < 4) { this.next(); return; }
-    const over = p.y > 4; c.obj = `${val(b.goal, G)}　訊號 ${Math.max(3, Math.round(100 * (1 - Math.max(0, d - b.r) / RANGE)))}%${over && d < 260 ? '（在下面，先下高架）' : ''}`; if (over && d < 200 && !c.under && !S.busy) { c.under = true; S.say(['ye:訊號在我們下面。先開到高架的出口，下去再找。']); } if (d < c.best - 8) { c.best = d; c.stray = 0; } else c.stray += dt;
-    if (S.busy || c.guide) return; if (c.stray > GUIDE || c.bt > 150) { c.guide = c.helped = true; G.rt = 0; S.say(['ye:沒關係，我把導航打開。剩下的，用看的就好。']); return; }
-    if (c.told < 2 && c.stray > STRAY * (c.told * 1.4 + 1)) { c.told++; const a = wrap(Math.atan2(b.to[0] - p.x, b.to[1] - p.z) - p.yaw), w = Math.abs(a) < 0.6 ? '就在前面' : Math.abs(a) > 2.4 ? '在我們後面' : a > 0 ? '在你的左手邊' : '在你的右手邊'; S.say([c.told > 1 ? `ye:我確定${w}。慢慢開，我會看著訊號。` : `ye:訊號${d > c.best + 25 ? '變弱了' : '沒有變強'}。應該${w}。`]); }
+    const over = p.y > 4; c.obj = `${val(b.goal, G)}　訊號 ${Math.max(3, Math.round(100 * (1 - Math.max(0, d - b.r) / RANGE)))}%${over && d < 260 ? '（在下面，先下高架）' : ''}`; if (over && d < 200 && !c.under && !S.busy) { c.under = true; S.say(['ye:訊號在我們下面，先找出口下高架。']); } if (d < c.best - 8) { c.best = d; c.stray = 0; } else c.stray += dt;
+    if (S.busy || c.guide) return; if (c.stray > GUIDE || c.bt > 150) { c.guide = c.helped = true; G.rt = 0; S.say(['ye:算了，我把導航打開。這件事別說出去。']); return; }
+    if (c.told < 2 && c.stray > STRAY * (c.told * 1.4 + 1)) { c.told++; const a = wrap(Math.atan2(b.to[0] - p.x, b.to[1] - p.z) - p.yaw), w = Math.abs(a) < 0.6 ? '就在前面' : Math.abs(a) > 2.4 ? '在我們後面' : a > 0 ? '在你的左手邊' : '在你的右手邊'; S.say([c.told > 1 ? `ye:相信我，真的${w}。` : `ye:訊號${d > c.best + 25 ? '變弱了' : '沒有變強'}，應該${w}。`]); }
   }
 
   // ---------- 坐在車上駭入 ----------

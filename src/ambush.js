@@ -8,7 +8,7 @@ import { GANGS } from './dens.js';
 const hyp = Math.hypot, rnd = (a, b) => a + (b - a) * Math.random(), pick = (l) => l[Math.floor(Math.random() * l.length)], clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const VAN = 2, COLS = { corp: [0.5, 0.52, 0.56], neontown: [0.36, 0.09, 0.02], harbor: [0.05, 0.05, 0.06], lotus: [0.45, 0.01, 0.03], coast: [0.02, 0.22, 0.26] }; // 廂型車、各幫派的車色
 const HIDE = 26, SEEN = 82, IN = 2.3, FIGHT = 48, QUIT = 135, MEN = 3; // 躲在橫街多深、靠多近才衝出來、衝出來幾秒、多近開打、多遠算走掉、幾個人
-const HEY = ['這條路今天要收費。', '車不錯。下來聊聊。', '聽說你拿了我們的頂樓？', '停車。別逼我們動手。'], BYE = ['算你跑得快！', '下次就沒路給你繞了！'], LOSE = ['好……好，路給你走。', '走了走了！'];
+const HEY = ['這條路今天要收過路費。', '車子不錯，下來聊一聊。', '聽說你拿了我們的頂樓？', '停車，別逼我們動手。'], BYE = ['算你跑得快！', '下次你就沒有路可以繞了！'], LOSE = ['好……好，路讓給你走。', '走了，我們走了！'];
 export function van(kind, x, z, yaw, hp = 2.4) { const c = new Driver(rng((Math.random() * 1e6) | 0), VAN, COLS[kind] || COLS.neontown); c.land(); Object.assign(c, { x, z, yaw, v: 0, w: null, on: null, y: undefined, turn: null, off: 4, fresh: true, hp, mass: 1.6, raider: true, name: '幫派' }); return c; }
 const drop = (g, L) => { for (const c of L) { c.dmg = null; } g.rivals = g.rivals.filter((o) => !L.includes(o)); };
 

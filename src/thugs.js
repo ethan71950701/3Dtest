@@ -5,7 +5,7 @@ import { dye, KIT, LIGHT, HEAVY } from './armor.js';
 import { RIG, PIECE, only } from './rig.js';
 const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a, b) => a + Math.random() * (b - a), pick = (l) => l[Math.floor(Math.random() * l.length)];
 const CELL = 1.3, SEE = 15, HALF = 0.95, GUN = only(PIECE.RIFLE);
-const SAY = { spot: ['有人上來了！', '那是誰？開槍！', '你走錯樓了！', '他在那裡！'], down: ['有人倒了！', '他們幾個人啊？', '回話啊！'], lost: ['人呢？', '他跑哪去了？', '找，一層一層找。'], huh: ['……誰？', '你有聽到嗎？', '不要鬧喔。'] };
+const SAY = { spot: ['有人上來了！', '那是誰？快開槍！', '你走錯樓了！', '人在那裡！'], down: ['有人倒了！', '他們到底有幾個人？', '你回話啊！'], lost: ['人呢？', '跑到哪裡去了？', '一層一層找。'], huh: ['……誰？', '你有聽到聲音嗎？', '別鬧了，是誰？'] };
 
 export class Thugs {
   constructor(g) { this.g = g; /* Gigs */ this.sayT = 0; this.drops = []; /* 掉在地上的槍 */ }

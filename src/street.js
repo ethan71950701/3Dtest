@@ -4,7 +4,7 @@ import { groundY } from './vehicles.js';
 import { BLOW } from './fall.js';
 const hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a, b) => a + Math.random() * (b - a), pick = (l) => l[Math.floor(Math.random() * l.length)];
 const REACH = 3.2, MAX = 4, THANKS = 60, TIRED = 45; // 勸架距離、同時最多幾個人跟你打、幫忙的謝禮、兩人互打最久幾秒
-const SAY = { hey: ['你打我？來啊！', '你有病啊！', '找死是不是！'], mate: ['敢動我朋友？', '一起上！'], start: ['你再說一次！', '錢呢？今天就要！', '你踩到我了還瞪？'], calm: ['……算了，不值得。', '好啦，看在你的面子上。'], bad: ['關你什麼事！', '少管閒事，連你一起打！'], ally: ['謝啦！一起揍他！', '好，算你有義氣！'], thanks: ['欠你一次，這點錢拿著。', '夠朋友。請你喝一杯。'], won: ['下次小心一點。', '哼。'], quit: ['跑什麼跑！', '算你跑得快。'] };
+const SAY = { hey: ['你敢打我？來啊！', '你他媽的有病啊！', '你是不是找死！'], mate: ['你敢動我朋友？', '一起上！'], start: ['有種你再說一次！', '錢呢？今天就要還！', '你踩到我的腳還敢瞪我？'], calm: ['……算了，不值得。', '好吧，這次看你的面子。'], bad: ['關你什麼事！', '少管閒事，連你一起打！'], ally: ['謝了！一起揍他！', '好，算你講義氣！'], thanks: ['我欠你一次，這點錢你拿著。', '你這個人不錯，我請你喝一杯。'], won: ['下次小心一點。', '哼。'], quit: ['跑什麼跑！', '算你跑得快。'] };
 export class Street {
   /** o：game pl foot audio toast sky */
   constructor(o) { Object.assign(this, o); this.next = rnd(40, 80); this.t = 0; this.told = false; }

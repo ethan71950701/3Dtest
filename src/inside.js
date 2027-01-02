@@ -4,16 +4,16 @@ import { hours, PERIODS } from './hours.js';
 const hyp = Math.hypot, pick = (l) => l[Math.floor(Math.random() * l.length)];
 /** ch 是地圖上的字；cook 是店員平常的動作；shut 是還沒營業時櫃檯說的話（營業時間在 hours.js） */
 export const SHOP = {
-  ramen: { what: '吃一碗 $28：體力全滿，三分鐘跑得比較快。', name: '拉麵店', ch: '麵', menu: 'cook', say: '吃一碗', price: 28, shut: '湯還在熬，急不得。要等就找張椅子坐。', lines: ['加蛋自己拿，不收錢。……好啦，收一點。', '趁熱。涼掉就不是我煮的了。', '你吃飯的樣子，好像有人在追你。'] },
-  konbini: { what: '能量飲 $15：一分半鐘跑得比較快。', name: '便利商店', ch: '超', menu: 'sell', say: '能量飲', price: 15, lines: ['要加熱嗎？飲料？……要加熱嗎？', '今天第二件九折。你只買一件。', '歡迎光臨。啊，你已經進來了。'] },
-  bar: { what: '$40 買消息，把最近的記憶碎片標在地圖上。', name: '酒吧', ch: '酒', menu: 'sell', say: '買消息', price: 40, shut: '白天不賣酒，也不賣消息。椅子可以坐，不收錢。', lines: [] },
-  arcade: { what: '$10 玩一局小遊戲，贏了拿 $60。', name: '電玩場', ch: '玩', menu: 'sell', say: '挑戰一局', price: 10, shut: '機台還在睡。它們昨天輸很多，讓它們休息。', lines: ['機台沒有作弊。是你的手慢。', '贏了有獎金，輸了有經驗。'] },
-  boutique: { what: '$150 換外套，解除通緝。要先甩開警察的視線。', name: '服飾店', ch: '衣', menu: 'sell', say: '換件外套', price: 150, shut: '還沒開門，假人都還沒穿衣服。急著換樣子的話，洗衣店不打烊。', lines: ['這件很適合你。別人也不會覺得你眼熟。', '舊外套要留著嗎？……我幫你燒掉。'] },
-  tech: { what: '解鎖晶片 $80：五分鐘內開車鎖快一倍。', name: '零件行', ch: '工', menu: 'sell', say: '解鎖晶片', price: 80, shut: '門開著是為了通風，不是為了營業。', lines: ['五分鐘內，鎖都會變得很好說話。', '不要問哪裡來的，也不要問哪裡去。'] },
-  clinic: { what: '安裝義體，或花 $120 治療。', name: '診所', ch: '醫', menu: 'sell', say: '義體與治療', price: 120, lines: ['幫你貼了防護凝膠，五分鐘內比較耐打。', '下次可以在受傷之前來。'] },
-  laundry: { what: '$20 洗外套，通緝降一級。', name: '洗衣店', ch: '洗', menu: 'sell', say: '洗外套', price: 20, lines: ['味道洗掉了，監視器比較認不出你。', '口袋裡的東西我沒看。真的。'] },
+  ramen: { what: '吃一碗 $28：體力全滿，三分鐘跑得比較快。', name: '拉麵店', ch: '麵', menu: 'cook', say: '吃一碗', price: 28, shut: '湯還在熬，急也沒有用。你想等的話就找張椅子坐。', lines: ['要加蛋自己拿，不用錢。……算了，還是收你一點。', '趁熱吃，涼掉我就不承認是我煮的。', '你吃得這麼快，後面有人在追你嗎？'] },
+  konbini: { what: '能量飲 $15：一分半鐘跑得比較快。', name: '便利商店', ch: '超', menu: 'sell', say: '能量飲', price: 15, lines: ['要加熱嗎？這是飲料？……那要加熱嗎？', '第二件九折。可是你只買了一件。', '歡迎光臨。啊，你已經進來了。'] },
+  bar: { what: '$40 買消息，把最近的記憶碎片標在地圖上。', name: '酒吧', ch: '酒', menu: 'sell', say: '買消息', price: 40, shut: '白天不賣酒，也不賣消息。椅子你可以坐，坐椅子不收錢。', lines: [] },
+  arcade: { what: '$10 玩一局小遊戲，贏了拿 $60。', name: '電玩場', ch: '玩', menu: 'sell', say: '挑戰一局', price: 10, shut: '機台還在睡覺。它們昨天輸了很多，讓它們休息一下。', lines: ['機台沒有作弊，是你的手太慢。', '輸了沒有獎金，不過你可以再投十塊。'] },
+  boutique: { what: '$150 換外套，解除通緝。要先甩開警察的視線。', name: '服飾店', ch: '衣', menu: 'sell', say: '換件外套', price: 150, shut: '還沒開門，假人都還沒穿衣服。你急著換樣子的話，洗衣店一直都開著。', lines: ['這件很適合你，別人看了也不會覺得眼熟。', '舊外套要留著嗎？……我幫你燒掉。'] },
+  tech: { what: '解鎖晶片 $80：五分鐘內開車鎖快一倍。', name: '零件行', ch: '工', menu: 'sell', say: '解鎖晶片', price: 80, shut: '門開著是為了通風，我還沒開始營業。', lines: ['接下來五分鐘，車鎖都會很聽話。', '別問我從哪裡來的，也別告訴我你要用在哪裡。'] },
+  clinic: { what: '安裝義體，或花 $120 治療。', name: '診所', ch: '醫', menu: 'sell', say: '義體與治療', price: 120, lines: ['我幫你塗了防護凝膠，五分鐘內比較耐打。', '下次可以在受傷之前就來。'] },
+  laundry: { what: '$20 洗外套，通緝降一級。', name: '洗衣店', ch: '洗', menu: 'sell', say: '洗外套', price: 20, lines: ['味道洗掉了，監視器比較認不出你。', '口袋裡的東西我沒看，真的沒看。'] },
 };
-const NAP = { dawn: '你夢到有人按喇叭。醒來發現是真的。', day: '脖子很痠。椅子沒有道歉。', dusk: '你睡過了一整個下午，沒有人叫你。', night: '招牌一亮，你就醒了。' };
+const NAP = { dawn: '你夢到有人按喇叭，醒來發現是真的。', day: '你的脖子很痠，這張椅子不適合睡覺。', dusk: '你睡掉了一整個下午，沒有人叫你。', night: '招牌一亮，你就醒了。' };
 export class Inside {
   /** o：game people pl foot audio E chat ui toast */
   constructor(o) { Object.assign(this, o); this.rooms = o.E.city.rooms || []; this.here = null; this.busy = false; this.t = 0; this.buff = { run: 0, tough: 0, pick: 0 }; for (const r of this.rooms) { r.staff = r.vend && { kind: 'vend', who: null, ...r.vend, menu: SHOP[r.type].menu, cover: true, room: r }; r.chairs = r.seats.map((s) => ({ kind: 'seat', who: null, ...s, room: r })); r.wait = 0; } this.nap = null; const c = this.veil = document.createElement('div'); c.id = 'nap'; c.style.cssText = 'position:absolute;inset:0;background:#050406;place-content:center;text-align:center;opacity:0;z-index:9'; c.innerHTML = '<b style="font-size:44px;line-height:1.2;color:var(--y)"></b><span style="font-size:18px"></span>'; c.style.display = 'none'; document.getElementById('hud').append(c); }
@@ -43,8 +43,8 @@ export class Inside {
     if (r.rest) return this.rest(r.rest); const G = this.game, F = this.foot, S = SHOP[r.type], no = (t) => { this.tell(S.name, t); return true; }, sold = (t, say) => { G.pay(-this.cost(S), S.name); this.tell(S.name, say || pick(S.lines)); this.toast(t, 3200); return true; };
     if (r.type === 'clinic' && this.ui?.openMenu) { this.ui.openMenu('ware'); return true; }
     if (!hours.open(r.type)) return no(`${S.shut}　${hours.opens(r.type)} 開門。${hours.fixed ? `（時段固定在${hours.fixed}，可到設定更改）` : ''}`);
-    if (G.data.money < this.cost(S)) return no('錢不夠。沒關係，看看不用錢。'); if (r.wait > 0) return no('先讓我收拾一下，等等再來。');
-    const hot = G.heatP >= 1, job = G.cur && (G.cur.m.type === 'chase' || G.cur.hot || G.cur.walk || G.cur.beat), seen = hot && G.lost < 2; if ((r.type === 'boutique' || r.type === 'laundry')) { if (!hot) return no(r.type === 'laundry' ? '你的外套很乾淨啊。沒有人在找你吧？' : '你這件還很新。等有人認得你的時候再來。'); if (seen) return no('外面的警察正看著你走進來。先甩掉他們。'); if (job) return no('你身上有工作吧？做完再換。'); }
+    if (G.data.money < this.cost(S)) return no('你的錢不夠。沒關係，看看不用錢。'); if (r.wait > 0) return no('先讓我收拾一下，你等一下再來。');
+    const hot = G.heatP >= 1, job = G.cur && (G.cur.m.type === 'chase' || G.cur.hot || G.cur.walk || G.cur.beat), seen = hot && G.lost < 2; if ((r.type === 'boutique' || r.type === 'laundry')) { if (!hot) return no(r.type === 'laundry' ? '你的外套很乾淨，又沒有人在找你。' : '你這件還很新，等有人認得你的時候再來。'); if (seen) return no('警察在外面看著你走進來。你先甩掉他們。'); if (job) return no('你手上還有工作吧？做完再來換。'); }
     switch (r.type) {
       case 'ramen': F.hp = 1; this.buff.run = 180; return sold('體力全滿，三分鐘內跑得比較快');
       case 'konbini': this.buff.run = Math.max(this.buff.run, 90); return sold('一分半鐘內跑得比較快');
@@ -52,8 +52,8 @@ export class Inside {
       case 'tech': this.buff.pick = 300; return sold('五分鐘內解鎖車輛的時間減半');
       case 'boutique': G.standDown(false); return sold('警方失去你的特徵，通緝解除');
       case 'laundry': G.setHeat(G.heatP - 1); return sold('通緝降低一級');
-      case 'bar': { const p = this.pl, q = G.shards.list.filter((s) => !s.got).sort((a, b) => hyp(a.x - p.x, a.z - p.z) - hyp(b.x - p.x, b.z - p.z))[0]; if (!q) return no('我知道的都講完了。這杯我請。'); if (!G.setWaypoint(q.x, q.z)) return no('你在趕工作吧。忙完再來，消息不會跑。'); r.wait = 5; return sold('已在地圖標出最近的記憶碎片', '有人在高的地方留了東西，我幫你標在地圖上。別說是我講的。'); }
-      case 'arcade': if (!this.ui?.breach) return no('機台在維修。'); this.busy = true; G.pay(-this.cost(S), S.name); this.ui.breach({ title: '街機挑戰', risk: '拿不到獎金', level: 2, ease: 1, done: (ok) => { this.busy = false; r.wait = 45; if (ok) { G.pay(60, '街機獎金'); this.tell(S.name, '……你真的會玩。獎金拿去。'); } else this.tell(S.name, pick(S.lines)); } }); return true;
+      case 'bar': { const p = this.pl, q = G.shards.list.filter((s) => !s.got).sort((a, b) => hyp(a.x - p.x, a.z - p.z) - hyp(b.x - p.x, b.z - p.z))[0]; if (!q) return no('我知道的都告訴你了，這杯我請。'); if (!G.setWaypoint(q.x, q.z)) return no('你手上還有工作吧？忙完再來，我哪裡都不會去。'); r.wait = 5; return sold('已在地圖標出最近的記憶碎片', '有人在高的地方留了東西，我幫你標在地圖上了。別說是我講的。'); }
+      case 'arcade': if (!this.ui?.breach) return no('這台機器壞了，在等人來修。'); this.busy = true; G.pay(-this.cost(S), S.name); this.ui.breach({ title: '街機挑戰', risk: '拿不到獎金', level: 2, ease: 1, done: (ok) => { this.busy = false; r.wait = 45; if (ok) { G.pay(60, '街機獎金'); this.tell(S.name, '……你還真的會玩。獎金拿去。'); } else this.tell(S.name, pick(S.lines)); } }); return true;
     } return true;
   }
   /** 義體分頁上的「治療」 */
