@@ -39,3 +39,39 @@ export function vend({ add, MAT, TILE }, x, y0, z, yaw, c, seed) {
   if (R() < 0.8) B(0.38 + R() * 0.04, 0.58 + R() * 0.08, 0.374, 0.07, 0.05, 0.002, MAT.CLOTH, [0.42, 0.36, 0.14]);
   return n;
 }
+
+/** 局部座標的小工具：lx 左右、ly 高度、lz 前後（+z 朝馬路） */
+function kit(add, x, z, yaw, seed) {
+  let s = Math.floor(seed * 1e6) + 11; const R = () => ((s = (s * 48271) % 2147483647) / 2147483647), ct = cos(yaw), st = sin(yaw);
+  return { R, B: (lx, ly, lz, hx, hy, hz, mat, col, o = {}) => add(x + ct * lx + st * lz, ly, z - st * lx + ct * lz, hx, hy, hz, mat, { col, yaw, rt: false, seed: R(), ...o }) };
+}
+const POLE = [0.07, 0.073, 0.08], TRIM = [0.16, 0.165, 0.175], INK = [0.012, 0.012, 0.014], RUST = [0.16, 0.075, 0.035];
+/** 桿身：法蘭底座、螺栓、下粗上細、接箍、檢修蓋、貼紙 */
+function shaft({ B, R }, { MAT }, top, r) {
+  const cyl = (y, h, rad, col, mat = MAT.METAL) => B(0, y, 0, rad, h, rad, mat, col, { cyl: true });
+  cyl(0.18, 0.03, r * 2.5, TRIM); cyl(0.26, 0.06, r * 1.75, POLE); for (const u of [-1, 1]) for (const w of [-1, 1]) B(u * r * 1.7, 0.23, w * r * 1.7, 0.018, 0.028, 0.018, MAT.METAL, RUST);
+  cyl(1.35, 1.05, r * 1.35, POLE); cyl(2.44, 0.05, r * 1.6, TRIM); cyl((2.48 + top) / 2, (top - 2.48) / 2, r, POLE); for (let y = 4.1; y < top - 0.6; y += 1.9) cyl(y, 0.028, r * 1.3, TRIM);
+  B(0, 0.85, r * 1.35, r * 0.75, 0.26, 0.012, MAT.METAL, TRIM); B(0, 0.85, r * 1.35 + 0.014, 0.008, 0.035, 0.003, MAT.DARK, INK);
+  if (R() < 0.75) { const y = 1.75 + R() * 0.4; B(0, y, r * 1.38, r * 0.95, 0.15 + R() * 0.07, 0.004, MAT.CLOTH, [[0.42, 0.4, 0.34], [0.45, 0.31, 0.03], [0.3, 0.04, 0.03], [0.04, 0.18, 0.22]][Math.floor(R() * 4)]); for (let i = 0; i < 3; i++) B(0, y + 0.07 - i * 0.06, r * 1.38 + 0.006, r * (0.4 + R() * 0.4), 0.009, 0.001, MAT.CLOTH, INK); }
+}
+/** 路燈：v = { x, z, yaw, seed }。燈頭本身（發光面）沿用 city.js 的那塊，這裡補桿身、斜撐、燈臂與燈殼 */
+export function lamp({ add, MAT }, v) {
+  const k = kit(add, v.x, v.z, v.yaw, v.seed), { B, R } = k, M = { MAT }; shaft(k, M, 8.2, 0.085);
+  for (const y of [0.98, 1.92]) { B(0, y, 0, 0.128, 0.022, 0.128, MAT.NEON, v.c, { em: 2.8, cyl: true }); for (const q of [-0.042, 0.042]) B(0, y + q, 0, 0.138, 0.012, 0.138, MAT.METAL, TRIM, { cyl: true }); } // 原本那截霓虹腰帶：改成兩道細燈環
+  B(-0.118, 1.45, 0, 0.008, 0.38, 0.012, MAT.NEON, v.c, { em: 2.2 });
+  B(0, 8.28, 0, 0.1, 0.1, 0.1, MAT.METAL, TRIM, { cyl: true }); B(0, 8.42, 0, 0.055, 0.045, 0.055, MAT.METAL, POLE, { cyl: true }); // 桿頂接頭
+  B(0, 8.37, 1.08, 0.045, 0.045, 1.04, MAT.METAL, POLE, { slope: 0.015 }); // 燈臂
+  B(0, 8.0, 0.44, 0.022, 0.022, 0.5, MAT.METAL, TRIM, { slope: 0.72 }); B(0, 7.62, 0.1, 0.07, 0.04, 0.07, MAT.METAL, TRIM); // 斜撐
+  B(0, 8.33, 2.33, 0.19, 0.04, 0.72, MAT.METAL, POLE); B(0, 8.39, 2.27, 0.13, 0.03, 0.5, MAT.METAL, TRIM); B(0, 8.44, 2.2, 0.06, 0.025, 0.24, MAT.DARK, INK); B(0, 8.28, 1.62, 0.12, 0.08, 0.08, MAT.METAL, TRIM); // 燈殼
+  for (const u of [-0.2, 0.2]) B(u, 8.24, 2.4, 0.016, 0.07, 0.72, MAT.METAL, POLE); B(0, 8.24, 3.14, 0.2, 0.07, 0.016, MAT.METAL, POLE); // 燈面四周的遮光緣
+  B(0.1, 4.6, 0, 0.008, 3.4, 0.008, MAT.DARK, INK); for (let y = 2.9; y < 7.8; y += 1.25) B(0.09, y, 0, 0.02, 0.015, 0.025, MAT.METAL, TRIM); // 沿桿走的電線
+  if (R() < 0.45) { B(0, 3.25, 0.17, 0.13, 0.2, 0.08, MAT.METAL, [0.1, 0.11, 0.1]); B(0, 3.47, 0.17, 0.15, 0.015, 0.1, MAT.METAL, TRIM); B(0.06, 3.3, 0.253, 0.012, 0.012, 0.004, MAT.NEON, [0.2, 0.95, 0.4], { em: 3 }); } // 接線盒
+}
+/** 紅綠燈桿：燈箱本身沿用 city.js 的號誌方塊，這裡補桿身、支架、上下蓋、遮光罩與行人按鈕 */
+export function signal({ add, MAT }, v) {
+  const k = kit(add, v.x, v.z, v.yaw, v.seed), { B } = k, M = { MAT }; shaft(k, M, 4.72, 0.095);
+  B(0, 4.62, 0, 0.16, 0.05, 0.16, MAT.METAL, TRIM, { cyl: true }); B(0, 5.96, 0, 0.29, 0.035, 0.29, MAT.METAL, POLE); B(0, 6.02, 0, 0.17, 0.035, 0.17, MAT.METAL, TRIM); B(0, 4.66, 0, 0.27, 0.025, 0.27, MAT.METAL, POLE);
+  for (const u of [-0.25, 0.25]) for (const w of [-0.25, 0.25]) B(u, 5.3, w, 0.02, 0.64, 0.02, MAT.METAL, POLE); // 四角包邊
+  for (const y of [5.71, 5.33, 4.95]) for (const s of [-1, 1]) { B(0, y, s * 0.33, 0.15, 0.014, 0.085, MAT.DARK, INK); B(s * 0.33, y, 0, 0.085, 0.014, 0.15, MAT.DARK, INK); } // 每面三盞燈的遮光罩
+  B(0, 1.12, 0.17, 0.075, 0.13, 0.05, MAT.METAL, [0.45, 0.31, 0.02]); B(0, 1.14, 0.228, 0.032, 0.032, 0.01, MAT.METAL, TRIM); B(0, 1.22, 0.223, 0.045, 0.01, 0.002, MAT.NEON, [1, 0.7, 0.1], { em: 2 }); // 行人按鈕
+}

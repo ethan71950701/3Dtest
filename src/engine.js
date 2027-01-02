@@ -3,7 +3,7 @@ import { dancerMesh, blobs, HOLO_S } from './holo.js';
 import { buildGun } from './guns.js';
 import { buildCabin } from './cabin.js';
 import * as THREE from 'three';
-import { vend } from './vend.js';
+import { vend, lamp, signal } from './vend.js';
 import { TILE } from './atlas.js';
 import { bakeMats, bakeScene, photoMats } from './shaders/mats.js';
 import * as S from './shaders/passes.js';
@@ -193,7 +193,7 @@ export class Engine {
   vendNear(c) {
     const at = this.vendAt; if (!this.vendM || (at && Math.hypot(c.x - at[0], c.z - at[1]) < 6)) return; this.vendAt = [c.x, c.z]; const n = [0, 0], M = this.vendM;
     const add = (x, y, z, hx, hy, hz, mat, o) => { const k = o.cyl ? 1 : 0, i = n[k]; if (i >= VEND_MAX) return; n[k]++; M[k].ib.array.set([x, y, z, mat, hx, hy, hz, o.seed, Math.cos(o.yaw), Math.sin(o.yaw), k + 10 /* 10：只在近處畫 */, o.prm || 0, ...o.col, o.em || 0], i * 16); };
-    for (const v of this.city.vends) if (Math.hypot(v.x - c.x, v.z - c.z) < 40) vend({ add, MAT, TILE }, v.x, v.y, v.z, v.yaw, v.c, v.seed);
+    for (const v of this.city.vends) if (Math.hypot(v.x - c.x, v.z - c.z) < 40) { if (v.t === 'lamp') lamp({ add, MAT }, v); else if (v.t === 'signal') signal({ add, MAT }, v); else vend({ add, MAT, TILE }, v.x, v.y, v.z, v.yaw, v.c, v.seed); }
     M.forEach((q, k) => { q.g.instanceCount = n[k]; q.m.visible = n[k] > 0; q.ib.needsUpdate = true; });
   }
   /** 挑出看得見的分塊，由近到遠。每幀要看幾千塊，所以先比距離、直接用數字算，不建立物件 */

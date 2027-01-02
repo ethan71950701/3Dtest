@@ -63,7 +63,7 @@ const sat = (q, o) => { const A = q.x0 === undefined ? corners(q) : [[q.x0, q.z0
 layout(P, N, halfW);
 export function buildCity(atlas, seed = 2088) {
   let R = rng(seed);
-  const vends = [] /* 販賣機位置：走近時由 engine 臨時組出細緻版 */, prims = [], lights = [], solids = [], cables = [], steam = [], sites = [], odd = {}, lifts = [], ghosts = []; // sites：特殊街區與地標的位置
+  const vends = [] /* 販賣機、路燈、號誌的位置：走近時由 engine 臨時組出細緻版（vend.js） */, prims = [], lights = [], solids = [], cables = [], steam = [], sites = [], odd = {}, lifts = [], ghosts = []; // sites：特殊街區與地標的位置
 
   let grp = 0; // 同一件街道家具共用一個編號：碰到高架或引道時整件拿掉；0 表示逐塊判斷，-1 表示不檢查
   const add = (x, y, z, hx, hy, hz, mat, o = {}) => {
@@ -156,7 +156,7 @@ export function buildCity(atlas, seed = 2088) {
           const [px, pz] = F.at(s + 2.6, 0.45); const c = NEON[R.pick(['cyan', 'white', 'pink', 'yellow'])];
           const mark = prims.length; add(px, 1.15, pz, F.nx ? 0.4 : 0.55, 1, F.nx ? 0.55 : 0.4, MAT.DARK, { col: c.map((v) => v * 0.3) });
           const [qx, qz] = F.at(s + 2.6, 0.87); strip(qx, 1.35, qz, F.nx ? 0.02 : 0.45, 0.62, F.nx ? 0.45 : 0.02, c, 3.2, false, 2);
-          for (let q = mark; q < prims.length; q++) prims[q].lod = 2; vends.push({ x: px, y: 0.15, z: pz, yaw: Math.atan2(F.nx, F.nz), c, seed: Math.abs(px * 7.31 + pz * 3.17) % 1, first: mark });
+          for (let q = mark; q < prims.length; q++) prims[q].lod = 2; vends.push({ ref: prims[mark], x: px, y: 0.15, z: pz, yaw: Math.atan2(F.nx, F.nz), c, seed: Math.abs(px * 7.31 + pz * 3.17) % 1, first: mark });
           light([qx + F.nx * 0.1, 1.35, qz + F.nz * 0.1], [F.nz * 0.45, 0, -F.nx * 0.45], [0, 0.62, 0], c.map((v) => v * 6));
         }
       }
@@ -539,10 +539,10 @@ export function buildCity(atlas, seed = 2088) {
       for (let q = 0; q < 3; q++) { grp++; // 路燈
         const s = s0 + (s1 - s0) * (q + (side > 0 ? 0.15 : 0.55)) / 2.7; if (s > s1) continue;
         const [x, z] = put(side * (w + 0.7), s), D = DISTRICTS[districtOf(x, z)], lc = D.lamp;
-        add(x, 4.2, z, 0.09, 4.2, 0.09, MAT.DARK, { col: [0.05, 0.05, 0.055] }); const [ax1, az1] = put(side * (w - 0.7), s); add(ax1, 8.35, az1, ax ? 0.07 : 1.5, 0.07, ax ? 1.5 : 0.07, MAT.DARK, { col: [0.05, 0.05, 0.055] });
+        const pole = add(x, 4.2, z, 0.09, 4.2, 0.09, MAT.DARK, { col: [0.05, 0.05, 0.055] }); const [ax1, az1] = put(side * (w - 0.7), s), arm = add(ax1, 8.35, az1, ax ? 0.07 : 1.5, 0.07, ax ? 1.5 : 0.07, MAT.DARK, { col: [0.05, 0.05, 0.055] }); pole.lod = arm.lod = 2; vends.push({ t: 'lamp', x, z, yaw: Math.atan2(ax1 - x, az1 - z), seed: Math.abs(x * 3.71 + z * 9.13) % 1, ref: pole });
         const [hx, hz] = put(side * (w - 1.7), s); add(hx, 8.24, hz, ax ? 0.16 : 0.7, 0.05, ax ? 0.7 : 0.16, MAT.LAMP, { col: lc, em: 22 });
         light([hx, 8.14, hz], [0.7, 0, 0], [0, 0, 0.2], lc.map((v) => v * 135));
-        add(x, 1.4, z, 0.13, 0.5, 0.13, MAT.NEON, { col: NEON[D.neon[0]], em: 2.5, rt: false }); solids.push({ x, z, hx: 0.12, hz: 0.12 });
+        add(x, 1.4, z, 0.13, 0.5, 0.13, MAT.NEON, { col: NEON[D.neon[0]], em: 2.5, rt: false }).lod = 2; vends[vends.length - 1].c = NEON[D.neon[0]]; solids.push({ x, z, hx: 0.12, hz: 0.12 });
       }
       for (let q = 0; q < 5; q++) { grp++; // 垃圾箱、箱子、護欄、花台
         const s = R.range(s0, s1), t = R(), [x, z] = put(side * (w + (t < 0.4 ? 3.3 : 1.1)), s);
@@ -600,7 +600,7 @@ export function buildCity(atlas, seed = 2088) {
   }
   // ---- 路口：號誌 ----
   for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) for (const [sx, sz] of [[1, 1], [-1, -1], [1, -1], [-1, 1]]) {
-    grp++; const x = i * P + sx * (halfW(i) + 0.8), z = j * P + sz * (halfW(j) + 0.8); add(x, 2.9, z, 0.1, 2.9, 0.1, MAT.DARK, { col: [0.05, 0.05, 0.05] }); solids.push({ x, z, hx: 0.12, hz: 0.12 });
+    grp++; const x = i * P + sx * (halfW(i) + 0.8), z = j * P + sz * (halfW(j) + 0.8); const pole = add(x, 2.9, z, 0.1, 2.9, 0.1, MAT.DARK, { col: [0.05, 0.05, 0.05] }); pole.lod = 2; vends.push({ t: 'signal', x, z, yaw: Math.atan2(0, -sz), seed: Math.abs(x * 5.17 + z * 2.93) % 1, ref: pole }); solids.push({ x, z, hx: 0.12, hz: 0.12 });
     const axis = sx * sz > 0 ? 0 : 1; add(x, 5.3, z, 0.24, 0.62, 0.24, MAT.SIGNAL, { prm: axis, col: [0.02, 0.02, 0.02], em: 16 });
   }
   // ---- 高架軌道 ----
@@ -629,7 +629,8 @@ export function buildCity(atlas, seed = 2088) {
   fitSolids(prims, solids);
   grp = -1; const kerb = (v) => { const k = Math.round(v / P); return Math.abs(v - k * P) - halfW(Math.max(-N, Math.min(N, k))); }, rooms = carveRooms({ prims, solids, add, light, MAT, NEON, TILE, rng, districtOf, edge: (x, z) => Math.min(kerb(x), kerb(z)), hits, rim: RIM }); drawPads({ add, light, MAT, NEON }); drawZips({ add, light, cables, MAT, NEON }); drawCovers({ add, MAT, NEON }); cityWall({ prims, solids, add, light, MAT, NEON, TILE });
   for (let i = 0, n = solids.length; i < n; i++) { const q = solids[i]; if (!q.fit) continue; const [f, o] = q.fit; delete q.fit; Object.assign(q, f); solids.push(o); o.grp = q.grp; } // 路燈加配電箱：蓋完才拆成兩個小框，先拆會改變後面街景的隨機擺放
-  return { vends, rooms, ghosts, lifts: lifts.filter((l) => Math.abs(l.x) < RIM - 8 && l.z < RIM - 8), holos, prims, lights, solids, cables, steam, sites, odd, scenes, decks };
+  const alive = new Set(prims); /* 被高架或引道擠掉的，細緻版也要一起拿掉 */
+  return { vends: vends.filter((v) => !v.ref || alive.has(v.ref)), rooms, ghosts, lifts: lifts.filter((l) => Math.abs(l.x) < RIM - 8 && l.z < RIM - 8), holos, prims, lights, solids, cables, steam, sites, odd, scenes, decks };
 }
 /** 天橋樓梯的動線上不能有東西：擋到的小物件整組拿掉（大樓不動） */
 function clearStairs(decks, prims, solids) {
