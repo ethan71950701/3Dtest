@@ -21,6 +21,7 @@ import { ODD, oddBlock } from './oddblocks.js';
 import { makeArch } from './arch.js';
 import { placeHolos } from './holo.js';
 import { dressStreets } from './props.js';
+import { vend } from './vend.js';
 export const MAT = {
   CONCRETE: 0, RES: 1, GLASS: 2, METAL: 3, MONO: 4, STORE: 5, SIGN: 6, NEON: 7, DARK: 8, WALK: 9, LAMP: 10, CLOTH: 11, SIGNAL: 12, MEGA: 13, FRAME: 14, CONT: 15, ROAD: 16, PORT: 17, FAN: 18,
 };
@@ -154,8 +155,9 @@ export function buildCity(atlas, seed = 2088) {
         if (R.chance(0.4)) { const [px, pz] = F.at(s, 0.9); add(px, 3.55, pz, F.nx ? 0.9 : 2.3, 0.07, F.nx ? 2.3 : 0.9, MAT.CLOTH, { col: R.pick([hex('#7a1020'), hex('#0b4a55'), hex('#5a4a10'), hex('#222228')]) }); }
         if (R.chance(0.28 * D.dens)) { // 自動販賣機
           const [px, pz] = F.at(s + 2.6, 0.45); const c = NEON[R.pick(['cyan', 'white', 'pink', 'yellow'])];
-          add(px, 1.15, pz, F.nx ? 0.4 : 0.55, 1, F.nx ? 0.55 : 0.4, MAT.DARK, { col: c.map((v) => v * 0.3) });
+          const mark = prims.length; add(px, 1.15, pz, F.nx ? 0.4 : 0.55, 1, F.nx ? 0.55 : 0.4, MAT.DARK, { col: c.map((v) => v * 0.3) });
           const [qx, qz] = F.at(s + 2.6, 0.87); strip(qx, 1.35, qz, F.nx ? 0.02 : 0.45, 0.62, F.nx ? 0.45 : 0.02, c, 3.2, false, 2);
+          if (Math.hypot(px + 236, pz + 112) < 80) { prims.length = mark; /* 樣品：街角附近換成細緻版（上面照常生成再拿掉，亂數順序不變） */ vend({ add, MAT, TILE }, px, 0.15, pz, Math.atan2(F.nx, F.nz), c, Math.abs(px * 7.31 + pz * 3.17) % 1); }
           light([qx + F.nx * 0.1, 1.35, qz + F.nz * 0.1], [F.nz * 0.45, 0, -F.nx * 0.45], [0, 0.62, 0], c.map((v) => v * 6));
         }
       }
@@ -620,7 +622,7 @@ export function buildCity(atlas, seed = 2088) {
   const holos = placeHolos(prims, P, halfW, N); for (const h of holos) { // 懸浮投影機與全息本身發出的光（照亮四周牆面與霧）
     const c = h.a.map((v, i) => (v * 0.65 + h.b[i] * 0.35)); if (h.kind === 'dancer') { add(h.x, h.y - 7.1, h.z, 2.1, 0.35, 2.1, MAT.METAL, { cyl: true, col: [0.06, 0.06, 0.07] }); add(h.x, h.y - 7.05, h.z, 2.2, 0.1, 2.2, MAT.NEON, { cyl: true, col: h.b, em: 10 }); }
     const y = h.kind === 'dancer' ? h.y + 20 : h.y + 6; for (const [u, k] of [[[6, 0, 0], 0], [[0, 0, 6], 1]]) light([h.x + k * 0.3, y, h.z], u, [0, h.kind === 'dancer' ? 18 : 6, 0], c.map((v) => v * 2.6), { two: true, off: 0.4 }); }
-  const scenes = dressStreets({ prims, solids, cables, steam, add, light, MAT, NEON, TILE, rng, P, N, halfW, RAIL_Z, districtOf }); // 最後才加：不影響前面的亂數順序
+  const scenes = dressStreets({ vend: (x, y, z, yaw, c, seed) => vend({ add, MAT, TILE }, x, y, z, yaw, c, seed), prims, solids, cables, steam, add, light, MAT, NEON, TILE, rng, P, N, halfW, RAIL_Z, districtOf }); // 最後才加：不影響前面的亂數順序
   clearStairs(decks, prims, solids); // 最後才做，不動到亂數
   grp = -1; for (const d of decks) if (sites.some((q) => q.kind === 'bridge' && Math.hypot(q.x - d.x, q.z - d.z) < 2)) for (const e of [-1, 1]) { // 天橋樓梯口：扶手下的燈條與地上的光，晚上才找得到
     const at = (l, r) => (d.ax ? [d.x + l, d.z + e * (d.w + 3.45) + r] : [d.x + e * (d.w + 3.45) + r, d.z + l]), g = { seed: 0.5, col: NEON.yellow, rt: false }; for (const o of [-0.62, 0.62]) { const [x, z] = at(5.52, o); add(x, 3.44, z, 0.02, 0.025, 3.9, MAT.NEON, { ...g, em: 5, slope: -0.79, yaw: d.ax ? Math.PI / 2 : 0 }).own = true; } const [x, z] = at(9.9, 0); light([x, 2.4, z], d.ax ? [0, 0, 0.6] : [0.6, 0, 0], d.ax ? [0.6, 0, 0] : [0, 0, 0.6], NEON.yellow.map((v) => v * 5));
