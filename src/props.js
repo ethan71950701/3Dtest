@@ -4,7 +4,7 @@ import { hits } from './ways.js';
 const { min, max, abs, floor, ceil, sin, cos, atan2, hypot } = Math;
 const G = 0.15, CELL = 8, SW = 4.2; // 人行道高度、查詢格大小、人行道寬
 
-export function dressStreets({ vend, prims, solids, cables, steam, add, light, MAT, NEON, TILE, rng, P, N, halfW, RAIL_Z, districtOf }) {
+export function dressStreets({ vends, prims, solids, cables, steam, add, light, MAT, NEON, TILE, rng, P, N, halfW, RAIL_Z, districtOf }) {
   const Q = rng(9241), scenes = [], dim = (c, k) => c.map((v) => v * k);
   const DK = [0.045, 0.045, 0.05], ST = [0.13, 0.13, 0.135], RUST = [0.24, 0.105, 0.045], GALV = [0.3, 0.305, 0.31], INK = [0.01, 0.01, 0.01];
 
@@ -93,7 +93,7 @@ export function dressStreets({ vend, prims, solids, cables, steam, add, light, M
   };
 
   // ---- 販賣機牆：棚架、一排機台、回收桶與長椅 ----
-  const vendor = (u, c, tall) => { const h = tall ? 1.05 : 0.95, mark = prims.length; B(u, h, 0.72, 0.5, h, 0.38, MAT.DARK, { col: dim(c, 0.18).map((v) => v + 0.015), rt: true }); B(u, h + 0.26, 1.115, 0.44, h - 0.36, 0.02, MAT.NEON, { col: c, em: 2.4, prm: 2 }); B(u, 0.36, 1.12, 0.32, 0.1, 0.02, MAT.DARK, { col: INK }); const [x, z] = S.at(U + u * S.sg, 0.72); if (Math.hypot(x + 236, z + 112) < 80) { prims.length = mark; vend(x, G, z, S.yaw, c, Math.abs(x * 7.31 + z * 3.17) % 1); } };
+  const vendor = (u, c, tall) => { const h = tall ? 1.05 : 0.95, mark = prims.length; B(u, h, 0.72, 0.5, h, 0.38, MAT.DARK, { col: dim(c, 0.18).map((v) => v + 0.015), rt: true }); B(u, h + 0.26, 1.115, 0.44, h - 0.36, 0.02, MAT.NEON, { col: c, em: 2.4, prm: 2 }); B(u, 0.36, 1.12, 0.32, 0.1, 0.02, MAT.DARK, { col: INK }); for (let q = mark; q < prims.length; q++) prims[q].lod = 2; const [x, z] = S.at(U + u * S.sg, 0.72); vends.push({ x, y: G, z, yaw: S.yaw, c, seed: Math.abs(x * 7.31 + z * 3.17) % 1, first: mark }); };
   const vending = (n) => {
     const w = n * 0.53; for (let i = 0; i < n; i++) vendor((i - (n - 1) / 2) * 1.05, NEON[['cyan', 'white', 'pink', 'green', 'yellow', 'white', 'orange'][(i + abs(floor(U))) % 7]], i % 3 === 1);
     B(0, 2.52, 1.0, w + 0.25, 0.05, 0.75, MAT.DARK, { col: DK, rt: true }); for (const u of [-w - 0.15, w + 0.15]) B(u, 1.25, 1.65, 0.035, 1.25, 0.035, MAT.DARK, { col: ST }); const c = NEON[Q.pick(['cyan', 'pink'])]; B(0, 2.52, 1.77, w + 0.25, 0.03, 0.02, MAT.NEON, { col: c, em: 7 }); B(0, 2.43, 1.2, w - 0.2, 0.025, 0.04, MAT.LAMP, { col: NEON.white, em: 9 });

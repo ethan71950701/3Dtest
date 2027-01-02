@@ -30,12 +30,14 @@ in vec3 position; in vec3 normal; in vec4 iA; in vec4 iB; in vec4 iC; in vec4 iD
 uniform mat4 uVPj, uVP, uPVP; uniform vec3 uCam; uniform vec2 uPix;
 out vec3 vPl; out vec3 vWp; flat out vec4 fA; flat out vec4 fB; flat out vec4 fC; flat out vec4 fD; out vec3 vNl; out vec4 vCur, vPrev;
 void main(){ vec3 ps=position,nr=normal; bool hide=false;
+  int lod=int(floor((iC.z+2.)/10.)); vec4 C=vec4(iC.xy,iC.z-float(lod)*10.,iC.w); // lod 1：只在 30 公尺內畫（細緻版）；2：30 公尺內不畫（簡單版）
+  if(lod>0&&(distance(uCam.xz,iA.xz)<30.)!=(lod==1)){ gl_Position=vec4(2.,2.,2.,1.); return; }
   vec3 B=iB.xyz; float em=iD.w; if(abs(iA.w-7.)<.5||abs(iA.w-10.)<.5){ // 比一個像素還細的燈條會隨抖動時有時無：撐到約一個像素寬，亮度照比例降低
     B=max(B,vec3(.55*uPix.x*length(uCam-iA.xyz))); vec3 k=iB.xyz/B; em*=k.x*k.y*k.z/max(min(k.x,min(k.y,k.z)),1e-4); }
-  bool cy=iC.z>.5&&iC.z<1.5; float sh=iC.z>1.5?iC.z-4.:0.; // sh：坡度，盒子沿自己的 z 軸剪切
+  bool cy=C.z>.5&&C.z<1.5; float sh=C.z>1.5?C.z-4.:0.; // sh：坡度，盒子沿自己的 z 軸剪切
   if(!cy){ // 盒子只有三個面的幾何：依攝影機方位翻到看得見的那一側；翻面時連同一條面內軸一起翻，維持環繞方向
-    vec3 c=uCam-iA.xyz; c.xz=vec2(iC.x*c.x-iC.y*c.z,iC.y*c.x+iC.x*c.z); c.y-=sh*c.z; hide=dot(normal,abs(c)-B)<=0.; if(dot(normal,c)<0.){ nr=-normal; ps*=1.-2.*(normal+normal.zxy); } }
-  vec3 l=ps*B; vPl=l; vNl=abs(nr.y)>.5?normalize(vec3(nr.x,nr.y,-nr.y*sh)):nr; fA=iA; fB=iB; fC=iC; fD=vec4(iD.rgb,em); vec3 w=vec3(iC.x*l.x+iC.y*l.z,l.y+sh*l.z,-iC.y*l.x+iC.x*l.z)+iA.xyz; vWp=w; vCur=uVP*vec4(w,1.); vPrev=uPVP*vec4(w,1.); gl_Position=hide?vec4(2.,2.,2.,1.):uVPj*vec4(w,1.); }`;
+    vec3 c=uCam-iA.xyz; c.xz=vec2(C.x*c.x-C.y*c.z,C.y*c.x+C.x*c.z); c.y-=sh*c.z; hide=dot(normal,abs(c)-B)<=0.; if(dot(normal,c)<0.){ nr=-normal; ps*=1.-2.*(normal+normal.zxy); } }
+  vec3 l=ps*B; vPl=l; vNl=abs(nr.y)>.5?normalize(vec3(nr.x,nr.y,-nr.y*sh)):nr; fA=iA; fB=iB; fC=C; fD=vec4(iD.rgb,em); vec3 w=vec3(C.x*l.x+C.y*l.z,l.y+sh*l.z,-C.y*l.x+C.x*l.z)+iA.xyz; vWp=w; vCur=uVP*vec4(w,1.); vPrev=uPVP*vec4(w,1.); gl_Position=hide?vec4(2.,2.,2.,1.):uVPj*vec4(w,1.); }`;
 export const PRIM_FRAG = MAT_LIB + COMMON + GB_OUT + /* glsl */ `
 in vec3 vPl; in vec3 vWp; in vec3 vNl; flat in vec4 fA; flat in vec4 fB; flat in vec4 fC; flat in vec4 fD; uniform vec3 uCam; uniform float uLod;
 void main(){ bool cy=fC.z>.5&&fC.z<1.5; vec3 nl=cy&&abs(vNl.y)<.5?normalize(vec3(vNl.x,0.,vNl.z)):vNl; vec3 v=normalize(vWp-uCam); vec3 vl=vec3(fC.x*v.x-fC.y*v.z,v.y,fC.y*v.x+fC.x*v.z);

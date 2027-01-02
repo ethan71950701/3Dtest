@@ -3,6 +3,8 @@ import { dancerMesh, blobs, HOLO_S } from './holo.js';
 import { buildGun } from './guns.js';
 import { buildCabin } from './cabin.js';
 import * as THREE from 'three';
+import { vend } from './vend.js';
+import { TILE } from './atlas.js';
 import { bakeMats, bakeScene, photoMats } from './shaders/mats.js';
 import * as S from './shaders/passes.js';
 import { HOLES } from './ways.js';
@@ -15,6 +17,7 @@ import { FX } from './fx.js';
 import { Daylight, heights, openness, always } from './daylight.js';
 import { prepLights, buildCells, buildVolume, VOL } from './lighting.js';
 
+const VEND_MAX = 6000; // 附近細緻販賣機的零件上限（約 60 台）
 export const PRESETS = {
   eco: { name: '省電', scale: 0.5, mp: 0.8, ratio: 2.3, ris: 2, steps: 48, gi: 1, at: 2, fog: 4, cars: 4, flex: 1 },
   low: { name: '低', scale: 0.58, mp: 1.3, ratio: 2, ris: 3, steps: 80, gi: 1, at: 3, fog: 6, cars: 6, flex: 1 },
@@ -124,7 +127,8 @@ export class Engine {
     const gs = this.gs = new THREE.Scene(), pm = mat(S.PRIM_VERT, S.PRIM_FRAG); this.tiles = []; this.preM = /Adreno|Mali|Immortalis|Xclipse|PowerVR|Maleoon/i.test(this.gpu.name) ? null : mat(S.PRIM_VERT, 'precision highp float; void main(){}', { colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }); /* 手機顯示卡自己會先排除被擋住的像素 */ const box = new THREE.BufferGeometry(), cyl = new THREE.CylinderGeometry(1, 1, 2, 40, 1), cylS = new THREE.CylinderGeometry(1, 1, 2, 12, 1), LOD = [1e9, 130, 280, 80, 420]; /* 可見距離：大型／小型／中型／極小且不發光／中型發光 */ const groups = new Map(); this.chunks = [];
     { const f = new THREE.BoxGeometry(2, 2, 2), sel = [0, 2, 4], ps = [], ns = [], ix = []; for (const s of sel) { const o = ps.length / 3; for (let i = s * 4; i < s * 4 + 4; i++) { ps.push(...f.attributes.position.array.slice(i * 3, i * 3 + 3)); ns.push(...f.attributes.normal.array.slice(i * 3, i * 3 + 3)); } for (let i = s * 6; i < s * 6 + 6; i++) ix.push(f.index.array[i] - s * 4 + o); } box.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); box.setAttribute('normal', new THREE.Float32BufferAttribute(ns, 3)); box.setIndex(ix); } // 只留 +x +y +z 三面，頂點著色器翻到可見側
     for (const p of this.city.prims) { const m0 = Math.max(p.hx, p.hy, p.hz), small = m0 < 0.75 && !p.em ? 3 : m0 < 1.6 ? 1 : m0 < 6 ? (p.em ? 4 : 2) : 0, thin = p.type === 1 && p.hx < 0.7 ? 1 : 0, i = Math.floor(p.x / P + 100), j = Math.floor(p.z / P + 100), cyl = p.type === 1 ? 1 : 0, k = Math.max(p.hx, p.hz) > 200 ? 'big' : `${i},${j},${small},${cyl + thin}${p.y + rise(p) < 0.1 && p.y < -1.4 && p.grp < 0 && p.z > WATER_Z + 8 ? ',u' : ''}`; (groups.get(k) || groups.set(k, []).get(k)).push(p); }
-    for (const [k, list] of groups) { const g = new THREE.InstancedBufferGeometry(), src = list[0].type === 1 ? (list[0].hx < 0.7 ? cylS : cyl) : box; g.index = src.index; g.setAttribute('position', src.attributes.position); g.setAttribute('normal', src.attributes.normal); const n = list.length, a = new Float32Array(n * 16), bb = new THREE.Box3(); list.forEach((p, i) => { a.set([p.x, p.y, p.z, p.mat, p.hx, p.hy, p.hz, p.seed, Math.cos(p.yaw), Math.sin(p.yaw), p.type, p.prm, p.r, p.g, p.b, p.em], i * 16); const e = Math.max(p.hx, p.hz) * 1.42, y = rise(p); bb.expandByPoint(new THREE.Vector3(p.x - e, p.y - y, p.z - e)); bb.expandByPoint(new THREE.Vector3(p.x + e, p.y + y, p.z + e)); }); const ib = new THREE.InstancedInterleavedBuffer(a, 16); ['iA', 'iB', 'iC', 'iD'].forEach((q, i) => g.setAttribute(q, new THREE.InterleavedBufferAttribute(ib, 4, i * 4))); g.instanceCount = n; this.tiles.push({ m: { geometry: g, visible: false, renderOrder: 0 }, buf: a, base: src, under: k.endsWith(',u'), bb, c: bb.getCenter(new THREE.Vector3()), small: +(k.split(',')[2] || 0), far: LOD[+(k.split(',')[2] || 0)] }); }
+    for (const [k, list] of groups) { const g = new THREE.InstancedBufferGeometry(), src = list[0].type === 1 ? (list[0].hx < 0.7 ? cylS : cyl) : box; g.index = src.index; g.setAttribute('position', src.attributes.position); g.setAttribute('normal', src.attributes.normal); const n = list.length, a = new Float32Array(n * 16), bb = new THREE.Box3(); list.forEach((p, i) => { a.set([p.x, p.y, p.z, p.mat, p.hx, p.hy, p.hz, p.seed, Math.cos(p.yaw), Math.sin(p.yaw), p.type + (p.lod === 2 ? 20 : 0) /* 20：走近時藏起來的簡單版 */, p.prm, p.r, p.g, p.b, p.em], i * 16); const e = Math.max(p.hx, p.hz) * 1.42, y = rise(p); bb.expandByPoint(new THREE.Vector3(p.x - e, p.y - y, p.z - e)); bb.expandByPoint(new THREE.Vector3(p.x + e, p.y + y, p.z + e)); }); const ib = new THREE.InstancedInterleavedBuffer(a, 16); ['iA', 'iB', 'iC', 'iD'].forEach((q, i) => g.setAttribute(q, new THREE.InterleavedBufferAttribute(ib, 4, i * 4))); g.instanceCount = n; this.tiles.push({ m: { geometry: g, visible: false, renderOrder: 0 }, buf: a, base: src, under: k.endsWith(',u'), bb, c: bb.getCenter(new THREE.Vector3()), small: +(k.split(',')[2] || 0), far: LOD[+(k.split(',')[2] || 0)] }); }
+    this.vendM = [box, cylS].map((src) => { const g = new THREE.InstancedBufferGeometry(); g.index = src.index; g.setAttribute('position', src.attributes.position); g.setAttribute('normal', src.attributes.normal); const ib = new THREE.InstancedInterleavedBuffer(new Float32Array(VEND_MAX * 16), 16); ib.setUsage(THREE.DynamicDrawUsage); ['iA', 'iB', 'iC', 'iD'].forEach((q, i) => g.setAttribute(q, new THREE.InterleavedBufferAttribute(ib, 4, i * 4))); g.instanceCount = 0; const m = new THREE.Mesh(g, pm); m.frustumCulled = false; m.visible = false; gs.add(m); return { m, g, ib }; }); this.vendAt = null;
     this.batch = this.lot(pm, 1); gs.add(this.batch.m); if (this.preM) { this.preS = Object.assign(new THREE.Scene(), { matrixWorldAutoUpdate: false }); this.preB = this.lot(this.preM, 0); this.preS.add(this.preB.m); }
     const gg = new THREE.BufferGeometry(); const v = [], quad = (a, b, c, d, y) => v.push(a, y, b, a, y, d, c, y, d, a, y, b, c, y, d, c, y, b); { const W = HALF + 60, n = 14, sx = W * 2 / n, sz = (W - WATER_Z) / n, o = 2400; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) quad(-W + i * sx, WATER_Z + j * sz, -W + (i + 1) * sx, WATER_Z + (j + 1) * sz, 0); for (let i = 0; i < 24; i++) for (let j = 0; j < 8; j++) quad(-o + i * o / 12, WATER_Z - (j + 1) * 180, -o + (i + 1) * o / 12, WATER_Z - j * 180, WATER_Y); } gg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3)); const gm = new THREE.Mesh(gg, mat(S.GROUND_VERT, S.GROUND_FRAG)); gm.frustumCulled = false; gm.renderOrder = 900; gs.add(gm);
     // 車
@@ -185,6 +189,13 @@ export class Engine {
   occlude(eye) { this.fill(this.preB, this.batch.list.filter((t) => !t.small && t.bb.distanceToPoint(eye) < 130)); if (this.preB.m.visible) this.r.render(this.preS, this.qc); }
   /** 一批城市分塊：three 只設定一次著色器並畫第一塊，其餘同材質的在 onAfterRender 直接送出。原本每塊都走一遍 three 的流程，很吃處理器 */
   lot(mat, order) { const m = new THREE.Mesh(this.tiles[0].m.geometry, mat), B = { m, list: [] }; m.frustumCulled = false; m.renderOrder = order; m.onAfterRender = () => this.rest(B.list); return B; }
+  /** 鏡頭附近的販賣機換成細緻版（vend.js）：移動超過幾公尺才重組一次；遠處是 city.js 原本的簡單版 */
+  vendNear(c) {
+    const at = this.vendAt; if (!this.vendM || (at && Math.hypot(c.x - at[0], c.z - at[1]) < 6)) return; this.vendAt = [c.x, c.z]; const n = [0, 0], M = this.vendM;
+    const add = (x, y, z, hx, hy, hz, mat, o) => { const k = o.cyl ? 1 : 0, i = n[k]; if (i >= VEND_MAX) return; n[k]++; M[k].ib.array.set([x, y, z, mat, hx, hy, hz, o.seed, Math.cos(o.yaw), Math.sin(o.yaw), k + 10 /* 10：只在近處畫 */, o.prm || 0, ...o.col, o.em || 0], i * 16); };
+    for (const v of this.city.vends) if (Math.hypot(v.x - c.x, v.z - c.z) < 40) vend({ add, MAT, TILE }, v.x, v.y, v.z, v.yaw, v.c, v.seed);
+    M.forEach((q, k) => { q.g.instanceCount = n[k]; q.m.visible = n[k] > 0; q.ib.needsUpdate = true; });
+  }
   /** 挑出看得見的分塊，由近到遠。每幀要看幾千塊，所以先比距離、直接用數字算，不建立物件 */
   sift(planes, c, deep, open, k) {
     const T = this.tiles, out = [], fu = deep > 0 ? 1e9 : open < 150 ? 190 : -1, B = this.boxes ||= Float64Array.from(T.flatMap((t) => [t.bb.min.x, t.bb.min.y, t.bb.min.z, t.bb.max.x, t.bb.max.y, t.bb.max.z]));
@@ -231,6 +242,7 @@ export class Engine {
   /** 把目前累積的照片調光後畫到螢幕 */
   present() { const U = this.U; if (this.late) { this.late = 0; this.r.setSize(this.ow, this.oh, false); } U.uOut.value.set(this.ow, this.oh); U.tC.value = this.accT.texture; this.pass(this.M.copy, this.POST); this.bloom(this.POST.texture); this.finish(this.POST.texture); }
   render(st) {
+    this.vendNear(this.cam.position);
     const { U, r, cam, shot } = this, w = this.w, h = this.h, eye = cam.position.clone(); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const P0 = cam.projectionMatrix;
     if (shot) { const { A, F, N } = this.lens, e = cam.matrixWorld.elements, q = Math.sqrt(halton(shot.n, 2)) * A, a = halton(shot.n, 3) * Math.PI * 2, x = Math.cos(a) * q, y = Math.sin(a) * q; cam.position.set(eye.x + e[0] * x + e[4] * y, eye.y + e[1] * x + e[5] * y, eye.z + e[2] * x + e[6] * y); cam.updateMatrixWorld(); P0.elements[8] -= x * P0.elements[0] / F; P0.elements[9] -= y * P0.elements[5] / F; U.uDof.value.set(A * P0.elements[5] * h / 2, F, N); } /* 鏡頭移到光圈上的一點，再平移投影讓對焦平面不動 */
     const V = cam.matrixWorldInverse; U.uVP.value.multiplyMatrices(P0, V);
