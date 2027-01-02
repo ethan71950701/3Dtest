@@ -1,0 +1,7 @@
+// 販賣機近看：OUT=前綴 [TOD=2] node vendshot.js
+const {boot,ok}=require('./h');(async()=>{const t=await boot({w:960,h:540,q:'medium',ls:{'nh-split':'1'}}),{ev,errs}=t;
+const info=await ev(H=>{const{api,pl,game:G,tr,E}=__nh;G.story.clear?.();G.story.wait=1e9;api.set({wx:0,tod:H});tr.cars.length=0;tr.parked.length=0;for(const k of['hud','toast'])document.getElementById(k).style.display='none';Object.assign(pl,{x:-243,z:-112,y:0,on:null,vx:0,vz:0});for(let i=0;i<20;i++)api.step(1/60,1);
+const L=E.city.prims.filter(p=>p.type===0&&((p.mat===8&&p.hy===1&&p.y===1.15&&Math.min(p.hx,p.hz)===.4)||(p.mat===3&&Math.abs(p.hx-.55)<.01&&Math.abs(p.hy-.95)<.01&&Math.abs(p.hz-.27)<.01))).map(p=>[p,Math.hypot(p.x+236,p.z+112)]).sort((a,b)=>a[1]-b[1]).slice(0,6);window.VL=L.map(q=>q[0]);return{n:E.city.prims.length,near:L.map(([p,d])=>[+p.x.toFixed(1),+p.z.toFixed(1),+(p.yaw||0).toFixed(2),p.mat,Math.round(d)])}},+(process.env.TOD||2));
+console.log(JSON.stringify(info));
+for(let i=0;i<2;i++){await ev(i=>{const{api,E}=__nh,p=VL[i];let yaw=p.yaw||0,cx=p.x,cz=p.z;if(p.mat===8){const F=p.hx<p.hz?[1,0]:[0,1];const s=Math.sign(F[0]?(-243-p.x):(-112-p.z))||1;yaw=Math.atan2(F[0]*s,F[1]*s)}else{cx+=Math.sin(yaw)*.13;cz+=Math.cos(yaw)*.13}const fx=Math.sin(yaw),fz=Math.cos(yaw),off=i?0.9:0.35;api.freeCam([cx+fx*2.6+fz*off,1.75,cz+fz*2.6-fx*off],[cx,1.15,cz],48);for(let k=0;k<22;k++)api.draw(1/60)},i);await t.shot(process.env.OUT+i+'.png')}
+ok('沒有錯誤',!errs.length,errs.slice(0,3));await t.end()})().catch(e=>{console.log('CRASH',e.message.slice(0,300));process.exit(1)});

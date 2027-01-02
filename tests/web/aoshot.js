@@ -1,0 +1,6 @@
+// 接地陰影開／關對照：OUT=前綴 [TOD=2] node aoshot.js；每個視角拍兩張（0 關、1 開）
+const {boot,ok}=require('./h');(async()=>{const t=await boot({w:960,h:540,q:'medium',ls:{'nh-split':'1'}}),{ev,errs}=t;
+await ev(([H,WXX])=>{const{api,pl,game:G,tr,E}=__nh;G.story.clear?.();G.story.wait=1e9;api.set({wx:+(WXX),tod:H});tr.cars.length=0;for(const k of['hud','toast'])document.getElementById(k).style.display='none';Object.assign(pl,{x:-243,z:-112,y:0,on:null,vx:0,vz:0});for(let i=0;i<20;i++)api.step(1/60,1);
+const q=tr.parked[0];tr.parked.length=1;Object.assign(q,{x:-238,z:-106,y:undefined,yaw:.3,kind:1,col:[.62,.62,.6],dmg:null,wear:null,ox:0,oz:0,oy:0});const r=E.render;E.render=function(st){return r.call(this,{...st,time:600,cut:false})}},[+(process.env.TOD||2),+(process.env.WX||3)]);
+const V=[[[-232.5,1.7,-111],[-238,.4,-106],48],[[-232,1.7,-109.5],[-227,1.2,-104.5],55]];for(let i=0;i<V.length;i++)for(let on=0;on<2;on++){const info=await ev(([v,on])=>{const{api,E}=__nh;E.aoK=on;api.freeCam(...v);for(let k=0;k<22;k++)api.draw(1/60);return E.gl.getError()},[V[i],on]);await t.shot(`${process.env.OUT}${i}${on}.png`)}
+ok('沒有錯誤',!errs.length,errs.slice(0,3));await t.end()})().catch(e=>{console.log('CRASH',e.message.slice(0,300));process.exit(1)});

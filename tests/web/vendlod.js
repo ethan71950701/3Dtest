@@ -1,0 +1,6 @@
+// 販賣機遠近切換：OUT=前綴 node vendlod.js；量台數、近處零件數、開場圖元數
+const {boot,ok}=require('./h');(async()=>{const t=await boot({w:960,h:540,q:'medium',ls:{'nh-split':'1'}}),{ev,errs}=t;
+await ev(()=>{const{api,pl,game:G,tr}=__nh;G.story.clear?.();G.story.wait=1e9;api.set({wx:0,tod:2});tr.cars.length=0;tr.parked.length=0;for(const k of['hud','toast'])document.getElementById(k).style.display='none';Object.assign(pl,{x:-243,z:-112,y:0,on:null,vx:0,vz:0});for(let i=0;i<20;i++)api.step(1/60,1)});
+const V=await ev(()=>{const E=__nh.E,v=E.city.vends.map(v=>[v,Math.hypot(v.x+236,v.z+112)]).sort((a,b)=>a[1]-b[1])[0][0];window.V0=v;return{台數:E.city.vends.length,圖元:E.city.prims.length}});console.log(JSON.stringify(V));
+for(const[i,d]of[[0,2.8],[1,14],[2,55]]){const r=await ev(([d,i])=>{const{api,E}=__nh,v=V0,fx=Math.sin(v.yaw),fz=Math.cos(v.yaw);api.freeCam([v.x+fx*d+fz*.5,1.75,v.z+fz*d-fx*.5],[v.x,1.1,v.z],i==2?12:48);for(let k=0;k<20;k++)api.draw(1/60);return{細緻零件:E.vendM.map(m=>m.g.instanceCount),gl:E.gl.getError()}},[d,i]);console.log(d+'m',JSON.stringify(r));await t.shot(process.env.OUT+i+'.png')}
+ok('沒有錯誤',!errs.length,errs.slice(0,3));await t.end()})().catch(e=>{console.log('CRASH',e.message.slice(0,300));process.exit(1)});

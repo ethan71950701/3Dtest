@@ -1,0 +1,1 @@
+const {boot,ok}=require('./h');(async()=>{const t=await boot({q:'low'});console.log('台數',await t.ev(()=>{const P=__nh.E.city.prims;return{店門口:P.filter(p=>p.mat===8&&p.hy===1&&p.y===1.15&&Math.min(p.hx,p.hz)===.4).length,成排:P.filter(p=>p.mat===2&&0).length,圖元:P.length}}));await t.end()})();
