@@ -1,0 +1,6 @@
+// 近距離街景截圖（看表面質感）：OUT=前綴 [TOD=2] node lookshot.js
+const {boot,ok}=require('./h');(async()=>{const t=await boot({w:960,h:540,q:process.env.Q||'medium',ls:{'nh-split':'1'}}),{ev,errs}=t;
+await ev(H=>{const{api,pl,game:G,tr,E}=__nh;G.story.clear?.();G.story.wait=1e9;api.set({wx:0,tod:H});tr.cars.length=0;for(const k of['hud','toast'])document.getElementById(k).style.display='none';Object.assign(pl,{x:-243,z:-112,y:0,yaw:.35,on:null,vx:0,vz:0});for(let i=0;i<30;i++)api.step(1/60,1)},+(process.env.TOD||2));
+const V=process.env.CLOSE?[[[-232,1.7,-109.5],[-227,1.6,-104.5],55],[[-238,1.7,-108],[-236,.2,-102],60]]:process.env.NEAR?[[[-231,1.6,-118],[-229,1.5,-100],60],[[-236,1.7,-101],[-228,1.2,-95],55],[[-232.5,2.5,-128],[-228,6,-124],65],[[-234,1.5,-112],[-231,.6,-109],60]]:[[[-238,1.7,-112],[-222,2.2,-100],60],[[-243,1.7,-130],[-243,8,-60],62],[[-232,1.6,-120],[-226,.3,-114],55],[[-250,6,-100],[-225,9,-90],55]];
+for(let i=0;i<V.length;i++){await ev(v=>{const{api}=__nh;api.freeCam(...v);for(let k=0;k<8;k++)api.draw(1/60)},V[i]);await t.shot(process.env.OUT+i+'.png')}
+console.log('圖元',await ev(()=>__nh.E.city.prims.length));ok('沒有錯誤',!errs.length,errs.slice(0,3));await t.end()})().catch(e=>{console.log('CRASH',e.message.slice(0,300));process.exit(1)});
