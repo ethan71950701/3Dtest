@@ -546,9 +546,9 @@ export function buildCity(atlas, seed = 2088) {
       }
       for (let q = 0; q < 5; q++) { grp++; // 垃圾箱、箱子、護欄、花台
         const s = R.range(s0, s1), t = R(), [x, z] = put(side * (w + (t < 0.4 ? 3.3 : 1.1)), s);
-        if (t < 0.25) { add(x, 0.75, z, ax ? 0.9 : 0.5, 0.6, ax ? 0.5 : 0.9, MAT.METAL, { col: R.pick([[0.03, 0.1, 0.08], [0.12, 0.05, 0.03], [0.05, 0.05, 0.06]]) }); solids.push({ x, z, hx: ax ? 0.9 : 0.5, hz: ax ? 0.5 : 0.9 }); }
-        else if (t < 0.4) { add(x, 0.5, z, 0.4, 0.35, 0.4, MAT.FRAME, { col: [0.16, 0.1, 0.05], yaw: R() * 3 }); add(x + 0.5, 0.42, z + 0.4, 0.3, 0.27, 0.3, MAT.FRAME, { col: [0.13, 0.09, 0.05], yaw: R() * 3 }); }
-        else if (t < 0.7) for (let m = 0; m < 4; m++) { const [bx, bz] = put(side * (w + 0.35), s + m * 1.5); add(bx, 0.6, bz, 0.08, 0.45, 0.08, MAT.DARK, { cyl: true, col: [0.3, 0.22, 0.02] }); add(bx, 0.95, bz, 0.085, 0.05, 0.085, MAT.NEON, { cyl: true, col: NEON.yellow, em: 4 }); }
+        if (t < 0.25) { const p = add(x, 0.75, z, ax ? 0.9 : 0.5, 0.6, ax ? 0.5 : 0.9, MAT.METAL, { col: R.pick([[0.03, 0.1, 0.08], [0.12, 0.05, 0.03], [0.05, 0.05, 0.06]]) }); p.lod = 2; vends.push({ t: 'bin', x, z, yaw: ax ? Math.atan2(0, -side) : Math.atan2(-side, 0), c: [p.r, p.g, p.b], seed: p.seed, ref: p }); solids.push({ x, z, hx: ax ? 0.9 : 0.5, hz: ax ? 0.5 : 0.9 }); }
+        else if (t < 0.4) for (const p of [add(x, 0.5, z, 0.4, 0.35, 0.4, MAT.FRAME, { col: [0.16, 0.1, 0.05], yaw: R() * 3 }), add(x + 0.5, 0.42, z + 0.4, 0.3, 0.27, 0.3, MAT.FRAME, { col: [0.13, 0.09, 0.05], yaw: R() * 3 })]) { p.lod = 2; vends.push({ t: 'crate', x: p.x, y: p.y, z: p.z, h: [p.hx, p.hy, p.hz], yaw: p.yaw, seed: p.seed, ref: p }); }
+        else if (t < 0.7) for (let m = 0; m < 4; m++) { const [bx, bz] = put(side * (w + 0.35), s + m * 1.5); const p = add(bx, 0.6, bz, 0.08, 0.45, 0.08, MAT.DARK, { cyl: true, col: [0.3, 0.22, 0.02] }); p.lod = 2; add(bx, 0.95, bz, 0.085, 0.05, 0.085, MAT.NEON, { cyl: true, col: NEON.yellow, em: 4 }).lod = 2; vends.push({ t: 'bollard', x: bx, z: bz, c: NEON.yellow, seed: p.seed, ref: p }); }
       }
       grp++; if (R.chance(0.7)) R.range(s0, s1); // 以前這裡有憑空冒出的路邊蒸氣，已拿掉；亂數照抽，後面的城市才不會變
     }

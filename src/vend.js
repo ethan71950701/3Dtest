@@ -75,3 +75,33 @@ export function signal({ add, MAT }, v) {
   for (const y of [5.71, 5.33, 4.95]) for (const s of [-1, 1]) { B(0, y, s * 0.33, 0.15, 0.014, 0.085, MAT.DARK, INK); B(s * 0.33, y, 0, 0.085, 0.014, 0.15, MAT.DARK, INK); } // 每面三盞燈的遮光罩
   B(0, 1.12, 0.17, 0.075, 0.13, 0.05, MAT.METAL, [0.45, 0.31, 0.02]); B(0, 1.14, 0.228, 0.032, 0.032, 0.01, MAT.METAL, TRIM); B(0, 1.22, 0.223, 0.045, 0.01, 0.002, MAT.NEON, [1, 0.7, 0.1], { em: 2 }); // 行人按鈕
 }
+
+/** 路邊垃圾箱：v = { x, z, yaw（+z 朝馬路）, c, seed }。外框尺寸同原本的方塊（寬 1.8、深 1.0、高 1.35） */
+export function bin({ add, MAT }, v) {
+  const { B, R } = kit(add, v.x, v.z, v.yaw, v.seed), c = v.c, body = c.map((q) => q * 1.25 + 0.012), dark = c.map((q) => q * 0.6 + 0.008);
+  for (const u of [-0.72, 0.72]) for (const w of [-0.34, 0.34]) { B(u, 0.23, w, 0.075, 0.075, 0.075, MAT.DARK, INK, { cyl: true }); B(u, 0.32, w, 0.06, 0.018, 0.06, MAT.METAL, TRIM); } // 腳輪
+  B(0, 0.52, 0, 0.82, 0.18, 0.42, MAT.METAL, body, { rt: true }); B(0, 0.95, 0, 0.86, 0.26, 0.46, MAT.METAL, body, { rt: true }); B(0, 0.71, 0, 0.845, 0.018, 0.45, MAT.METAL, dark);
+  for (let i = 0; i < 7; i++) { const u = -0.72 + i * 0.24; for (const s of [-1, 1]) B(u, 0.93, s * 0.468, 0.022, 0.23, 0.012, MAT.METAL, dark); } // 直筋
+  B(0, 1.22, 0, 0.9, 0.035, 0.5, MAT.METAL, TRIM); for (const s of [-1, 1]) { B(s * 0.875, 0.9, 0, 0.03, 0.06, 0.36, MAT.METAL, INK); B(s * 0.9, 0.98, 0, 0.04, 0.025, 0.4, MAT.METAL, TRIM); } // 上緣與兩側叉車槽
+  const open = R() < 0.35 ? (R() < 0.5 ? -1 : 1) : 0;
+  for (const s of [-1, 1]) { const up = s === open; if (up) { B(s * 0.45, 1.27, 0, 0.42, 0.015, 0.46, MAT.DARK, INK); B(s * 0.45, 1.52, -0.4, 0.43, 0.24, 0.022, MAT.METAL, dark); for (let i = 0; i < 3; i++) { const r = 0.14 + R() * 0.07; B(s * (0.22 + i * 0.22), 1.3 + r * 0.4, R() * 0.3 - 0.1, r, r * 0.7, r * 0.9, MAT.DARK, [0.02, 0.022, 0.028]); } } else { B(s * 0.45, 1.285, 0.01, 0.435, 0.03, 0.49, MAT.METAL, dark); B(s * 0.45, 1.325, 0.0, 0.34, 0.012, 0.38, MAT.METAL, body); B(s * 0.45, 1.33, 0.44, 0.13, 0.018, 0.025, MAT.METAL, INK); } } // 兩片蓋子
+  if (R() < 0.8) { const u = R() * 0.8 - 0.4; B(u, 0.93, 0.482, 0.17, 0.11, 0.003, MAT.CLOTH, [0.46, 0.33, 0.03]); for (let i = 0; i < 3; i++) B(u - 0.08 + i * 0.08, 0.93, 0.487, 0.022, 0.07, 0.001, MAT.CLOTH, INK); }
+  for (let i = 0; i < 4; i++) B(R() * 1.5 - 0.75, 0.4 + R() * 0.15, 0.424, 0.03 + R() * 0.08, 0.02 + R() * 0.07, 0.003, MAT.CLOTH, RUST); // 鏽斑
+}
+/** 木箱：v = { x, y 中心高, z, h: [hx, hy, hz], yaw, seed } */
+export function crate({ add, MAT }, v) {
+  const { B, R } = kit(add, v.x, v.z, v.yaw, v.seed), [hx, hy, hz] = v.h, y = v.y, k = 0.8 + R() * 0.4, wood = [0.2 * k, 0.125 * k, 0.06 * k], edge = wood.map((q) => q * 0.65);
+  B(0, y, 0, hx - 0.035, hy - 0.035, hz - 0.035, MAT.FRAME, wood.map((q) => q * 0.28), { rt: true }); // 裡面（板縫看進去是暗的）
+  for (const u of [-1, 1]) for (const w of [-1, 1]) B(u * (hx - 0.025), y, w * (hz - 0.025), 0.028, hy, 0.028, MAT.FRAME, edge);
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const yy = y - hy + (i + 0.5) * hy / 2, tone = wood.map((q) => q * (0.85 + R() * 0.3)); B(0, yy, s * (hz - 0.012), hx - 0.05, hy / 4 - 0.014, 0.012, MAT.FRAME, tone); B(s * (hx - 0.012), yy, 0, 0.012, hy / 4 - 0.014, hz - 0.05, MAT.FRAME, tone); }
+  for (let i = 0; i < 4; i++) B(-hx + (i + 0.5) * hx / 2, y + hy - 0.01, 0, hx / 4 - 0.01, 0.012, hz - 0.012, MAT.FRAME, wood.map((q) => q * (0.9 + R() * 0.3)));
+  if (R() < 0.7) { B(R() * 0.1 - 0.05, y + R() * 0.08, hz + 0.002, hx * 0.42, hy * 0.24, 0.002, MAT.CLOTH, [0.42, 0.39, 0.3]); B(0, y + hy * 0.08, hz + 0.006, hx * 0.3, 0.012, 0.001, MAT.CLOTH, INK); B(-hx * 0.08, y - hy * 0.06, hz + 0.006, hx * 0.2, 0.012, 0.001, MAT.CLOTH, INK); }
+}
+/** 人行道短柱：v = { x, z, c 燈環色, seed }。外框同原本（半徑 .08、高到 1.05） */
+export function bollard({ add, MAT }, v) {
+  const { B, R } = kit(add, v.x, v.z, v.yaw || 0, v.seed), cyl = (y, h, r, col, mat = MAT.METAL, o = {}) => B(0, y, 0, r, h, r, mat, col, { cyl: true, ...o }), paint = [0.34, 0.24, 0.018];
+  cyl(0.168, 0.018, 0.15, TRIM); cyl(0.21, 0.028, 0.105, POLE); for (const u of [-1, 1]) for (const w of [-1, 1]) B(u * 0.085, 0.192, w * 0.085, 0.015, 0.018, 0.015, MAT.METAL, RUST);
+  cyl(0.56, 0.33, 0.072, paint, MAT.METAL, { rt: true }); for (const y of [0.42, 0.56, 0.7]) cyl(y, 0.035, 0.0745, INK); // 黑黃條
+  cyl(0.9, 0.016, 0.084, TRIM); cyl(0.95, 0.035, 0.08, v.c, MAT.NEON, { em: 4 }); cyl(1.0, 0.016, 0.086, TRIM); cyl(1.03, 0.014, 0.07, POLE); cyl(1.052, 0.01, 0.045, POLE); // 燈環與圓頂
+  for (let i = 0; i < 2; i++) B(R() * 0.08 - 0.04, 0.25 + R() * 0.1, 0.0715, 0.006 + R() * 0.008, 0.008 + R() * 0.014, 0.0015, MAT.CLOTH, INK); // 掉漆
+}
