@@ -30,17 +30,23 @@ export function bakeMats(r, aniso, pre) {
 }
 
 /** 把實拍貼圖（assets/tex，CC0）蓋到第 0、2 層；沒載到就維持程式算出來的花紋 */
-export async function photoMats(r, tex) {
+export async function photoMats(r, tex, { U, aniso }) {
   const rt = tex.userData.rt, base = new URL('../../assets/tex/', import.meta.url).href, list = [[0, 'grit'], [2, 'wall']];
-  const imgs = await Promise.all(list.map(async ([, n]) => { const res = await fetch(base + n + '.webp'); if (!res.ok) throw new Error(n); const t = new THREE.Texture(await createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }));
+  const get = async (n, w) => { const res = await fetch(base + n + '.webp'); if (!res.ok) throw new Error(n); const t = new THREE.Texture(await createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(w ? { resizeWidth: w, resizeHeight: w, resizeQuality: 'high' } : null) })); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+  const CW = 1024 /* 2K 試過：畫面上分不出差別 */, imgs = await Promise.all(list.map(([, n]) => get(n))), cols = await Promise.all(['grit_col', 'wall_col'].map((n) => get(n)));
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: 'precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D t; void main(){ o=texture(t,vUv); }', uniforms: { t: { value: null } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending }), q = new THREE.Mesh(g, m), s = new THREE.Scene(), c = new THREE.Camera(); q.frustumCulled = false; s.add(q);
   list.forEach(([k], i) => { rt.texture.generateMipmaps = i === list.length - 1; m.uniforms.t.value = imgs[i]; m.uniformsNeedUpdate = true; r.setRenderTarget(rt, k); r.render(s, c); });
-  r.setRenderTarget(null); g.dispose(); m.dispose(); for (const t of imgs) { t.image.close?.(); t.dispose(); }
+  const C = new THREE.WebGLArrayRenderTarget(CW, CW, 2, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, type: THREE.UnsignedByteType, anisotropy: Math.min(aniso, r.capabilities.getMaxAnisotropy()) });
+  cols.forEach((t, k) => { C.texture.generateMipmaps = k === 1; m.uniforms.t.value = t; m.uniformsNeedUpdate = true; r.setRenderTarget(C, k); r.render(s, c); });
+  r.setRenderTarget(null); g.dispose(); m.dispose(); for (const t of [...imgs, ...cols]) { t.image.close?.(); t.dispose(); }
+  U.tPhoto.value.dispose(); U.tPhoto.value = C.texture;
 }
 
 /** 取樣函式：放在 COMMON 之前，只有光柵化的著色器會加上 */
 export const MAT_LIB = /* glsl */ `#define MATS
-precision highp float; precision mediump sampler2DArray; uniform sampler2DArray tMat,tShop; uniform float uShop; vec2 mGx,mGy; vec3 mPx,mPy; // 目前像素的世界 xz 與局部座標梯度
+precision highp float; precision mediump sampler2DArray; uniform sampler2DArray tMat,tShop,tPhoto; uniform float uShop; vec2 mGx,mGy; vec3 mPx,mPy; // 目前像素的世界 xz 與局部座標梯度
 vec4 mtex(float k,vec2 q,vec2 dx,vec2 dy,float sz){ vec4 t=textureGrad(tMat,vec3(q/sz,k),dx/sz,dy/sz); t.xy-=.5; return t; }
+// 實拍貼圖的顏色（k：0 路面、1 水泥牆），除掉平均色後的「相對色」，乘在原本的顏色上：只帶進色斑、污漬與剝落，不改整體明暗與色調。還沒載到時是 1
+vec3 photo(float k,vec2 q,vec2 dx,vec2 dy,float sz){ return textureGrad(tPhoto,vec3(q/sz,k),dx/sz,dy/sz).rgb*1.992; }
 `;
